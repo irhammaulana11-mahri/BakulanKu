@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| T25 | `feature/t25-buku-kas` | Claude | Antigravity | menunggu review |
+| T25 | `feature/t25-buku-kas` | Claude | Antigravity | review selesai (siap merge); menunggu product owner |
 
 ### Belum dikerjakan (fase 1)
 
@@ -46,7 +46,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | selesai, di-merge |
 | T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | selesai, di-merge |
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | selesai, di-merge |
-| T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | menunggu review, `feature/t25-buku-kas` |
+| T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | menunggu merge, `feature/t25-buku-kas` |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 | Antigravity | setelah T25 |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10, T19, T23, T26 | dibagi dua | terakhir |
 | T28 🔒, T29 🔒, T30 | Pengerasan, deploy, pentest | T27 | product owner | belum |
