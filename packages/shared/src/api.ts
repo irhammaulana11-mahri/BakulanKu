@@ -286,8 +286,22 @@ export const stockAdjustmentResult = z.object({
 });
 
 /* ---------- store settings ---------- */
-export const storeSettings = z.object({ acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean() });
-export const storeSettingsBody = storeSettings.strict().partial();
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam ditulis seperti 05:30');
+/** The same hours on every open day. Days: 1 is Monday, 7 is Sunday. */
+export const openingHoursInput = z.strictObject({
+  open: clockTime, close: clockTime,
+  days: z.array(z.int().min(1).max(7)).min(1, 'Pilih minimal satu hari')
+    .refine((days) => distinct(days.map(String)), 'Hari yang sama tercantum dua kali'),
+}).refine((hours) => hours.open < hours.close, 'Jam tutup harus setelah jam buka');
+
+export const storeSettings = z.object({
+  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(),
+  openingHours: z.object({ open: z.string(), close: z.string(), days: z.array(z.int()) }).nullable(),
+});
+/** Only what is sent changes; `openingHours: null` removes them. */
+export const storeSettingsBody = z.strictObject({
+  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), openingHours: openingHoursInput.nullable(),
+}).partial();
 
 /** Weighed and counted goods only; packaged goods keep their price on the product. */
 export const dailyPriceList = z.object({
