@@ -29,7 +29,7 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T16 + C17, T17, T18 + C12, T20 + C13, T21 + C18, T22 + C15, T24, T31, C01–C10, C14, C16, C17 (katalog/keranjang/checkout), C18.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T24, T31, C01–C10, C14, C16, C17, C18.
 
 ### Menunggu review
 
@@ -42,7 +42,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | ID | Tugas | Butuh (sudah?) | Usulan pengerja | Status |
 |---|---|---|---|---|
 | T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | selesai, di-merge |
-| T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16 ✓, T18 ✓ | **Antigravity** | siap |
+| T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16 ✓, T18 ✓ | **Antigravity** | selesai, di-merge |
 | T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | selesai, di-merge |
 | T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | dikerjakan (claude), `feature/t23-kode-ambil` |
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | siap |
@@ -90,6 +90,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-07 | Product owner | T31 disetujui: "Daftar lewat WhatsApp", nomornya diisi di menu Pengaturan admin; termasuk tabel `pengaturan_platform`. |
 | 2026-12-08 | Product owner | T31 disetujui dan di-merge ke `main`, termasuk migrasi `0007`. |
 | 2026-12-08 | Claude | T31 menyentuh file bersama: `packages/shared/src/api.ts`, `lib/api/endpoints.ts`, `docs/openapi.json`; komponen baru `components/support/support-contact.tsx`; `whatsAppUrl` menerima pesan awal. Migrasi `0007`. |
+| 2026-12-08 | Product owner | T19 + C17 direview Claude Code, temuan wajib/saran diperbaiki, lalu di-merge ke `main`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 

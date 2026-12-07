@@ -1,0 +1,485 @@
+'use client';
+
+import {
+  ORDER_STATUS_LABELS,
+  formatQuantity,
+  formatRupiah,
+  type OrderStatus,
+} from '@bakulanku/shared';
+import {
+  Check,
+  Clock,
+  KeyRound,
+  RefreshCw,
+  Store,
+  X,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ErrorBlock } from '@/components/error-block';
+import { FormError } from '@/components/form-error';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ChoiceChips } from '@/components/ui/form-controls';
+import { RupiahAmount } from '@/components/ui/rupiah-amount';
+import { Sheet } from '@/components/ui/sheet';
+import { StatusBlock } from '@/components/ui/status-block';
+import { TextField } from '@/components/ui/text-field';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import {
+  CANCEL_REASON_PRESETS,
+  canBuyerCancelOrder,
+  displayedItemQuantity,
+  formatOrderDateTime,
+  groupOrderItems,
+  parseOrderTokenFromHash,
+  validateCancelReason,
+  type BuyerOrder,
+} from '@/lib/buyer/order-status';
+import { useHydrated } from '@/lib/use-hydrated';
+
+const OTHER_REASON = '__lainnya__';
+
+function statusTone(status: OrderStatus): 'neutral' | 'warning' | 'success' {
+  if (status === 'siap_diambil' || status === 'selesai') return 'success';
+  if (status === 'konfirmasi_harga' || status === 'dibatalkan' || status === 'menunggu_bayar') return 'warning';
+  return 'neutral';
+}
+
+export function OrderStatusView({ orderId }: { orderId: string }) {
+  const hydrated = useHydrated();
+  const [tokenReady, setTokenReady] = useState(false);
+  const [orderToken, setOrderToken] = useState<string | undefined>(undefined);
+
+  const [order, setOrder] = useState<BuyerOrder | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
+  const [actionError, setActionError] = useState<{ itemId: string; error: unknown } | null>(null);
+
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [reasonChoice, setReasonChoice] = useState<string>(CANCEL_REASON_PRESETS[0]!);
+  const [customReason, setCustomReason] = useState('');
+  const [cancelError, setCancelError] = useState<string | undefined>(undefined);
+  const [cancelApiError, setCancelApiError] = useState<unknown>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  // Read the secret token only on the client from the URL fragment (#t=...).
+  useEffect(() => {
+    setOrderToken(parseOrderTokenFromHash(window.location.hash));
+    setTokenReady(true);
+  }, []);
+
+  const fetchOrder = useCallback(async (signal?: AbortSignal, isManualRefresh = false) => {
+    if (isManualRefresh) {
+      setRefreshing(true);
+      setActionError(null);
+    } else {
+      setLoading(true);
+    }
+    setLoadError(null);
+
+    try {
+      const data = await api.request('getOrder', {
+        params: { orderId },
+        ...(orderToken ? { orderToken } : {}),
+        signal,
+      });
+      setOrder(data);
+    } catch (error) {
+      if (signal?.aborted) return;
+      setLoadError(error);
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, [orderId, orderToken]);
+
+  useEffect(() => {
+    if (!tokenReady) return;
+    const controller = new AbortController();
+    void fetchOrder(controller.signal, false);
+    return () => controller.abort();
+  }, [tokenReady, fetchOrder]);
+
+  const grouped = useMemo(() => (order ? groupOrderItems(order.items) : null), [order]);
+
+  async function handleAnswerSubstitute(substituteItemId: string, approve: boolean) {
+    setAnswering({ id: substituteItemId, approve });
+    setActionError(null);
+    try {
+      const updated = await api.request('answerSubstitutions', {
+        params: { orderId },
+        body: { answers: [{ itemId: substituteItemId, approve }] },
+        ...(orderToken ? { orderToken } : {}),
+      });
+      setOrder(updated);
+    } catch (error) {
+      setActionError({ itemId: substituteItemId, error });
+      if (error instanceof ApiError && error.status === 409) {
+        void fetchOrder(undefined, true);
+      }
+    } finally {
+      setAnswering(null);
+    }
+  }
+
+  async function handleCancelSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = reasonChoice === OTHER_REASON ? customReason : reasonChoice;
+    const validation = validateCancelReason(reason);
+    if (validation) {
+      setCancelError(validation);
+      return;
+    }
+
+    setCancelError(undefined);
+    setCancelApiError(null);
+    setCancelling(true);
+    try {
+      const updated = await api.request('cancelOrder', {
+        params: { orderId },
+        body: { reason: reason.trim() },
+        ...(orderToken ? { orderToken } : {}),
+      });
+      setOrder(updated);
+      setCancelOpen(false);
+    } catch (error) {
+      setCancelApiError(error);
+      if (error instanceof ApiError && error.status === 409) {
+        void fetchOrder(undefined, true);
+      }
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  if (loading && !order) {
+    return (
+      <main className="mx-auto max-w-md px-4 pt-6 pb-24">
+        <h1 className="sr-only">Status pesanan</h1>
+        <StatusBlock kind="loading" title="Memuat status pesanan..." />
+      </main>
+    );
+  }
+
+  if (loadError && !order) {
+    const needsLogin = loadError instanceof ApiError && loadError.status === 401;
+    const notFound = loadError instanceof ApiError && loadError.status === 404;
+    const loginHref = `/masuk?next=${encodeURIComponent(`/pesanan/${orderId}`)}`;
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-6 pb-24">
+        <h1 className="sr-only">Status pesanan</h1>
+        {needsLogin || notFound ? (
+          <StatusBlock
+            kind={needsLogin ? 'error' : 'empty'}
+            title={needsLogin ? 'Link pesanan diperlukan' : 'Pesanan tidak ditemukan'}
+            description={
+              needsLogin
+                ? 'Buka lagi link pesanan dari WhatsApp. Kalau Anda memesan saat sudah masuk, masuk kembali dengan nomor WhatsApp.'
+                : loadError.message
+            }
+            action={(
+              <Button asChild variant="outline">
+                <Link href={needsLogin ? loginHref : '/'}>
+                  {needsLogin ? 'Masuk dengan nomor WhatsApp' : 'Kembali ke beranda'}
+                </Link>
+              </Button>
+            )}
+          />
+        ) : (
+          <ErrorBlock error={loadError} onRetry={() => void fetchOrder(undefined, false)} />
+        )}
+      </main>
+    );
+  }
+
+  if (!order || !grouped) return null;
+
+  const cancellable = canBuyerCancelOrder(order.status);
+  const shownTotal = order.finalTotal ?? order.estimatedTotal;
+
+  return (
+    <>
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-5 pb-28">
+        <header className="rounded-xl border bg-card p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+                <Store aria-hidden className="size-4 shrink-0" />
+                <span>{order.storeName}</span>
+              </p>
+              <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Pesanan #{order.number}</h1>
+            </div>
+            <Badge tone={statusTone(order.status)}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-sm text-muted-foreground">
+            <span>Pemesan: {order.buyerName}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              className="px-2.5 text-sm"
+              disabled={answering !== null}
+              loading={refreshing}
+              onClick={() => void fetchOrder(undefined, true)}
+            >
+              {!refreshing && <RefreshCw aria-hidden className="size-4" />}
+              Perbarui
+            </Button>
+          </div>
+        </header>
+
+        {loadError ? <FormError message={errorMessage(loadError)} /> : null}
+
+        {order.status === 'siap_diambil' && order.pickupCode && (
+          <Card className="border-2 border-success bg-success-soft/40 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <KeyRound aria-hidden className="size-7 text-success-strong" />
+              <p className="text-sm font-bold text-success-strong">Kode ambil pesanan</p>
+              <p className="text-4xl font-extrabold tracking-widest tabular-nums text-foreground">
+                {order.pickupCode}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Sebutkan kode ini ke pedagang saat mengambil pesanan di lapak.
+              </p>
+            </div>
+          </Card>
+        )}
+
+        {grouped.pendingSubstitutions > 0 && order.status === 'konfirmasi_harga' && (
+          <div role="status" className="rounded-lg bg-primary-soft p-3.5 text-sm font-semibold text-primary-strong">
+            Ada {grouped.pendingSubstitutions} barang pengganti yang ditawarkan pedagang. Pilih setuju atau tolak di bawah.
+          </div>
+        )}
+
+        <Card>
+          <div className="flex items-center justify-between gap-2">
+            <RupiahAmount
+              label={
+                order.finalTotal === null
+                  ? 'Perkiraan total'
+                  : grouped.pendingSubstitutions > 0 && order.status === 'konfirmasi_harga'
+                    ? 'Total kalau pengganti disetujui'
+                    : 'Total final'
+              }
+              amount={shownTotal}
+              size="lg"
+            />
+            <Badge tone="neutral">
+              {order.paymentMethod === 'qris' ? 'Bayar QRIS' : 'Bayar saat ambil'}
+            </Badge>
+          </div>
+
+          <div className="mt-3 flex flex-col gap-1 border-t pt-3 text-sm text-muted-foreground">
+            <p className="flex items-center gap-1.5">
+              <Clock aria-hidden className="size-4 shrink-0" />
+              <span>
+                Ambil: {order.pickupAt ? formatOrderDateTime(order.pickupAt) : 'Secepatnya'}
+              </span>
+            </p>
+            {order.note && <p>Catatan: {order.note}</p>}
+          </div>
+        </Card>
+
+        <section aria-labelledby="items-heading" className="flex flex-col gap-2.5">
+          <h2 id="items-heading" className="text-lg font-extrabold">Rincian barang</h2>
+          <ul className="flex flex-col gap-2.5">
+            {grouped.lines.map(({ item, substitute }) => {
+              const qtyText = formatQuantity(displayedItemQuantity(item), item.unit);
+              const subtotal = item.finalSubtotal ?? item.estimatedSubtotal;
+              const isPendingSub = substitute?.approval === 'menunggu' && order.status === 'konfirmasi_harga';
+              const subError = substitute && actionError?.itemId === substitute.id ? actionError.error : null;
+
+              return (
+                <li key={item.id} className="rounded-lg border bg-card p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold leading-snug">{item.productName}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {qtyText} · {formatRupiah(item.unitPrice)} / {item.unit}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {item.status === 'habis' ? (
+                        <Badge tone="warning">Habis</Badge>
+                      ) : item.status === 'diganti' ? (
+                        <Badge tone="warning">Diganti</Badge>
+                      ) : (
+                        <span className="text-base font-extrabold tabular-nums">{formatRupiah(subtotal)}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {substitute && (
+                    <div className="mt-3 rounded-lg border bg-surface p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wide text-primary-strong">
+                            Tawaran pengganti
+                          </p>
+                          <p className="mt-0.5 font-bold">{substitute.productName}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {formatQuantity(displayedItemQuantity(substitute), substitute.unit)} ·{' '}
+                            {formatRupiah(substitute.unitPrice)} / {substitute.unit}
+                          </p>
+                        </div>
+                        <span className="text-base font-extrabold tabular-nums">
+                          {substitute.approval === 'ditolak'
+                            ? formatRupiah(0)
+                            : formatRupiah(substitute.finalSubtotal ?? substitute.estimatedSubtotal)}
+                        </span>
+                      </div>
+
+                      {substitute.approval === 'disetujui' && (
+                        <Badge tone="success" className="mt-2">Pengganti disetujui</Badge>
+                      )}
+                      {substitute.approval === 'ditolak' && (
+                        <Badge tone="neutral" className="mt-2">Pengganti ditolak</Badge>
+                      )}
+
+                      {subError ? <div className="mt-2"><FormError message={errorMessage(subError)} /></div> : null}
+
+                      {isPendingSub && (
+                        <div className="mt-3 flex flex-col gap-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="px-3 text-sm"
+                              disabled={!hydrated || answering !== null || refreshing}
+                              loading={answering?.id === substitute.id && !answering.approve}
+                              onClick={() => void handleAnswerSubstitute(substitute.id, false)}
+                            >
+                              <X aria-hidden />
+                              Tolak
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="success"
+                              className="px-3 text-sm"
+                              disabled={!hydrated || answering !== null || refreshing}
+                              loading={answering?.id === substitute.id && answering.approve}
+                              onClick={() => void handleAnswerSubstitute(substitute.id, true)}
+                            >
+                              <Check aria-hidden />
+                              Setuju ganti
+                            </Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Menolak pengganti berarti barang ini tidak jadi dibeli.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section aria-labelledby="history-heading" className="flex flex-col gap-2.5">
+          <h2 id="history-heading" className="text-lg font-extrabold">Riwayat pesanan</h2>
+          <Card>
+            <ol aria-label="Riwayat pesanan" className="flex flex-col gap-3">
+              {order.history.map((entry, index) => {
+                const isLatest = index === order.history.length - 1;
+                return (
+                  <li key={`${entry.status}-${entry.at}-${index}`} className="flex items-start gap-3">
+                    <span
+                      aria-hidden
+                      className={
+                        isLatest
+                          ? 'mt-1.5 size-3 shrink-0 rounded-full bg-primary'
+                          : 'mt-1.5 size-3 shrink-0 rounded-full bg-muted-foreground/50'
+                      }
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className={isLatest ? 'font-bold text-foreground' : 'font-semibold text-muted-foreground'}>
+                        {ORDER_STATUS_LABELS[entry.status]}
+                      </p>
+                      <p className="text-sm text-muted-foreground">{formatOrderDateTime(entry.at)}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </Card>
+        </section>
+
+        {cancellable && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full text-destructive"
+            onClick={() => {
+              setCancelError(undefined);
+              setCancelApiError(null);
+              setCancelOpen(true);
+            }}
+          >
+            Batalkan pesanan
+          </Button>
+        )}
+      </main>
+
+      <Sheet
+        open={cancelOpen}
+        onOpenChange={(next) => !cancelling && setCancelOpen(next)}
+        title="Batalkan pesanan?"
+        description="Pesanan yang sudah dibatalkan tidak bisa dikembalikan."
+        footer={(
+          <Button
+            type="submit"
+            form="buyer-cancel-form"
+            variant="destructive"
+            size="lg"
+            className="w-full"
+            loading={cancelling}
+            disabled={!hydrated}
+          >
+            Ya, batalkan pesanan
+          </Button>
+        )}
+      >
+        <form id="buyer-cancel-form" noValidate onSubmit={handleCancelSubmit} className="flex flex-col gap-4">
+          <ChoiceChips
+            legend="Pilih alasan"
+            name="cancel-reason"
+            options={[
+              ...CANCEL_REASON_PRESETS.map((label) => ({ value: label, label })),
+              { value: OTHER_REASON, label: 'Alasan lain' },
+            ]}
+            value={reasonChoice}
+            onChange={(value) => {
+              setReasonChoice(value);
+              setCancelError(undefined);
+            }}
+            error={reasonChoice !== OTHER_REASON ? cancelError : undefined}
+          />
+
+          {reasonChoice === OTHER_REASON && (
+            <TextField
+              label="Tulis alasan pembatalan"
+              placeholder="Contoh: Mau ganti belanja besok"
+              value={customReason}
+              onChange={(event) => {
+                setCustomReason(event.target.value);
+                setCancelError(undefined);
+              }}
+              error={cancelError}
+            />
+          )}
+
+          {cancelApiError ? <FormError message={errorMessage(cancelApiError)} /> : null}
+        </form>
+      </Sheet>
+    </>
+  );
+}

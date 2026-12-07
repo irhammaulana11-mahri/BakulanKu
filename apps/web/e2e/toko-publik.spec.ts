@@ -186,7 +186,39 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     const idempotencyKeys: string[] = [];
     let attempt = 0;
 
+    let orderTokenSeen: string | undefined;
     const calls = await mockApi(page, storeRoutes({
+      [`GET /v1/orders/${ID.order}`]: (request) => {
+        orderTokenSeen = request.headers()['x-order-token'];
+        return ok(apiSchema.order, {
+          id: ID.order,
+          number: 'BK-1042',
+          status: 'baru',
+          storeName: STORE.name,
+          buyerName: 'Bu Rina',
+          source: 'web',
+          paymentMethod: 'bayar_saat_ambil',
+          pickupAt: '2026-12-07T03:00:00.000Z',
+          note: 'Cabai yang segar ya Bu',
+          estimatedTotal: 54_000,
+          finalTotal: null,
+          pickupCode: null,
+          items: [
+            {
+              id: ID.orderItem1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',
+              requestedQuantity: '0.25', finalQuantity: null, unitPrice: 60_000, estimatedSubtotal: 15_000,
+              finalSubtotal: null, status: 'tersedia', allowSubstitute: false, replacesItemId: null, approval: null,
+            },
+            {
+              id: ID.orderItem2, productId: ID.kopi, unitId: ID.kopiRenceng, productName: 'Kopi Kapal Api', unit: 'renceng',
+              requestedQuantity: '3', finalQuantity: null, unitPrice: 13_000, estimatedSubtotal: 39_000,
+              finalSubtotal: null, status: 'tersedia', allowSubstitute: true, replacesItemId: null, approval: null,
+            },
+          ],
+          history: [{ status: 'baru', at: '2026-12-07T02:00:00.000Z' }],
+          createdAt: '2026-12-07T02:00:00.000Z',
+        });
+      },
       [`POST /v1/stores/${SLUG}/orders`]: (request) => {
         attempt += 1;
         const key = request.headers()['idempotency-key'] ?? '';
@@ -263,6 +295,8 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
 
     await expect(dialog.getByRole('heading', { name: 'Pesanan terkirim' })).toBeVisible();
     await expect(dialog.getByText('#BK-1042')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Lihat status pesanan' }))
+      .toHaveAttribute('href', `/pesanan/${ID.order}#t=rahasia-token-tidak-boleh-dibocorkan`);
     await checkScreen(page, 'dialog[open]');
     expect(idempotencyKeys).toHaveLength(2);
     expect(idempotencyKeys[0]!.length).toBeGreaterThanOrEqual(8);
@@ -280,8 +314,13 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
       ],
     });
 
-    // Cart is cleared after order creation.
-    await dialog.getByRole('button', { name: 'Tutup' }).first().click();
+    // Cart is cleared after order creation, and clicking "Lihat status pesanan" carries the hash token.
+    await dialog.getByRole('link', { name: 'Lihat status pesanan' }).click();
+    await expect(page).toHaveURL(new RegExp(`/pesanan/${ID.order}#t=rahasia-token-tidak-boleh-dibocorkan$`));
+    await expect(page.getByRole('heading', { level: 1, name: /#BK-1042/ })).toBeVisible();
+    expect(orderTokenSeen).toBe('rahasia-token-tidak-boleh-dibocorkan');
+
+    await page.goto(`/${SLUG}`);
     await expect(page.getByRole('button', { name: /Lihat keranjang/ })).toHaveCount(0);
   });
 
