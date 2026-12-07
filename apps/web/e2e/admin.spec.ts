@@ -1,0 +1,130 @@
+import { expect, test } from '@playwright/test';
+import { apiSchema } from '@bakulanku/shared';
+import { SCREENSHOTS, checkScreen } from './checks';
+import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
+
+test.use({ serviceWorkers: 'block' });
+
+const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
+const registration = (n: number, storeName: string) => ({
+  id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi',
+  goodsCategory: 'sayur_buah', referralCode: n === 1 ? 'PASAR01' : null, status: 'menunggu_verifikasi',
+  otpVerifiedAt: '2026-12-07T01:05:00.000Z', createdAt: '2026-12-07T01:00:00.000Z',
+});
+const first = registration(1, 'Sayur Bu Sri');
+const second = registration(2, 'Warung Pak Joko');
+const third = registration(3, 'Bumbu Mbak Rini');
+
+const me: Responder = () => ok(apiSchema.meResponse, { user: admin, stores: [] });
+const queue: Responder = (_request, url) => {
+  if (url.searchParams.get('status') === 'ditolak') {
+    return ok(apiSchema.adminRegistrationList, { items: [], nextCursor: null });
+  }
+  return url.searchParams.get('cursor')
+    ? ok(apiSchema.adminRegistrationList, { items: [third], nextCursor: null })
+    : ok(apiSchema.adminRegistrationList, { items: [first, second], nextCursor: second.id });
+};
+const base = { 'GET /v1/me': me, 'GET /v1/admin/merchant-registrations': queue };
+const approve = `POST /v1/admin/merchant-registrations/${first.id}/approve`;
+const reject = `POST /v1/admin/merchant-registrations/${second.id}/reject`;
+
+test('lists the queue, filters by status and loads the next page', async ({ page }) => {
+  const calls = await mockApi(page, base);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { level: 1, name: 'Verifikasi pedagang' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
+  await checkScreen(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/admin-antrean-360.png`, fullPage: true });
+
+  await page.getByRole('button', { name: 'Muat lagi' }).click();
+  await expect(page.getByRole('button', { name: /Bumbu Mbak Rini/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Muat lagi' })).toBeHidden();
+  expect(calls.at(-1)?.url.searchParams.get('cursor')).toBe(second.id);
+
+  await page.getByRole('button', { name: 'Ditolak' }).click();
+  await expect(page.getByText('Belum ada pendaftaran di sini.')).toBeVisible();
+});
+
+test('approves with the suggested link, after showing why another link is refused', async ({ page }) => {
+  let tries = 0;
+  const calls = await mockApi(page, {
+    ...base,
+    [approve]: () => (++tries === 1
+      ? refused(409, 'slug_dipakai', 'Link toko ini sudah dipakai toko lain. Pilih link lain.')
+      : ok(apiSchema.approveResponse, { storeId: uuid(500) })),
+  });
+  await page.goto('/admin');
+  await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sri' });
+  await expect(sheet.getByText('+628130000001')).toBeVisible();
+  await expect(sheet.getByText('PASAR01')).toBeVisible();
+  await expect(sheet.getByLabel('Link toko')).toHaveValue('sayur-bu-sri');
+  await checkScreen(page, 'dialog');
+  await page.screenshot({ path: `${SCREENSHOTS}/admin-detail-360.png` });
+
+  await sheet.getByRole('button', { name: 'Setujui' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('Link toko ini sudah dipakai toko lain.');
+
+  await sheet.getByLabel('Link toko').fill('Salah Link');
+  await sheet.getByRole('button', { name: 'Setujui' }).click();
+  await expect(sheet.getByText('Link toko hanya boleh huruf kecil, angka, dan tanda hubung.')).toBeVisible();
+  expect(calls.filter((c) => c.key === approve)).toHaveLength(1);
+
+  await sheet.getByLabel('Link toko').fill('sayur-bu-sri-legi');
+  await sheet.getByRole('button', { name: 'Setujui' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('Sayur Bu Sri disetujui.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeHidden();
+  expect(calls.filter((c) => c.key === approve).at(-1)?.body).toEqual({ slug: 'sayur-bu-sri-legi' });
+});
+
+test('rejects with a reason', async ({ page }) => {
+  const calls = await mockApi(page, { ...base, [reject]: () => ({ status: 204 }) });
+  await page.goto('/admin');
+  await page.getByRole('button', { name: /Warung Pak Joko/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Tolak pendaftaran' }).click();
+  await sheet.getByRole('button', { name: 'Kirim penolakan' }).click();
+  await expect(sheet.getByText('Tulis alasannya, minimal 3 huruf.')).toBeVisible();
+  await checkScreen(page, 'dialog');
+  await page.screenshot({ path: `${SCREENSHOTS}/admin-tolak-360.png` });
+
+  await sheet.getByLabel('Alasan penolakan').fill('Nama pasar tidak sesuai.');
+  await sheet.getByRole('button', { name: 'Kirim penolakan' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('Warung Pak Joko ditolak.')).toBeVisible();
+  expect(calls.find((c) => c.key === reject)?.body).toEqual({ reason: 'Nama pasar tidak sesuai.' });
+});
+
+test('reloads the queue when someone else already decided', async ({ page }) => {
+  const calls = await mockApi(page, {
+    ...base, [approve]: () => refused(409, 'sudah_diproses', 'Pendaftaran ini sudah disetujui.'),
+  });
+  await page.goto('/admin');
+  await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Setujui' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Pendaftaran ini sudah disetujui.')).toBeVisible();
+  await expect.poll(() => calls.filter((c) => c.key === 'GET /v1/admin/merchant-registrations').length).toBe(2);
+});
+
+test('asks a signed-out visitor to sign in', async ({ page }) => {
+  await mockApi(page, { 'GET /v1/me': () => refused(401, 'perlu_masuk', 'Silakan masuk dulu.') });
+  await page.goto('/admin');
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin');
+  await checkScreen(page);
+});
+
+test('tells a non-admin kindly and lets them change account', async ({ page }) => {
+  const calls = await mockApi(page, {
+    'GET /v1/me': () => ok(apiSchema.meResponse, { user: { ...admin, isPlatformAdmin: false }, stores: [] }),
+    'POST /v1/auth/logout': () => ({ status: 204 }),
+  });
+  await page.goto('/admin');
+  await expect(page.getByText('Halaman ini khusus admin')).toBeVisible();
+  await checkScreen(page);
+  await page.getByRole('button', { name: 'Masuk dengan nomor lain' }).click();
+  await expect(page).toHaveURL(/\/masuk\?next=\/admin$/);
+  expect(calls.some((c) => c.key === 'GET /v1/admin/merchant-registrations')).toBe(false);
+});

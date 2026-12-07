@@ -31,6 +31,14 @@ export async function pageWidth(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth);
 }
 
+/** The layout rules of the Definition of Done at once: 360px wide, 48px targets, no axe violations. */
+export async function checkScreen(page: Page, scope = 'main') {
+  expect(await pageWidth(page)).toBeLessThanOrEqual(360);
+  const sizes = await targetSizes(page, scope);
+  expect(sizes.filter(({ width, height }) => height < 48 || width < 48)).toEqual([]);
+  await checkA11y(page);
+}
+
 /** Heading levels in document order, e.g. [1, 2, 2, 3, 2]. */
 export async function headingLevels(page: Page) {
   return page.locator('h1, h2, h3, h4, h5, h6').evaluateAll((els) => els.map((el) => Number(el.tagName.slice(1))));

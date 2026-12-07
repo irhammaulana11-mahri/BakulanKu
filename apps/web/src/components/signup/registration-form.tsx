@@ -1,0 +1,105 @@
+'use client';
+
+import { GOODS_CATEGORIES } from '@bakulanku/shared';
+import { RotateCw } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { FormError } from '@/components/form-error';
+import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/select-field';
+import { PhoneField, TextField } from '@/components/ui/text-field';
+import { api, errorMessage, type ResponseOf } from '@/lib/api';
+import { GOODS_LABELS } from '@/lib/goods';
+import { checkRegistration, type FormErrors, type FormValues, type RegistrationBody } from '@/lib/registration-form';
+import { useHydrated } from '@/lib/use-hydrated';
+
+const LINK = 'inline-flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4';
+
+interface Props {
+  values: FormValues;
+  onChange: (values: FormValues) => void;
+  /** Sends the registration; a thrown error is shown under the form. */
+  onSubmit: (body: RegistrationBody) => Promise<void>;
+}
+
+/** Step 1: five fields and an optional referral code (PRD section 6). */
+export function RegistrationForm({ values, onChange, onSubmit }: Props) {
+  const hydrated = useHydrated();
+  const form = useRef<HTMLFormElement>(null);
+  const [markets, setMarkets] = useState<ResponseOf<'listMarkets'>['items']>();
+  const [marketError, setMarketError] = useState<string>();
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [error, setError] = useState<string>();
+  const [sending, setSending] = useState(false);
+
+  const loadMarkets = useCallback(async () => {
+    setMarketError(undefined);
+    try {
+      setMarkets((await api.request('listMarkets')).items);
+    } catch (failure) {
+      setMarketError(errorMessage(failure));
+    }
+  }, []);
+  useEffect(() => void loadMarkets(), [loadMarkets]);
+
+  // Take the person to the first field that needs fixing.
+  useEffect(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), [errors]);
+
+  const bind = (field: keyof FormValues) => ({
+    value: values[field],
+    error: errors[field],
+    onChange: (event: { target: { value: string } }) => onChange({ ...values, [field]: event.target.value }),
+  });
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError(undefined);
+    const checked = checkRegistration(values);
+    setErrors(checked.errors ?? {});
+    if (!checked.body) return;
+    setSending(true);
+    try {
+      await onSubmit(checked.body);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <form ref={form} onSubmit={submit} method="post" noValidate className="flex flex-col gap-4">
+      <TextField label="Nama Anda" autoComplete="name" maxLength={80} {...bind('name')} />
+      <PhoneField {...bind('phone')} />
+      <TextField label="Nama toko" hint="Contoh: Sayur Bu Sri" autoComplete="organization" maxLength={80} {...bind('storeName')} />
+      <SelectField label="Pasar" {...bind('marketId')}>
+        <option value="">{markets ? 'Pilih pasar' : marketError ? 'Daftar pasar belum termuat' : 'Memuat daftar pasar…'}</option>
+        {markets?.map((market) => <option key={market.id} value={market.id}>{market.name} ({market.city})</option>)}
+      </SelectField>
+      {marketError && (
+        <div className="flex flex-col gap-2">
+          <FormError message={marketError} />
+          <Button type="button" variant="outline" onClick={loadMarkets}>
+            <RotateCw aria-hidden />
+            Coba lagi
+          </Button>
+        </div>
+      )}
+      {markets?.length === 0 && <p>Belum ada pasar yang bisa dipilih. Coba lagi nanti.</p>}
+      <SelectField label="Jenis dagangan" {...bind('goodsCategory')}>
+        <option value="">Pilih jenis dagangan</option>
+        {GOODS_CATEGORIES.map((category) => <option key={category} value={category}>{GOODS_LABELS[category]}</option>)}
+      </SelectField>
+      <TextField label="Kode referral" optional autoCapitalize="characters" maxLength={20} {...bind('referralCode')} />
+      <FormError message={error} />
+      <Button type="submit" size="lg" disabled={!hydrated} loading={sending}>Kirim kode ke WhatsApp</Button>
+      <div>
+        <p className="text-sm text-muted-foreground">Dengan mendaftar, Anda menyetujui:</p>
+        <div className="flex flex-wrap gap-x-6">
+          <Link href="/syarat-layanan" prefetch={false} className={LINK}>Syarat layanan</Link>
+          <Link href="/kebijakan-privasi" prefetch={false} className={LINK}>Kebijakan privasi</Link>
+        </div>
+      </div>
+    </form>
+  );
+}
