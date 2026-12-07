@@ -61,6 +61,14 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/admin/merchant-registrations/:registrationId/reject', tag: 'Admin', summary: 'Tolak pendaftaran',
     auth: 'admin', params: s.params.registrationId, body: s.reasonBody, success: noContent },
 
+  /* platform settings */
+  { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Nomor WhatsApp bantuan', auth: 'public',
+    success: ok(s.supportContact) },
+  { method: 'GET', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Pengaturan platform', auth: 'admin',
+    success: ok(s.platformSettings) },
+  { method: 'PUT', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Simpan nomor WhatsApp bantuan (diaudit)',
+    auth: 'admin', body: s.platformSettingsBody, success: ok(s.platformSettings) },
+
   /* public catalogue and buyer orders */
   { method: 'GET', url: '/v1/stores/:slug', tag: 'Toko publik', summary: 'Profil toko', auth: 'public',
     params: s.params.slug, success: ok(s.publicStore) },

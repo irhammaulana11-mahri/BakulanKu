@@ -80,6 +80,11 @@ export const registrationVerifyBody = z.strictObject({ code: otpCode });
 export const registrationStatus = z.object({
   status: z.enum(REGISTRATION_STATUSES), storeName: z.string(), rejectionReason: z.string().nullable(),
 });
+/* ---------- platform settings ---------- */
+export const supportContact = z.object({ phone: z.string().nullable() });
+export const platformSettings = z.object({ supportPhone: z.string().nullable(), updatedAt: dateTime });
+export const platformSettingsBody = z.strictObject({ supportPhone: phoneSchema.nullable() });
+
 export const adminRegistrationQuery = z.object({
   status: z.enum(REGISTRATION_STATUSES).default('menunggu_verifikasi'), ...page,
 });
