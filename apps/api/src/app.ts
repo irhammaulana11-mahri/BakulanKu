@@ -15,6 +15,7 @@ import { catalogHandlers } from './routes/catalog';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
 import { buyerOrderHandlers } from './routes/buyer-orders';
+import { loggableError } from './log-safe';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { SESSION_COOKIE, findSession, readCookie, type Session } from './session';
@@ -85,7 +86,7 @@ export async function buildApp(options: AppOptions = {}) {
       return reply.status(429).send({ error: { code: 'terlalu_sering', message: 'Terlalu sering mencoba. Tunggu sebentar.' } });
     }
     const status = error.statusCode && error.statusCode < 500 ? error.statusCode : 500;
-    if (status === 500) request.log.error(error);
+    if (status === 500) request.log.error({ err: loggableError(error) });
     return reply.status(status).send({
       error: { code: status === 500 ? 'gangguan' : 'permintaan_ditolak', message: 'Maaf, permintaan tidak bisa diproses.' },
     });
