@@ -59,6 +59,13 @@ export const endpoints = {
     body: s.reasonBody,
   },
 
+  /* platform settings */
+  getSupportContact: { method: 'GET', path: '/v1/support-contact', response: s.supportContact },
+  getPlatformSettings: { method: 'GET', path: '/v1/admin/settings', response: s.platformSettings },
+  savePlatformSettings: {
+    method: 'PUT', path: '/v1/admin/settings', body: s.platformSettingsBody, response: s.platformSettings,
+  },
+
   /* public catalogue and buyer orders */
   getStore: { method: 'GET', path: '/v1/stores/:slug', params: s.params.slug, response: s.publicStore },
   listStoreProducts: {

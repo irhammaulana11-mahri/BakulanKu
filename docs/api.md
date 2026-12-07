@@ -57,6 +57,14 @@
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |
 
+## Pengaturan platform
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/support-contact` | Nomor WhatsApp bantuan | publik |
+| `GET /v1/admin/settings` | Pengaturan platform | admin |
+| `PUT /v1/admin/settings` | Simpan nomor WhatsApp bantuan (diaudit) | admin |
+
 ## Toko publik
 
 | Endpoint | Kegunaan | Akses |

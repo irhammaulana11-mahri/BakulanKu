@@ -1,0 +1,70 @@
+/** T31: the admin's settings menu. */
+import { expect, test } from '@playwright/test';
+import { apiSchema } from '@bakulanku/shared';
+import { SCREENSHOTS, checkScreen } from './checks';
+import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
+
+test.use({ serviceWorkers: 'block' });
+
+const user = (isPlatformAdmin: boolean): Responder => () => ok(apiSchema.meResponse, {
+  user: { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin }, stores: [],
+});
+const settings = (supportPhone: string | null) =>
+  ok(apiSchema.platformSettings, { supportPhone, updatedAt: '2026-12-07T05:00:00.000Z' });
+const routes = (save: Responder = (request) => settings(request.postDataJSON().supportPhone)) => ({
+  'GET /v1/me': user(true),
+  'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [], nextCursor: null }),
+  'GET /v1/admin/settings': () => settings('+6281234567890'),
+  'PUT /v1/admin/settings': save,
+});
+const FIELD = 'Nomor WhatsApp bantuan';
+
+test('opens from the admin menu and saves a number in +62 form', async ({ page }) => {
+  const calls = await mockApi(page, routes());
+  await page.goto('/admin');
+  await page.getByRole('link', { name: 'Pengaturan' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pengaturan' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByLabel(FIELD)).toHaveValue('+6281234567890');
+  await checkScreen(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/admin-pengaturan-360.png`, fullPage: true });
+
+  await page.getByLabel(FIELD).fill('0813-1111 2222');
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByText('Tersimpan.')).toBeVisible();
+  await expect(page.getByLabel(FIELD)).toHaveValue('+6281311112222');
+  expect(calls.at(-1)?.body).toEqual({ supportPhone: '+6281311112222' });
+});
+
+test('removes the number when the field is emptied', async ({ page }) => {
+  const calls = await mockApi(page, routes());
+  await page.goto('/admin/pengaturan');
+  await page.getByLabel(FIELD).fill('');
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByText('Tersimpan.')).toBeVisible();
+  expect(calls.at(-1)?.body).toEqual({ supportPhone: null });
+});
+
+test('explains a wrong number without sending it', async ({ page }) => {
+  const calls = await mockApi(page, routes());
+  await page.goto('/admin/pengaturan');
+  await page.getByLabel(FIELD).fill('021 555 1234');
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByText('Nomor WhatsApp tidak valid')).toBeVisible();
+  expect(calls.filter((call) => call.key.startsWith('PUT'))).toHaveLength(0);
+});
+
+test('asks to sign in again when the session ended while saving', async ({ page }) => {
+  await mockApi(page, routes(() => refused(401, 'belum_masuk', 'Silakan masuk dulu.')));
+  await page.goto('/admin/pengaturan');
+  await page.getByLabel(FIELD).fill('081311112222');
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin/pengaturan');
+});
+
+test('shows nothing to someone who is not an admin', async ({ page }) => {
+  await mockApi(page, { ...routes(), 'GET /v1/me': user(false) });
+  await page.goto('/admin/pengaturan');
+  await expect(page.getByText('Halaman ini khusus admin')).toBeVisible();
+  await expect(page.getByLabel(FIELD)).toHaveCount(0);
+});

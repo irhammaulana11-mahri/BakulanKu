@@ -23,6 +23,7 @@ export const FACTS = {
   operator: { label: 'nama badan usaha pengelola BakulanKu', value: null },
   officeAddress: { label: 'alamat kantor', value: null },
   contactEmail: { label: 'email kontak', value: null },
+  // Filled by the admin in /admin/pengaturan, not here: the placeholder shows until then.
   supportWhatsApp: { label: 'nomor WhatsApp bantuan', value: null },
   supportHours: { label: 'jam layanan bantuan', value: null },
   dataProtectionOfficer: { label: 'pejabat pelindungan data pribadi dan kontaknya', value: null },

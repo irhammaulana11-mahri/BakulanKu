@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 import { guardFor } from './guard';
 import { adminHandlers } from './routes/admin';
+import { platformSettingsHandlers } from './routes/platform-settings';
 import { authHandlers, type Handler, type Services } from './routes/auth';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
@@ -141,6 +142,7 @@ export async function buildApp(options: AppOptions = {}) {
       db: services.db, now: services.now ?? (() => new Date()), webUrl: services.webUrl ?? 'http://localhost:3000',
       notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
     }),
+    ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

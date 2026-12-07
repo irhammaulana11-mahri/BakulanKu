@@ -1,5 +1,6 @@
 import { NOTIFICATION_JOB_OPTIONS, OTP_TTL_SECONDS } from '@bakulanku/shared';
 import { Fact, Item, List, P, Sub, Terms } from '@/components/info/prose';
+import { SupportPhone } from '@/components/support/support-contact';
 import type { InfoPageContent } from '@/lib/info';
 
 // Must match SESSION_DAYS in apps/api/src/session.ts (checked by test/info-content.test.ts).
@@ -250,7 +251,7 @@ export const privacyPage: InfoPageContent = {
           <Sub>Caranya</Sub>
           <List ordered>
             <Item>
-              Hubungi kami lewat WhatsApp <Fact name="supportWhatsApp" /> atau email <Fact name="contactEmail" />. Sebutkan
+              Hubungi kami lewat WhatsApp <SupportPhone /> atau email <Fact name="contactEmail" />. Sebutkan
               permintaan Anda.
             </Item>
             <Item>Kami memastikan permintaan itu dari Anda, misalnya dengan kode ke nomor WhatsApp Anda.</Item>

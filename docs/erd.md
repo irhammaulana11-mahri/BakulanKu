@@ -20,6 +20,7 @@ erDiagram
     pengguna |o--o{ piutang : "pelanggan_user_id"
     pengguna |o--o{ riwayat_pesanan : "diubah_oleh"
     pengguna ||--o{ akses_support : "admin_user_id"
+    pengguna |o--o{ pengaturan_platform : "diubah_oleh"
     pengguna ||--o{ anggota_toko : "user_id"
     pengguna ||--o{ pengeluaran : "dicatat_oleh"
     pengguna ||--o{ piutang : "dicatat_oleh"
@@ -148,6 +149,12 @@ erDiagram
         peran_toko peran
         jsonb izin
         timestamptz dibuat_pada
+    }
+    pengaturan_platform {
+        boolean id PK
+        text no_wa_bantuan
+        timestamptz diubah_pada
+        uuid diubah_oleh FK
     }
     pendaftaran_pedagang {
         uuid id PK
@@ -395,6 +402,7 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 | anggota_toko | keanggotaan sendiri | baca | + kelola | baca | - |
 | langganan / tagihan | - | baca langganan | + tagihan | baca | - |
 | audit_log | - | - | baca milik tokonya | baca | - |
+| pengaturan_platform | baca | baca | baca | + ubah (tercatat di audit_log) | seperti publik |
 
 "Staf toko" dan "Pemilik" selalu berarti: baris itu milik toko pada request **dan** pengguna terdaftar di toko tersebut. Izin yang lebih halus (mis. `kas.lihat_laporan`) ditegakkan di API lewat `hasPermission`.
 

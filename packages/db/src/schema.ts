@@ -487,6 +487,18 @@ export const auditLogs = pgTable('audit_log', {
   detail: jsonb('detail'),
 }, (t) => [index('audit_toko_idx').on(t.storeId, t.at)]);
 
+/** Platform-wide settings: exactly one row, created by the migration. */
+export const platformSettings = pgTable('pengaturan_platform', {
+  id: boolean('id').primaryKey().default(true),
+  /** WhatsApp number for sign-up and help; shown to everyone. */
+  supportPhone: text('no_wa_bantuan'),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+  updatedBy: uuid('diubah_oleh').references(() => users.id),
+}, (t) => [
+  check('pengaturan_satu_baris', sql`${t.id}`),
+  check('pengaturan_nomor_valid', sql`${t.supportPhone} ~ '^\\+628[0-9]{7,12}$'`),
+]);
+
 export const webhookEvents = pgTable('webhook_event', {
   provider: text('penyedia').notNull(),
   eventId: text('event_id').notNull(),

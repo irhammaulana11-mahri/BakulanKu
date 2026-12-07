@@ -1,24 +1,8 @@
 import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, TRIAL_DAYS } from '@bakulanku/shared';
-import { MessageCircle } from 'lucide-react';
 import { Faq } from '@/components/info/faq';
 import { Fact, Item, List, P } from '@/components/info/prose';
-import { Button } from '@/components/ui/button';
-import { FACTS } from '@/content/facts';
-import { whatsAppUrl, type InfoPageContent } from '@/lib/info';
-
-function ContactSupport() {
-  const url = whatsAppUrl(FACTS.supportWhatsApp.value);
-  return url ? (
-    <Button asChild size="lg" className="mt-4 w-full">
-      <a href={url} target="_blank" rel="noopener noreferrer">
-        <MessageCircle aria-hidden />
-        Chat bantuan di WhatsApp
-      </a>
-    </Button>
-  ) : (
-    <P>WhatsApp bantuan: <Fact name="supportWhatsApp" /></P>
-  );
-}
+import { SupportChatButton } from '@/components/support/support-contact';
+import type { InfoPageContent } from '@/lib/info';
 
 export const helpPage: InfoPageContent = {
   path: '/bantuan',
@@ -180,7 +164,7 @@ export const helpPage: InfoPageContent = {
             Tanya apa saja tentang BakulanKu, atau daftar lewat WhatsApp bila tidak nyaman mengisi formulir. Jam layanan:{' '}
             <Fact name="supportHours" />. Paket Juragan mendapat bantuan prioritas.
           </P>
-          <ContactSupport />
+          <SupportChatButton />
           <P>Kami tidak pernah meminta kode masuk Anda. Jangan berikan kode itu kepada siapa pun.</P>
         </>
       ),
