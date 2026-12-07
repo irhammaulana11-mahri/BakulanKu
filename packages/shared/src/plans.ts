@@ -37,6 +37,13 @@ const PLAN_LIMITS: Record<Plan, PlanLimits> = {
   juragan: { ordersPerMonth: null, employees: 5, activeProducts: null },
 };
 
+/** Monthly online-order limit per plan, for the database check (null means unlimited). */
+export const ORDER_LIMITS: Record<Plan, number | null> = {
+  pemula: PLAN_LIMITS.pemula.ordersPerMonth,
+  pedagang: PLAN_LIMITS.pedagang.ordersPerMonth,
+  juragan: PLAN_LIMITS.juragan.ordersPerMonth,
+};
+
 export interface StorePlan {
   /** The plan being paid for. Billing downgrades it to `pemula` after 10 unpaid days. */
   plan: Plan;

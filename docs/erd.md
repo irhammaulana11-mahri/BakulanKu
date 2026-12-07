@@ -375,6 +375,8 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 
 **Tembakau:** produk di kategori tembakau otomatis ditandai dan penandanya tidak bisa dimatikan. Database menyembunyikannya dari publik, menolak baris pesanan selain dari kasir, dan hanya mengizinkan satuan `bungkus`, `slop`, `dus`. **Terima otomatis** dijalankan fungsi `terima_otomatis_pesanan`.
 
+**Kuota pesanan:** saat pembeli memesan, `toko_bisa_terima_pesanan` hanya menjawab ya/tidak (tanpa membuka langganan atau jumlah pesanan). Dihitung per bulan di zona waktu toko; pesanan batal dan penjualan kasir tidak dihitung. Fungsi mengunci per toko sampai transaksi selesai, jadi harus dipanggil dalam transaksi yang sama dengan penyimpanan pesanan.
+
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
 ## Siapa boleh melihat apa (Row-Level Security)
