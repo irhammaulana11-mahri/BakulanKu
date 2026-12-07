@@ -16,6 +16,9 @@ export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
 export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
 export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] as const;
 
+/** BullMQ queue the API fills and the worker drains. */
+export const NOTIFICATION_QUEUE = 'notifications';
+
 export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 5 * 60;
 export const OTP_RESEND_SECONDS = 45;

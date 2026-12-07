@@ -1,13 +1,25 @@
 import { assertRestrictedRole, createDb } from '@bakulanku/db';
+import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { loadConfig } from './config';
+import { createNotificationQueue } from './notifications';
+import { createOtpService } from './otp';
 
 const config = loadConfig();
 const { pool } = createDb(config.DATABASE_URL);
 await assertRestrictedRole(pool);
 
-const app = await buildApp({ trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true });
-app.addHook('onClose', () => pool.end());
+const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
+const notifications = createNotificationQueue(redis);
+// Used by the auth routes (T03).
+export const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifications.send });
+
+const app = await buildApp({ trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis });
+app.addHook('onClose', async () => {
+  await notifications.queue.close();
+  await redis.quit();
+  await pool.end();
+});
 await app.listen({ port: config.API_PORT, host: config.API_HOST });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void app.close());

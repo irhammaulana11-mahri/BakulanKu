@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Writable } from 'node:stream';
 import { buildApp } from '../src/app';
 import { renderApiDoc, renderOpenApi } from '../src/openapi';
 import { contract } from '../src/routes/contract';
+import { createTestRedis } from './redis';
 
 const app = await buildApp();
 beforeAll(() => app.ready());
@@ -86,13 +88,32 @@ describe('API contract', () => {
     expect(response.statusCode).toBe(501);
   });
 
-  it('rate-limits OTP requests', async () => {
-    const limited = await buildApp();
-    const send = () => limited.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '081234562210' } });
+  it('rate-limits OTP requests per IP across API instances, through Redis', async () => {
+    const t = createTestRedis();
+    const options = { redis: t.redis, rateLimitNamespace: t.prefix };
+    const [one, two] = [await buildApp(options), await buildApp(options)];
+    const send = (app: typeof one) =>
+      app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '081234562210' } });
     const codes: number[] = [];
-    for (let i = 0; i < 7; i++) codes.push((await send()).statusCode);
-    expect(codes.at(-1)).toBe(429);
-    await limited.close();
+    for (let i = 0; i < 6; i++) codes.push((await send(i % 2 ? one : two)).statusCode);
+    expect(codes.slice(0, 5)).not.toContain(429);
+    expect(codes[5]).toBe(429);
+    expect(await t.keys()).not.toEqual([]);
+    await Promise.all([one.close(), two.close()]);
+    await t.close();
+  });
+
+  it('never logs phone numbers, codes or cookies', async () => {
+    let log = '';
+    const logStream = new Writable({ write(chunk, _encoding, done) { log += chunk; done(); } });
+    const logged = await buildApp({ logger: true, logStream });
+    await logged.inject({
+      method: 'POST', url: '/v1/auth/otp/verify', payload: { phone: '081234562210', code: '483920' },
+      headers: { cookie: 'bk_session=rahasia-sesi', 'x-order-token': 'rahasia-token' },
+    });
+    await logged.close();
+    expect(log).not.toBe('');
+    for (const secret of ['81234562210', '483920', 'rahasia-sesi', 'rahasia-token']) expect(log).not.toContain(secret);
   });
 
   it('generated docs are up to date (run `pnpm openapi`)', async () => {

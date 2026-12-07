@@ -3,6 +3,8 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import { apiSchema } from '@bakulanku/shared';
 import Fastify, { type FastifyError } from 'fastify';
+import type { Redis } from 'ioredis';
+import type { Writable } from 'node:stream';
 import {
   hasZodFastifySchemaValidationErrors, jsonSchemaTransform, serializerCompiler, validatorCompiler,
 } from 'fastify-type-provider-zod';
@@ -26,14 +28,24 @@ export interface AppOptions {
   /** Number of reverse proxies in front of the API, so rate limits see the real client IP. */
   trustedProxyHops?: number;
   logger?: boolean;
+  /** Where log lines go; stdout when omitted. */
+  logStream?: Writable;
+  /** Shared rate-limit counters. Without it they live in this process only (tests, local tools). */
+  redis?: Redis;
+  rateLimitNamespace?: string;
 }
 
-export async function buildApp({ trustedProxyHops = 0, logger = false }: AppOptions = {}) {
+export async function buildApp(options: AppOptions = {}) {
+  const { trustedProxyHops = 0, logger = false, logStream, redis, rateLimitNamespace = 'batas:' } = options;
   const app = Fastify({
     trustProxy: (_address, hop) => hop < trustedProxyHops,
     bodyLimit: 100 * 1024,
     // Phone numbers, OTPs, cookies and order tokens must never be logged.
-    logger: logger && { redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-order-token"]'] },
+    // Request bodies are never logged; headers that carry secrets are redacted.
+    logger: logger && {
+      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-order-token"]', 'res.headers["set-cookie"]'],
+      ...(logStream && { stream: logStream }),
+    },
   });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -54,8 +66,10 @@ export async function buildApp({ trustedProxyHops = 0, logger = false }: AppOpti
   });
 
   await app.register(helmet);
-  // In-memory counters; phase 1 moves them to Redis so they hold across instances.
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    max: 300, timeWindow: '1 minute',
+    ...(redis && { redis, nameSpace: rateLimitNamespace }),
+  });
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',

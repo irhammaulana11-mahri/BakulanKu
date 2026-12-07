@@ -4,6 +4,6 @@
     "dev": { "cache": false, "persistent": true },
     "build": { "dependsOn": ["^build"], "env": ["API_INTERNAL_URL"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": { "cache": false, "env": ["TEST_DATABASE_URL"] }
+    "test": { "cache": false, "env": ["TEST_DATABASE_URL", "TEST_REDIS_URL"] }
   }
 }

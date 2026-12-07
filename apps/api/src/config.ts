@@ -5,6 +5,8 @@ const configSchema = z.object({
   API_HOST: z.string().default('127.0.0.1'),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   DATABASE_URL: z.url(),
+  REDIS_URL: z.url().default('redis://localhost:6379'),
+  OTP_SECRET: z.string().min(32, 'OTP_SECRET must be at least 32 characters'),
 });
 
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => configSchema.parse(env);

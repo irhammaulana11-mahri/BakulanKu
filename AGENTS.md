@@ -102,7 +102,7 @@ pnpm db:migrate                 # jalankan migrasi
 pnpm db:seed                    # data contoh untuk dev
 pnpm dev                        # api :4000, web :3000, worker
 
-pnpm test                       # semua tes (butuh PostgreSQL, lihat TEST_DATABASE_URL)
+pnpm test                       # semua tes (butuh PostgreSQL dan Redis, lihat TEST_DATABASE_URL, TEST_REDIS_URL)
 pnpm lint
 pnpm typecheck
 pnpm build
