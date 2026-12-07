@@ -1,0 +1,159 @@
+/**
+ * Browser-side list of API routes. It mirrors apps/api/src/routes/contract.ts using the same
+ * shared zod schemas, without pulling server code into the bundle. test/api-endpoints.test.ts
+ * fails if the two drift apart.
+ */
+import { apiSchema as s } from '@bakulanku/shared';
+import type { z } from 'zod';
+
+export interface Endpoint {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  /** Path as written in the contract, e.g. /v1/stores/:slug */
+  path: string;
+  params?: z.ZodType;
+  query?: z.ZodType;
+  body?: z.ZodType;
+  /** Absent for 204 No Content. */
+  response?: z.ZodType;
+  /** The route requires an Idempotency-Key header. */
+  idempotent?: true;
+  /** The route accepts the secret order link token (X-Order-Token). */
+  orderToken?: true;
+}
+
+const M = '/v1/merchant/stores/:storeId';
+
+export const endpoints = {
+  /* auth */
+  requestOtp: { method: 'POST', path: '/v1/auth/otp/request', body: s.otpRequestBody, response: s.otpSent },
+  verifyOtp: { method: 'POST', path: '/v1/auth/otp/verify', body: s.otpVerifyBody, response: s.sessionResponse },
+  logout: { method: 'POST', path: '/v1/auth/logout' },
+  getMe: { method: 'GET', path: '/v1/me', response: s.meResponse },
+
+  /* merchant registration */
+  listMarkets: { method: 'GET', path: '/v1/markets', response: s.marketList },
+  createRegistration: {
+    method: 'POST', path: '/v1/merchant-registrations', body: s.registrationBody, response: s.registrationCreated,
+  },
+  resendRegistrationOtp: {
+    method: 'POST', path: '/v1/merchant-registrations/:registrationId/otp', params: s.params.registrationId, response: s.otpSent,
+  },
+  verifyRegistration: {
+    method: 'POST', path: '/v1/merchant-registrations/:registrationId/verify', params: s.params.registrationId,
+    body: s.registrationVerifyBody, response: s.registrationStatus,
+  },
+  getRegistration: {
+    method: 'GET', path: '/v1/merchant-registrations/:registrationId', params: s.params.registrationId, response: s.registrationStatus,
+  },
+
+  /* admin verification */
+  listRegistrations: {
+    method: 'GET', path: '/v1/admin/merchant-registrations', query: s.adminRegistrationQuery, response: s.adminRegistrationList,
+  },
+  approveRegistration: {
+    method: 'POST', path: '/v1/admin/merchant-registrations/:registrationId/approve', params: s.params.registrationId,
+    body: s.approveBody, response: s.approveResponse,
+  },
+  rejectRegistration: {
+    method: 'POST', path: '/v1/admin/merchant-registrations/:registrationId/reject', params: s.params.registrationId,
+    body: s.reasonBody,
+  },
+
+  /* public catalogue and buyer orders */
+  getStore: { method: 'GET', path: '/v1/stores/:slug', params: s.params.slug, response: s.publicStore },
+  listStoreProducts: {
+    method: 'GET', path: '/v1/stores/:slug/products', params: s.params.slug, query: s.catalogQuery, response: s.publicProductList,
+  },
+  createOrder: {
+    method: 'POST', path: '/v1/stores/:slug/orders', params: s.params.slug, body: s.createOrderBody,
+    response: s.orderCreated, idempotent: true,
+  },
+  getOrder: { method: 'GET', path: '/v1/orders/:orderId', params: s.params.orderId, response: s.order, orderToken: true },
+  cancelOrder: {
+    method: 'POST', path: '/v1/orders/:orderId/cancel', params: s.params.orderId, body: s.reasonBody,
+    response: s.order, orderToken: true,
+  },
+  answerSubstitutions: {
+    method: 'POST', path: '/v1/orders/:orderId/substitutions', params: s.params.orderId, body: s.substitutionBody,
+    response: s.order, orderToken: true,
+  },
+
+  /* merchant orders */
+  listMerchantOrders: {
+    method: 'GET', path: `${M}/orders`, params: s.params.storeId, query: s.orderQuery, response: s.merchantOrderList,
+  },
+  getMerchantOrder: { method: 'GET', path: `${M}/orders/:orderId`, params: s.params.storeOrder, response: s.merchantOrder },
+  acceptOrder: { method: 'POST', path: `${M}/orders/:orderId/accept`, params: s.params.storeOrder, response: s.merchantOrder },
+  withdrawSubstitute: {
+    method: 'POST', path: `${M}/orders/:orderId/items/:itemId/withdraw-substitute`, params: s.params.storeOrderItem,
+    response: s.merchantOrder,
+  },
+  confirmPrice: {
+    method: 'POST', path: `${M}/orders/:orderId/confirm-price`, params: s.params.storeOrder, body: s.confirmPriceBody,
+    response: s.merchantOrder,
+  },
+  setOrderStatus: {
+    method: 'POST', path: `${M}/orders/:orderId/status`, params: s.params.storeOrder, body: s.orderStatusBody,
+    response: s.merchantOrder,
+  },
+  cancelMerchantOrder: {
+    method: 'POST', path: `${M}/orders/:orderId/cancel`, params: s.params.storeOrder, body: s.reasonBody,
+    response: s.merchantOrder,
+  },
+  completePickup: { method: 'POST', path: `${M}/pickups`, params: s.params.storeId, body: s.pickupBody, response: s.merchantOrder },
+
+  /* categories, products, stock and daily prices */
+  listCategories: { method: 'GET', path: `${M}/categories`, params: s.params.storeId, response: s.categoryList },
+  createCategory: { method: 'POST', path: `${M}/categories`, params: s.params.storeId, body: s.categoryBody, response: s.category },
+  updateCategory: {
+    method: 'PATCH', path: `${M}/categories/:categoryId`, params: s.params.storeCategory, body: s.categoryPatchBody,
+    response: s.category,
+  },
+  listProducts: { method: 'GET', path: `${M}/products`, params: s.params.storeId, query: s.productQuery, response: s.productList },
+  createProduct: { method: 'POST', path: `${M}/products`, params: s.params.storeId, body: s.productBody, response: s.product },
+  updateProduct: {
+    method: 'PATCH', path: `${M}/products/:productId`, params: s.params.storeProduct, body: s.productPatchBody, response: s.product,
+  },
+  listStockMovements: {
+    method: 'GET', path: `${M}/products/:productId/stock-movements`, params: s.params.storeProduct, query: s.stockMovementQuery,
+    response: s.stockMovementList,
+  },
+  adjustStock: {
+    method: 'POST', path: `${M}/stock-adjustments`, params: s.params.storeId, body: s.stockAdjustmentBody,
+    response: s.stockAdjustmentResult, idempotent: true,
+  },
+  getSettings: { method: 'GET', path: `${M}/settings`, params: s.params.storeId, response: s.storeSettings },
+  updateSettings: {
+    method: 'PATCH', path: `${M}/settings`, params: s.params.storeId, body: s.storeSettingsBody, response: s.storeSettings,
+  },
+  listDailyPrices: {
+    method: 'GET', path: `${M}/daily-prices`, params: s.params.storeId, query: s.dateQuery, response: s.dailyPriceList,
+  },
+  saveDailyPrices: {
+    method: 'PUT', path: `${M}/daily-prices`, params: s.params.storeId, body: s.dailyPriceBody, response: s.dailyPriceList,
+  },
+
+  /* expenses and cash book */
+  listExpenses: {
+    method: 'GET', path: `${M}/expenses`, params: s.params.storeId, query: s.dateRangeQuery, response: s.expenseList,
+  },
+  createExpense: {
+    method: 'POST', path: `${M}/expenses`, params: s.params.storeId, body: s.expenseBody, response: s.expense, idempotent: true,
+  },
+  voidExpense: {
+    method: 'POST', path: `${M}/expenses/:expenseId/void`, params: s.params.storeExpense, body: s.reasonBody, response: s.expense,
+  },
+  listCashEntries: {
+    method: 'GET', path: `${M}/cash/entries`, params: s.params.storeId, query: s.dateRangeQuery, response: s.cashEntryList,
+  },
+  getCashSummary: {
+    method: 'GET', path: `${M}/cash/summary`, params: s.params.storeId, query: s.dateQuery, response: s.cashSummary,
+  },
+  reverseCashEntry: {
+    method: 'POST', path: `${M}/cash/entries/:entryId/reverse`, params: s.params.storeCashEntry, body: s.reasonBody,
+    response: s.cashEntry,
+  },
+} as const satisfies Record<string, Endpoint>;
+
+export type Endpoints = typeof endpoints;
+export type EndpointName = keyof Endpoints;

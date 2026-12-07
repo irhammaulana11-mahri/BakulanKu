@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError, ConnectionError, createApiClient, errorMessage, isLoginRequired, isRetryable } from '@/lib/api';
+
+const STORE_ID = '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a10';
+const PRODUCT_ID = '6d1f0a2e-4b7c-4f6e-8a1d-2c3b4a5d6e7f';
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+function fakeFetch(...responses: (Response | Error)[]) {
+  const fn = vi.fn<typeof fetch>(async () => {
+    const next = responses.shift();
+    if (!next) throw new Error('no more fake responses');
+    if (next instanceof Error) throw next;
+    return next;
+  });
+  return fn;
+}
+
+const lastCall = (fn: ReturnType<typeof fakeFetch>) => {
+  const [url, init] = fn.mock.calls.at(-1)!;
+  return { url: String(url), init: init!, headers: new Headers(init!.headers) };
+};
+
+const markets = { items: [{ id: STORE_ID, name: 'Pasar Gede', city: 'Surakarta' }] };
+
+describe('api client: requests', () => {
+  it('calls the same-origin proxy with cookies and parses the response', async () => {
+    const fetch = fakeFetch(json(200, markets));
+    const api = createApiClient({ fetch });
+    await expect(api.request('listMarkets')).resolves.toEqual(markets);
+    const { url, init } = lastCall(fetch);
+    expect(url).toBe('/api/v1/markets');
+    expect(init.method).toBe('GET');
+    expect(init.credentials).toBe('same-origin');
+  });
+
+  it('fills path params (encoded) and query string, skipping undefined values', async () => {
+    const fetch = fakeFetch(json(200, { items: [], nextCursor: null }));
+    const api = createApiClient({ fetch });
+    await api.request('listMerchantOrders', { params: { storeId: STORE_ID }, query: { status: 'baru', cursor: undefined } });
+    expect(lastCall(fetch).url).toBe(`/api/v1/merchant/stores/${STORE_ID}/orders?status=baru`);
+
+    const fetch2 = fakeFetch(json(404, { error: { code: 'tidak_ditemukan', message: 'Toko tidak ditemukan' } }));
+    await createApiClient({ fetch: fetch2 }).request('getStore', { params: { slug: 'a b/c' } }).catch(() => {});
+    expect(lastCall(fetch2).url).toBe('/api/v1/stores/a%20b%2Fc');
+  });
+
+  it('sends a JSON body', async () => {
+    const fetch = fakeFetch(json(200, { resendAfterSeconds: 45, expiresInSeconds: 300 }));
+    await createApiClient({ fetch }).request('requestOtp', { body: { phone: '081234567890' } });
+    const { init, headers } = lastCall(fetch);
+    expect(init.method).toBe('POST');
+    expect(headers.get('content-type')).toBe('application/json');
+    expect(JSON.parse(String(init.body))).toEqual({ phone: '081234567890' });
+  });
+
+  it('sends the Idempotency-Key the caller chose, so a retry reuses it', async () => {
+    const created = {
+      id: PRODUCT_ID, category: 'kulakan', amount: 50000, note: null, date: '2026-12-07',
+      voidedAt: null, createdAt: '2026-12-07T01:00:00.000Z',
+    };
+    const fetch = fakeFetch(new TypeError('Failed to fetch'), json(201, created));
+    const api = createApiClient({ fetch });
+    const input = {
+      params: { storeId: STORE_ID }, idempotencyKey: 'key-12345678', body: { category: 'kulakan' as const, amount: 50000 },
+    };
+    await expect(api.request('createExpense', input)).rejects.toBeInstanceOf(ConnectionError);
+    await expect(api.request('createExpense', input)).resolves.toEqual(created);
+    expect(fetch.mock.calls.map(([, init]) => new Headers(init!.headers).get('idempotency-key')))
+      .toEqual(['key-12345678', 'key-12345678']);
+  });
+
+  it('sends the order token header only when given', async () => {
+    const fetch = fakeFetch(json(500, {}), json(500, {}));
+    const api = createApiClient({ fetch });
+    await api.request('getOrder', { params: { orderId: STORE_ID }, orderToken: 'secret-token' }).catch(() => {});
+    expect(lastCall(fetch).headers.get('x-order-token')).toBe('secret-token');
+    await api.request('getOrder', { params: { orderId: STORE_ID } }).catch(() => {});
+    expect(lastCall(fetch).headers.has('x-order-token')).toBe(false);
+  });
+
+  it('resolves 204 responses to undefined', async () => {
+    const fetch = fakeFetch(new Response(null, { status: 204 }));
+    await expect(createApiClient({ fetch }).request('logout')).resolves.toBeUndefined();
+  });
+});
+
+describe('api client: errors', () => {
+  it('turns { error: { code, message } } into an ApiError with the Indonesian message', async () => {
+    const fetch = fakeFetch(json(403, { error: { code: 'tidak_diizinkan', message: 'Anda tidak punya izin untuk ini' } }));
+    const error = await createApiClient({ fetch }).request('getMe').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 403, code: 'tidak_diizinkan', message: 'Anda tidak punya izin untuk ini' });
+    expect(isRetryable(error)).toBe(false);
+    expect(errorMessage(error)).toBe('Anda tidak punya izin untuk ini');
+  });
+
+  it('keeps Retry-After of a rate limit so the screen can say when to try again', async () => {
+    const response = json(429, { error: { code: 'terlalu_sering', message: 'Terlalu sering. Coba lagi nanti.' } });
+    response.headers.set('retry-after', '45');
+    const error = await createApiClient({ fetch: fakeFetch(response) })
+      .request('requestOtp', { body: { phone: '081234567890' } }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: 'terlalu_sering', retryAfterSeconds: 45 });
+    expect(isRetryable(error)).toBe(true);
+  });
+
+  it('marks an expired session so the app can send the user to log in', async () => {
+    const fetch = fakeFetch(json(401, { error: { code: 'perlu_masuk', message: 'Silakan masuk dulu' } }));
+    const error = await createApiClient({ fetch }).request('getMe').catch((e: unknown) => e);
+    expect(isLoginRequired(error)).toBe(true);
+    expect(isLoginRequired(new ApiError(403, 'tidak_diizinkan', 'x'))).toBe(false);
+  });
+
+  it('gives a friendly message when the server answers without the error shape', async () => {
+    const fetch = fakeFetch(new Response('<html>Bad Gateway</html>', { status: 502 }));
+    const error = await createApiClient({ fetch }).request('getMe').catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 502, code: 'server_bermasalah' });
+    expect(isRetryable(error)).toBe(true);
+    expect(errorMessage(error)).toMatch(/server/i);
+  });
+
+  it('rejects a success response that does not match the schema', async () => {
+    const fetch = fakeFetch(json(200, { items: [{ id: 'not-a-uuid' }] }));
+    const error = await createApiClient({ fetch }).request('listMarkets').catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'respons_tidak_valid' });
+  });
+
+  it('reports a failed fetch as no connection, with a retryable Indonesian message', async () => {
+    const fetch = fakeFetch(new TypeError('Failed to fetch'));
+    const error = await createApiClient({ fetch }).request('getMe').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConnectionError);
+    expect(error).toMatchObject({ reason: 'network' });
+    expect(isRetryable(error)).toBe(true);
+    expect(errorMessage(error)).toBe('Tidak ada sinyal. Periksa internet Anda, lalu coba lagi.');
+  });
+
+  it('does not even try when the phone is offline', async () => {
+    const fetch = fakeFetch();
+    const error = await createApiClient({ fetch, isOnline: () => false }).request('getMe').catch((e: unknown) => e);
+    expect(error).toMatchObject({ reason: 'offline' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('gives up on a slow request and calls it a weak signal', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+    }));
+    const error = await createApiClient({ fetch, timeoutMs: 10 }).request('getMe').catch((e: unknown) => e);
+    expect(error).toMatchObject({ reason: 'timeout' });
+    expect(errorMessage(error)).toMatch(/sinyal lemah/i);
+  });
+
+  it('passes the caller abort through untouched', async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn<typeof globalThis.fetch>((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+    }));
+    const pending = createApiClient({ fetch }).request('getMe', { signal: controller.signal }).catch((e: unknown) => e);
+    controller.abort();
+    const error = await pending;
+    expect(error).not.toBeInstanceOf(ConnectionError);
+    expect((error as Error).name).toBe('AbortError');
+  });
+
+  it('has a fallback message for anything else', () => {
+    expect(errorMessage(new Error('boom'))).toBe('Terjadi kesalahan. Coba lagi.');
+  });
+});

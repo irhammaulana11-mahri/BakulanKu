@@ -14,3 +14,7 @@ next-env.d.ts
 # local dev PostgreSQL cluster
 .pgdata/
 .claude/settings.local.json
+# Playwright output and 360px screenshots
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/screenshots/
