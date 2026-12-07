@@ -29,7 +29,7 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T25, T26, T31, C01–C10, C14, C16, C17, C18.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T25, T26, T27, T31, C01–C10, C14, C16, C17, C18.
 
 ### Menunggu review
 
@@ -48,7 +48,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | selesai, di-merge |
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | selesai, di-merge |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 ✓ | **Antigravity** | selesai, di-merge |
-| T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | siap |
+| T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | selesai, di-merge |
 | T28 🔒, T29 🔒, T30 | Pengerasan, deploy, pentest | T27 | product owner | belum |
 
 Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pembeli (`apps/web/src/app/[slugToko]`, `(pembeli)`), Claude di sisi pedagang (`(pedagang)/pedagang`) dan API.

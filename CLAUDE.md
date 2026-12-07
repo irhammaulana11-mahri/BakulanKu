@@ -107,6 +107,8 @@ pnpm lint
 pnpm typecheck
 pnpm build
 pnpm check                      # lint + typecheck + test + build
+pnpm --filter @bakulanku/web test:e2e        # browser, API tiruan (butuh build)
+pnpm --filter @bakulanku/web test:e2e:full   # alur penuh: API, database, worker asli (butuh build, port 4000 kosong)
 pnpm db:generate                # buat migrasi dari perubahan skema Drizzle
 pnpm openapi                    # tulis ulang docs/openapi.json
 pnpm --filter @bakulanku/api admin:create -- --phone 08xx --name "Nama"   # jadikan nomor itu admin platform (memakai DATABASE_MIGRATION_URL)
