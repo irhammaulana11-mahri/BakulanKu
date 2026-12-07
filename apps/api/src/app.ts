@@ -13,6 +13,7 @@ import { guardFor } from './guard';
 import { adminHandlers } from './routes/admin';
 import { platformSettingsHandlers } from './routes/platform-settings';
 import { authHandlers, type Handler, type Services } from './routes/auth';
+import { cashBookHandlers } from './routes/cash-book';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
 import { storeSettingsHandlers } from './routes/store-settings';
@@ -153,6 +154,7 @@ export async function buildApp(options: AppOptions = {}) {
     })),
     ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...cashBookHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...merchantOrderHandlers({
       db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl, gate: services.orders,
     }),

@@ -4,7 +4,7 @@
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { apiSchema } from '@bakulanku/shared';
-import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Handler } from './auth';
@@ -27,7 +27,15 @@ function sameRequest(existing: ExpenseRow, body: ExpenseBody, userId: string) {
     && existing.note === (body.note || null) && (body.date === undefined || existing.date === body.date);
 }
 
-const offsetFrom = (cursor: string | undefined) => (cursor && /^\d{1,9}$/.test(cursor) ? Number(cursor) : 0);
+export const offsetFrom = (cursor: string | undefined) => (cursor && /^\d{1,9}$/.test(cursor) ? Number(cursor) : 0);
+
+/** The days asked for, shared with the cash book list. */
+export function withinRange(column: AnyColumn, { from, to }: { from?: string; to?: string }): SQL[] {
+  if (from && to && from > to) {
+    throw new Refused(400, 'rentang_tanggal', 'Tanggal awal tidak boleh sesudah tanggal akhir.');
+  }
+  return [...(from ? [gte(column, from)] : []), ...(to ? [lte(column, to)] : [])];
+}
 
 /**
  * A refusal is returned rather than thrown: the transaction then commits, keeping the audit row of the refused
@@ -78,12 +86,7 @@ export function expenseHandlers(deps: StoreDeps): Record<string, Handler> {
   return {
     [`GET ${M}/expenses`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
       const query = request.query as z.infer<typeof apiSchema.dateRangeQuery>;
-      if (query.from && query.to && query.from > query.to) {
-        throw new Refused(400, 'rentang_tanggal', 'Tanggal awal tidak boleh sesudah tanggal akhir.');
-      }
-      const conditions = [eq(s.expenses.storeId, context(request).store.storeId)];
-      if (query.from) conditions.push(gte(s.expenses.date, query.from));
-      if (query.to) conditions.push(lte(s.expenses.date, query.to));
+      const conditions = [eq(s.expenses.storeId, context(request).store.storeId), ...withinRange(s.expenses.date, query)];
       const offset = offsetFrom(query.cursor);
       const rows = await tx.select().from(s.expenses).where(and(...conditions))
         .orderBy(desc(s.expenses.date), desc(s.expenses.createdAt), desc(s.expenses.id))
