@@ -1,0 +1,133 @@
+import { apiSchema } from '@bakulanku/shared';
+import type { z } from 'zod';
+import { endpoints, type EndpointName, type Endpoints } from './endpoints';
+import { ApiError, ConnectionError, MESSAGES } from './errors';
+
+type Input<E> =
+  (E extends { params: infer P extends z.ZodType } ? { params: z.input<P> } : unknown)
+  & (E extends { query: infer Q extends z.ZodType } ? { query?: z.input<Q> } : unknown)
+  & (E extends { body: infer B extends z.ZodType } ? { body: z.input<B> } : unknown)
+  // Create the key once per user action and reuse it on retry, so a resend never makes a duplicate.
+  & (E extends { idempotent: true } ? { idempotencyKey: string } : unknown)
+  & (E extends { orderToken: true } ? { orderToken?: string } : unknown)
+  & { signal?: AbortSignal };
+
+export type RequestInput<K extends EndpointName> = Input<Endpoints[K]>;
+export type ResponseOf<K extends EndpointName> =
+  Endpoints[K] extends { response: infer R extends z.ZodType } ? z.output<R> : undefined;
+
+type Args<K extends EndpointName> = object extends RequestInput<K> ? [input?: RequestInput<K>] : [input: RequestInput<K>];
+
+export interface ApiClientOptions {
+  fetch?: typeof fetch;
+  /** Same-origin proxy to the API (see next.config.ts), so the session cookie just works. */
+  baseUrl?: string;
+  /** A request with no answer after this long counts as a weak signal. */
+  timeoutMs?: number;
+  isOnline?: () => boolean;
+}
+
+interface LooseInput {
+  params?: Record<string, string>;
+  query?: Record<string, unknown>;
+  body?: unknown;
+  idempotencyKey?: string;
+  orderToken?: string;
+  signal?: AbortSignal;
+}
+
+const TIMEOUT_REASON = Symbol('timeout');
+
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID();
+}
+
+function buildUrl(baseUrl: string, path: string, input: LooseInput): string {
+  const filled = path.replace(/:(\w+)/g, (_, key: string) => {
+    const value = input.params?.[key];
+    if (value === undefined) throw new TypeError(`Missing path parameter: ${key}`);
+    return encodeURIComponent(value);
+  });
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(input.query ?? {})) {
+    if (value !== undefined && value !== null) search.set(key, String(value));
+  }
+  const query = search.toString();
+  return `${baseUrl}${filled}${query ? `?${query}` : ''}`;
+}
+
+function retryAfter(response: Response): number | undefined {
+  const seconds = Number(response.headers.get('retry-after'));
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+export function createApiClient(options: ApiClientOptions = {}) {
+  const doFetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
+  const baseUrl = options.baseUrl ?? '/api';
+  const timeoutMs = options.timeoutMs ?? 20_000;
+  const isOnline = options.isOnline ?? (() => typeof navigator === 'undefined' || navigator.onLine !== false);
+
+  async function request<K extends EndpointName>(name: K, ...[maybeInput]: Args<K>): Promise<ResponseOf<K>> {
+    const endpoint: { method: string; path: string; response?: z.ZodType } = endpoints[name];
+    const input = (maybeInput ?? {}) as LooseInput;
+    if (!isOnline()) throw new ConnectionError('offline');
+
+    const headers = new Headers({ accept: 'application/json' });
+    if (input.body !== undefined) headers.set('content-type', 'application/json');
+    if (input.idempotencyKey) headers.set('idempotency-key', input.idempotencyKey);
+    if (input.orderToken) headers.set('x-order-token', input.orderToken);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(TIMEOUT_REASON), timeoutMs);
+    const forwardAbort = () => controller.abort(input.signal?.reason);
+    input.signal?.addEventListener('abort', forwardAbort, { once: true });
+
+    let response: Response;
+    try {
+      response = await doFetch(buildUrl(baseUrl, endpoint.path, input), {
+        method: endpoint.method,
+        headers,
+        body: input.body === undefined ? undefined : JSON.stringify(input.body),
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (input.signal?.aborted) throw input.signal.reason;
+      throw new ConnectionError(controller.signal.reason === TIMEOUT_REASON ? 'timeout' : 'network', { cause: error });
+    } finally {
+      clearTimeout(timer);
+      input.signal?.removeEventListener('abort', forwardAbort);
+    }
+
+    if (!response.ok) {
+      const parsed = apiSchema.errorSchema.safeParse(await readJson(response));
+      if (parsed.success) {
+        const { code, message } = parsed.data.error;
+        throw new ApiError(response.status, code, message, retryAfter(response));
+      }
+      throw response.status >= 500
+        ? new ApiError(response.status, 'server_bermasalah', MESSAGES.server)
+        : new ApiError(response.status, 'galat_tidak_dikenal', MESSAGES.unknown);
+    }
+
+    if (!endpoint.response || response.status === 204) return undefined as ResponseOf<K>;
+    const parsed = endpoint.response.safeParse(await readJson(response));
+    if (!parsed.success) throw new ApiError(response.status, 'respons_tidak_valid', MESSAGES.invalidResponse);
+    return parsed.data as ResponseOf<K>;
+  }
+
+  return { request };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** The client the app uses in the browser. */
+export const api = createApiClient();

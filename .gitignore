@@ -17,3 +17,7 @@ next-env.d.ts
 .pgdata/
 .claude/settings.local.json
 .claude/worktrees/
+# Playwright output and 360px screenshots
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/screenshots/
