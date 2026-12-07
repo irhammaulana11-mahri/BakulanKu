@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { TextField } from '@/components/ui/text-field';
-import { ApiError, api, errorMessage, isLoginRequired } from '@/lib/api';
+import { ApiError, api, errorMessage } from '@/lib/api';
+import { isAccessLost } from './access';
 import { GOODS_LABELS } from '@/lib/goods';
 import { slugError, suggestSlug } from '@/lib/slug-suggest';
 import { STATUS_LABELS, formatTime } from './labels';
@@ -21,10 +22,10 @@ interface Props {
   onClose: () => void;
   /** Without an id the list is loaded again. */
   onDecided: (message: string, id?: string) => void;
-  onSignedOut: () => void;
+  onAccessLost: (error: unknown) => void;
 }
 
-export function RegistrationSheet({ registration, onClose, onDecided, onSignedOut }: Props) {
+export function RegistrationSheet({ registration, onClose, onDecided, onAccessLost }: Props) {
   const { id, storeName, status } = registration;
   const [rejecting, setRejecting] = useState(false);
   const [slug, setSlug] = useState(() => suggestSlug(storeName));
@@ -40,7 +41,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onSignedOu
       await work();
       onDecided(done, id);
     } catch (failure) {
-      if (isLoginRequired(failure)) onSignedOut();
+      if (isAccessLost(failure)) onAccessLost(failure);
       else if (failure instanceof ApiError && STALE.includes(failure.code)) onDecided(failure.message);
       else setError(errorMessage(failure));
     } finally {

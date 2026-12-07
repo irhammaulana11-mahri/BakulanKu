@@ -111,7 +111,8 @@ pnpm --filter @bakulanku/web test:e2e        # browser, API tiruan (butuh build)
 pnpm --filter @bakulanku/web test:e2e:full   # alur penuh: API, database, worker asli (butuh build, port 4000 kosong)
 pnpm db:generate                # buat migrasi dari perubahan skema Drizzle
 pnpm openapi                    # tulis ulang docs/openapi.json
-pnpm --filter @bakulanku/api admin:create -- --phone 08xx --name "Nama"   # jadikan nomor itu admin platform (memakai DATABASE_MIGRATION_URL)
+pnpm --filter @bakulanku/api admin:create -- --phone 08xx --name "Nama"   # jadikan nomor itu admin platform (memakai DATABASE_MIGRATION_URL); mencetak kunci authenticator sekali
+pnpm --filter @bakulanku/api admin:reset-totp -- --phone 08xx            # HP admin hilang/ganti: kunci baru, kunci lama mati
 ```
 
 Tanpa Docker: `scripts/dev-postgres.sh start` menjalankan PostgreSQL 16 lokal di port 5433 (ganti port `5432` → `5433` di `.env`), dan jalankan Redis lokal dengan `redis-server`.

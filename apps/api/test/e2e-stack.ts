@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Redis } from 'ioredis';
 import * as s from '../../../packages/db/src/schema';
 import { createTestDatabase } from '../../../packages/db/test/setup';
+import { sealKey } from '../src/totp';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const required = (name: string) => {
@@ -18,6 +19,8 @@ const required = (name: string) => {
 const redisUrl = required('REDIS_URL');
 const outbox = required('WA_OUTBOX_PATH');
 const adminPhone = required('E2E_ADMIN_PHONE');
+const adminTotpKey = required('E2E_ADMIN_TOTP_KEY');
+const totpSecret = 'e2e-totp-key-not-for-production-1234567';
 
 // Rate limits and queued jobs of an earlier run must not leak in; the config gives this suite its own Redis database.
 const redis = new Redis(redisUrl);
@@ -28,7 +31,10 @@ await rm(outbox, { force: true });
 const t = await createTestDatabase();
 try {
   await t.owner.db.insert(s.markets).values({ name: 'Pasar Uji', city: 'Purwokerto' });
-  await t.owner.db.insert(s.users).values({ name: 'Admin Uji', phone: adminPhone, isPlatformAdmin: true });
+  const [admin] = await t.owner.db.insert(s.users)
+    .values({ name: 'Admin Uji', phone: adminPhone, isPlatformAdmin: true }).returning();
+  await t.owner.db.insert(s.adminTotp)
+    .values({ userId: admin!.id, sealedKey: sealKey(totpSecret, Buffer.from(adminTotpKey)) });
 } catch (error) {
   await t.drop();
   throw error;
@@ -40,6 +46,7 @@ const env = {
   DATABASE_URL: (t.app.pool.options as { connectionString: string }).connectionString,
   OTP_SECRET: 'e2e-otp-secret-not-for-production-123456',
   ORDER_SECRET: 'e2e-order-secret-not-for-production-1234',
+  TOTP_ENCRYPTION_KEY: totpSecret,
   WA_PROVIDER: 'outbox',
 };
 const children: ChildProcess[] = [];

@@ -13,6 +13,7 @@ const settings = (supportPhone: string | null) =>
   ok(apiSchema.platformSettings, { supportPhone, updatedAt: '2026-12-07T05:00:00.000Z' });
 const routes = (save: Responder = (request) => settings(request.postDataJSON().supportPhone)) => ({
   'GET /v1/me': user(true),
+  'GET /v1/admin/totp': () => ok(apiSchema.totpState, { verified: true }),
   'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [], nextCursor: null }),
   'GET /v1/admin/settings': () => settings('+6281234567890'),
   'PUT /v1/admin/settings': save,

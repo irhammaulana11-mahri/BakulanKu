@@ -3,8 +3,8 @@
  * stopped: sign-up → approval → goods and prices → orders (weighed, packaged, substitute) → pickup → cash book.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN_PHONE } from './environment';
-import { phone, signIn, whatsApp } from './helpers';
+import { ADMIN_PHONE, ADMIN_TOTP_KEY } from './environment';
+import { authenticatorCode, phone, signIn, whatsApp } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -86,6 +86,8 @@ test('a merchant signs up and the admin approves the stall', async () => {
 
   await signIn(admin, ADMIN_PHONE);
   await admin.goto('/admin');
+  await admin.getByLabel('Kode dari aplikasi authenticator').fill(authenticatorCode(ADMIN_TOTP_KEY));
+  await admin.getByRole('button', { name: 'Buka halaman admin' }).click();
   await admin.getByRole('button', { name: new RegExp(STORE) }).click();
   await admin.getByLabel('Link toko').fill(SLUG);
   await admin.getByRole('button', { name: 'Setujui', exact: true }).click();
