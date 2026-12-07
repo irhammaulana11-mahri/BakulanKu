@@ -1,6 +1,6 @@
 # Rancangan: TOTP untuk admin platform (T28 🔒)
 
-Status: **menunggu persetujuan product owner** (menyentuh auth dan skema DB). Belum ada kode.
+Status: **disetujui product owner** 8 Desember 2026 (auth dan skema DB, migrasi `0008`).
 
 ## Tujuan
 
