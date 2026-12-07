@@ -49,7 +49,8 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | selesai, di-merge |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 ✓ | **Antigravity** | selesai, di-merge |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | selesai, di-merge |
-| T28 🔒, T29 🔒, T30 | Pengerasan, deploy, pentest | T27 | product owner | belum |
+| T28 🔒 | Pengerasan: CSP (Antigravity, `feature/t28-csp`), Semgrep + tinjauan OWASP (Claude, `feature/t28-pengerasan`), TOTP admin (rancangan dulu) | T27 ✓ | dibagi dua | CSP, Semgrep, OWASP: direview, siap merge · TOTP: menunggu persetujuan rancangan |
+| T29 🔒, T30 | Deploy, pentest | T28 | product owner | belum |
 
 Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pembeli (`apps/web/src/app/[slugToko]`, `(pembeli)`), Claude di sisi pedagang (`(pedagang)/pedagang`) dan API.
 
@@ -97,6 +98,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Claude | T25: `routes/expenses.ts` kini mengekspor `offsetFrom` dan `withinRange`; `docs/api.md` diperbarui. Tanpa migrasi dan tanpa perubahan `packages/shared`. |
 | 2026-12-08 | Product owner | T25 disetujui dan di-merge ke `main`. T26 siap dikerjakan. |
 | 2026-12-08 | Product owner | T26 direview Claude Code, seluruh temuan wajib dan saran diperbaiki, lalu di-merge ke `main`. T27 siap dikerjakan. |
+| 2026-12-08 | Product owner | T27 di-merge. T28 disetujui: CSP, Semgrep, tinjauan OWASP; TOTP admin menunggu persetujuan rancangan. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
