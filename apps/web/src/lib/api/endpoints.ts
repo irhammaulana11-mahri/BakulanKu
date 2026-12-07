@@ -59,6 +59,10 @@ export const endpoints = {
     body: s.reasonBody,
   },
 
+  /* admin second factor */
+  getAdminTotp: { method: 'GET', path: '/v1/admin/totp', response: s.totpState },
+  verifyAdminTotp: { method: 'POST', path: '/v1/admin/totp/verify', body: s.totpVerifyBody },
+
   /* platform settings */
   getSupportContact: { method: 'GET', path: '/v1/support-contact', response: s.supportContact },
   getPlatformSettings: { method: 'GET', path: '/v1/admin/settings', response: s.platformSettings },

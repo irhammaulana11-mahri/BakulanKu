@@ -10,6 +10,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
+import { TotpForm } from './totp-form';
 
 const SECTIONS = {
   registrations: { href: '/admin', menu: 'Verifikasi pedagang' },
@@ -17,7 +18,7 @@ const SECTIONS = {
 } as const;
 type Section = keyof typeof SECTIONS;
 
-type Gate = { state: 'checking' } | { state: 'signed-out' } | { state: 'not-admin' } | { state: 'admin' }
+type Gate = { state: 'checking' } | { state: 'signed-out' } | { state: 'not-admin' } | { state: 'needs-code' } | { state: 'admin' }
   | { state: 'failed'; error: unknown };
 
 /** The API enforces who may decide; this only shows the right screen. */
@@ -31,13 +32,16 @@ export function AdminScreen({ section }: { section: Section }) {
   const check = useCallback(async () => {
     try {
       const { user } = await api.request('getMe');
-      setGate({ state: user.isPlatformAdmin ? 'admin' : 'not-admin' });
+      if (!user.isPlatformAdmin) return setGate({ state: 'not-admin' });
+      const { verified } = await api.request('getAdminTotp');
+      setGate({ state: verified ? 'admin' : 'needs-code' });
     } catch (error) {
       setGate(isLoginRequired(error) ? { state: 'signed-out' } : { state: 'failed', error });
     }
   }, []);
   useEffect(() => void check(), [check]);
-  const signedOut = useCallback(() => setGate({ state: 'signed-out' }), []);
+  const accessLost = useCallback((error: unknown) =>
+    setGate({ state: isLoginRequired(error) ? 'signed-out' : 'needs-code' }), []);
 
   async function logout() {
     setLeaving(true);
@@ -79,8 +83,9 @@ export function AdminScreen({ section }: { section: Section }) {
         )}
       />
     );
-  } else if (section === 'settings') content = <SettingsForm onSignedOut={signedOut} />;
-  else content = <RegistrationQueue onSignedOut={signedOut} />;
+  } else if (gate.state === 'needs-code') content = <TotpForm onVerified={check} onAccessLost={accessLost} />;
+  else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
+  else content = <RegistrationQueue onAccessLost={accessLost} />;
 
   return (
     <main className="mx-auto max-w-md px-4 py-6">
@@ -95,7 +100,7 @@ export function AdminScreen({ section }: { section: Section }) {
       )}
       <h1 className="mb-4 text-2xl font-extrabold">{SECTIONS[section].menu}</h1>
       {content}
-      {gate.state === 'admin' && <Button variant="ghost" className="mt-6 w-full" onClick={logout} loading={leaving}>Keluar</Button>}
+      {(gate.state === 'admin' || gate.state === 'needs-code') && <Button variant="ghost" className="mt-6 w-full" onClick={logout} loading={leaving}>Keluar</Button>}
       <div className="mt-3"><FormError message={logoutError} /></div>
     </main>
   );

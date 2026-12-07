@@ -24,7 +24,8 @@ const queue: Responder = (_request, url) => {
     ? ok(apiSchema.adminRegistrationList, { items: [third], nextCursor: null })
     : ok(apiSchema.adminRegistrationList, { items: [first, second], nextCursor: second.id });
 };
-const base = { 'GET /v1/me': me, 'GET /v1/admin/merchant-registrations': queue };
+const totp: Responder = () => ok(apiSchema.totpState, { verified: true });
+const base = { 'GET /v1/me': me, 'GET /v1/admin/totp': totp, 'GET /v1/admin/merchant-registrations': queue };
 const approve = `POST /v1/admin/merchant-registrations/${first.id}/approve`;
 const reject = `POST /v1/admin/merchant-registrations/${second.id}/reject`;
 

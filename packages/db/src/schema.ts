@@ -62,8 +62,19 @@ export const sessions = pgTable('sesi', {
   tokenHash: text('token_hash').notNull().unique(),
   expiresAt: at('kedaluwarsa_pada').notNull(),
   revokedAt: at('dicabut_pada'),
+  /** When this session passed the admin's second factor (TOTP). */
+  totpAt: at('totp_pada'),
   createdAt: createdAt(),
 }, (t) => [index('sesi_user_idx').on(t.userId)]);
+
+/** The authenticator key of a platform admin. Only the server command adds or replaces one. */
+export const adminTotp = pgTable('admin_totp', {
+  userId: uuid('user_id').primaryKey().references(() => users.id),
+  sealedKey: text('kunci_terenkripsi').notNull(),
+  /** The newest time step already used, so a code works once. */
+  lastStep: bigint('langkah_terakhir', { mode: 'number' }),
+  createdAt: createdAt(),
+});
 
 export const markets = pgTable('pasar', {
   id: id(),

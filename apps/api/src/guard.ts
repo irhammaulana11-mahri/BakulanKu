@@ -1,6 +1,6 @@
 /**
  * Access checks taken from the route contract, run before input validation so that someone without
- * access learns nothing about a route's input. Order: session (401), admin (403), store membership
+ * access learns nothing about a route's input. Order: session (401), admin and its second factor (403), store membership
  * (404, so other stores cannot be probed), permission (403, audited when sensitive), plan (403).
  *
  * Not checked here, by design: features of public routes (the handler reads the store's plan through a
@@ -16,6 +16,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { recordAudit } from './audit';
 import type { RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
+import { totpIsFresh } from './totp';
 
 export interface StoreAccess extends Membership {
   storeId: string;
@@ -56,7 +57,7 @@ export function requireFeature(request: FastifyRequest, reply: FastifyReply, fea
   return false;
 }
 
-export function guardFor(route: RouteContract, db: Database | undefined) {
+export function guardFor(route: RouteContract, db: Database | undefined, now: () => Date = () => new Date()) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (route.auth === 'public') return;
     const session = request.session;
@@ -67,6 +68,9 @@ export function guardFor(route: RouteContract, db: Database | undefined) {
     if (!session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
     if (route.auth === 'admin' && !session.user.isPlatformAdmin) {
       return fail(reply, 403, 'tidak_diizinkan', 'Halaman ini khusus admin.');
+    }
+    if (route.auth === 'admin' && !route.beforeTotp && !totpIsFresh(session.totpAt, now())) {
+      return fail(reply, 403, 'perlu_totp', 'Masukkan kode dari aplikasi authenticator dulu.');
     }
     if (!route.url.includes(':storeId')) return;
 

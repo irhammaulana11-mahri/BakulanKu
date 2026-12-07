@@ -1,4 +1,5 @@
 import type { OrderGate } from '../order-gate';
+import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
 import { PERMISSIONS, apiSchema, hasPermission, type Permission } from '@bakulanku/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -14,6 +15,8 @@ export interface Services {
   otp: OtpService;
   /** Anonymous ordering; without it the order routes answer 501. */
   orders?: OrderGate;
+  /** The admins' second factor; without it the code cannot be entered, so admin routes stay closed. */
+  totp?: TotpGate;
   /** The clock, so tests can say what "today" is. */
   now?: () => Date;
   /** Puts a WhatsApp message on the notification queue. Required for routes that send one. */

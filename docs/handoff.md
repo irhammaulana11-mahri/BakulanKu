@@ -29,7 +29,7 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T25, T26, T27, T31, C01–C10, C14, C16, C17, C18.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T25, T26, T27, T28, T31, C01–C10, C14, C16, C17, C18.
 
 ### Menunggu review
 
@@ -49,7 +49,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | selesai, di-merge |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 ✓ | **Antigravity** | selesai, di-merge |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | selesai, di-merge |
-| T28 🔒 | Pengerasan: CSP (Antigravity), Semgrep + tinjauan OWASP (Claude), TOTP admin (Claude) | T27 ✓ | dibagi dua | CSP, Semgrep, OWASP: selesai, di-merge · TOTP: rancangan disetujui, dikerjakan (claude) |
+| T28 🔒 | Pengerasan: CSP (Antigravity), Semgrep + tinjauan OWASP (Claude), TOTP admin (Claude) | T27 ✓ | dibagi dua | selesai, di-merge |
 | T29 🔒, T30 | Deploy, pentest | T28 | product owner | belum |
 
 Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pembeli (`apps/web/src/app/[slugToko]`, `(pembeli)`), Claude di sisi pedagang (`(pedagang)/pedagang`) dan API.
@@ -100,6 +100,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T26 direview Claude Code, seluruh temuan wajib dan saran diperbaiki, lalu di-merge ke `main`. T27 siap dikerjakan. |
 | 2026-12-08 | Product owner | T27 di-merge. T28 disetujui: CSP, Semgrep, tinjauan OWASP; TOTP admin menunggu persetujuan rancangan. |
 | 2026-12-08 | Product owner | T28 CSP, Semgrep, dan tinjauan OWASP disetujui dan di-merge. Rancangan TOTP admin disetujui, termasuk migrasi `0008`. |
+| 2026-12-08 | Product owner | TOTP admin disetujui dan di-merge ke `main` (migrasi `0008`, env `TOTP_ENCRYPTION_KEY`). T28 selesai. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 

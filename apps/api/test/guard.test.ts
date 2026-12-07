@@ -9,6 +9,7 @@ import { buildApp } from '../src/app';
 import { createOtpService } from '../src/otp';
 import { contract, type RouteContract } from '../src/routes/contract';
 import { createSession } from '../src/session';
+import { proveAdmin } from './proven-admin';
 import { createTestRedis } from './redis';
 
 const WEB = 'https://bakulanku.test';
@@ -43,7 +44,9 @@ beforeAll(async () => {
   cookies.ownerB = await cookieFor(B.owner.id);
   cookies.staffA = await cookieFor((await member('Karyawan', A.storeId, 'karyawan')).id);
   cookies.buyerA = await cookieFor((await member('Langganan', A.storeId, 'pembeli')).id);
-  cookies.admin = await cookieFor((await createUser(t.owner.db, 'Admin', true)).id);
+  const admin = await createUser(t.owner.db, 'Admin', true);
+  cookies.admin = await proveAdmin(t, await cookieFor(admin.id));
+  cookies.adminWithoutCode = await cookieFor(admin.id);
 });
 afterAll(async () => {
   await app?.close();
@@ -152,6 +155,15 @@ describe('admin and order links', () => {
     const route = routes.find((r) => name(r) === key)!;
     expect((await call(route, { cookie: cookies.ownerA! })).json().error.code).toBe('tidak_diizinkan');
     expect(passed(await call(route, { cookie: cookies.admin! }))).toBe(true);
+  });
+
+  it.each(routes.filter((r) => r.auth === 'admin' && !r.beforeTotp).map(name))('%s also needs the authenticator code', async (key) => {
+    const route = routes.find((r) => name(r) === key)!;
+    expect((await call(route, { cookie: cookies.adminWithoutCode! })).json().error.code).toBe('perlu_totp');
+  });
+
+  it('only the two routes that ask for the code are open without it', () => {
+    expect(contract.filter((r) => r.beforeTotp).map(name)).toEqual(['GET /v1/admin/totp', 'POST /v1/admin/totp/verify']);
   });
 
   it.each(routes.filter((r) => r.auth === 'orderToken').map(name))('%s accepts a session or an order link', async (key) => {

@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { chromium, defineConfig } from '@playwright/test';
-import { ADMIN_PHONE, OUTBOX } from './e2e-full/environment';
+import { ADMIN_PHONE, ADMIN_TOTP_KEY, OUTBOX } from './e2e-full/environment';
 
 const port = Number(process.env.E2E_FULL_PORT ?? 3200);
 const redis = new URL(process.env.TEST_REDIS_URL ?? 'redis://localhost:6379');
@@ -19,7 +19,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // One story told in order against one database.
   workers: 1,
-  timeout: 90_000,
+  // Slowed-down runs take much longer than normal ones.
+  timeout: process.env.E2E_SLOWMO ? 600_000 : 90_000,
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${port}`,
@@ -32,13 +33,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     channel,
+    // To watch a run: `--headed` shows the browser, E2E_SLOWMO=500 pauses that many milliseconds between actions.
+    launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 0) },
   },
   webServer: [
     {
       command: 'pnpm --filter @bakulanku/api exec tsx test/e2e-stack.ts',
       url: 'http://localhost:4000/health',
       env: {
-        REDIS_URL: redis.href, WA_OUTBOX_PATH: OUTBOX, E2E_ADMIN_PHONE: ADMIN_PHONE,
+        REDIS_URL: redis.href, WA_OUTBOX_PATH: OUTBOX, E2E_ADMIN_PHONE: ADMIN_PHONE, E2E_ADMIN_TOTP_KEY: ADMIN_TOTP_KEY,
         API_PORT: '4000', PUBLIC_WEB_URL: `http://localhost:${port}`,
       },
       reuseExistingServer: false,

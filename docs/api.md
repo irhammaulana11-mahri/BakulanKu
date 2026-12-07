@@ -53,6 +53,8 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
+| `GET /v1/admin/totp` | Apakah kode authenticator sudah dimasukkan | admin |
+| `POST /v1/admin/totp/verify` | Masukkan kode authenticator (berlaku 12 jam) | admin |
 | `GET /v1/admin/merchant-registrations` | Antrean verifikasi pedagang | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |

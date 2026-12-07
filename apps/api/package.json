@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "openapi": "tsx src/openapi.ts",
-    "admin:create": "tsx --env-file-if-exists=../../.env src/admin-cli.ts"
+    "admin:create": "tsx --env-file-if-exists=../../.env src/admin-cli.ts",
+    "admin:reset-totp": "tsx --env-file-if-exists=../../.env src/admin-cli.ts --reset-totp"
   },
   "dependencies": {
     "@bakulanku/db": "workspace:*",

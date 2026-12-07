@@ -7,10 +7,11 @@ import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { PhoneField } from '@/components/ui/text-field';
-import { api, errorMessage, isLoginRequired } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
+import { isAccessLost } from './access';
 import { useLoad } from '@/lib/use-load';
 
-function SupportPhoneForm({ initial, onSignedOut }: { initial: string; onSignedOut: () => void }) {
+function SupportPhoneForm({ initial, onAccessLost }: { initial: string; onAccessLost: (error: unknown) => void }) {
   const [value, setValue] = useState(initial);
   const [fieldError, setFieldError] = useState<string>();
   const [formError, setFormError] = useState<string>();
@@ -31,7 +32,7 @@ function SupportPhoneForm({ initial, onSignedOut }: { initial: string; onSignedO
       setValue(supportPhone ?? '');
       setSaved(true);
     } catch (error) {
-      if (isLoginRequired(error)) onSignedOut();
+      if (isAccessLost(error)) onAccessLost(error);
       else setFormError(errorMessage(error));
     } finally {
       setSaving(false);
@@ -57,12 +58,12 @@ function SupportPhoneForm({ initial, onSignedOut }: { initial: string; onSignedO
   );
 }
 
-export function SettingsForm({ onSignedOut }: { onSignedOut: () => void }) {
+export function SettingsForm({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const { data, error, loading, reload } = useLoad(() => api.request('getPlatformSettings'), 'platform-settings');
-  const signedOut = isLoginRequired(error);
-  useEffect(() => { if (signedOut) onSignedOut(); }, [signedOut, onSignedOut]);
+  const accessLost = isAccessLost(error);
+  useEffect(() => { if (accessLost) onAccessLost(error); }, [accessLost, error, onAccessLost]);
 
-  if (data) return <SupportPhoneForm initial={data.supportPhone ?? ''} onSignedOut={onSignedOut} />;
-  if (error && !signedOut) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
+  if (data) return <SupportPhoneForm initial={data.supportPhone ?? ''} onAccessLost={onAccessLost} />;
+  if (error && !accessLost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
   return <StatusBlock kind="loading" title="Memuat pengaturan…" />;
 }

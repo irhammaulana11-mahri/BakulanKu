@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
-import { api, isLoginRequired, type ResponseOf } from '@/lib/api';
+import { api, type ResponseOf } from '@/lib/api';
+import { isAccessLost } from './access';
 import { STATUS_LABELS, formatTime } from './labels';
 import { RegistrationSheet } from './registration-sheet';
 
@@ -15,7 +16,7 @@ type Status = (typeof REGISTRATION_STATUSES)[number];
 
 const FILTERS: Status[] = ['menunggu_verifikasi', 'menunggu_otp', 'disetujui', 'ditolak'];
 
-export function RegistrationQueue({ onSignedOut }: { onSignedOut: () => void }) {
+export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const [status, setStatus] = useState<Status>('menunggu_verifikasi');
   const [items, setItems] = useState<Registration[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -41,12 +42,12 @@ export function RegistrationQueue({ onSignedOut }: { onSignedOut: () => void }) 
       setCursor(page.nextCursor);
     } catch (failure) {
       if (ticket !== latest.current) return;
-      if (isLoginRequired(failure)) onSignedOut();
+      if (isAccessLost(failure)) onAccessLost(failure);
       else setError(failure);
     } finally {
       if (ticket === latest.current) setLoading(false);
     }
-  }, [onSignedOut]);
+  }, [onAccessLost]);
 
   useEffect(() => void load(status), [load, status]);
 
@@ -121,7 +122,7 @@ export function RegistrationQueue({ onSignedOut }: { onSignedOut: () => void }) 
           registration={selected}
           onClose={() => setSelected(undefined)}
           onDecided={decided}
-          onSignedOut={onSignedOut}
+          onAccessLost={onAccessLost}
         />
       )}
     </>
