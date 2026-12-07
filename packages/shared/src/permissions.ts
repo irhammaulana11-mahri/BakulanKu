@@ -5,6 +5,7 @@ export const PERMISSIONS = [
   'pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan',
   'kasir.transaksi',
   'produk.lihat', 'produk.ubah',
+  'stok.lihat', 'stok.opname',
   'pengeluaran.catat',
   'kas.lihat_laporan', 'kas.koreksi',
   'bon.lihat', 'bon.kelola',
@@ -18,7 +19,7 @@ export const GRANTABLE_PERMISSIONS = [
 ] as const satisfies readonly Permission[];
 
 const STAFF_DEFAULTS: readonly Permission[] = [
-  'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat',
+  'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat', 'stok.lihat',
 ];
 
 export interface Membership {

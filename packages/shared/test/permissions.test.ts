@@ -11,6 +11,7 @@ describe('permissions', () => {
   it('gives staff daily operations by default, nothing sensitive', () => {
     expect(hasPermission(staff(), 'pesanan.proses')).toBe(true);
     expect(hasPermission(staff(), 'bon.lihat')).toBe(true);
+    expect(hasPermission(staff(), 'stok.lihat')).toBe(true);
     expect(hasPermission(staff(), 'pesanan.konfirmasi_harga')).toBe(false);
     expect(hasPermission(staff(), 'kas.lihat_laporan')).toBe(false);
   });
@@ -20,7 +21,7 @@ describe('permissions', () => {
   });
   it.each([
     'kas.lihat_laporan', 'kas.koreksi', 'pesanan.batalkan', 'karyawan.kelola',
-    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola',
+    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola', 'stok.opname',
   ] as const)('ignores a forged grant of owner-only %s', (p) => {
     expect(hasPermission(staff({ [p]: true }), p)).toBe(false);
   });

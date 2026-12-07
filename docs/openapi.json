@@ -928,6 +928,8 @@
                                 "kasir.transaksi",
                                 "produk.lihat",
                                 "produk.ubah",
+                                "stok.lihat",
+                                "stok.opname",
                                 "pengeluaran.catat",
                                 "kas.lihat_laporan",
                                 "kas.koreksi",

@@ -5,6 +5,7 @@ export * from './permissions';
 export * from './phone';
 export * from './plans';
 export * from './pricing';
+export * from './product';
 export * from './quantity';
 export * from './slug';
 export * from './units';

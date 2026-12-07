@@ -5,11 +5,17 @@ export const FEATURES = [
   'online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos',
   'qris', 'customer_credit', 'profit_report', 'excel_export',
   'employees', 'multi_stall', 'priority_support',
+  'master_catalog', 'basic_stock', 'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
-const FREE: readonly Feature[] = ['online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos'];
-const PEDAGANG: readonly Feature[] = [...FREE, 'qris', 'customer_credit', 'profit_report', 'employees'];
+const FREE: readonly Feature[] = [
+  'online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos', 'master_catalog', 'basic_stock',
+];
+const PEDAGANG: readonly Feature[] = [
+  ...FREE, 'qris', 'customer_credit', 'profit_report', 'employees',
+  'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
+];
 
 const PLAN_FEATURES: Record<Plan, readonly Feature[]> = {
   pemula: FREE,
@@ -21,12 +27,14 @@ export interface PlanLimits {
   /** null means unlimited. */
   ordersPerMonth: number | null;
   employees: number;
+  /** null means unlimited. A downgraded store keeps extra products but cannot add more. */
+  activeProducts: number | null;
 }
 
 const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  pemula: { ordersPerMonth: 100, employees: 0 },
-  pedagang: { ordersPerMonth: null, employees: 1 },
-  juragan: { ordersPerMonth: null, employees: 5 },
+  pemula: { ordersPerMonth: 100, employees: 0, activeProducts: 100 },
+  pedagang: { ordersPerMonth: null, employees: 1, activeProducts: null },
+  juragan: { ordersPerMonth: null, employees: 5, activeProducts: null },
 };
 
 export interface StorePlan {
