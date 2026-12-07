@@ -29,13 +29,13 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T31, C01–C10, C14, C16, C17, C18.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T25, T31, C01–C10, C14, C16, C17, C18.
 
 ### Menunggu review
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| T25 | `feature/t25-buku-kas` | Claude | Antigravity | review selesai (siap merge); menunggu product owner |
+| – | – | – | – | tidak ada |
 
 ### Belum dikerjakan (fase 1)
 
@@ -46,8 +46,8 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | selesai, di-merge |
 | T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | selesai, di-merge |
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | selesai, di-merge |
-| T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | menunggu merge, `feature/t25-buku-kas` |
-| T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 | Antigravity | setelah T25 |
+| T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | selesai, di-merge |
+| T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 | Antigravity | siap |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10, T19, T23, T26 | dibagi dua | terakhir |
 | T28 🔒, T29 🔒, T30 | Pengerasan, deploy, pentest | T27 | product owner | belum |
 
@@ -95,6 +95,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T23 dan T14 disetujui dan di-merge ke `main`. |
 | 2026-12-08 | Product owner | T25 🔒 disetujui untuk dikerjakan. |
 | 2026-12-08 | Claude | T25: `routes/expenses.ts` kini mengekspor `offsetFrom` dan `withinRange`; `docs/api.md` diperbarui. Tanpa migrasi dan tanpa perubahan `packages/shared`. |
+| 2026-12-08 | Product owner | T25 disetujui dan di-merge ke `main`. T26 siap dikerjakan. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
