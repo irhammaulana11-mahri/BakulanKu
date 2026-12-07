@@ -100,7 +100,7 @@ export function AdminScreen({ section }: { section: Section }) {
       )}
       <h1 className="mb-4 text-2xl font-extrabold">{SECTIONS[section].menu}</h1>
       {content}
-      {gate.state === 'admin' && <Button variant="ghost" className="mt-6 w-full" onClick={logout} loading={leaving}>Keluar</Button>}
+      {(gate.state === 'admin' || gate.state === 'needs-code') && <Button variant="ghost" className="mt-6 w-full" onClick={logout} loading={leaving}>Keluar</Button>}
       <div className="mt-3"><FormError message={logoutError} /></div>
     </main>
   );

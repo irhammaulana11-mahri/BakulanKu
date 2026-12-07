@@ -29,6 +29,8 @@ test('asks the admin for the authenticator code before showing anything', async 
   await expect(field).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Menu admin' })).toBeHidden();
   expect(calls.filter((c) => c.key.endsWith('merchant-registrations'))).toHaveLength(0);
+  // The wrong number must not be a dead end.
+  await expect(page.getByRole('button', { name: 'Keluar' })).toBeVisible();
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/admin-kode-360.png`, fullPage: true });
 

@@ -22,3 +22,13 @@ Rancangan: `docs/superpowers/specs/2026-12-08-totp-admin-design.md` (disetujui p
 ## Hasil
 
 `pnpm check` 17/17, tes browser 128 lulus, alur penuh 6/6 (juga dengan browser terlihat), Semgrep 0 temuan.
+
+## Review oleh Antigravity — 8 Desember 2026
+
+Verdict: **siap merge**, tanpa temuan wajib atau saran (dicek: melewati faktor kedua, pakai ulang kode, kebocoran
+kunci, RLS/grant, regresi login, kesesuaian rancangan).
+
+| Temuan | Tingkat | Tindak lanjut |
+|---|---|---|
+| Tidak ada tombol Keluar di layar isian kode | kecil | diperbaiki, dengan tes |
+| Percobaan sebelum kunci dibuat ikut mengurangi jatah 5 kali | kecil | dibiarkan: paling lama menunggu 15 menit, sekali saat pemasangan |
