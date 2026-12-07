@@ -1,3 +1,5 @@
+import type { PAYMENT_METHODS } from './constants';
+
 export const ORDER_STATUSES = [
   'baru', 'konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil',
   'disiapkan', 'siap_diambil', 'selesai', 'dibatalkan',
@@ -8,23 +10,45 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const ORDER_ACTORS = ['pembeli', 'pedagang', 'sistem'] as const;
 export type OrderActor = (typeof ORDER_ACTORS)[number];
 
-type Transitions = Partial<Record<OrderStatus, readonly OrderActor[]>>;
+/**
+ * Conditions the caller has established inside the same database transaction.
+ * Anything omitted counts as false, so a handler that forgets a check is refused.
+ */
+export interface TransitionFacts {
+  /** `canAcceptDirectly` is true: only packaged goods, all covered by available stock. */
+  stockCoversPackagedOrder?: boolean;
+  /** No substitute is still waiting for the buyer. True when none was offered. */
+  allSubstitutionsAnswered?: boolean;
+  /** Every item is sold out or its substitute was rejected. */
+  nothingLeftToSell?: boolean;
+}
 
-const TRANSITIONS: Record<OrderStatus, Transitions> = {
-  baru: { konfirmasi_harga: ['pedagang'], dibatalkan: ['pembeli', 'pedagang'] },
+type Rule = Partial<Record<OrderActor, true | keyof TransitionFacts>>;
+
+const buyerOrMerchant: Rule = { pembeli: true, pedagang: true };
+const accept: Rule = { pedagang: 'stockCoversPackagedOrder', sistem: 'stockCoversPackagedOrder' };
+const afterConfirmation: Rule = { pembeli: 'allSubstitutionsAnswered', sistem: 'allSubstitutionsAnswered' };
+
+const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Rule>>> = {
+  baru: {
+    konfirmasi_harga: { pedagang: true },
+    menunggu_bayar: accept,
+    bayar_saat_ambil: accept,
+    dibatalkan: buyerOrMerchant,
+  },
   konfirmasi_harga: {
-    menunggu_bayar: ['pembeli', 'sistem'],
-    bayar_saat_ambil: ['pembeli', 'sistem'],
-    dibatalkan: ['pembeli', 'pedagang'],
+    menunggu_bayar: afterConfirmation,
+    bayar_saat_ambil: afterConfirmation,
+    dibatalkan: { ...buyerOrMerchant, sistem: 'nothingLeftToSell' },
   },
   menunggu_bayar: {
-    disiapkan: ['sistem'],
-    bayar_saat_ambil: ['pembeli'],
-    dibatalkan: ['pembeli', 'pedagang'],
+    disiapkan: { sistem: true },
+    bayar_saat_ambil: { pembeli: true },
+    dibatalkan: buyerOrMerchant,
   },
-  bayar_saat_ambil: { disiapkan: ['pedagang'], dibatalkan: ['pembeli', 'pedagang'] },
-  disiapkan: { siap_diambil: ['pedagang'], dibatalkan: ['pedagang'] },
-  siap_diambil: { selesai: ['pedagang'], dibatalkan: ['pedagang'] },
+  bayar_saat_ambil: { disiapkan: { pedagang: true }, dibatalkan: buyerOrMerchant },
+  disiapkan: { siap_diambil: { pedagang: true }, dibatalkan: { pedagang: true } },
+  siap_diambil: { selesai: { pedagang: true }, dibatalkan: { pedagang: true } },
   selesai: {},
   dibatalkan: {},
 };
@@ -40,17 +64,25 @@ export class OrderTransitionError extends Error {
   }
 }
 
-export function canTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor): boolean {
-  return TRANSITIONS[from][to]?.includes(actor) ?? false;
+export function canTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor, facts: TransitionFacts = {}): boolean {
+  const condition = TRANSITIONS[from][to]?.[actor];
+  if (condition === undefined) return false;
+  return condition === true || facts[condition] === true;
 }
 
-export function assertTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor): void {
-  if (!canTransition(from, to, actor)) throw new OrderTransitionError(from, to, actor);
+export function assertTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor, facts?: TransitionFacts): void {
+  if (!canTransition(from, to, actor, facts)) throw new OrderTransitionError(from, to, actor);
 }
 
+/** Statuses reachable from `from`, including conditional ones. */
 export function nextStatuses(from: OrderStatus, actor?: OrderActor): OrderStatus[] {
-  const targets = Object.keys(TRANSITIONS[from]) as OrderStatus[];
-  return actor ? targets.filter((to) => canTransition(from, to, actor)) : targets;
+  const targets = Object.entries(TRANSITIONS[from]) as [OrderStatus, Rule][];
+  return targets.filter(([, rule]) => !actor || rule[actor] !== undefined).map(([to]) => to);
+}
+
+/** Where an order goes once its total is final. */
+export function acceptedStatus(method: (typeof PAYMENT_METHODS)[number]): OrderStatus {
+  return method === 'qris' ? 'menunggu_bayar' : 'bayar_saat_ambil';
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

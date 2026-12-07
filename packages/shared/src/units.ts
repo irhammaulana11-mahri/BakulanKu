@@ -8,11 +8,17 @@ export const stockQuantitySchema = z
   .regex(/^\d{1,9}(\.\d{1,3})?$/, 'Jumlah stok tidak valid (paling banyak 3 angka di belakang koma)');
 export type StockQuantity = z.infer<typeof stockQuantitySchema>;
 
+/** A stock balance may be negative: goods handed over are recorded even if the books were short. */
+export const stockBalanceSchema = z.string().regex(/^-?\d{1,9}(\.\d{1,3})?$/);
+
 const MAX_THOUSANDTHS = 999_999_999_999n;
 
-function parseStockQuantity(value: StockQuantity): bigint {
-  const [whole = '0', fraction = ''] = stockQuantitySchema.parse(value).split('.');
-  return BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
+/** Parses a stock quantity or balance into integer thousandths of the base unit. */
+export function parseStock(value: string): bigint {
+  const parsed = stockBalanceSchema.parse(value);
+  const [whole = '0', fraction = ''] = parsed.replace('-', '').split('.');
+  const thousandths = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
+  return parsed.startsWith('-') ? -thousandths : thousandths;
 }
 
 function formatThousandths(value: bigint): StockQuantity {
@@ -25,7 +31,7 @@ function formatThousandths(value: bigint): StockQuantity {
  * Never rounds: stock that cannot be represented exactly is an error.
  */
 export function toBaseQuantity(quantity: Quantity, unitContent: StockQuantity): StockQuantity {
-  const content = parseStockQuantity(unitContent);
+  const content = parseStock(stockQuantitySchema.parse(unitContent));
   if (content === 0n) throw new RangeError('Unit content must be greater than zero');
   const millionths = parseQuantity(quantity) * content;
   if (millionths % 1000n !== 0n) throw new RangeError('Converted stock needs more than 3 decimals');
