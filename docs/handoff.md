@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T31 | `feature/t31-pengaturan-platform` | Claude | Antigravity | menunggu review; 🔒 ada tabel baru, merge menunggu product owner |
 
 ### Belum dikerjakan (fase 1)
 
@@ -87,6 +87,8 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-07 | Product owner | T08 + T10 disetujui dan di-merge tanpa menunggu review Antigravity. |
 | 2026-12-07 | Claude | Komponen bersama `SelectField` dan `TextAreaField` (dari T08/T10): `className` kini ke pembungkus, seperti `TextField`. Petunjuk `TextField` memakai `break-words`. Ada di `fix/t08-t10-review-antigravity`. |
 | 2026-12-07 | Product owner | T16 + C17 disetujui dan di-merge ke `main`. |
+| 2026-12-07 | Product owner | T31 disetujui: "Daftar lewat WhatsApp", nomornya diisi di menu Pengaturan admin; termasuk tabel `pengaturan_platform`. |
+| 2026-12-08 | Claude | T31 menyentuh file bersama: `packages/shared/src/api.ts`, `lib/api/endpoints.ts`, `docs/openapi.json`; komponen baru `components/support/support-contact.tsx`; `whatsAppUrl` menerima pesan awal. Migrasi `0007`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 

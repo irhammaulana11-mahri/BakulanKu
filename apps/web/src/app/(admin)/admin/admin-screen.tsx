@@ -87,7 +87,7 @@ export function AdminScreen({ section }: { section: Section }) {
       {gate.state === 'admin' && (
         <nav aria-label="Menu admin" className="mb-4 grid grid-cols-2 gap-2">
           {Object.entries(SECTIONS).map(([key, { href, menu }]) => (
-            <Button key={key} asChild variant={key === section ? 'default' : 'outline'}>
+            <Button key={key} asChild variant={key === section ? 'default' : 'outline'} className="px-2 text-center">
               <Link href={href} aria-current={key === section ? 'page' : undefined}>{menu}</Link>
             </Button>
           ))}
