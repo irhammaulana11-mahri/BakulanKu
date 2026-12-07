@@ -373,13 +373,15 @@ erDiagram
 
 Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fungsi `jawab_pengganti`. Katalog publik menanyakan ketersediaan lewat `ketersediaan_produk` (ya/tidak, tanpa angka).
 
+**Tembakau:** produk di kategori tembakau otomatis ditandai dan penandanya tidak bisa dimatikan. Database menyembunyikannya dari publik, menolak baris pesanan selain dari kasir, dan hanya mengizinkan satuan `bungkus`, `slop`, `dus`. **Terima otomatis** dijalankan fungsi `terima_otomatis_pesanan`.
+
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
 ## Siapa boleh melihat apa (Row-Level Security)
 
 | Tabel | Publik / pembeli | Staf toko | Pemilik | Admin platform | Koordinator |
 |---|---|---|---|---|---|
-| toko, produk, harga_harian | baca (toko aktif) | baca, ubah produk & harga | + ubah toko | baca toko | seperti publik |
+| toko, produk, harga_harian | baca (toko aktif; tanpa produk tembakau) | baca, ubah produk & harga | + ubah toko | baca toko | seperti publik |
 | kategori, produk_satuan | baca (toko aktif; kategori tembakau tersembunyi) | baca, tambah, ubah | = | seperti publik | seperti publik |
 | produk_stok, stok_mutasi | - | baca, catat mutasi, atur stok minimum (saldo tidak bisa diedit) | = | - | - |
 | item_pesanan_modal | - | baca, tambah | = | - | - |

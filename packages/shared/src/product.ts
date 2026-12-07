@@ -29,3 +29,9 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Rokok', tobacco: true },
   { name: 'Lainnya', tobacco: false },
 ] as const;
+
+/**
+ * The only units tobacco may be sold in (never per stick, rule 15). The database function
+ * `satuan_tembakau_sah` holds the same list.
+ */
+export const TOBACCO_UNITS = ['bungkus', 'slop', 'dus'] as const;

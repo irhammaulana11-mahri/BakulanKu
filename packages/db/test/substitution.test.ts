@@ -316,11 +316,12 @@ describe('public availability', () => {
   });
 
   it('leaves out tobacco, inactive products and inactive stores', async () => {
+    const [cigarettes] = await t.owner.db.insert(s.products)
+      .values({ storeId: A.storeId, name: 'Kretek', kind: 'satuan', unit: 'bungkus', tobacco: true }).returning();
+    expect(await available(A.storeId, cigarettes!.id)).toEqual({});
     const productId = await noodles('40');
-    for (const change of [{ tobacco: true }, { tobacco: false, isActive: false }]) {
-      await t.owner.db.update(s.products).set(change).where(eq(s.products.id, productId));
-      expect(await available(A.storeId, productId)).toEqual({});
-    }
+    await t.owner.db.update(s.products).set({ isActive: false }).where(eq(s.products.id, productId));
+    expect(await available(A.storeId, productId)).toEqual({});
     await t.owner.db.update(s.stores).set({ status: 'nonaktif' }).where(eq(s.stores.id, B.storeId));
     expect(await run({}, sql`select 1 from ketersediaan_produk(${B.storeId})`)).toEqual([]);
   });

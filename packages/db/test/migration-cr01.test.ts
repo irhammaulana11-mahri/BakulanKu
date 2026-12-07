@@ -35,7 +35,8 @@ beforeAll(async () => {
       ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', 'Kangkung', 'sayur & BUAH', 'ikat'),
       ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'Serai', 'bumbu ', 'ikat'),
       ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', 'Rokok kretek', 'Warung', 'pak'),
-      ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', 'Lain', '  ', 'buah');
+      ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', 'Lain', '  ', 'buah'),
+      ('00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-00000000000a', 'Tembakau linting', 'Warung', 'buah');
     insert into pesanan (id, toko_id, nama_pembeli, no_wa_pembeli, sumber, total_perkiraan, token_lacak_hash) values
       ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'Bu Sri', '+6280000000013', 'web', 15000, 'x');
     insert into item_pesanan (pesanan_id, toko_id, produk_id, nama_produk, satuan, jumlah_diminta, harga_satuan, subtotal_perkiraan)
@@ -75,10 +76,23 @@ describe('CR-01 catalog migration on existing data', () => {
   it('flags cigarettes, and reports each one for review', async () => {
     expect(await product('Rokok kretek')).toMatchObject({ kategori: 'Rokok', tembakau: true });
     expect(warnings.join('\n')).toContain('Rokok kretek');
-    expect(await rows(`select objek_id, peran_pelaku from audit_log where aksi = 'produk.ditandai_tembakau'`))
-      .toEqual([{ objek_id: '00000000-0000-0000-0000-000000000004', peran_pelaku: 'sistem' }]);
+    expect(await rows(`select objek_id, peran_pelaku from audit_log where aksi = 'produk.ditandai_tembakau' order by objek_id`))
+      .toEqual([
+        { objek_id: '00000000-0000-0000-0000-000000000004', peran_pelaku: 'sistem' },
+        { objek_id: '00000000-0000-0000-0000-000000000006', peran_pelaku: 'sistem' },
+      ]);
     // No leftover category for the cigarette's old text.
     expect(await rows(`select 1 from kategori where nama = 'Warung'`)).toEqual([]);
+  });
+
+  it('renames a cigarette "pak" to "bungkus", and switches off other units for review', async () => {
+    expect(await product('Rokok kretek')).toMatchObject({ satuan: 'bungkus' });
+    expect(await rows(`select nama, aktif from produk where tembakau order by nama`)).toEqual([
+      { nama: 'Rokok kretek', aktif: true }, { nama: 'Tembakau linting', aktif: false },
+    ]);
+    expect(warnings.join('\n')).toContain('Tembakau linting');
+    expect(await rows(`select objek_id from audit_log where aksi = 'produk.dinonaktifkan_tembakau'`))
+      .toEqual([{ objek_id: '00000000-0000-0000-0000-000000000006' }]);
   });
 
   it('creates exactly one base unit per product', async () => {
