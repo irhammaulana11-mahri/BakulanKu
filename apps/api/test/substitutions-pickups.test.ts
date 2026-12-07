@@ -1,5 +1,5 @@
 /** C14: the buyer answers substitutes. C15 + T22: pickup by code: payment, cash book, stock, cost, status. */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, WEB, type Harness } from './harness';
 
@@ -149,6 +149,33 @@ describe('pickup by code', () => {
     expect((await balance(noodles)).onHand).toBe(before.onHand);
     expect((await buyerView(order)).status).toBe('siap_diambil');
     await act(order, 'cancel', { reason: 'Bersihkan uji' });
+  });
+
+  it.each([
+    ['after the cash book, at the stock movement', 'insert', 'stok_mutasi'],
+    ['after the stock, at the status change', 'update', 'pesanan'],
+  ])('an error %s leaves no rows and no new status', async (_where, event, table) => {
+    const order = await waiting([line(noodles, '1')]);
+    const before = await balance(noodles);
+    const [item] = await h.t.owner.db.select().from(h.s.orderItems).where(eq(h.s.orderItems.orderId, order.id));
+    await h.t.owner.db.execute(sql`create function galat_uji() returns trigger language plpgsql
+      as $$ begin raise exception 'galat uji'; end $$`);
+    await h.t.owner.db.execute(sql.raw(
+      `create trigger galat_uji before ${event} on ${table} for each row execute function galat_uji()`));
+    try {
+      expect((await pickup(order.code)).statusCode).toBe(500);
+    } finally {
+      await h.t.owner.db.execute(sql.raw(`drop trigger galat_uji on ${table}`));
+      await h.t.owner.db.execute(sql`drop function galat_uji()`);
+    }
+    expect(await paymentsOf(order)).toHaveLength(0);
+    expect(await cashOf(order)).toHaveLength(0);
+    expect(await balance(noodles)).toEqual(before);
+    expect(await h.t.owner.db.select().from(h.s.stockMovements).where(eq(h.s.stockMovements.orderItemId, item!.id))).toHaveLength(0);
+    expect(await h.t.owner.db.select().from(h.s.orderItemCosts).where(eq(h.s.orderItemCosts.orderItemId, item!.id))).toHaveLength(0);
+    expect((await buyerView(order)).status).toBe('siap_diambil');
+    // Nothing is stuck: the same code works once the fault is gone.
+    expect((await pickup(order.code)).statusCode).toBe(200);
   });
 
   it('locks the store’s code entry after five wrong codes in a row', async () => {
