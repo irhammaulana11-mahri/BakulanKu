@@ -26,8 +26,13 @@ await redis.quit();
 await rm(outbox, { force: true });
 
 const t = await createTestDatabase();
-await t.owner.db.insert(s.markets).values({ name: 'Pasar Uji', city: 'Purwokerto' });
-await t.owner.db.insert(s.users).values({ name: 'Admin Uji', phone: adminPhone, isPlatformAdmin: true });
+try {
+  await t.owner.db.insert(s.markets).values({ name: 'Pasar Uji', city: 'Purwokerto' });
+  await t.owner.db.insert(s.users).values({ name: 'Admin Uji', phone: adminPhone, isPlatformAdmin: true });
+} catch (error) {
+  await t.drop();
+  throw error;
+}
 
 const env = {
   ...process.env,
@@ -45,7 +50,12 @@ async function stop(code: number) {
   stopping = true;
   await Promise.all(children.map((child) => new Promise<void>((done) => {
     if (child.exitCode !== null || child.signalCode !== null) return done();
-    child.once('exit', () => done());
+    // A child that hangs must not keep the database from being dropped before Playwright gives up on us.
+    const force = setTimeout(() => child.kill('SIGKILL'), 5_000);
+    child.once('exit', () => {
+      clearTimeout(force);
+      done();
+    });
     child.kill('SIGTERM');
   })));
   await t.drop();

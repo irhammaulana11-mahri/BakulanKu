@@ -3,8 +3,6 @@
  * (TEST_DATABASE_URL, TEST_REDIS_URL) and a production build; port 4000 must be free.
  */
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { chromium, defineConfig } from '@playwright/test';
 import { ADMIN_PHONE, OUTBOX } from './e2e-full/environment';
 
@@ -16,7 +14,8 @@ const channel = process.env.CI || existsSync(chromium.executablePath()) ? undefi
 
 export default defineConfig({
   testDir: './e2e-full',
-  outputDir: path.join(tmpdir(), 'bakulanku-e2e-full', 'results'),
+  // Next to the other browser report, so CI uploads it. Only made-up people ever appear in it.
+  outputDir: 'playwright-report/full',
   forbidOnly: Boolean(process.env.CI),
   // One story told in order against one database.
   workers: 1,
@@ -30,6 +29,8 @@ export default defineConfig({
     locale: 'id-ID',
     timezoneId: 'Asia/Jakarta',
     serviceWorkers: 'block',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
     channel,
   },
   webServer: [

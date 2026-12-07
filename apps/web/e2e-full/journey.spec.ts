@@ -80,7 +80,7 @@ test('a merchant signs up and the admin approves the stall', async () => {
   await merchant.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
   await merchant.getByRole('button', { name: 'Kirim kode ke WhatsApp' }).click();
   await expect(merchant.getByText('Langkah 2 dari 3')).toBeVisible();
-  await merchant.getByLabel('Kode 6 angka').fill(await whatsApp(MERCHANT, /\b(\d{6})\b/));
+  await merchant.getByLabel('Kode 6 angka').fill(await whatsApp(MERCHANT, /Kode pendaftaran BakulanKu: (\d{6})/));
   await merchant.getByRole('button', { name: 'Verifikasi' }).click();
   await expect(merchant.getByRole('heading', { name: 'Menunggu verifikasi' })).toBeVisible();
 
