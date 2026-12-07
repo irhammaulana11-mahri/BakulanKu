@@ -23,7 +23,7 @@ export function sortForTab(tab: TabId, orders: readonly Order[]): Order[] {
   return [...orders].sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt));
 }
 
-export type NextAction = { kind: 'terima' | 'konfirmasi' | 'siapkan' | 'siap'; label: string };
+export type NextAction = { kind: 'terima' | 'konfirmasi' | 'siapkan' | 'siap' | 'serahkan'; label: string };
 
 /** Only hides things: the API checks the same permissions again. */
 export function nextAction(order: Order, permissions: readonly Permission[]): NextAction | null {
@@ -35,6 +35,7 @@ export function nextAction(order: Order, permissions: readonly Permission[]): Ne
   if (!process) return null;
   if (order.status === 'bayar_saat_ambil') return { kind: 'siapkan', label: 'Mulai siapkan' };
   if (order.status === 'disiapkan') return { kind: 'siap', label: 'Tandai siap' };
+  if (order.status === 'siap_diambil') return { kind: 'serahkan', label: 'Serahkan' };
   return null;
 }
 

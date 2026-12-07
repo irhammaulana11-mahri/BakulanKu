@@ -2,6 +2,7 @@
 
 import { canTransition, formatQuantity, formatRupiah } from '@bakulanku/shared';
 import { MessageCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
@@ -9,8 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { runAction } from '@/lib/orders/actions';
+import { isStep, runAction } from '@/lib/orders/actions';
 import { nextAction, orderChip, sourceLabel, type Order, type OrderLine } from '@/lib/orders/board';
+import { pickupHref } from '@/lib/orders/pickup';
 import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
@@ -108,7 +110,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
   const chip = orderChip(order);
   const action = nextAction(order, store.permissions);
-  const step = action && action.kind !== 'konfirmasi' ? { kind: action.kind, label: action.label } : null;
+  const step = action && isStep(action.kind) ? { kind: action.kind, label: action.label } : null;
   const canCancel = store.permissions.includes('pesanan.batalkan') && canTransition(order.status, 'dibatalkan', 'pedagang');
   const outcome = (result: Order) => {
     if (result.status === 'dibatalkan') return 'Pesanan dibatalkan. Pembeli sudah dikabari.';
@@ -159,6 +161,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </p>
             {order.status === 'siap_diambil' && (
               <p className="rounded-lg bg-muted p-3">Minta kode ambil 4 angka dari pembeli saat barang diambil.</p>
+            )}
+            {action?.kind === 'serahkan' && (
+              <Button asChild size="lg"><Link href={pickupHref(order.id)}>{action.label}</Link></Button>
             )}
             {step && (
               <Button size="lg" loading={sending}

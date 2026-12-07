@@ -1,7 +1,7 @@
 'use client';
 
 import { formatRupiah } from '@bakulanku/shared';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Hash } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -10,10 +10,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { runAction } from '@/lib/orders/actions';
+import { isStep, runAction } from '@/lib/orders/actions';
 import {
   BOARD_TABS, itemsSummary, nextAction, orderChip, sortForTab, sourceLabel, uniqueOrders, type Order, type TabId,
 } from '@/lib/orders/board';
+import { canHandOver, pickupHref } from '@/lib/orders/pickup';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
@@ -56,7 +57,7 @@ function OrderCard({ order, onChanged }: {
   const time = new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
   async function act() {
-    if (!action || action.kind === 'konfirmasi') return;
+    if (!action || !isStep(action.kind)) return;
     setBusy(true);
     setError('');
     try {
@@ -85,9 +86,9 @@ function OrderCard({ order, onChanged }: {
           </span>
         </span>
       </Link>
-      {action && (action.kind === 'konfirmasi'
-        ? <Button asChild><Link href={href}>{action.label}</Link></Button>
-        : <Button onClick={act} loading={busy}>{action.label}</Button>)}
+      {action && (isStep(action.kind)
+        ? <Button onClick={act} loading={busy}>{action.label}</Button>
+        : <Button asChild><Link href={action.kind === 'serahkan' ? pickupHref(order.id) : href}>{action.label}</Link></Button>)}
       <FormError message={error} />
     </li>
   );
@@ -130,7 +131,12 @@ export function OrderBoard() {
 
   return (
     <main className="mx-auto max-w-md px-4 pb-24">
-      <PageHeader title="Pesanan" subtitle={`${today} · ${store.name}`} />
+      <PageHeader title="Pesanan" subtitle={`${today} · ${store.name}`}
+        action={canHandOver(store) && (
+          <Button asChild variant="outline" className="shrink-0 whitespace-nowrap">
+            <Link href={pickupHref()}><Hash aria-hidden />Kode ambil</Link>
+          </Button>
+        )} />
       <div role="group" aria-label="Status pesanan" className="mb-3 grid grid-cols-4 gap-1.5">
         {BOARD_TABS.map((t) => (
           <button
