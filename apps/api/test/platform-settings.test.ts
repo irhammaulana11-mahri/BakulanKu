@@ -17,7 +17,7 @@ const r = createTestRedis();
 let app: Awaited<ReturnType<typeof buildApp>>;
 const cookies: Record<string, string> = {};
 
-const cookieFor = async (userId: string) => `bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
 
 beforeAll(async () => {
   t = await createTestDatabase();

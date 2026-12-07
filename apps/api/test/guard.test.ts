@@ -25,7 +25,7 @@ let A: Awaited<ReturnType<typeof createStoreWithData>>;
 let B: typeof A;
 const cookies: Record<string, string> = {};
 
-const cookieFor = async (userId: string) => `bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
 async function member(name: string, storeId: string, role: 'karyawan' | 'pembeli') {
   const user = await createUser(t.owner.db, name);
   await t.owner.db.insert(s.memberships).values({ userId: user.id, storeId, role });

@@ -21,7 +21,7 @@ export async function createHarness() {
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 
-  const cookieFor = async (userId: string) => `bk_session=${(await createSession(t.app.db, userId)).token}`;
+  const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
 
   return {
     t, app, clock, s, sent,

@@ -27,7 +27,7 @@ let market: { id: string };
 let adminId: string;
 const cookies: Record<string, string> = {};
 
-const cookieFor = async (userId: string) => `bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
 
 beforeAll(async () => {
   t = await createTestDatabase();
@@ -214,7 +214,7 @@ describe('approving', () => {
     const { storeId } = (await approve(id, 'toko-baru-masuk')).json();
     expect((await inject('POST', '/v1/auth/otp/request', '', { phone })).statusCode).toBe(200);
     const login = await inject('POST', '/v1/auth/otp/verify', '', { phone, code: codeFor(phone, /kode masuk/i) });
-    const cookie = `bk_session=${(login.cookies as { name: string; value: string }[]).find((c) => c.name === 'bk_session')!.value}`;
+    const cookie = `__Host-bk_session=${(login.cookies as { name: string; value: string }[]).find((c) => c.name === '__Host-bk_session')!.value}`;
     const [entry] = (await inject('GET', '/v1/me', cookie)).json().stores;
     expect(entry).toMatchObject({ storeId, slug: 'toko-baru-masuk', role: 'pemilik', plan: 'pemula' });
     expect(entry.trialEndsAt).not.toBeNull();

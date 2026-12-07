@@ -1,6 +1,7 @@
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
+import { sql } from 'drizzle-orm';
 import { apiSchema } from '@bakulanku/shared';
 import Fastify, { type FastifyError } from 'fastify';
 import type { Redis } from 'ioredis';
@@ -112,7 +113,7 @@ export async function buildApp(options: AppOptions = {}) {
       info: { title: 'BakulanKu API', version: '0.1.0', description: 'Kontrak MVP. Uang dalam rupiah utuh.' },
       components: {
         securitySchemes: {
-          session: { type: 'apiKey', in: 'cookie', name: 'bk_session' },
+          session: { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE },
           orderToken: { type: 'apiKey', in: 'header', name: 'X-Order-Token' },
         },
       },
@@ -163,6 +164,21 @@ export async function buildApp(options: AppOptions = {}) {
   } : {};
 
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
+  // For monitoring: can it do its work? No details, because anyone can ask.
+  app.get('/health/ready', { schema: { hide: true } }, async (request, reply) => {
+    try {
+      if (!services) throw new Error('No services configured');
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([
+        Promise.all([services.db.execute(sql`select 1`), services.ping?.()]),
+        new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Readiness timed out')), 3000); }),
+      ]).finally(() => clearTimeout(timer));
+      return { status: 'ok' };
+    } catch (error) {
+      request.log.error({ err: loggableError(error) });
+      return reply.status(503).send({ status: 'gangguan' });
+    }
+  });
 
   for (const route of routes) {
     const response: Record<number, unknown> = {

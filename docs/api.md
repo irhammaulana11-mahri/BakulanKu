@@ -37,6 +37,7 @@
 | `POST /v1/auth/otp/request` | Kirim kode OTP lewat WhatsApp | publik |
 | `POST /v1/auth/otp/verify` | Verifikasi OTP dan buat sesi (cookie) | publik |
 | `POST /v1/auth/logout` | Akhiri sesi | login |
+| `POST /v1/auth/logout-all` | Akhiri sesi di semua perangkat | login |
 | `GET /v1/me` | Profil, toko, dan izin pengguna | login |
 
 ## Pendaftaran

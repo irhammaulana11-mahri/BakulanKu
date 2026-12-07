@@ -18,7 +18,7 @@ const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifi
 const app = await buildApp({
   trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis,
   services: {
-    db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }),
+    db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
     orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
     webUrl: config.PUBLIC_WEB_URL,
   },

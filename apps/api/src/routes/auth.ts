@@ -6,7 +6,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
-import { SESSION_DAYS, createSession, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
+import { SESSION_DAYS, createSession, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { fail } from './errors';
 import { codeNotSentYet, codeRefused } from './otp-replies';
 
@@ -17,6 +17,8 @@ export interface Services {
   orders?: OrderGate;
   /** The admins' second factor; without it the code cannot be entered, so admin routes stay closed. */
   totp?: TotpGate;
+  /** Asks Redis whether it is there; used by the readiness check. */
+  ping?: () => Promise<unknown>;
   /** The clock, so tests can say what "today" is. */
   now?: () => Date;
   /** Puts a WhatsApp message on the notification queue. Required for routes that send one. */
@@ -75,6 +77,12 @@ export function authHandlers({ db, otp }: Services): Record<string, Handler> {
     'POST /v1/auth/logout': async (request, reply) => {
       if (!request.session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
       await revokeSession(db, request.session);
+      reply.header('set-cookie', sessionCookieHeader('', 0));
+      return reply.status(204).send();
+    },
+
+    'POST /v1/auth/logout-all': async (request, reply) => {
+      await revokeAllSessions(db, request.session!.user.id);
       reply.header('set-cookie', sessionCookieHeader('', 0));
       return reply.status(204).send();
     },
