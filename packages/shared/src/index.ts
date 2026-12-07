@@ -1,5 +1,6 @@
 export * from './constants';
 export * from './direct-accept';
+export * from './messages';
 export * from './money';
 export * from './order-status';
 export * from './permissions';

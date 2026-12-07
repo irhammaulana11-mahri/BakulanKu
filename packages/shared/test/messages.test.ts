@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import {
+  orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage, totalConfirmedMessage,
+} from '../src/messages';
+
+const order = { storeName: 'Lapak Bu Sri', orderNumber: 'BK-0042' };
+
+describe('otpMessage', () => {
+  it('carries the code, how long it lasts and a warning not to share it', () => {
+    const text = otpMessage('123456', 5);
+    expect(text).toContain('123456');
+    expect(text).toContain('5 menit');
+    expect(text).toMatch(/jangan berikan kode ini/i);
+  });
+});
+
+describe('order messages', () => {
+  it('order received names the store and the order, and says no payment yet', () => {
+    const text = orderReceivedMessage(order);
+    expect(text).toContain('Lapak Bu Sri');
+    expect(text).toContain('BK-0042');
+    expect(text).toMatch(/belum perlu bayar/i);
+  });
+
+  it('total confirmed shows the rupiah total and the link', () => {
+    const text = totalConfirmedMessage({ ...order, total: 51800, orderUrl: 'https://bakulanku.id/p/abc' });
+    expect(text).toContain('Rp51.800');
+    expect(text).toContain('https://bakulanku.id/p/abc');
+  });
+
+  it('total confirmed works without a link and refuses a non-whole amount', () => {
+    expect(totalConfirmedMessage({ ...order, total: 0 })).toContain('Rp0');
+    expect(() => totalConfirmedMessage({ ...order, total: 1.5 })).toThrow();
+  });
+
+  it('ready for pickup shows the pickup code', () => {
+    const text = readyForPickupMessage({ ...order, pickupCode: '0731' });
+    expect(text).toContain('0731');
+    expect(text).toMatch(/siap diambil/i);
+  });
+
+  it('ready for pickup refuses a malformed pickup code', () => {
+    expect(() => readyForPickupMessage({ ...order, pickupCode: '12' })).toThrow();
+  });
+
+  it('order cancelled apologises, with or without a reason', () => {
+    expect(orderCancelledMessage(order)).toMatch(/maaf.*dibatalkan/is);
+    expect(orderCancelledMessage({ ...order, reason: 'Cabai habis' })).toContain('Cabai habis');
+  });
+
+  it('keeps user-typed names on one line so they cannot fake extra lines', () => {
+    const text = orderReceivedMessage({ storeName: 'Toko\n\nKode masuk BakulanKu: 999999', orderNumber: 'BK-1' });
+    expect(text).toContain('Toko Kode masuk BakulanKu: 999999');
+    expect(text).not.toMatch(/\nKode masuk/);
+  });
+
+  it('caps very long names', () => {
+    const text = orderReceivedMessage({ storeName: 'x'.repeat(500), orderNumber: 'BK-1' });
+    expect(text.length).toBeLessThan(400);
+  });
+});
