@@ -81,3 +81,46 @@ T05 dan T06 bisa dikerjakan paralel sejak awal; tugas web menyusul API pasangann
 | Pedagang tidak sempat konfirmasi harga saat ramai | Uji alur di lapak (fase 0) sebelum T21 |
 | Sinyal pasar buruk | Idempotensi sejak awal; offline penuh menyusul fase 3 |
 | Isolasi data bocor lewat tabel baru | Tes CI menolak tabel ber-`toko_id` tanpa RLS; setiap tabel baru wajib punya tes isolasi |
+
+## CR-01: barang kelontong / toserba
+
+Dasar dan keputusan terbuka: [cr-01-dampak.md](cr-01-dampak.md). Urutan dan default di bawah mengikuti bagian 0 dokumen itu.
+
+**Dampak ke tugas lama:** T12, T13 digantikan C09–C10 dan C16. T15, T16, T18, T19, T20, T21, T22 tetap ada, tetapi dikerjakan **bersama** tambahan di C11–C18 dalam bentuk barunya (jangan bangun versi lama dulu). T14 mendapat pengaturan "terima otomatis". T23–T26 tidak berubah.
+
+### Fase 1 (MVP)
+
+| ID | Label | Tugas | Butuh | Kriteria selesai |
+|---|---|---|---|---|
+| C01 | CR-01 | `shared`: konversi satuan, harga grosir, `lineTotal` berbasis "ditimbang" | - | Tes renceng/dus/sak, batas grosir, pecahan tidak sah |
+| C02 | CR-01 | `shared`: jenis produk, fitur paket & batas 100 produk, izin `stok.*` | - | Tes tabel fitur PRD v0.3 lengkap |
+| C03 | CR-01 | `shared`: transisi baru + `canAcceptDirectly` | C01 | Semua transisi sah/tidak sah; stok cukup vs kurang |
+| C04 | CR-01 🔒 | Migrasi: `kategori`, kolom `produk`, `produk_satuan`, satuan ke teks, backfill; `setujui_pendaftaran` membuat kategori | C02 | Tes migrasi dari data lama; tes isolasi tabel baru |
+| C05 | CR-01 🔒 | Migrasi: `produk_stok`, `stok_mutasi` append-only + trigger saldo | C04 | UPDATE/DELETE ditolak; saldo selalu = jumlah mutasi; publik tidak bisa membaca stok |
+| C06 | CR-01 🔒 | Migrasi: kolom `item_pesanan`, `item_pesanan_modal`, `jawab_pengganti`, `terima_otomatis` | C05 | Disetujui/ditolak diuji di DB; pembeli tidak bisa membaca HPP |
+| C07 | CR-01 🔒 | Migrasi: penegakan tembakau (flag, policy, trigger, satuan diizinkan, `produk_id` wajib untuk pembeli) | C06 | Tembakau tak terlihat publik; sisipan non-kasir ditolak |
+| C08 | CR-01 | Kontrak API fase 1 + `openapi.json`, `api.md` | C03 | Review kontrak olehmu; tes cakupan & izin |
+| C09 | CR-01 | API kategori & produk (jenis, satuan, batas paket) + harga harian | C07, C08, T04 | Multi-satuan ditolak untuk Pemula; produk ke-101 ditolak |
+| C10 | CR-01 | API stok awal, koreksi satu produk, riwayat mutasi | C09 | Koreksi = mutasi baru + audit; karyawan tanpa izin 403 |
+| C11 | CR-01 | API katalog publik (dengan T15) | C09 | Tanpa tembakau, tanpa angka stok/modal |
+| C12 | CR-01 | API buat pesanan dengan satuan, grosir, izin ganti, terima otomatis (dengan T18) | C11, T17 | Harga dihitung server; **rokok ditolak** di endpoint online |
+| C13 | CR-01 | API Terima & konfirmasi dengan stok dan pengganti (dengan T20) | C10, C12 | Dua Terima bersamaan tidak melampaui stok |
+| C14 | CR-01 | API jawaban pengganti + notifikasi WA | C13 | Setuju/tolak; hanya pemilik pesanan |
+| C15 | CR-01 🔒 | Selesaikan pesanan: pembayaran, kas, stok, HPP, status dalam satu transaksi (dengan T22) | C13 | Tes galat di tengah: tidak ada sisa; kirim ulang tidak memotong dua kali |
+| C16 | CR-01 | Web pedagang: produk & stok, harga harian, onboarding | C09, C10, T06 | 360px; tambah barang kemasan tanpa mengetik berlebihan |
+| C17 | CR-01 | Web pembeli: satuan, izin ganti, jawab pengganti (dengan T16, T19) | C12, C14, T06 | Alur pengganti bisa selesai dari link |
+| C18 | CR-01 | Web pedagang: Terima dan konfirmasi dengan pengganti (dengan T21) | C13, T06 | Satu ketukan untuk pesanan kemasan |
+
+T27 (tes end-to-end) bertambah satu alur kemasan (Terima) dan satu alur pengganti.
+
+### Fase 3
+
+| ID | Label | Tugas | Butuh | Kriteria selesai |
+|---|---|---|---|---|
+| C19 | CR-01 🔒 | Katalog induk + barcode (migrasi, API, admin) | C09 | Tambah produk dari scan/cari; sumber data awal sudah diputuskan |
+| C20 | CR-01 🔒 | Pemasok & kulakan: stok, pengeluaran, kas, HPP dalam satu transaksi | C15 | Tes rata-rata tertimbang; gagal di tengah tidak ada sisa; paket Pemula ditolak |
+| C21 | CR-01 🔒 | Stok opname & peringatan stok menipis | C10 | Opname banyak produk diaudit; paket Pemula ditolak |
+| C22 | CR-01 🔒 | API kasir: satuan, grosir, tembakau tatap muka, pengingat umur | C15 | Satu transaksi DB; idempoten untuk antrean offline |
+| C23 | CR-01 | Web kasir + scan barcode | C19, C22 | Berjalan di HP murah |
+| C24 | CR-01 | Web kulakan, pemasok, opname, riwayat mutasi | C20, C21 | Sesuai mockup baru |
+| C25 | CR-01 | Laporan untung per produk & nilai stok | C20 | Rumus disetujui; kulakan tidak terhitung dua kali |

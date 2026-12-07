@@ -15,6 +15,11 @@ Belum dijawab = saya pakai **asumsi default**. Jawab dengan nomornya saja.
 | 9 | Paket Pemula melewati **100 pesanan/bulan**: pesanan ditolak, atau tetap masuk dengan ajakan naik paket? | Pesanan online baru ditolak dengan pesan ramah ("hubungi pedagang lewat WA"). Bulan dihitung memakai zona waktu toko (default Asia/Jakarta). Selama uji coba, toko baru dapat uji coba paket Pedagang 30 hari. |
 | 10 | Siapa admin platform pertama, dan apakah login admin cukup OTP WA? | Admin dibuat lewat skrip CLI. Dev memakai OTP saja; **sebelum produksi** ditambah TOTP (faktor kedua) karena admin bisa membuka data banyak toko. |
 
+## Perubahan oleh CR-01 (7 Des 2026)
+
+- No. 1: pesanan yang berisi **barang pengganti** kini menunggu jawaban pembeli sebelum lanjut. Keputusan CR-01 lainnya ada di `docs/cr-01-dampak.md` bagian 0.
+- No. 2: daftar satuan tidak lagi tetap; barang yang tidak ditimbang tetap tidak boleh pecahan.
+
 ## Keputusan kecil yang sudah saya ambil
 
 - Pembatalan oleh pedagang hanya bisa dilakukan **pemilik** (sesuai aturan "pembatalan transaksi khusus pemilik"), termasuk menolak pesanan baru.

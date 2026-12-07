@@ -4,6 +4,7 @@ Digitalisasi lapak pasar (UMKM): pembeli pesan lewat link toko/WhatsApp, pedagan
 
 - Sumber kebenaran produk: `docs/BakulanKu-Rencana-Project.md` (PRD)
 - Asumsi yang berlaku: `docs/pertanyaan.md` · Rencana tugas: `docs/plan.md`
+- CR-01 (barang kelontong): `docs/cr-01-dampak.md`
 - Skema: `docs/erd.md` · API: `docs/api.md`, `docs/openapi.json`
 
 > `AGENTS.md` adalah salinan file ini. Ubah `CLAUDE.md`, lalu `pnpm sync:agents`. CI menolak bila keduanya berbeda.
@@ -44,7 +45,7 @@ Android (Capacitor) baru di fase 3. Jangan dibuat sebelum diminta.
 
 ## Aturan data dan keamanan (WAJIB)
 
-1. Uang: `BIGINT` rupiah, tidak pernah float. Berat: `DECIMAL(10,3)` kg. Hitung lewat `packages/shared` (`money`, `quantity`), jangan `price * weight` langsung.
+1. Uang: `BIGINT` rupiah, tidak pernah float. Berat: `DECIMAL(10,3)` kg (stok: lihat aturan 11). Hitung lewat `packages/shared` (`money`, `quantity`), jangan `price * weight` langsung.
 2. Buku kas (`kas`) dan `audit_log` **append-only**: tidak ada UPDATE/DELETE (dijaga trigger). Koreksi kas = transaksi pembalik.
 3. Otorisasi berbasis **izin** (`hasPermission(membership, 'kas.lihat_laporan')`), bukan nama peran. Peran per toko: pemilik, karyawan (izin diatur pemilik), pembeli; plus admin_platform dan koordinator_pasar. **Koordinator tidak boleh melihat data keuangan toko.**
 4. Aksi sensitif hanya pemilik **dan wajib `audit_log`**: pembatalan/koreksi transaksi, ubah rekening (wajib OTP), kelola karyawan. Percobaan yang ditolak juga dicatat.
@@ -54,6 +55,11 @@ Android (Capacitor) baru di fase 3. Jangan dibuat sebelum diminta.
 8. Tidak ada secret di repo; hanya `.env.example`. Agen tidak punya akses ke server atau secret produksi.
 9. Fitur per paket hanya diputuskan oleh `canUse(feature, store)` dari `packages/shared`, dipakai di API **dan** UI. UI hanya menyembunyikan; API yang menegakkan.
 10. Data pelanggan disimpan di server Indonesia (UU PDP). Jangan kirim data pribadi ke pihak ketiga di luar yang tercantum di PRD. Jangan menulis nomor HP, OTP, atau token ke log.
+11. Stok: `DECIMAL(12,3)` dalam **satuan dasar**. `stok_mutasi` append-only; koreksi lewat stok opname.
+12. Pengurangan stok, pencatatan kas, dan perubahan status pesanan dilakukan dalam **satu** transaksi database.
+13. HPP = rata-rata tertimbang dari kulakan. Harga jual dan HPP disimpan di item transaksi saat transaksi terjadi.
+14. Batas paket lewat `canUse()`: multi-satuan, harga grosir, kulakan/HPP, dan stok opname mulai paket Pedagang; Pemula maksimal 100 produk.
+15. Rokok/produk tembakau hanya dijual lewat Kasir (tatap muka): tidak tampil di katalog publik atau pesanan online, dan tidak ada satuan "batang". Ditegakkan di API (dan database), bukan hanya UI.
 
 ### Akses database
 
