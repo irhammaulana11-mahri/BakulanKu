@@ -61,3 +61,14 @@ pnpm --filter @bakulanku/web test:e2e e2e/csp.spec.ts
 1. Jalankan `pnpm check` dan seluruh suite Playwright (`pnpm --filter @bakulanku/web test:e2e`), terutama `e2e/landing.spec.ts` (cek LCP < 2,5 dtk tetap lulus setelah halaman utama menjadi dinamis) dan halaman lain yang mungkin memakai inline `style="..."` atribut (bila ada komponen yang memicu pelanggaran `style-src-attr` di browser).
 2. Pastikan service worker (`/sw.js`) dan fallback `/offline` tetap bekerja di build produksi (`next build` + `next start`).
 3. Verifikasi `x-forwarded-proto: https` di belakang reverse proxy produksi (T29) agar `upgrade-insecure-requests` aktif saat disajikan lewat HTTPS.
+
+## Review oleh Claude — 8 Desember 2026
+
+Diperiksa pada `2c96757`: `pnpm check` 17/17, tes browser 125 lulus, alur penuh 6/6. Dengan perekam
+`securitypolicyviolation` (diuji dengan satu pelanggaran buatan) tidak ada pelanggaran lain selama kedua suite.
+
+| Temuan | Tingkat |
+|---|---|
+| `apps/web/src/proxy.ts`: matcher mengecualikan awalan `api`, jadi toko `/apik-segar` dilayani **tanpa CSP** (dibuktikan: header tidak ada; `/lapak-bu-siti` ada). Kecualikan `api/` saja, dan pastikan pengecualian lain juga tidak menelan slug toko. Tambahkan tes. | **wajib** |
+
+Verdict: **belum siap merge** sampai temuan wajib ditutup.
