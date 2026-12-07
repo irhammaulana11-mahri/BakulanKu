@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T08 + T10 (susulan) | `fix/t08-t10-review-antigravity` | Claude | Antigravity | review selesai, perbaikan siap; **menunggu persetujuan merge** (menyentuh halaman masuk). Catatan: `docs/review/T08-T10.md` |
 
 ### Belum dikerjakan (fase 1)
 
@@ -61,11 +61,17 @@ Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pemb
 - Yang dicek reviewer, minimal: aturan data & keamanan di `CLAUDE.md` (izin, RLS/`withContext`, uang BIGINT, tembakau, data pribadi di log), tes untuk aturan bisnis dan batas izin, teks Bahasa Indonesia, tombol ≥ 48px, tampilan 360px, tidak ada hex di komponen.
 - Pembuat menanggapi tiap temuan wajib (diperbaiki / alasan tidak) di bawahnya.
 
-Perintah review:
+Perintah review (sudah diuji 2026-12-07):
 
 ```bash
-# Claude meminta Antigravity mereview (dijalankan dari repo utama):
-agy -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap main sesuai AGENTS.md. Tulis temuan saja." --mode plan
+# Claude meminta Antigravity mereview. Jalankan di worktree branch yang direview.
+# Mode headless tidak bisa bertanya izin, jadi hanya alat baca yang diizinkan (format wajib `nama(*)`);
+# selain itu otomatis ditolak. Jangan pakai --mode plan (agy malah membuat rencana) dan jangan
+# pakai --dangerously-skip-permissions.
+git diff main...HEAD > /tmp/review.diff
+agy -p "Ini tugas review, bukan implementasi: jangan buat rencana, jangan minta konfirmasi, jangan ubah file. Baca AGENTS.md dan docs/handoff.md bagian 4. Diff ada di /tmp/review.diff. Tulis temuan wajib/saran/kecil dengan file:baris, akhiri dengan siap merge atau belum." \
+  --settings '{"permissions":{"allow":["read_file(*)","list_dir(*)","grep_search(*)","find_by_name(*)","view_file(*)","codebase_search(*)"]}}' \
+  --print-timeout 20m
 
 # Antigravity meminta Claude mereview:
 claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap main sesuai CLAUDE.md. Tulis temuan saja." --permission-mode plan
@@ -78,6 +84,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-07 | Claude | File ini dibuat. |
 | 2026-12-07 | Product owner | Pembagian tugas di bagian 3 disetujui. |
 | 2026-12-07 | Product owner | T08 + T10 disetujui dan di-merge tanpa menunggu review Antigravity. |
+| 2026-12-07 | Claude | Komponen bersama `SelectField` dan `TextAreaField` (dari T08/T10): `className` kini ke pembungkus, seperti `TextField`. Petunjuk `TextField` memakai `break-words`. Ada di `fix/t08-t10-review-antigravity`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 

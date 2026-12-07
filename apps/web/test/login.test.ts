@@ -16,7 +16,7 @@ describe('destinationAfterLogin', () => {
 
   it.each([
     'https://evil.example/x', '//evil.example', '/\\evil.example', '/\t/evil.example', '/.//evil.example',
-    'javascript:alert(1)', 'admin', '', '/masuk',
+    'javascript:alert(1)', 'admin', '', '/masuk', '//[::1', '/\\[::1',
   ])('never follows %j', (next) => {
     expect(destinationAfterLogin(admin, next)).toBe('/admin');
   });
