@@ -86,6 +86,7 @@ test('help answers open with a tap and the support number is a placeholder', asy
 });
 
 test('landing page footer links to the three information pages', async ({ page }) => {
+  await page.route('**/api/v1/markets', (route) => route.fulfill({ json: { items: [] } }));
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
   for (const info of PAGES) await expect(footer.getByRole('link', { name: info.title, exact: false })).toHaveAttribute('href', info.path);

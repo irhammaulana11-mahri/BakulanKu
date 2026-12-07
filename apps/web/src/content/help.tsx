@@ -1,27 +1,10 @@
 import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, TRIAL_DAYS } from '@bakulanku/shared';
-import { ChevronDown, MessageCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { MessageCircle } from 'lucide-react';
+import { Faq } from '@/components/info/faq';
 import { Fact, Item, List, P } from '@/components/info/prose';
 import { Button } from '@/components/ui/button';
 import { FACTS } from '@/content/facts';
 import { whatsAppUrl, type InfoPageContent } from '@/lib/info';
-
-/** Questions stay scannable; the answer opens with a tap. Native <details>, so it works without JavaScript. */
-function Faq({ items }: { items: [question: string, answer: ReactNode][] }) {
-  return (
-    <div className="mt-4 divide-y rounded-lg border bg-card">
-      {items.map(([question, answer]) => (
-        <details key={question} className="group px-4">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-3 font-bold leading-snug [&::-webkit-details-marker]:hidden">
-            {question}
-            <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="pb-4 [&>*:first-child]:mt-0">{answer}</div>
-        </details>
-      ))}
-    </div>
-  );
-}
 
 function ContactSupport() {
   const url = whatsAppUrl(FACTS.supportWhatsApp.value);

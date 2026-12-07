@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test';
+import { apiSchema } from '@bakulanku/shared';
+import { SCREENSHOTS, checkScreen, headingLevels } from './checks';
+import { mockApi, ok } from './mock-api';
+
+test.use({ serviceWorkers: 'block' });
+
+const markets = {
+  'GET /v1/markets': () => ok(apiSchema.marketList, { items: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Pasar Legi', city: 'Solo' }] }),
+};
+
+test('shows the sections in the order of PRD section 6, ending with the footer', async ({ page }) => {
+  await mockApi(page, markets);
+  await page.goto('/');
+  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
+  const titles = await page.locator('h1, main h2').allTextContents();
+  expect(titles).toEqual([
+    'Terima pesanan pasar, uang lapak tercatat rapi',
+    'Masalah di lapak, dan jalan keluarnya',
+    '3 langkah mulai',
+    'Fitur',
+    'Harga',
+    'Daftarkan lapak Anda',
+    'Tanya jawab',
+  ]);
+  await expect(page.getByRole('navigation', { name: 'Informasi' })).toBeVisible();
+
+  const levels = await headingLevels(page);
+  levels.forEach((level, i) => expect(level - (levels[i - 1] ?? 0)).toBeLessThanOrEqual(1));
+  await checkScreen(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/landing-penuh-360.png`, fullPage: true });
+  await page.screenshot({ path: `${SCREENSHOTS}/landing-atas-360.png` });
+});
+
+test('"Daftar Gratis" jumps to the form on the same page', async ({ page }) => {
+  await mockApi(page, markets);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Daftar Gratis' }).click();
+  await expect(page).toHaveURL(/#daftar$/);
+  await expect(page.getByLabel('Nama toko')).toBeInViewport();
+});
+
+test('is readable without JavaScript and does not submit the form by itself', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kirim kode ke WhatsApp' })).toBeDisabled();
+  await context.close();
+});
+
+// Acceptance of T08. Chrome DevTools "Fast 3G" network values plus a 4x slower CPU, empty cache.
+test('largest contentful paint stays under 2.5 s on fast 3G', async ({ page }, testInfo) => {
+  await mockApi(page, markets);
+  const session = await page.context().newCDPSession(page);
+  await session.send('Network.enable');
+  await session.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await session.send('Network.emulateNetworkConditions', {
+    offline: false, latency: 562.5, downloadThroughput: (1.44 * 1_000_000) / 8, uploadThroughput: (675 * 1000) / 8,
+  });
+  await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.addInitScript(() => {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) (window as unknown as { lcp: number }).lcp = entry.startTime;
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const lcp = await page.evaluate(() => (window as unknown as { lcp: number }).lcp);
+  testInfo.annotations.push({ type: 'LCP', description: `${Math.round(lcp)} ms` });
+  console.log(`Landing LCP on fast 3G: ${Math.round(lcp)} ms`);
+  expect(lcp).toBeGreaterThan(0);
+  expect(lcp).toBeLessThan(2500);
+});
