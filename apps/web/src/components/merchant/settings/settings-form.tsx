@@ -94,7 +94,7 @@ function Fields({ settings }: { settings: Settings }) {
 export function SettingsForm() {
   const { store } = useMerchantStore();
   const settings = useLoad((signal) => api.request('getSettings', { params: { storeId: store.storeId }, signal }), store.storeId);
-  if (settings.data) return <Fields settings={settings.data} />;
+  if (settings.data) return <Fields key={store.storeId} settings={settings.data} />;
   if (settings.error) return <ErrorBlock error={settings.error} onRetry={settings.reload} retrying={settings.loading} />;
   return <StatusBlock kind="loading" title="Memuat pengaturan…" />;
 }
