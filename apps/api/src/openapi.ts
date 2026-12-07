@@ -17,7 +17,7 @@ const INTRO = `# API BakulanKu (MVP)
 > Dibuat otomatis dari \`apps/api/src/routes/contract.ts\` dengan \`pnpm openapi\`. Jangan diedit manual.
 > Spesifikasi lengkap (bentuk request/response): [openapi.json](openapi.json).
 
-**Status:** sudah berjalan: login, pendaftaran pedagang dan verifikasi admin, kategori, produk, stok, harga harian, toko publik dan katalog, pesanan pembeli (buat, lihat, batalkan), jawaban barang pengganti, pesanan di sisi pedagang (papan, terima, konfirmasi harga, status, batal, selesai dengan kode ambil), pengeluaran, dan pengaturan toko. Endpoint lain (buku kas) sudah dijaga, lalu menjawab \`501 belum_tersedia\`.
+**Status:** sudah berjalan: login, pendaftaran pedagang dan verifikasi admin, kategori, produk, stok, harga harian, toko publik dan katalog, pesanan pembeli (buat, lihat, batalkan), jawaban barang pengganti, pesanan di sisi pedagang (papan, terima, konfirmasi harga, status, batal, selesai dengan kode ambil), pengeluaran, buku kas, dan pengaturan toko. Endpoint lain sudah dijaga, lalu menjawab \`501 belum_tersedia\`.
 
 ## Aturan umum
 
