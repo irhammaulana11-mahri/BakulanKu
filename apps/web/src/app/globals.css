@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Brand tokens (PRD section 8). Components use the semantic names, never hex. */
+:root {
+  --terracotta: #b5562e;
+  --terracotta-dark: #8f3f1e;
+  --earth: #2b2118;
+  --earth-soft: #5a4632;
+  --sand: #f6f1e7;
+  --surface: #fbf8f2;
+  --white: #ffffff;
+  --line: #e7dcc6;
+  --olive: #5c6b3a;
+
+  /* shadcn/ui theme */
+  --background: var(--sand);
+  --foreground: var(--earth);
+  --card: var(--white);
+  --card-foreground: var(--earth);
+  --popover: var(--white);
+  --popover-foreground: var(--earth);
+  --primary: var(--terracotta);
+  --primary-foreground: var(--white);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--earth);
+  --muted: var(--surface);
+  --muted-foreground: var(--earth-soft);
+  --accent: var(--surface);
+  --accent-foreground: var(--terracotta-dark);
+  --destructive: var(--terracotta-dark);
+  --success: var(--olive);
+  --success-foreground: var(--white);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--terracotta-dark);
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--terracotta-dark);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+# WhatsApp (Baileys) session credentials must never be committed
+.wa-session/
+# local dev PostgreSQL cluster
+.pgdata/
+.claude/settings.local.json

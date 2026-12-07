@@ -1,0 +1,368 @@
+/**
+ * Table and column names are Indonesian (domain contract); TypeScript names are English.
+ * Row-Level Security, grants, triggers and functions live in the SQL migration
+ * `0001_security.sql`. A new table with `toko_id` needs a policy there.
+ */
+import {
+  CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES,
+  ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
+  PAYMENT_STATUSES, PLANS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STORE_ROLES, STORE_STATUSES, UNITS,
+  type Permission,
+} from '@bakulanku/shared';
+import { sql } from 'drizzle-orm';
+import {
+  bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgSequence, pgTable,
+  primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+} from 'drizzle-orm/pg-core';
+
+export const storeRole = pgEnum('peran_toko', STORE_ROLES);
+export const storeStatus = pgEnum('status_toko', STORE_STATUSES);
+export const goodsCategory = pgEnum('jenis_dagangan', GOODS_CATEGORIES);
+export const unit = pgEnum('satuan', UNITS);
+export const orderStatus = pgEnum('status_pesanan', ORDER_STATUSES);
+export const orderActor = pgEnum('pelaku_pesanan', ORDER_ACTORS);
+export const orderSource = pgEnum('sumber_pesanan', ORDER_SOURCES);
+export const orderItemStatus = pgEnum('status_item', ORDER_ITEM_STATUSES);
+export const paymentMethod = pgEnum('metode_bayar', PAYMENT_METHODS);
+export const paymentChannel = pgEnum('kanal_bayar', PAYMENT_CHANNELS);
+export const paymentStatus = pgEnum('status_bayar', PAYMENT_STATUSES);
+export const expenseCategory = pgEnum('kategori_pengeluaran', EXPENSE_CATEGORIES);
+export const cashDirection = pgEnum('arah_kas', CASH_DIRECTIONS);
+export const cashSource = pgEnum('sumber_kas', CASH_SOURCES);
+export const receivableKind = pgEnum('jenis_piutang', RECEIVABLE_KINDS);
+export const plan = pgEnum('paket', PLANS);
+export const billingCycle = pgEnum('siklus_tagihan', ['bulanan', 'tahunan']);
+export const invoiceStatus = pgEnum('status_tagihan', INVOICE_STATUSES);
+export const registrationStatus = pgEnum('status_pendaftaran', REGISTRATION_STATUSES);
+export const auditCategory = pgEnum('kategori_audit', ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan']);
+export const auditResult = pgEnum('hasil_audit', ['berhasil', 'ditolak']);
+
+const id = () => uuid('id').primaryKey().defaultRandom();
+const money = (name: string) => bigint(name, { mode: 'number' });
+const quantity = (name: string) => numeric(name, { precision: 10, scale: 3 });
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => at('dibuat_pada').notNull().defaultNow();
+
+export const users = pgTable('pengguna', {
+  id: id(),
+  name: text('nama').notNull(),
+  phone: text('no_wa').notNull().unique(),
+  isPlatformAdmin: boolean('admin_platform').notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const sessions = pgTable('sesi', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: at('kedaluwarsa_pada').notNull(),
+  revokedAt: at('dicabut_pada'),
+  createdAt: createdAt(),
+}, (t) => [index('sesi_user_idx').on(t.userId)]);
+
+export const markets = pgTable('pasar', {
+  id: id(),
+  name: text('nama').notNull(),
+  city: text('kota').notNull(),
+  coordinatorUserId: uuid('koordinator_user_id').references(() => users.id),
+  referralCode: text('kode_referral').unique(),
+  createdAt: createdAt(),
+});
+
+/** Only publicly shareable facts. Bank details live in `rekening_toko`. */
+export const stores = pgTable('toko', {
+  id: id(),
+  slug: text('slug').notNull().unique(),
+  name: text('nama').notNull(),
+  marketId: uuid('pasar_id').references(() => markets.id),
+  stall: text('los'),
+  goodsCategory: goodsCategory('jenis_dagangan').notNull(),
+  status: storeStatus('status').notNull().default('aktif'),
+  phone: text('no_wa').notNull(),
+  acceptsOnlineOrders: boolean('terima_pesanan_online').notNull().default(true),
+  openingHours: jsonb('jam_buka').$type<{ open: string; close: string; days: number[] }>(),
+  timezone: text('zona_waktu').notNull().default(DEFAULT_TIMEZONE),
+  createdAt: createdAt(),
+}, (t) => [index('toko_pasar_idx').on(t.marketId)]);
+
+export const storeBankAccounts = pgTable('rekening_toko', {
+  storeId: uuid('toko_id').primaryKey().references(() => stores.id),
+  bankName: text('bank').notNull(),
+  accountNumber: text('nomor_rekening').notNull(),
+  accountHolder: text('nama_pemilik').notNull(),
+  gatewayAccountId: text('akun_gateway_id'),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+});
+
+export const memberships = pgTable('anggota_toko', {
+  userId: uuid('user_id').notNull().references(() => users.id),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  role: storeRole('peran').notNull(),
+  grants: jsonb('izin').$type<Partial<Record<Permission, boolean>>>().notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.storeId, t.userId] }), index('anggota_user_idx').on(t.userId)]);
+
+export const merchantRegistrations = pgTable('pendaftaran_pedagang', {
+  id: id(),
+  name: text('nama').notNull(),
+  phone: text('no_wa').notNull(),
+  storeName: text('nama_toko').notNull(),
+  marketId: uuid('pasar_id').notNull().references(() => markets.id),
+  goodsCategory: goodsCategory('jenis_dagangan').notNull(),
+  referralCode: text('kode_referral'),
+  status: registrationStatus('status').notNull().default('menunggu_otp'),
+  otpVerifiedAt: at('otp_terverifikasi_pada'),
+  processedBy: uuid('diproses_oleh').references(() => users.id),
+  processedAt: at('diproses_pada'),
+  rejectionReason: text('alasan_ditolak'),
+  storeId: uuid('toko_id').references(() => stores.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('pendaftaran_aktif_per_nomor').on(t.phone).where(sql`status = 'menunggu_verifikasi'`),
+]);
+
+export const products = pgTable('produk', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  name: text('nama').notNull(),
+  category: text('kategori').notNull(),
+  unit: unit('satuan').notNull(),
+  isActive: boolean('aktif').notNull().default(true),
+  inStock: boolean('stok_tersedia').notNull().default(true),
+  sortOrder: integer('urutan').notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [unique('produk_id_toko').on(t.id, t.storeId), index('produk_toko_idx').on(t.storeId)]);
+
+export const dailyPrices = pgTable('harga_harian', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  date: date('tanggal').notNull(),
+  price: money('harga').notNull(),
+  setBy: uuid('dibuat_oleh').references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('harga_per_hari').on(t.productId, t.date),
+  foreignKey({ name: 'harga_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  check('harga_positif', sql`${t.price} > 0`),
+]);
+
+export const orderNumber = pgSequence('pesanan_nomor_seq', { startWith: 1001 });
+
+export const orders = pgTable('pesanan', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  number: bigint('nomor', { mode: 'number' }).notNull().default(sql`nextval('pesanan_nomor_seq')`),
+  buyerUserId: uuid('pembeli_user_id').references(() => users.id),
+  buyerName: text('nama_pembeli').notNull(),
+  buyerPhone: text('no_wa_pembeli').notNull(),
+  source: orderSource('sumber').notNull(),
+  status: orderStatus('status').notNull().default('baru'),
+  paymentMethod: paymentMethod('metode_bayar').notNull().default('bayar_saat_ambil'),
+  pickupAt: at('waktu_ambil'),
+  note: text('catatan'),
+  estimatedTotal: money('total_perkiraan').notNull(),
+  finalTotal: money('total_final'),
+  pickupCode: text('kode_ambil'),
+  pickupAttempts: integer('percobaan_kode').notNull().default(0),
+  trackingTokenHash: text('token_lacak_hash').notNull().unique(),
+  idempotencyKey: text('idempotency_key'),
+  cancelReason: text('alasan_batal'),
+  cancelledBy: orderActor('dibatalkan_oleh'),
+  createdAt: createdAt(),
+  updatedAt: at('diperbarui_pada').notNull().defaultNow(),
+  completedAt: at('selesai_pada'),
+}, (t) => [
+  unique('pesanan_id_toko').on(t.id, t.storeId),
+  unique('pesanan_nomor').on(t.number),
+  unique('pesanan_idempotensi').on(t.storeId, t.idempotencyKey),
+  // A scanned code must identify exactly one waiting order in the store.
+  uniqueIndex('pesanan_kode_aktif').on(t.storeId, t.pickupCode).where(sql`status = 'siap_diambil'`),
+  index('pesanan_papan_idx').on(t.storeId, t.status, t.createdAt),
+  index('pesanan_pembeli_idx').on(t.buyerUserId),
+  check('kode_ambil_4_angka', sql`${t.pickupCode} ~ '^[0-9]{4}$'`),
+  check('total_tidak_negatif', sql`${t.estimatedTotal} >= 0 AND (${t.finalTotal} IS NULL OR ${t.finalTotal} >= 0)`),
+  check('total_final_wajib', sql`${t.status} IN ('baru', 'dibatalkan') OR ${t.finalTotal} IS NOT NULL`),
+]);
+
+export const orderItems = pgTable('item_pesanan', {
+  id: id(),
+  orderId: uuid('pesanan_id').notNull(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id'),
+  productName: text('nama_produk').notNull(),
+  unit: unit('satuan').notNull(),
+  requestedQuantity: quantity('jumlah_diminta').notNull(),
+  finalQuantity: quantity('jumlah_final'),
+  unitPrice: money('harga_satuan').notNull(),
+  estimatedSubtotal: money('subtotal_perkiraan').notNull(),
+  finalSubtotal: money('subtotal_final'),
+  status: orderItemStatus('status').notNull().default('tersedia'),
+}, (t) => [
+  foreignKey({ name: 'item_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  foreignKey({ name: 'item_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  index('item_pesanan_idx').on(t.orderId),
+  check('item_jumlah_positif', sql`${t.requestedQuantity} > 0 AND (${t.finalQuantity} IS NULL OR ${t.finalQuantity} >= 0)`),
+]);
+
+export const payments = pgTable('pembayaran', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  orderId: uuid('pesanan_id').notNull(),
+  channel: paymentChannel('kanal').notNull(),
+  status: paymentStatus('status').notNull().default('menunggu'),
+  amount: money('jumlah').notNull(),
+  provider: text('penyedia'),
+  providerReference: text('referensi_penyedia'),
+  paidAt: at('dibayar_pada'),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: 'bayar_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  unique('bayar_referensi').on(t.provider, t.providerReference),
+  uniqueIndex('bayar_lunas_sekali').on(t.orderId).where(sql`status = 'lunas'`),
+  check('bayar_positif', sql`${t.amount} > 0`),
+]);
+
+export const expenses = pgTable('pengeluaran', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  category: expenseCategory('kategori').notNull(),
+  amount: money('jumlah').notNull(),
+  note: text('catatan'),
+  receiptPhotoKey: text('foto_nota'),
+  date: date('tanggal').notNull(),
+  recordedBy: uuid('dicatat_oleh').notNull().references(() => users.id),
+  idempotencyKey: text('idempotency_key'),
+  voidedAt: at('dibatalkan_pada'),
+  voidedBy: uuid('dibatalkan_oleh').references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('pengeluaran_id_toko').on(t.id, t.storeId),
+  unique('pengeluaran_idempotensi').on(t.storeId, t.idempotencyKey),
+  index('pengeluaran_tanggal_idx').on(t.storeId, t.date),
+  check('pengeluaran_positif', sql`${t.amount} > 0`),
+]);
+
+/** Append-only. A correction is a new row pointing at the one it reverses. */
+export const cashEntries = pgTable('kas', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  direction: cashDirection('arah').notNull(),
+  amount: money('jumlah').notNull(),
+  source: cashSource('sumber').notNull(),
+  channel: paymentChannel('kanal'),
+  orderId: uuid('pesanan_id'),
+  expenseId: uuid('pengeluaran_id'),
+  reversesId: uuid('membalik_id'),
+  description: text('keterangan'),
+  date: date('tanggal').notNull(),
+  recordedBy: uuid('dicatat_oleh').references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('kas_id_toko').on(t.id, t.storeId),
+  unique('kas_dibalik_sekali').on(t.reversesId),
+  foreignKey({ name: 'kas_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  foreignKey({ name: 'kas_pengeluaran_fk', columns: [t.expenseId, t.storeId], foreignColumns: [expenses.id, expenses.storeId] }),
+  foreignKey({ name: 'kas_balik_fk', columns: [t.reversesId, t.storeId], foreignColumns: [t.id, t.storeId] }),
+  uniqueIndex('kas_sekali_per_pesanan').on(t.orderId).where(sql`membalik_id IS NULL`),
+  uniqueIndex('kas_sekali_per_pengeluaran').on(t.expenseId).where(sql`membalik_id IS NULL`),
+  index('kas_tanggal_idx').on(t.storeId, t.date),
+  check('kas_positif', sql`${t.amount} > 0`),
+  check('kas_koreksi', sql`(${t.source} = 'koreksi') = (${t.reversesId} IS NOT NULL)`),
+]);
+
+/** Customer credit (bon), also append-only: balance = sum(utang) - sum(bayar). */
+export const receivables = pgTable('piutang', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  customerUserId: uuid('pelanggan_user_id').references(() => users.id),
+  customerName: text('nama_pelanggan').notNull(),
+  customerPhone: text('no_wa').notNull(),
+  kind: receivableKind('jenis').notNull(),
+  amount: money('jumlah').notNull(),
+  orderId: uuid('pesanan_id'),
+  reversesId: uuid('membalik_id'),
+  note: text('catatan'),
+  recordedBy: uuid('dicatat_oleh').notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('piutang_id_toko').on(t.id, t.storeId),
+  unique('piutang_dibalik_sekali').on(t.reversesId),
+  foreignKey({ name: 'piutang_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  foreignKey({ name: 'piutang_balik_fk', columns: [t.reversesId, t.storeId], foreignColumns: [t.id, t.storeId] }),
+  index('piutang_pelanggan_idx').on(t.storeId, t.customerPhone),
+  check('piutang_positif', sql`${t.amount} > 0`),
+]);
+
+export const subscriptions = pgTable('langganan', {
+  storeId: uuid('toko_id').primaryKey().references(() => stores.id),
+  plan: plan('paket').notNull().default('pemula'),
+  cycle: billingCycle('siklus').notNull().default('bulanan'),
+  trialEndsAt: at('uji_coba_sampai'),
+  currentPeriodEndsAt: at('periode_berakhir'),
+  createdAt: createdAt(),
+});
+
+export const invoices = pgTable('tagihan', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  plan: plan('paket').notNull(),
+  amount: money('jumlah').notNull(),
+  status: invoiceStatus('status').notNull().default('belum_dibayar'),
+  periodStart: date('periode_mulai').notNull(),
+  periodEnd: date('periode_selesai').notNull(),
+  dueDate: date('jatuh_tempo').notNull(),
+  paidAt: at('dibayar_pada'),
+  providerReference: text('referensi_penyedia').unique(),
+  createdAt: createdAt(),
+}, (t) => [unique('tagihan_per_periode').on(t.storeId, t.periodStart), check('tagihan_positif', sql`${t.amount} > 0`)]);
+
+/** Time-boxed, reasoned admin access to one store's finances. Inserting one is audit-logged. */
+export const supportAccessGrants = pgTable('akses_support', {
+  id: id(),
+  adminUserId: uuid('admin_user_id').notNull().references(() => users.id),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  ticketNumber: text('nomor_tiket').notNull(),
+  reason: text('alasan').notNull(),
+  expiresAt: at('kedaluwarsa_pada').notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  check('akses_alasan_diisi', sql`length(trim(${t.ticketNumber})) > 0 AND length(trim(${t.reason})) >= 5`),
+  check('akses_maks_8_jam', sql`${t.expiresAt} <= ${t.createdAt} + interval '8 hours'`),
+]);
+
+/** Append-only, kept at least 5 years. */
+export const auditLogs = pgTable('audit_log', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  at: at('waktu').notNull().defaultNow(),
+  actorUserId: uuid('pelaku_user_id').references(() => users.id),
+  actorRole: text('peran_pelaku').notNull(),
+  action: text('aksi').notNull(),
+  category: auditCategory('kategori').notNull(),
+  result: auditResult('hasil').notNull().default('berhasil'),
+  storeId: uuid('toko_id').references(() => stores.id),
+  objectType: text('objek_tipe'),
+  objectId: text('objek_id'),
+  reason: text('alasan'),
+  ticketNumber: text('nomor_tiket'),
+  detail: jsonb('detail'),
+}, (t) => [index('audit_toko_idx').on(t.storeId, t.at)]);
+
+export const webhookEvents = pgTable('webhook_event', {
+  provider: text('penyedia').notNull(),
+  eventId: text('event_id').notNull(),
+  receivedAt: at('diterima_pada').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.provider, t.eventId] })]);
+
+/** Filled by a database trigger only; powers the buyer's status timeline. */
+export const orderStatusHistory = pgTable('riwayat_pesanan', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  orderId: uuid('pesanan_id').notNull(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  status: orderStatus('status').notNull(),
+  changedBy: uuid('diubah_oleh').references(() => users.id),
+  at: at('waktu').notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'riwayat_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  index('riwayat_pesanan_idx').on(t.orderId),
+]);

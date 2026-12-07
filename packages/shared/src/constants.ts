@@ -1,0 +1,23 @@
+export const PAYMENT_METHODS = ['bayar_saat_ambil', 'qris'] as const;
+/** How money was actually received. */
+export const PAYMENT_CHANNELS = ['tunai', 'qris_di_lapak', 'qris_online'] as const;
+export const PAYMENT_STATUSES = ['menunggu', 'lunas', 'gagal', 'kedaluwarsa'] as const;
+export const ORDER_SOURCES = ['web', 'whatsapp', 'aplikasi', 'kasir'] as const;
+export const ORDER_ITEM_STATUSES = ['tersedia', 'habis', 'diganti'] as const;
+export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
+export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
+export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;
+export const STORE_STATUSES = ['aktif', 'nonaktif'] as const;
+export const REGISTRATION_STATUSES = ['menunggu_otp', 'menunggu_verifikasi', 'disetujui', 'ditolak'] as const;
+export const GOODS_CATEGORIES = ['sayur_buah', 'daging_ikan', 'sembako', 'bumbu_rempah', 'lainnya'] as const;
+export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
+export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
+
+export const OTP_LENGTH = 6;
+export const OTP_TTL_SECONDS = 5 * 60;
+export const OTP_RESEND_SECONDS = 45;
+export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_MAX_REQUESTS_PER_HOUR = 5;
+export const PICKUP_CODE_LENGTH = 4;
+export const PICKUP_MAX_ATTEMPTS = 5;
+export const DEFAULT_TIMEZONE = 'Asia/Jakarta';

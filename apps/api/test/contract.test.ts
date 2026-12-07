@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app';
+import { renderApiDoc, renderOpenApi } from '../src/openapi';
+import { contract } from '../src/routes/contract';
+
+const app = await buildApp();
+beforeAll(() => app.ready());
+afterAll(() => app.close());
+
+describe('API contract', () => {
+  it('serves a health check', async () => {
+    const response = await app.inject('/health');
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+  });
+
+  it('covers the MVP scope', () => {
+    const routes = contract.map((r) => `${r.method} ${r.url}`);
+    for (const expected of [
+      'POST /v1/auth/otp/request', 'POST /v1/auth/otp/verify',
+      'POST /v1/merchant-registrations', 'POST /v1/admin/merchant-registrations/:registrationId/approve',
+      'GET /v1/stores/:slug', 'GET /v1/stores/:slug/products',
+      'POST /v1/stores/:slug/orders', 'POST /v1/merchant/stores/:storeId/orders/:orderId/confirm-price',
+      'POST /v1/merchant/stores/:storeId/orders/:orderId/status', 'POST /v1/merchant/stores/:storeId/pickups',
+      'POST /v1/merchant/stores/:storeId/expenses', 'GET /v1/merchant/stores/:storeId/cash/entries',
+      'PUT /v1/merchant/stores/:storeId/daily-prices',
+    ]) expect(routes).toContain(expected);
+  });
+
+  it('declares a permission on every merchant route', () => {
+    for (const route of contract.filter((r) => r.url.startsWith('/v1/merchant/'))) {
+      expect(route.auth, route.url).toBe('session');
+      expect(route.permission, route.url).toBeDefined();
+    }
+  });
+
+  it('keeps sensitive actions behind owner-only permissions', () => {
+    const permissionOf = (suffix: string) =>
+      contract.find((r) => r.url.startsWith('/v1/merchant/') && r.url.endsWith(suffix))?.permission;
+    expect(permissionOf('orders/:orderId/cancel')).toBe('pesanan.batalkan');
+    expect(permissionOf('expenses/:expenseId/void')).toBe('kas.koreksi');
+    expect(permissionOf('cash/entries/:entryId/reverse')).toBe('kas.koreksi');
+  });
+
+  it('rejects invalid input before reaching a handler', async () => {
+    const bad = await app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '123' } });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.code).toBe('input_tidak_valid');
+    const extra = await app.inject({
+      method: 'POST', url: '/v1/stores/sayur-bu-siti/orders', headers: { 'idempotency-key': 'abcdefgh' },
+      payload: { buyerName: 'Bu Sri', buyerPhone: '081234562210', items: [{ productId: crypto.randomUUID(), quantity: '1', unitPrice: 1 }] },
+    });
+    expect(extra.statusCode).toBe(400);
+  });
+
+  it('answers unimplemented routes honestly', async () => {
+    const response = await app.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '081234562210' } });
+    expect(response.statusCode).toBe(501);
+  });
+
+  it('rate-limits OTP requests', async () => {
+    const limited = await buildApp();
+    const send = () => limited.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '081234562210' } });
+    const codes: number[] = [];
+    for (let i = 0; i < 7; i++) codes.push((await send()).statusCode);
+    expect(codes.at(-1)).toBe(429);
+    await limited.close();
+  });
+
+  it('generated docs are up to date (run `pnpm openapi`)', async () => {
+    const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, '../../../docs', file), 'utf8');
+    expect(read('openapi.json')).toBe(await renderOpenApi());
+    expect(read('api.md')).toBe(renderApiDoc());
+  });
+});

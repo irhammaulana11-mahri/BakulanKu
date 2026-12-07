@@ -1,0 +1,48 @@
+export const STORE_ROLES = ['pemilik', 'karyawan', 'pembeli'] as const;
+export type StoreRole = (typeof STORE_ROLES)[number];
+
+export const PERMISSIONS = [
+  'pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan',
+  'kasir.transaksi',
+  'produk.lihat', 'produk.ubah',
+  'pengeluaran.catat',
+  'kas.lihat_laporan', 'kas.koreksi',
+  'bon.lihat', 'bon.kelola',
+  'karyawan.kelola', 'rekening.ubah', 'toko.pengaturan', 'langganan.kelola',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+/** Permissions the owner can switch on or off per employee. */
+export const GRANTABLE_PERMISSIONS = [
+  'pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat',
+] as const satisfies readonly Permission[];
+
+const STAFF_DEFAULTS: readonly Permission[] = [
+  'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat',
+];
+
+export interface Membership {
+  role: StoreRole;
+  /** The `anggota_toko.izin` JSON column. */
+  grants: Partial<Record<Permission, boolean>>;
+}
+
+/**
+ * The only place a role is looked at. Everything else asks for a permission.
+ * Grants outside GRANTABLE_PERMISSIONS are ignored, so a tampered row cannot escalate.
+ */
+export function hasPermission(membership: Membership | null, permission: Permission): boolean {
+  if (!membership) return false;
+  switch (membership.role) {
+    case 'pemilik':
+      return true;
+    case 'karyawan':
+      return (
+        STAFF_DEFAULTS.includes(permission) ||
+        ((GRANTABLE_PERMISSIONS as readonly Permission[]).includes(permission) &&
+          membership.grants[permission] === true)
+      );
+    case 'pembeli':
+      return false;
+  }
+}

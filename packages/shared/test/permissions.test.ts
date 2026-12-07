@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { GRANTABLE_PERMISSIONS, PERMISSIONS, hasPermission, type Membership } from '../src/permissions';
+
+const owner: Membership = { role: 'pemilik', grants: {} };
+const staff = (grants: Membership['grants'] = {}): Membership => ({ role: 'karyawan', grants });
+
+describe('permissions', () => {
+  it('gives the owner everything', () => {
+    for (const p of PERMISSIONS) expect(hasPermission(owner, p)).toBe(true);
+  });
+  it('gives staff daily operations by default, nothing sensitive', () => {
+    expect(hasPermission(staff(), 'pesanan.proses')).toBe(true);
+    expect(hasPermission(staff(), 'bon.lihat')).toBe(true);
+    expect(hasPermission(staff(), 'pesanan.konfirmasi_harga')).toBe(false);
+    expect(hasPermission(staff(), 'kas.lihat_laporan')).toBe(false);
+  });
+  it('lets the owner switch on exactly three permissions', () => {
+    expect([...GRANTABLE_PERMISSIONS]).toEqual(['pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat']);
+    for (const p of GRANTABLE_PERMISSIONS) expect(hasPermission(staff({ [p]: true }), p)).toBe(true);
+  });
+  it.each([
+    'kas.lihat_laporan', 'kas.koreksi', 'pesanan.batalkan', 'karyawan.kelola',
+    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola',
+  ] as const)('ignores a forged grant of owner-only %s', (p) => {
+    expect(hasPermission(staff({ [p]: true }), p)).toBe(false);
+  });
+  it('gives buyers and non-members nothing', () => {
+    for (const p of PERMISSIONS) {
+      expect(hasPermission({ role: 'pembeli', grants: { [p]: true } }, p)).toBe(false);
+      expect(hasPermission(null, p)).toBe(false);
+    }
+  });
+});

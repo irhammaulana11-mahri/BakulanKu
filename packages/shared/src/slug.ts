@@ -1,0 +1,14 @@
+import { z } from 'zod';
+
+/** Top-level web paths. A store may not take one of these as its link. */
+export const RESERVED_SLUGS = [
+  'admin', 'api', 'akun', 'bantuan', 'beranda', 'bon', 'daftar', 'harga', 'icons', 'kebijakan-privasi',
+  'koordinator', 'masuk', 'offline', 'pedagang', 'pesanan', 'syarat-layanan', 'toko',
+] as const;
+
+export const slugSchema = z
+  .string()
+  .min(3)
+  .max(60)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Link toko hanya boleh huruf kecil, angka, dan tanda hubung')
+  .refine((slug) => !(RESERVED_SLUGS as readonly string[]).includes(slug), 'Link toko sudah dipakai');

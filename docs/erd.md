@@ -1,0 +1,316 @@
+# ERD BakulanKu
+
+Dibuat dari snapshot migrasi `packages/db/migrations`. Nama tabel dan kolom memakai kosakata domain; nama properti di TypeScript berbahasa Inggris (lihat `packages/db/src/schema.ts`).
+
+## Relasi
+
+```mermaid
+erDiagram
+    kas |o--o| kas : "membalik_id"
+    pasar |o--o{ toko : "pasar_id"
+    pasar ||--o{ pendaftaran_pedagang : "pasar_id"
+    pengeluaran |o--o{ kas : "pengeluaran_id"
+    pengguna |o--o{ audit_log : "pelaku_user_id"
+    pengguna |o--o{ harga_harian : "dibuat_oleh"
+    pengguna |o--o{ kas : "dicatat_oleh"
+    pengguna |o--o{ pasar : "koordinator_user_id"
+    pengguna |o--o{ pendaftaran_pedagang : "diproses_oleh"
+    pengguna |o--o{ pengeluaran : "dibatalkan_oleh"
+    pengguna |o--o{ pesanan : "pembeli_user_id"
+    pengguna |o--o{ piutang : "pelanggan_user_id"
+    pengguna |o--o{ riwayat_pesanan : "diubah_oleh"
+    pengguna ||--o{ akses_support : "admin_user_id"
+    pengguna ||--o{ anggota_toko : "user_id"
+    pengguna ||--o{ pengeluaran : "dicatat_oleh"
+    pengguna ||--o{ piutang : "dicatat_oleh"
+    pengguna ||--o{ sesi : "user_id"
+    pesanan |o--o{ kas : "pesanan_id"
+    pesanan |o--o{ piutang : "pesanan_id"
+    pesanan ||--o{ item_pesanan : "pesanan_id"
+    pesanan ||--o{ pembayaran : "pesanan_id"
+    pesanan ||--o{ riwayat_pesanan : "pesanan_id"
+    piutang |o--o| piutang : "membalik_id"
+    produk |o--o{ item_pesanan : "produk_id"
+    produk ||--o{ harga_harian : "produk_id"
+    toko |o--o{ audit_log : "toko_id"
+    toko |o--o{ pendaftaran_pedagang : "toko_id"
+    toko ||--o{ akses_support : "toko_id"
+    toko ||--o{ anggota_toko : "toko_id"
+    toko ||--o{ harga_harian : "toko_id"
+    toko ||--o{ item_pesanan : "toko_id"
+    toko ||--o{ kas : "toko_id"
+    toko ||--o{ pembayaran : "toko_id"
+    toko ||--o{ pengeluaran : "toko_id"
+    toko ||--o{ pesanan : "toko_id"
+    toko ||--o{ piutang : "toko_id"
+    toko ||--o{ produk : "toko_id"
+    toko ||--o{ riwayat_pesanan : "toko_id"
+    toko ||--o{ tagihan : "toko_id"
+    toko ||--o| langganan : "toko_id"
+    toko ||--o| rekening_toko : "toko_id"
+```
+
+## Kolom
+
+```mermaid
+erDiagram
+    audit_log {
+        bigint id PK
+        timestamptz waktu
+        uuid pelaku_user_id FK
+        text peran_pelaku
+        text aksi
+        kategori_audit kategori
+        hasil_audit hasil
+        uuid toko_id FK
+        text objek_tipe
+        text objek_id
+        text alasan
+        text nomor_tiket
+        jsonb detail
+    }
+    kas {
+        uuid id PK
+        uuid toko_id FK
+        arah_kas arah
+        bigint jumlah
+        sumber_kas sumber
+        kanal_bayar kanal
+        uuid pesanan_id FK
+        uuid pengeluaran_id FK
+        uuid membalik_id FK, UK
+        text keterangan
+        date tanggal
+        uuid dicatat_oleh FK
+        timestamptz dibuat_pada
+    }
+    harga_harian {
+        uuid id PK
+        uuid toko_id FK
+        uuid produk_id FK
+        date tanggal
+        bigint harga
+        uuid dibuat_oleh FK
+        timestamptz dibuat_pada
+    }
+    pengeluaran {
+        uuid id PK
+        uuid toko_id FK
+        kategori_pengeluaran kategori
+        bigint jumlah
+        text catatan
+        text foto_nota
+        date tanggal
+        uuid dicatat_oleh FK
+        text idempotency_key
+        timestamptz dibatalkan_pada
+        uuid dibatalkan_oleh FK
+        timestamptz dibuat_pada
+    }
+    tagihan {
+        uuid id PK
+        uuid toko_id FK
+        paket paket
+        bigint jumlah
+        status_tagihan status
+        date periode_mulai
+        date periode_selesai
+        date jatuh_tempo
+        timestamptz dibayar_pada
+        text referensi_penyedia UK
+        timestamptz dibuat_pada
+    }
+    pasar {
+        uuid id PK
+        text nama
+        text kota
+        uuid koordinator_user_id FK
+        text kode_referral UK
+        timestamptz dibuat_pada
+    }
+    anggota_toko {
+        uuid user_id PK, FK
+        uuid toko_id PK, FK
+        peran_toko peran
+        jsonb izin
+        timestamptz dibuat_pada
+    }
+    pendaftaran_pedagang {
+        uuid id PK
+        text nama
+        text no_wa
+        text nama_toko
+        uuid pasar_id FK
+        jenis_dagangan jenis_dagangan
+        text kode_referral
+        status_pendaftaran status
+        timestamptz otp_terverifikasi_pada
+        uuid diproses_oleh FK
+        timestamptz diproses_pada
+        text alasan_ditolak
+        uuid toko_id FK
+        timestamptz dibuat_pada
+    }
+    item_pesanan {
+        uuid id PK
+        uuid pesanan_id FK
+        uuid toko_id FK
+        uuid produk_id FK
+        text nama_produk
+        satuan satuan
+        decimal_10_3 jumlah_diminta
+        decimal_10_3 jumlah_final
+        bigint harga_satuan
+        bigint subtotal_perkiraan
+        bigint subtotal_final
+        status_item status
+    }
+    riwayat_pesanan {
+        bigint id PK
+        uuid pesanan_id FK
+        uuid toko_id FK
+        status_pesanan status
+        uuid diubah_oleh FK
+        timestamptz waktu
+    }
+    pesanan {
+        uuid id PK
+        uuid toko_id FK
+        bigint nomor UK
+        uuid pembeli_user_id FK
+        text nama_pembeli
+        text no_wa_pembeli
+        sumber_pesanan sumber
+        status_pesanan status
+        metode_bayar metode_bayar
+        timestamptz waktu_ambil
+        text catatan
+        bigint total_perkiraan
+        bigint total_final
+        text kode_ambil
+        integer percobaan_kode
+        text token_lacak_hash UK
+        text idempotency_key
+        text alasan_batal
+        pelaku_pesanan dibatalkan_oleh
+        timestamptz dibuat_pada
+        timestamptz diperbarui_pada
+        timestamptz selesai_pada
+    }
+    pembayaran {
+        uuid id PK
+        uuid toko_id FK
+        uuid pesanan_id FK
+        kanal_bayar kanal
+        status_bayar status
+        bigint jumlah
+        text penyedia
+        text referensi_penyedia
+        timestamptz dibayar_pada
+        timestamptz dibuat_pada
+    }
+    produk {
+        uuid id PK
+        uuid toko_id FK
+        text nama
+        text kategori
+        satuan satuan
+        boolean aktif
+        boolean stok_tersedia
+        integer urutan
+        timestamptz dibuat_pada
+    }
+    piutang {
+        uuid id PK
+        uuid toko_id FK
+        uuid pelanggan_user_id FK
+        text nama_pelanggan
+        text no_wa
+        jenis_piutang jenis
+        bigint jumlah
+        uuid pesanan_id FK
+        uuid membalik_id FK, UK
+        text catatan
+        uuid dicatat_oleh FK
+        timestamptz dibuat_pada
+    }
+    sesi {
+        uuid id PK
+        uuid user_id FK
+        text token_hash UK
+        timestamptz kedaluwarsa_pada
+        timestamptz dicabut_pada
+        timestamptz dibuat_pada
+    }
+    rekening_toko {
+        uuid toko_id PK, FK
+        text bank
+        text nomor_rekening
+        text nama_pemilik
+        text akun_gateway_id
+        timestamptz diubah_pada
+    }
+    toko {
+        uuid id PK
+        text slug UK
+        text nama
+        uuid pasar_id FK
+        text los
+        jenis_dagangan jenis_dagangan
+        status_toko status
+        text no_wa
+        boolean terima_pesanan_online
+        jsonb jam_buka
+        text zona_waktu
+        timestamptz dibuat_pada
+    }
+    langganan {
+        uuid toko_id PK, FK
+        paket paket
+        siklus_tagihan siklus
+        timestamptz uji_coba_sampai
+        timestamptz periode_berakhir
+        timestamptz dibuat_pada
+    }
+    akses_support {
+        uuid id PK
+        uuid admin_user_id FK
+        uuid toko_id FK
+        text nomor_tiket
+        text alasan
+        timestamptz kedaluwarsa_pada
+        timestamptz dibuat_pada
+    }
+    pengguna {
+        uuid id PK
+        text nama
+        text no_wa UK
+        boolean admin_platform
+        timestamptz dibuat_pada
+    }
+    webhook_event {
+        text penyedia PK
+        text event_id PK
+        timestamptz diterima_pada
+    }
+```
+
+`webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
+
+## Siapa boleh melihat apa (Row-Level Security)
+
+| Tabel | Publik / pembeli | Staf toko | Pemilik | Admin platform | Koordinator |
+|---|---|---|---|---|---|
+| toko, produk, harga_harian | baca (toko aktif) | baca, ubah produk & harga | + ubah toko | baca toko | seperti publik |
+| pesanan, item_pesanan, riwayat_pesanan | pesanan sendiri (link rahasia / akun) | baca, ubah | = | hanya via akses_support (baca pesanan) | - |
+| pembayaran | milik pesanannya | baca, tulis | = | akses_support | - |
+| pengeluaran, kas | - | baca, tulis | = | akses_support | - |
+| piutang | bon miliknya | baca, tulis | = | akses_support | - |
+| rekening_toko | - | - | baca, ubah | akses_support | - |
+| anggota_toko | keanggotaan sendiri | baca | + kelola | baca | - |
+| langganan / tagihan | - | baca langganan | + tagihan | baca | - |
+| audit_log | - | - | baca milik tokonya | baca | - |
+
+"Staf toko" dan "Pemilik" selalu berarti: baris itu milik toko pada request **dan** pengguna terdaftar di toko tersebut. Izin yang lebih halus (mis. `kas.lihat_laporan`) ditegakkan di API lewat `hasPermission`.
+
+Koordinator pasar belum punya akses khusus; layar "Pedagang saya" (fase 4) akan memakai fungsi yang hanya mengembalikan status dan aktivitas.

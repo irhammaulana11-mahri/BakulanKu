@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs a local PostgreSQL 16 cluster on port 5433 for machines without Docker.
+# Usage: scripts/dev-postgres.sh start|stop
+set -euo pipefail
+BIN="${PG_BIN:-/usr/lib/postgresql/16/bin}"
+# The data directory needs a filesystem with POSIX permissions (not NTFS/FUSE).
+DATA="${PGDATA_DIR:-$HOME/.local/share/bakulanku/pgdata}"
+PORT="${PGPORT_DEV:-5433}"
+
+case "${1:-start}" in
+  start)
+    if [ ! -f "$DATA/PG_VERSION" ]; then
+      mkdir -p "$DATA"
+      "$BIN/initdb" -D "$DATA" -U postgres --auth=trust -E UTF8 >/dev/null
+    fi
+    "$BIN/pg_ctl" -D "$DATA" -o "-p $PORT -c listen_addresses=localhost -c unix_socket_directories=''" -l "$DATA/server.log" -w start
+    psql="psql -h localhost -p $PORT -U postgres -v ON_ERROR_STOP=1 -qAt"
+    [ "$($psql -c "select 1 from pg_database where datname='bakulanku'")" = 1 ] || $psql -c 'create database bakulanku'
+    [ "$($psql -c "select 1 from pg_roles where rolname='bakulanku_app'")" = 1 ] || $psql -c 'create role bakulanku_app nologin'
+    [ "$($psql -c "select 1 from pg_roles where rolname='bakulanku_api'")" = 1 ] || \
+      $psql -c "create role bakulanku_api login password 'app_dev_password' in role bakulanku_app"
+    echo "PostgreSQL ready on localhost:$PORT (set the port in .env)"
+    ;;
+  stop) "$BIN/pg_ctl" -D "$DATA" stop ;;
+  *) echo "usage: $0 start|stop" >&2; exit 1 ;;
+esac
