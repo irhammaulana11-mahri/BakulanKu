@@ -100,3 +100,17 @@ test('is not offered to staff who may not process orders', async ({ page }) => {
   await expect(page.getByText('Anda tidak punya izin')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sudah dibayar, serahkan' })).toHaveCount(0);
 });
+
+test('says so when the waiting list cannot be loaded, and still takes the code', async ({ page }) => {
+  let works = false;
+  await mockApi(page, routes({
+    [`GET ${storePath('/orders')}`]: () => (works
+      ? { items: [waiting], nextCursor: null } : fail(503, 'server_bermasalah', 'Server sedang bermasalah.')),
+  }));
+  await page.goto('/pedagang/pesanan/ambil');
+  await expect(page.getByRole('alert').filter({ hasText: 'Daftar yang menunggu belum bisa dimuat' })).toBeVisible();
+  await expect(page.getByLabel('Kode dari HP pembeli')).toBeEnabled();
+  works = true;
+  await page.getByRole('button', { name: 'Muat daftar lagi' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bu Narti' })).toBeVisible();
+});

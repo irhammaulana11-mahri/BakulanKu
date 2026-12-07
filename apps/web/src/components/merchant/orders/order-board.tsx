@@ -14,7 +14,7 @@ import { isStep, runAction } from '@/lib/orders/actions';
 import {
   BOARD_TABS, itemsSummary, nextAction, orderChip, sortForTab, sourceLabel, uniqueOrders, type Order, type TabId,
 } from '@/lib/orders/board';
-import { pickupHref } from '@/lib/orders/pickup';
+import { canHandOver, pickupHref } from '@/lib/orders/pickup';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
@@ -132,7 +132,7 @@ export function OrderBoard() {
   return (
     <main className="mx-auto max-w-md px-4 pb-24">
       <PageHeader title="Pesanan" subtitle={`${today} · ${store.name}`}
-        action={store.permissions.includes('pesanan.proses') && (
+        action={canHandOver(store) && (
           <Button asChild variant="outline" className="shrink-0 whitespace-nowrap">
             <Link href={pickupHref()}><Hash aria-hidden />Kode ambil</Link>
           </Button>

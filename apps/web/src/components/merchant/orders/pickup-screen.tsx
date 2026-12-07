@@ -1,6 +1,6 @@
 'use client';
 
-import { canUse, formatRupiah, PICKUP_CODE_LENGTH, type apiSchema } from '@bakulanku/shared';
+import { formatRupiah, PICKUP_CODE_LENGTH, type apiSchema } from '@bakulanku/shared';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import type { z } from 'zod';
@@ -9,9 +9,8 @@ import { Button } from '@/components/ui/button';
 import { ChoiceChips, FieldShell, inputClass } from '@/components/ui/form-controls';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isConnectionError } from '@/lib/api';
-import { storePlan } from '@/lib/merchant/access';
 import { itemsSummary, sortForTab, type Order } from '@/lib/orders/board';
-import { cleanPickupCode } from '@/lib/orders/pickup';
+import { canHandOver, cleanPickupCode } from '@/lib/orders/pickup';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
@@ -93,6 +92,12 @@ function PickupForm({ orderId }: { orderId?: string }) {
         <FormError message={error} />
         <Button type="submit" size="lg" loading={sending} disabled={!ready}>Sudah dibayar, serahkan</Button>
       </form>
+      {!!waiting.error && (
+        <div className="flex flex-col gap-2">
+          <FormError message={`Daftar yang menunggu belum bisa dimuat. ${errorMessage(waiting.error)}`} />
+          <Button variant="outline" onClick={waiting.reload} loading={waiting.loading}>Muat daftar lagi</Button>
+        </div>
+      )}
       {orders.length > 0 && (
         <section aria-labelledby="menunggu" className="flex flex-col gap-2">
           <h2 id="menunggu" className="text-lg font-extrabold">Menunggu diambil</h2>
@@ -115,8 +120,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
 
 export function PickupScreen({ orderId }: { orderId?: string }) {
   const { store } = useMerchantStore();
-  // Only hides the form: the API checks both again.
-  const allowed = store.permissions.includes('pesanan.proses') && canUse('pay_at_pickup', storePlan(store));
+  const allowed = canHandOver(store);
   return (
     <main className="mx-auto max-w-md px-4 pb-24">
       <PageHeader title="Kode ambil" subtitle={store.name} backHref={BACK} />
