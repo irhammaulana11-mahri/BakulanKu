@@ -45,11 +45,12 @@ export function pendingFacts() {
     .map(([name, fact]) => ({ name, label: fact.label, placeholder: placeholderText(fact) }));
 }
 
-/** wa.me link for the support number, or null while it is not decided or not a valid mobile number. */
-export function whatsAppUrl(number: string | null): string | null {
+/** wa.me link, optionally starting with a message; null without a valid Indonesian mobile number. */
+export function whatsAppUrl(number: string | null, text?: string): string | null {
   if (!number) return null;
   const parsed = phoneSchema.safeParse(number);
-  return parsed.success ? `https://wa.me/${parsed.data.slice(1)}` : null;
+  if (!parsed.success) return null;
+  return `https://wa.me/${parsed.data.slice(1)}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 }
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

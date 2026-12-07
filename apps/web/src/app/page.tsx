@@ -1,6 +1,6 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import {
-  Bell, ClipboardList, Link2, MessageCircle, Package, Scale, Store, Wallet, type LucideIcon,
+  Bell, ClipboardList, Link2, Package, Scale, Store, Wallet, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -9,9 +9,8 @@ import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { FACTS } from '@/content/facts';
 import { PLAN_OFFERS } from '@/content/plans';
-import { whatsAppUrl } from '@/lib/info';
+import { SignUpByWhatsApp } from '@/components/support/support-contact';
 
 // A static page with text and icons only: it must open fast on a weak signal (T08: LCP < 2.5 s).
 
@@ -53,7 +52,6 @@ function Section({ id, title, children }: { id?: string; title: string; children
 }
 
 export default function LandingPage() {
-  const whatsApp = whatsAppUrl(FACTS.supportWhatsApp.value);
   return (
     <>
       <main className="mx-auto max-w-md px-4">
@@ -138,14 +136,7 @@ export default function LandingPage() {
 
         <Section id="daftar" title="Daftarkan lapak Anda">
           <SignUpFlow heading="h3" />
-          {whatsApp && (
-            <Button asChild variant="outline" className="mt-3 w-full">
-              <a href={whatsApp} target="_blank" rel="noopener noreferrer">
-                <MessageCircle aria-hidden />
-                Daftar lewat WhatsApp
-              </a>
-            </Button>
-          )}
+          <SignUpByWhatsApp className="mt-3 w-full" />
         </Section>
 
         <Section title="Tanya jawab">

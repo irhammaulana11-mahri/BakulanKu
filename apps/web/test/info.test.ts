@@ -44,6 +44,9 @@ describe('whatsAppUrl', () => {
     expect(whatsAppUrl('0812-3456-7890')).toBe('https://wa.me/6281234567890');
     expect(whatsAppUrl('+62 812 3456 7890')).toBe('https://wa.me/6281234567890');
   });
+  it('can start the chat with a message', () => {
+    expect(whatsAppUrl('081234567890', 'Halo, saya')).toBe('https://wa.me/6281234567890?text=Halo%2C%20saya');
+  });
   it('refuses something that is not an Indonesian mobile number', () => {
     expect(whatsAppUrl('021 555 1234')).toBeNull();
     expect(whatsAppUrl('halo')).toBeNull();
