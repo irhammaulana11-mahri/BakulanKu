@@ -1,31 +1,5 @@
-import path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-
-// Git-ignored; CI uploads it as an artifact.
-const SCREENSHOTS = path.join(import.meta.dirname, '..', 'screenshots');
-const INTERACTIVE = 'button, a[href], input, select, textarea, [role="spinbutton"], [tabindex]:not([tabindex="-1"])';
-
-async function checkA11y(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  const summary = results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-  expect(summary).toEqual([]);
-  expect(results.passes.length).toBeGreaterThan(10); // axe really ran
-}
-
-/** Size of every visible interactive element inside `scope`. */
-async function targetSizes(page: Page, scope: string) {
-  return page.locator(scope).locator(INTERACTIVE).evaluateAll((elements) =>
-    elements
-      .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
-      .map((el) => {
-        const box = el.getBoundingClientRect();
-        const name = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? el.tagName;
-        return { name: `${el.tagName.toLowerCase()} "${name}"`, width: Math.round(box.width), height: Math.round(box.height) };
-      }));
-}
+import { expect, test } from '@playwright/test';
+import { SCREENSHOTS, checkA11y, targetSizes } from './checks';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/contoh-ui');
