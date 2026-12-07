@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '@/components/placeholder';
+import { AdminScreen } from './admin-screen';
 
-export const metadata: Metadata = { title: 'Admin BakulanKu' };
+export const metadata: Metadata = { title: 'Verifikasi pedagang', robots: { index: false, follow: false } };
 
 export default function Page() {
-  return <Placeholder title="Admin BakulanKu" />;
+  return <AdminScreen />;
 }

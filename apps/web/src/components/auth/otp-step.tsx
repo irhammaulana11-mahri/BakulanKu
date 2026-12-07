@@ -1,0 +1,101 @@
+'use client';
+
+import { OTP_LENGTH, type apiSchema } from '@bakulanku/shared';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { z } from 'zod';
+import { FormError } from '@/components/form-error';
+import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
+import { ApiError, errorMessage } from '@/lib/api';
+import { digitsOnly, secondsLeft } from '@/lib/login';
+
+type Sent = z.output<typeof apiSchema.otpSent>;
+
+interface OtpStepProps {
+  /** As the person typed it; absent when the page was reloaded (we do not keep numbers). */
+  phone?: string;
+  resendAfterSeconds: number;
+  submitLabel: string;
+  backLabel: string;
+  onVerify: (code: string) => Promise<void>;
+  onResend: () => Promise<Sent>;
+  onBack: () => void;
+}
+
+/** Enter the 6-digit WhatsApp code, or ask for a new one after the wait. Used by login and sign-up. */
+export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, onVerify, onResend, onBack }: OtpStepProps) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState<'verify' | 'resend'>();
+  // A deadline rather than a counter: it stays right while the phone is on WhatsApp reading the code.
+  const [deadline, setDeadline] = useState(() => Date.now() + resendAfterSeconds * 1000);
+  const [now, setNow] = useState(() => Date.now());
+  const wait = secondsLeft(deadline, now);
+
+  useEffect(() => {
+    if (wait === 0) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [wait]);
+
+  function startWait(seconds: number) {
+    const from = Date.now();
+    setNow(from);
+    setDeadline(from + seconds * 1000);
+  }
+
+  async function run(kind: 'verify' | 'resend', work: () => Promise<void>) {
+    setBusy(kind);
+    setError(undefined);
+    setNotice('');
+    try {
+      await work();
+    } catch (failure) {
+      setError(errorMessage(failure));
+      if (failure instanceof ApiError && failure.retryAfterSeconds) startWait(failure.retryAfterSeconds);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (code.length < OTP_LENGTH) return setError(`Isi ${OTP_LENGTH} angka kodenya.`);
+    void run('verify', () => onVerify(code));
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <p>
+        Kami kirim kode {OTP_LENGTH} angka lewat WhatsApp ke {phone ? <strong className="whitespace-nowrap">{phone}</strong> : 'nomor Anda'}.
+        Jangan berikan kode itu kepada siapa pun.
+      </p>
+      <TextField
+        label={`Kode ${OTP_LENGTH} angka`}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoFocus
+        value={code}
+        onChange={(event) => setCode(digitsOnly(event.target.value))}
+      />
+      <FormError message={error} />
+      <p role="status" className="font-semibold text-success empty:hidden">{notice}</p>
+      <Button type="submit" size="lg" loading={busy === 'verify'}>{submitLabel}</Button>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={wait > 0}
+        loading={busy === 'resend'}
+        onClick={() => run('resend', async () => {
+          const sent = await onResend();
+          startWait(sent.resendAfterSeconds);
+          setNotice('Kode baru sudah dikirim.');
+        })}
+      >
+        {wait > 0 ? `Kirim ulang kode (${wait} detik)` : 'Kirim ulang kode'}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onBack}>{backLabel}</Button>
+    </form>
+  );
+}
