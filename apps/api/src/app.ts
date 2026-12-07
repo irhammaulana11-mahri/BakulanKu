@@ -19,6 +19,7 @@ import { publicStoreHandlers } from './routes/public-store';
 import { buyerOrderHandlers } from './routes/buyer-orders';
 import { loggableError } from './log-safe';
 import { merchantOrderHandlers } from './routes/merchant-orders';
+import { pickupHandlers } from './routes/pickups';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { registrationHandlers } from './routes/registration';
@@ -143,7 +144,10 @@ export async function buildApp(options: AppOptions = {}) {
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
-    ...(services.orders && buyerOrderHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
+    ...(services.orders && buyerOrderHandlers({
+      db: services.db, gate: services.orders, now: services.now ?? (() => new Date()), notify: services.notify,
+    })),
+    ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...merchantOrderHandlers({
       db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl, gate: services.orders,

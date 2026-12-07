@@ -63,3 +63,10 @@ export const merchantApprovedMessage = ({ storeName, link }: { storeName: string
 export const registrationRejectedMessage = ({ storeName, reason, link }: { storeName: string; reason: string; link: string }) =>
   `Maaf, pendaftaran ${inline(storeName)} di BakulanKu belum bisa kami setujui.\nAlasan: ${inline(reason, 200)}\n\n` +
   `Kalau datanya sudah dibetulkan, kamu bisa daftar lagi di sini:\n${link}`;
+
+/** Sent to the merchant once the buyer has answered every substitute. `total` is null when nothing is left. */
+export const substituteAnsweredMessage = ({ orderNumber, buyerName, total }: {
+  orderNumber: string; buyerName: string; total: Rupiah | null;
+}) =>
+  `${inline(buyerName)} sudah menjawab barang pengganti pesanan ${inline(orderNumber)}.\n\n` +
+  (total === null ? 'Tidak ada barang yang tersisa, jadi pesanannya batal.' : `Total jadi ${formatRupiah(total)}. Silakan disiapkan.`);

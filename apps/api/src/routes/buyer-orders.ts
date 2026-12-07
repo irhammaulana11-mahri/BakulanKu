@@ -3,14 +3,14 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, parseQuantity, priceLine, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { OrderGate } from '../order-gate';
 import { hashSessionToken as hashToken } from '../session';
 import { todayIn, trimDecimal } from '../store-time';
-import type { Handler } from './auth';
+import type { Handler, Services } from './auth';
 import { fail } from './errors';
 import { Refused } from './store-scope';
 
@@ -20,6 +20,7 @@ export interface BuyerOrderDeps {
   db: Database;
   gate: OrderGate;
   now: () => Date;
+  notify?: Services['notify'];
 }
 
 /** Pickup times a little in the past are a slow connection, not a mistake. */
@@ -101,7 +102,7 @@ function sameRequest(existing: NonNullable<Awaited<ReturnType<typeof viewOrder>>
   return phone === storedPhone && existing.buyerName === body.buyerName && before.join() === after.join();
 }
 
-export function buyerOrderHandlers({ db, gate, now }: BuyerOrderDeps): Record<string, Handler> {
+export function buyerOrderHandlers({ db, gate, now, notify }: BuyerOrderDeps): Record<string, Handler> {
   /** Who may see this order: whoever holds the link, or the signed-in buyer it belongs to. */
   const buyer = (request: FastifyRequest): DbContext => {
     const token = request.headers['x-order-token'];
@@ -178,6 +179,53 @@ export function buyerOrderHandlers({ db, gate, now }: BuyerOrderDeps): Record<st
       const { orderId } = request.params as { orderId: string };
       const order = await withContext(db, buyer(request), (tx) => viewOrder(tx, orderId));
       return order ?? fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
+    },
+
+    'POST /v1/orders/:orderId/substitutions': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const { answers } = request.body as z.infer<typeof apiSchema.substitutionBody>;
+      let notice: { to: string; text: string } | undefined;
+      try {
+        const order = await withContext(db, buyer(request), async (tx) => {
+          const before = await viewOrder(tx, orderId);
+          if (!before) throw new Refused(404, 'pesanan_tidak_ditemukan', notFound);
+          let changed = false;
+          for (const { itemId, approve } of answers) {
+            const item = before.items.find((i) => i.id === itemId && i.replacesItemId !== null);
+            if (!item) throw new Refused(404, 'tawaran_tidak_ditemukan', 'Tawaran pengganti tidak ditemukan.');
+            // The same answer again is a repeat after a lost reply.
+            if (item.approval !== 'menunggu') {
+              if (item.approval === (approve ? 'disetujui' : 'ditolak')) continue;
+              throw new Refused(409, 'sudah_dijawab', 'Tawaran ini sudah dijawab. Hubungi pedagang kalau mau mengubahnya.');
+            }
+            await tx.execute(sql`select jawab_pengganti(${itemId}, ${approve})`);
+            changed = true;
+          }
+          const after = (await viewOrder(tx, orderId))!;
+          if (changed && after.status !== 'konfirmasi_harga') {
+            const [store] = await tx.select({ phone: s.stores.phone }).from(s.stores)
+              .innerJoin(s.orders, eq(s.orders.storeId, s.stores.id)).where(eq(s.orders.id, orderId));
+            if (store) {
+              notice = { to: store.phone, text: substituteAnsweredMessage({
+                orderNumber: `#${after.number}`, buyerName: after.buyerName,
+                total: after.status === 'dibatalkan' ? null : after.finalTotal,
+              }) };
+            }
+          }
+          return after;
+        });
+        if (notice && notify) {
+          await notify(notice).catch(() => request.log.warn({ orderId }, 'substitute notification was not queued'));
+        }
+        return order;
+      } catch (error) {
+        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+        const message = String((error as { cause?: { message?: string } }).cause?.message ?? '');
+        if (message === 'order is not waiting for an answer' || message === 'substitute is already answered') {
+          return fail(reply, 409, 'status_tidak_cocok', 'Pesanan ini sudah berubah. Muat ulang halaman.');
+        }
+        throw error;
+      }
     },
 
     'POST /v1/orders/:orderId/cancel': async (request, reply) => {

@@ -9,7 +9,7 @@ import {
   parseStock, priceLine, readyForPickupMessage, STOCK_RESERVING_STATUSES, sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
 } from '@bakulanku/shared';
-import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { StoreAccess } from '../guard';
@@ -116,7 +116,7 @@ async function views(tx: Transaction, store: StoreAccess, orders: Order[]) {
   });
 }
 
-async function view(tx: Transaction, store: StoreAccess, orderId: string) {
+export async function view(tx: Transaction, store: StoreAccess, orderId: string) {
   const [order] = await tx.select().from(s.orders).where(and(eq(s.orders.id, orderId), eq(s.orders.storeId, store.storeId)));
   if (!order) throw new Refused(404, 'pesanan_tidak_ditemukan', 'Pesanan tidak ditemukan.');
   return (await views(tx, store, [order]))[0]!;
@@ -219,11 +219,16 @@ async function confirmPrice(tx: Transaction, storeId: string, today: string, ord
   await settle(tx, order);
 }
 
-async function newPickupCode(tx: Transaction, storeId: string) {
+/** How long a finished pickup is answered again instead of counted as a wrong code. */
+export const PICKUP_REPEAT_MS = 10 * 60_000;
+
+async function newPickupCode(tx: Transaction, storeId: string, now: Date) {
   // One code at a time per store, so two orders cannot be given the same one.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kode:${storeId}`}, 0))`);
   const waiting = await tx.select({ code: s.orders.pickupCode }).from(s.orders)
-    .where(and(eq(s.orders.storeId, storeId), eq(s.orders.status, 'siap_diambil')));
+    .where(and(eq(s.orders.storeId, storeId), or(eq(s.orders.status, 'siap_diambil'),
+      // Not reused while a repeat of the last pickup may still arrive.
+      and(eq(s.orders.status, 'selesai'), gte(s.orders.completedAt, new Date(now.getTime() - PICKUP_REPEAT_MS))))));
   const used = new Set(waiting.map((w) => w.code));
   for (;;) {
     const code = String(randomInt(10 ** PICKUP_CODE_LENGTH)).padStart(PICKUP_CODE_LENGTH, '0');
@@ -335,7 +340,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       // A repeat after a lost answer.
       if (order.status === status) return;
       if (!canTransition(order.status, status, 'pedagang')) throw wrongStatus();
-      const pickupCode = status === 'siap_diambil' ? await newPickupCode(tx, order.storeId) : undefined;
+      const pickupCode = status === 'siap_diambil' ? await newPickupCode(tx, order.storeId, deps.now()) : undefined;
       await move(tx, order, status, 'pedagang', { pickupCode });
     }),
 

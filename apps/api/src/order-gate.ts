@@ -11,6 +11,8 @@ export interface OrderGateOptions {
 }
 
 export const ORDERS_PER_PHONE_PER_HOUR = 5;
+export const PICKUP_CODE_ATTEMPTS = 5;
+export const PICKUP_LOCK_SECONDS = 15 * 60;
 
 export function createOrderGate({ redis, secret, keyPrefix = 'pesan:', maxPerHour = ORDERS_PER_PHONE_PER_HOUR }: OrderGateOptions) {
   if (secret.length < 32) throw new Error('The order secret must be at least 32 characters');
@@ -27,6 +29,18 @@ export function createOrderGate({ redis, secret, keyPrefix = 'pesan:', maxPerHou
       const key = `${keyPrefix}${hmac(`order-phone:${phone}`)}`;
       const results = await redis.multi().incr(key).expire(key, 3600, 'NX').exec();
       return Number(results![0]![1]) <= maxPerHour;
+    },
+    /**
+     * Counts a pickup-code attempt before it is checked, so parallel guesses cannot slip through.
+     * False once the store has had too many wrong codes in a row; it opens again after a while.
+     */
+    async tryPickupCode(storeId: string): Promise<boolean> {
+      const key = `${keyPrefix}code:${storeId}`;
+      const results = await redis.multi().incr(key).expire(key, PICKUP_LOCK_SECONDS, 'NX').exec();
+      return Number(results![0]![1]) <= PICKUP_CODE_ATTEMPTS;
+    },
+    async pickupCodeWasRight(storeId: string): Promise<void> {
+      await redis.del(`${keyPrefix}code:${storeId}`);
     },
   };
 }
