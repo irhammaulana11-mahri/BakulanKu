@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRANTABLE_PERMISSIONS, PERMISSIONS, hasPermission, type Membership } from '../src/permissions';
+import { GRANTABLE_PERMISSIONS, PERMISSIONS, SENSITIVE_PERMISSIONS, hasPermission, type Membership } from '../src/permissions';
 
 const owner: Membership = { role: 'pemilik', grants: {} };
 const staff = (grants: Membership['grants'] = {}): Membership => ({ role: 'karyawan', grants });
@@ -29,6 +29,19 @@ describe('permissions', () => {
     for (const p of PERMISSIONS) {
       expect(hasPermission({ role: 'pembeli', grants: { [p]: true } }, p)).toBe(false);
       expect(hasPermission(null, p)).toBe(false);
+    }
+  });
+});
+
+describe('sensitive permissions', () => {
+  it('are the owner-only actions of rule 4, plus stock correction', () => {
+    expect(Object.keys(SENSITIVE_PERMISSIONS).sort()).toEqual(
+      ['karyawan.kelola', 'kas.koreksi', 'pesanan.batalkan', 'rekening.ubah', 'stok.opname']);
+  });
+  it('can never be granted to staff', () => {
+    for (const p of Object.keys(SENSITIVE_PERMISSIONS)) {
+      expect(GRANTABLE_PERMISSIONS as readonly string[]).not.toContain(p);
+      expect(hasPermission({ role: 'karyawan', grants: { [p]: true } }, p as never)).toBe(false);
     }
   });
 });

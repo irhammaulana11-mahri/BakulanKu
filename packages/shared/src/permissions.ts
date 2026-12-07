@@ -18,6 +18,21 @@ export const GRANTABLE_PERMISSIONS = [
   'pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat',
 ] as const satisfies readonly Permission[];
 
+/**
+ * Owner-only actions that are audit-logged, refused attempts included (rule 4), with the audit category.
+ * None of them is grantable.
+ */
+export const SENSITIVE_PERMISSIONS = {
+  'pesanan.batalkan': 'keuangan',
+  'kas.koreksi': 'keuangan',
+  'rekening.ubah': 'keuangan',
+  'stok.opname': 'keuangan',
+  'karyawan.kelola': 'akun',
+} as const satisfies Partial<Record<Permission, 'keuangan' | 'akun'>>;
+
+export const isSensitive = (permission: Permission): permission is keyof typeof SENSITIVE_PERMISSIONS =>
+  permission in SENSITIVE_PERMISSIONS;
+
 const STAFF_DEFAULTS: readonly Permission[] = [
   'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat', 'stok.lihat',
 ];

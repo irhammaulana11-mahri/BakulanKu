@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES, canUse, effectivePlan, limitsFor, type Feature, type Plan } from '../src/plans';
+import { FEATURES, canUse, effectivePlan, limitsFor, lowestPlanWith, type Feature, type Plan } from '../src/plans';
 
 // Mirrors the "Fitur per paket" table in the PRD.
 const TABLE: Record<Feature, Record<Plan, boolean>> = {
@@ -45,5 +45,14 @@ describe('plans', () => {
     expect(effectivePlan(trialing, now)).toBe('pedagang');
     expect(effectivePlan(expired, now)).toBe('pemula');
     expect(effectivePlan({ plan: 'juragan', trialEndsAt: trialing.trialEndsAt }, now)).toBe('juragan');
+  });
+});
+
+describe('lowestPlanWith', () => {
+  it('names the cheapest plan that has a feature, for the upgrade message', () => {
+    for (const feature of FEATURES) {
+      const cheapest = (['pemula', 'pedagang', 'juragan'] as const).find((plan) => TABLE[feature][plan]);
+      expect(lowestPlanWith(feature)).toBe(cheapest);
+    }
   });
 });

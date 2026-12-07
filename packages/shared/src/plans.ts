@@ -54,6 +54,13 @@ export function canUse(feature: Feature, store: StorePlan, now?: Date): boolean 
   return PLAN_FEATURES[effectivePlan(store, now)].includes(feature);
 }
 
+/** The cheapest plan that includes `feature`, to tell a merchant what to upgrade to. */
+export function lowestPlanWith(feature: Feature): Plan {
+  return PLANS.find((plan) => PLAN_FEATURES[plan].includes(feature))!;
+}
+
+export const PLAN_LABELS: Record<Plan, string> = { pemula: 'Pemula', pedagang: 'Pedagang', juragan: 'Juragan' };
+
 export function limitsFor(store: StorePlan, now?: Date): PlanLimits {
   return PLAN_LIMITS[effectivePlan(store, now)];
 }

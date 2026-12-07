@@ -9,6 +9,7 @@ import {
   hasZodFastifySchemaValidationErrors, jsonSchemaTransform, serializerCompiler, validatorCompiler,
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { guardFor } from './guard';
 import { authHandlers, type Handler, type Services } from './routes/auth';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
@@ -49,12 +50,14 @@ export interface AppOptions {
   services?: Services;
   /** Origins of the web app. A changing request from any other origin is refused. */
   allowedOrigins?: string[];
+  /** Defaults to the contract; tests may add routes. */
+  routes?: RouteContract[];
 }
 
 export async function buildApp(options: AppOptions = {}) {
   const {
     trustedProxyHops = 0, logger = false, logStream, redis, rateLimitNamespace = 'batas:', services,
-    allowedOrigins = ['http://localhost:3000'],
+    allowedOrigins = ['http://localhost:3000'], routes = contract,
   } = options;
   const app = Fastify({
     trustProxy: (_address, hop) => hop < trustedProxyHops,
@@ -113,8 +116,10 @@ export async function buildApp(options: AppOptions = {}) {
   });
 
   app.decorateRequest('session', null);
+  app.decorateRequest('store', null);
+  // onRequest, so the guard (preValidation) already knows who is asking.
   if (services) {
-    app.addHook('preHandler', async (request) => {
+    app.addHook('onRequest', async (request) => {
       const token = readCookie(request.headers.cookie, SESSION_COOKIE);
       if (token) request.session = await findSession(services.db, token);
     });
@@ -123,7 +128,7 @@ export async function buildApp(options: AppOptions = {}) {
 
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
 
-  for (const route of contract) {
+  for (const route of routes) {
     const response: Record<number, unknown> = {
       [route.success.status]: route.success.schema ?? z.null().describe('Berhasil, tanpa isi'),
     };
@@ -133,6 +138,7 @@ export async function buildApp(options: AppOptions = {}) {
       method: route.method,
       url: route.url,
       config: route.rateLimit ? { rateLimit: route.rateLimit } : {},
+      preValidation: guardFor(route, services?.db),
       schema: {
         tags: [route.tag],
         summary: route.summary,

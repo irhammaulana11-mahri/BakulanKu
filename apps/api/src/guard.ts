@@ -1,0 +1,90 @@
+/**
+ * Access checks taken from the route contract, run before input validation so that someone without
+ * access learns nothing about a route's input. Order: session (401), admin (403), store membership
+ * (404, so other stores cannot be probed), permission (403, audited when sensitive), plan (403).
+ *
+ * Not checked here, by design: features of public routes (the handler reads the store's plan through a
+ * database function, T17) and `fieldFeatures` (they depend on the body; handlers call `requireFeature`).
+ */
+import { withContext, schema as s, type Database } from '@bakulanku/db';
+import {
+  PLAN_LABELS, SENSITIVE_PERMISSIONS, canUse, hasPermission, isSensitive, lowestPlanWith,
+  type Feature, type Membership, type Plan,
+} from '@bakulanku/shared';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { recordAudit } from './audit';
+import type { RouteContract } from './routes/contract';
+import { fail } from './routes/errors';
+
+export interface StoreAccess extends Membership {
+  storeId: string;
+  plan: Plan;
+  trialEndsAt: Date | null;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set by the guard on store routes: the caller's membership and the store's plan. */
+    store: StoreAccess | null;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function loadStoreAccess(db: Database, userId: string, storeId: string): Promise<StoreAccess | null> {
+  return withContext(db, { userId, storeId }, async (tx) => {
+    const [membership] = await tx.select().from(s.memberships).where(and(
+      eq(s.memberships.storeId, storeId), eq(s.memberships.userId, userId),
+      inArray(s.memberships.role, ['pemilik', 'karyawan'])));
+    if (!membership) return null;
+    const [subscription] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, storeId));
+    return {
+      storeId, role: membership.role, grants: membership.grants,
+      plan: subscription?.plan ?? 'pemula', trialEndsAt: subscription?.trialEndsAt ?? null,
+    };
+  });
+}
+
+export const planRefusal = (reply: FastifyReply, feature: Feature) => fail(reply, 403, 'fitur_paket',
+  `Fitur ini ada di paket ${PLAN_LABELS[lowestPlanWith(feature)]}. Naikkan paket untuk memakainya.`);
+
+/** For checks that depend on the request body, e.g. a product with extra units needs `multi_unit`. */
+export function requireFeature(request: FastifyRequest, reply: FastifyReply, feature: Feature): boolean {
+  if (request.store && canUse(feature, request.store)) return true;
+  void planRefusal(reply, feature);
+  return false;
+}
+
+export function guardFor(route: RouteContract, db: Database | undefined) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (route.auth === 'public') return;
+    const session = request.session;
+    if (route.auth === 'orderToken') {
+      if (session || request.headers['x-order-token']) return;
+      return fail(reply, 401, 'perlu_masuk', 'Buka lagi link pesanan dari WhatsApp, atau masuk dulu.');
+    }
+    if (!session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+    if (route.auth === 'admin' && !session.user.isPlatformAdmin) {
+      return fail(reply, 403, 'tidak_diizinkan', 'Halaman ini khusus admin.');
+    }
+    if (!route.url.includes(':storeId')) return;
+
+    const storeId = (request.params as { storeId?: string }).storeId ?? '';
+    const access = db && UUID.test(storeId) ? await loadStoreAccess(db, session.user.id, storeId) : null;
+    if (!access) return fail(reply, 404, 'toko_tidak_ditemukan', 'Toko tidak ditemukan.');
+    request.store = access;
+
+    if (route.permission && !hasPermission(access, route.permission)) {
+      if (db && isSensitive(route.permission)) {
+        await recordAudit(db, {
+          userId: session.user.id, role: access.role, action: route.permission, result: 'ditolak',
+          category: SENSITIVE_PERMISSIONS[route.permission], storeId,
+          detail: { method: route.method, route: route.url },
+        });
+      }
+      return fail(reply, 403, 'tidak_diizinkan', 'Kamu belum diberi izin untuk ini. Minta ke pemilik toko.');
+    }
+    if (route.feature && !canUse(route.feature, access)) return planRefusal(reply, route.feature);
+  };
+}

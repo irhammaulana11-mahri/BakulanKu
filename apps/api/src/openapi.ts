@@ -17,7 +17,7 @@ const INTRO = `# API BakulanKu (MVP)
 > Dibuat otomatis dari \`apps/api/src/routes/contract.ts\` dengan \`pnpm openapi\`. Jangan diedit manual.
 > Spesifikasi lengkap (bentuk request/response): [openapi.json](openapi.json).
 
-**Status: kontrak saja.** Semua endpoint memvalidasi input lalu menjawab \`501 belum_tersedia\`.
+**Status:** login (\`/auth/*\`, \`/me\`) sudah berjalan. Endpoint lain sudah dijaga, lalu menjawab \`501 belum_tersedia\`.
 
 ## Aturan umum
 
@@ -30,7 +30,8 @@ const INTRO = `# API BakulanKu (MVP)
 - Stok selalu dalam satuan dasar. Publik hanya mendapat \`available\` ya/tidak, tanpa angka stok atau modal.
 - Rokok/tembakau tidak tampil di katalog publik dan ditolak di pesanan online; satuannya hanya \`bungkus\`, \`slop\`, \`dus\`.
 - Multi-satuan dan harga grosir mulai paket Pedagang; paket Pemula maksimal 100 produk.
-- Toko yang bukan milik pengguna dijawab \`404\`; anggota tanpa izin dijawab \`403\` dan percobaan aksi sensitif dicatat di audit log.
+- Akses diperiksa sebelum isi request dibaca, berurutan: tanpa sesi \`401 perlu_masuk\`; bukan admin \`403 tidak_diizinkan\`; toko yang bukan tempat pengguna bekerja \`404 toko_tidak_ditemukan\`; tanpa izin \`403 tidak_diizinkan\` (percobaan aksi sensitif dicatat di audit log); fitur di luar paket \`403 fitur_paket\`.
+- Request yang mengubah data dari situs lain ditolak \`403 asal_tidak_diizinkan\`.
 
 ## Alur pesanan
 
