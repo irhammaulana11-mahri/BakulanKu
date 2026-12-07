@@ -312,10 +312,12 @@ describe('privacy', () => {
     expect(log).toContain('"statusCode":409');
     const codes = outbox.flatMap((m) => m.text.match(/\b\d{6}\b/g) ?? []);
     expect(codes.length).toBeGreaterThan(5);
+    // Durations and timestamps are long runs of digits that can spell a phone number or a code by chance.
+    const written = log.replace(/"(time|pid|responseTime)":[\d.]+/g, '');
     for (const phone of phones) {
-      for (const written of [phone, phone.slice(1), e164(phone).slice(1)]) expect(log).not.toContain(written);
+      for (const form of [phone, phone.slice(1), e164(phone).slice(1)]) expect(written).not.toContain(form);
     }
     // Standalone six digits only: the same digits inside a timestamp are not a code.
-    for (const code of codes) expect(log).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
+    for (const code of codes) expect(written).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
   });
 });
