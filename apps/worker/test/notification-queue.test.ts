@@ -5,7 +5,7 @@ import { NOTIFICATION_JOB_OPTIONS, NOTIFICATION_QUEUE } from '@bakulanku/shared'
 import { type TextMessage, WazapError, type WhatsAppSender } from '@bakulanku/wa';
 import { Queue, QueueEvents, type Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createNotificationWorker } from '../src/jobs/notification';
 
 const envFile = path.resolve(import.meta.dirname, '../../../.env');
@@ -84,7 +84,8 @@ describe('notification worker', () => {
     await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow();
     expect(calls).toBe(3);
     expect(await queue.getJobState(job.id!)).toBe('failed');
-    expect(logs).toHaveLength(3);
+    // The queue event can arrive before the worker has logged the last failure.
+    await vi.waitFor(() => expect(logs).toHaveLength(3));
     expectSafeLogs();
   });
 
@@ -106,7 +107,7 @@ describe('notification worker', () => {
     const job = await queue.add('teks', { to: '+1555' + PHONE, text: TEXT }, FAST);
     await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow();
     expect(calls).toBe(0);
-    expect(logs).toHaveLength(1);
+    await vi.waitFor(() => expect(logs).toHaveLength(1));
     expect(logs.join('\n')).not.toContain('1555');
     expectSafeLogs();
   });

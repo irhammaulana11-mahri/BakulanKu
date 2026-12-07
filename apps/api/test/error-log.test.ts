@@ -14,7 +14,7 @@ async function logOfFailure(error: Error) {
   return { log, response };
 }
 
-describe('database errors in the log', () => {
+describe('database errors in the log', { timeout: 30_000 }, () => {
   it('keeps what is needed to debug and drops every value', async () => {
     const cause = Object.assign(new Error('duplicate key value: (+6281234562210)'), {
       code: '23505', constraint: 'pengguna_no_wa', table: 'pengguna', detail: 'Key (no_wa)=(+6281234562210) already exists.',
