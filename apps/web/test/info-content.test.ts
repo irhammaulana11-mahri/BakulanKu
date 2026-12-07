@@ -1,0 +1,116 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, TRIAL_DAYS } from '@bakulanku/shared';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { helpPage } from '@/content/help';
+import { PLAN_OFFERS } from '@/content/plans';
+import { privacyPage } from '@/content/privacy';
+import { termsPage } from '@/content/terms';
+import { pendingFacts } from '@/lib/info';
+import type { InfoPageContent } from '@/lib/info';
+
+const pages: Record<string, InfoPageContent> = { privacy: privacyPage, terms: termsPage, help: helpPage };
+
+/** Everything a reader sees on the page, as plain text. */
+function text(page: InfoPageContent): string {
+  const html = [page.intro, ...page.sections.flatMap((s) => [s.title, s.body])]
+    .map((node) => renderToStaticMarkup(node))
+    .join(' ');
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ');
+}
+
+describe.each(Object.entries(pages))('%s page', (_, page) => {
+  it('has unique, link-friendly section anchors', () => {
+    const ids = page.sections.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  it('is dated and titled', () => {
+    expect(page.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(page.title.length).toBeGreaterThan(3);
+    expect(page.description.length).toBeGreaterThan(20);
+  });
+
+  it('addresses the reader as "Anda", never "kamu"', () => {
+    const body = text(page);
+    expect(body).toMatch(/\bAnda\b/);
+    expect(body).not.toMatch(/\b(kamu|kau|engkau|dirimu|tokomu|pesananmu|datamu|akunmu)\b/i);
+  });
+
+  it('only shows placeholders that come from the facts file', () => {
+    const known = new Set(pendingFacts().map((f) => f.placeholder));
+    const shown = text(page).match(/«\[[^\]]*\]»/g) ?? [];
+    expect(shown.filter((p) => !known.has(p))).toEqual([]);
+  });
+});
+
+describe('placeholders', () => {
+  it('every undecided fact appears on at least one page, so the list for the product owner is complete', () => {
+    const all = Object.values(pages).map(text).join(' ');
+    expect(pendingFacts().filter((f) => !all.includes(f.placeholder)).map((f) => f.name)).toEqual([]);
+  });
+});
+
+describe('privacy policy', () => {
+  const body = text(privacyPage);
+
+  it('names the outside services from the decisions and says where data lives', () => {
+    expect(body).toContain('WAZAP');
+    expect(body).toContain('wazap.bolinggo.org');
+    expect(body).toContain('Xendit');
+    expect(body).toContain('di Indonesia');
+    expect(body).toContain('UU No. 27 Tahun 2022');
+  });
+
+  it('explains every data subject right the brief asks for', () => {
+    for (const right of ['melihat', 'memperbaiki', 'menghapus', 'menarik persetujuan']) expect(body.toLowerCase()).toContain(right);
+  });
+
+  it('states the session length the API really uses', () => {
+    const session = readFileSync(path.resolve(import.meta.dirname, '../../api/src/session.ts'), 'utf8');
+    const days = /SESSION_DAYS = (\d+)/.exec(session)![1];
+    expect(body).toContain(`${days} hari`);
+  });
+
+  it('states the order limit per phone number the API really uses', () => {
+    const gate = readFileSync(path.resolve(import.meta.dirname, '../../api/src/order-gate.ts'), 'utf8');
+    const perHour = /ORDERS_PER_PHONE_PER_HOUR = (\d+)/.exec(gate)![1];
+    expect(text(termsPage)).toContain(`${perHour} pesanan per jam`);
+  });
+});
+
+describe('terms of service', () => {
+  const body = text(termsPage);
+
+  it('keeps tobacco face-to-face only', () => {
+    expect(body).toContain('tatap muka');
+    expect(body).toMatch(/tidak boleh dijual per batang/i);
+    expect(body).toContain('21 tahun');
+  });
+
+  it('describes the plans, trial and pickup code as the product works', () => {
+    for (const offer of PLAN_OFFERS) expect(body).toContain(offer.price);
+    expect(body).toContain(`${TRIAL_DAYS} hari`);
+    expect(body).toContain(`${PICKUP_CODE_LENGTH} angka`);
+    expect(body).toContain(`${PICKUP_MAX_ATTEMPTS} kali`);
+  });
+
+  it('says BakulanKu is a tool, not the seller, and never holds the money', () => {
+    expect(body).toContain('bukan penjual');
+    expect(body).toContain('tidak menampung uang');
+  });
+});
+
+describe('help page', () => {
+  it('answers how to order, confirm prices, pick up, register and get help', () => {
+    const body = text(helpPage);
+    for (const phrase of ['Bagaimana cara memesan?', 'konfirmasi harga', 'kode ambil', 'Bagaimana cara mendaftar', 'WhatsApp']) {
+      expect(body).toContain(phrase);
+    }
+  });
+});
