@@ -1,0 +1,36 @@
+/** Turns the database's own refusals into answers a merchant can act on. */
+interface PgError {
+  code?: string;
+  constraint?: string;
+  message?: string;
+}
+
+const pgErrorOf = (error: unknown): PgError | null => {
+  for (let current = error as { cause?: unknown } | null; current; current = current.cause as typeof current) {
+    if (typeof (current as PgError).code === 'string' && (current as PgError).code!.length === 5) return current as PgError;
+  }
+  return null;
+};
+
+export interface Refusal {
+  status: number;
+  code: string;
+  message: string;
+}
+
+const BY_CONSTRAINT: Record<string, Refusal> = {
+  produk_barcode_per_toko: { status: 409, code: 'barcode_dipakai', message: 'Barcode ini sudah dipakai barang lain di tokomu.' },
+  produk_satuan_nama: { status: 400, code: 'satuan_ganda', message: 'Barang ini sudah punya satuan dengan nama itu.' },
+  kategori_nama_unik: { status: 409, code: 'kategori_sudah_ada', message: 'Kategori dengan nama itu sudah ada.' },
+  kemasan_lacak_stok: { status: 400, code: 'kemasan_lacak_stok', message: 'Stok barang kemasan wajib dicatat.' },
+};
+
+export function refusalFor(error: unknown): Refusal | null {
+  const pg = pgErrorOf(error);
+  if (!pg) return null;
+  if (pg.constraint && BY_CONSTRAINT[pg.constraint]) return BY_CONSTRAINT[pg.constraint]!;
+  if (pg.message?.includes('not a tobacco unit')) {
+    return { status: 400, code: 'satuan_tembakau', message: 'Rokok hanya boleh dijual per bungkus, slop, atau dus.' };
+  }
+  return null;
+}

@@ -57,8 +57,10 @@ const call = (route: RouteContract, headers: Record<string, string> = {}, storeI
   method: route.method, url: fill(route.url, storeId), payload: route.method === 'GET' ? undefined : {},
   headers: { origin: WEB, 'idempotency-key': 'kunci-uji-12345', ...headers },
 });
-/** Got past the guard: the handler (501 for now) or input validation (400) answered. */
-const passed = (status: number) => ![401, 403, 404].includes(status);
+/** Got past the guard: anything but the guard's own refusals (a handler may answer 404 for a missing row). */
+const GUARD_CODES = ['perlu_masuk', 'tidak_diizinkan', 'toko_tidak_ditemukan', 'fitur_paket'];
+const passed = (response: { statusCode: number; json: () => { error?: { code?: string } } }) =>
+  !([401, 403, 404].includes(response.statusCode) && GUARD_CODES.includes(response.json().error?.code ?? ''));
 
 const routes = [...contract, PAID];
 const isStore = (r: RouteContract) => r.url.includes(':storeId');
@@ -93,9 +95,9 @@ describe('permissions', () => {
     const route = routes.find((r) => name(r) === key)!;
     const allowed = hasPermission({ role: 'karyawan', grants: {} }, route.permission!);
     const asStaff = await call(route, { cookie: cookies.staffA! });
-    if (allowed) expect(passed(asStaff.statusCode), `${asStaff.statusCode}`).toBe(true);
+    if (allowed) expect(passed(asStaff), `${asStaff.statusCode}`).toBe(true);
     else expect(asStaff.json().error.code).toBe('tidak_diizinkan');
-    if (route !== PAID) expect(passed((await call(route, { cookie: cookies.ownerA! })).statusCode)).toBe(true);
+    if (route !== PAID) expect(passed(await call(route, { cookie: cookies.ownerA! }))).toBe(true);
   });
 
   it('records refused attempts at sensitive actions in the audit log, and only those', async () => {
@@ -128,16 +130,16 @@ describe('plans', () => {
 
   it('allows it during the trial and on a paid plan', async () => {
     await setPlan({ plan: 'pemula', trialEndsAt: new Date(Date.now() + 86_400_000) });
-    expect(passed((await call(PAID, { cookie: cookies.ownerA! })).statusCode)).toBe(true);
+    expect(passed(await call(PAID, { cookie: cookies.ownerA! }))).toBe(true);
     await setPlan({ plan: 'pedagang', trialEndsAt: null });
-    expect(passed((await call(PAID, { cookie: cookies.ownerA! })).statusCode)).toBe(true);
+    expect(passed(await call(PAID, { cookie: cookies.ownerA! }))).toBe(true);
     await setPlan({ plan: 'pemula' });
   });
 
   it.each(routes.filter((r) => isStore(r) && r.feature).map(name))('%s checks its feature with canUse', async (key) => {
     const route = routes.find((r) => name(r) === key)!;
     const expected = canUse(route.feature as Feature, { plan: 'pemula', trialEndsAt: null });
-    expect(passed((await call(route, { cookie: cookies.ownerA! })).statusCode)).toBe(expected);
+    expect(passed(await call(route, { cookie: cookies.ownerA! }))).toBe(expected);
   });
 
   it('features of public routes are left to their handler, and only this one has one', () => {
@@ -149,17 +151,17 @@ describe('admin and order links', () => {
   it.each(routes.filter((r) => r.auth === 'admin').map(name))('%s is for platform admins only', async (key) => {
     const route = routes.find((r) => name(r) === key)!;
     expect((await call(route, { cookie: cookies.ownerA! })).json().error.code).toBe('tidak_diizinkan');
-    expect(passed((await call(route, { cookie: cookies.admin! })).statusCode)).toBe(true);
+    expect(passed(await call(route, { cookie: cookies.admin! }))).toBe(true);
   });
 
   it.each(routes.filter((r) => r.auth === 'orderToken').map(name))('%s accepts a session or an order link', async (key) => {
     const route = routes.find((r) => name(r) === key)!;
-    expect(passed((await call(route, { 'x-order-token': 'token-pesanan-uji' })).statusCode)).toBe(true);
-    expect(passed((await call(route, { cookie: cookies.buyerA! })).statusCode)).toBe(true);
+    expect(passed(await call(route, { 'x-order-token': 'token-pesanan-uji' }))).toBe(true);
+    expect(passed(await call(route, { cookie: cookies.buyerA! }))).toBe(true);
   });
 
   it.each(routes.filter((r) => r.auth === 'public').map(name))('%s stays open', async (key) => {
-    expect(passed((await call(routes.find((r) => name(r) === key)!)).statusCode)).toBe(true);
+    expect(passed(await call(routes.find((r) => name(r) === key)!))).toBe(true);
   });
 });
 

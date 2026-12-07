@@ -10,6 +10,8 @@ import { fail } from './errors';
 export interface Services {
   db: Database;
   otp: OtpService;
+  /** The clock, so tests can say what "today" is. */
+  now?: () => Date;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
