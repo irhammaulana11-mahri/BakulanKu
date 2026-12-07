@@ -40,8 +40,8 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
       },
       {
         id: ID.item2, productId: ID.kopi, unitId: ID.kopiRenceng, productName: 'Kopi Kapal Api', unit: 'renceng',
-        requestedQuantity: '1', finalQuantity: null, unitPrice: 14_000, estimatedSubtotal: 14_000,
-        finalSubtotal: null, status: 'diganti', allowSubstitute: true, replacesItemId: null, approval: null,
+        requestedQuantity: '1', finalQuantity: '0', unitPrice: 14_000, estimatedSubtotal: 14_000,
+        finalSubtotal: 0, status: 'diganti', allowSubstitute: true, replacesItemId: null, approval: null,
       },
       {
         id: ID.sub2, productId: ID.kopiAbc, unitId: ID.kopiAbcRenceng, productName: 'Kopi ABC Susu', unit: 'renceng',
@@ -96,7 +96,9 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
     await expect(page.getByRole('heading', { level: 1, name: /#BK-1042/ })).toBeVisible();
     await expect(page.getByText('Lapak Bu Siti')).toBeVisible();
     await expect(page.getByText('Menunggu total harga').first()).toBeVisible();
+    await expect(page.getByText('1 renceng · Rp14.000 / renceng')).toBeVisible();
     await expect(page.getByText('Kopi ABC Susu')).toBeVisible();
+    await expect(page.getByText('Total kalau pengganti disetujui')).toBeVisible();
     await expect(page.getByText('Rp31.500').first()).toBeVisible();
 
     // Timeline reflects history entries.
@@ -108,11 +110,43 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
     // Approve the substitute offer.
     await page.getByRole('button', { name: 'Setuju ganti' }).click();
     await expect(page.getByText('Pengganti disetujui')).toBeVisible();
+    await expect(page.getByText('Total final')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Riwayat pesanan' }).getByRole('listitem')).toHaveCount(3);
 
     // Token sent via X-Order-Token header, never in any URL/query string.
     expect(seenHeaders).toEqual([TOKEN, TOKEN]);
     for (const url of seenUrls) expect(url).not.toContain(TOKEN);
+  });
+
+  test('rejects substitute offer and updates total without showing 0 quantity', async ({ page }) => {
+    let currentOrder = makeOrder();
+    await mockApi(page, {
+      [`GET /v1/orders/${ORDER_ID}`]: () => ok(apiSchema.order, currentOrder),
+      [`POST /v1/orders/${ORDER_ID}/substitutions`]: (request) => {
+        const body = apiSchema.substitutionBody.parse(request.postDataJSON());
+        expect(body.answers).toEqual([{ itemId: ID.sub2, approve: false }]);
+        currentOrder = makeOrder({
+          status: 'bayar_saat_ambil',
+          finalTotal: 18_000,
+          items: [
+            currentOrder.items[0]!,
+            currentOrder.items[1]!,
+            { ...currentOrder.items[2]!, finalQuantity: '0', finalSubtotal: 0, approval: 'ditolak' },
+          ],
+          history: [
+            ...currentOrder.history,
+            { status: 'bayar_saat_ambil', at: '2026-12-07T02:15:00.000Z' },
+          ],
+        });
+        return ok(apiSchema.order, currentOrder);
+      },
+    });
+
+    await page.goto(`/pesanan/${ORDER_ID}#t=${TOKEN}`);
+    await page.getByRole('button', { name: 'Tolak' }).click();
+    await expect(page.getByText('Pengganti ditolak')).toBeVisible();
+    await expect(page.getByText('1 renceng · Rp13.500 / renceng')).toBeVisible();
+    await expect(page.getByText('Rp18.000').first()).toBeVisible();
   });
 
   test('shows pickup code when order is ready for pickup', async ({ page }) => {
@@ -172,7 +206,9 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
         refused(401, 'perlu_masuk', 'Buka lagi link pesanan dari WhatsApp, atau masuk dulu.'),
     });
     await page.goto(`/pesanan/${ORDER_ID}`);
-    await expect(page.getByText('Buka lagi link pesanan dari WhatsApp, atau masuk dulu.')).toBeVisible();
+    await expect(page.getByText(/Buka lagi link pesanan dari WhatsApp/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Masuk dengan nomor WhatsApp' }))
+      .toHaveAttribute('href', `/masuk?next=${encodeURIComponent(`/pesanan/${ORDER_ID}`)}`);
     await checkScreen(page);
   });
 });

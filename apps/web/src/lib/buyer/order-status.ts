@@ -58,6 +58,20 @@ export function canBuyerCancelOrder(status: OrderStatus): boolean {
   return canTransition(status, 'dibatalkan', 'pembeli');
 }
 
+/**
+ * The API stores finalQuantity: "0" when an item is out of stock, replaced, or rejected as a
+ * substitute. Show the requested quantity in those cases so the buyer sees what was ordered.
+ */
+export function displayedItemQuantity(item: BuyerOrderItem): string {
+  if (item.replacesItemId !== null && item.approval === 'ditolak') {
+    return item.requestedQuantity;
+  }
+  if (item.replacesItemId === null && item.status !== 'tersedia') {
+    return item.requestedQuantity;
+  }
+  return item.finalQuantity ?? item.requestedQuantity;
+}
+
 export function validateCancelReason(reason: string): string | undefined {
   const trimmed = reason.trim();
   if (trimmed.length < 3) return 'Alasan pembatalan minimal 3 huruf';

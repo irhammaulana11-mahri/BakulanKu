@@ -3,6 +3,7 @@ import {
   CANCEL_REASON_PRESETS,
   buildOrderStatusHref,
   canBuyerCancelOrder,
+  displayedItemQuantity,
   groupOrderItems,
   parseOrderTokenFromHash,
   validateCancelReason,
@@ -50,8 +51,8 @@ describe('groupOrderItems', () => {
       },
       {
         id: ID.item2, productId: ID.prod2, unitId: ID.unit2, productName: 'Kopi Kapal Api', unit: 'renceng',
-        requestedQuantity: '1', finalQuantity: null, unitPrice: 14_000, estimatedSubtotal: 14_000,
-        finalSubtotal: null, status: 'diganti', allowSubstitute: true, replacesItemId: null, approval: null,
+        requestedQuantity: '1', finalQuantity: '0', unitPrice: 14_000, estimatedSubtotal: 14_000,
+        finalSubtotal: 0, status: 'diganti', allowSubstitute: true, replacesItemId: null, approval: null,
       },
       {
         id: ID.sub2, productId: ID.prod3, unitId: ID.unit3, productName: 'Kopi ABC Susu', unit: 'renceng',
@@ -66,6 +67,11 @@ describe('groupOrderItems', () => {
     expect(grouped.lines[1]?.item.id).toBe(ID.item2);
     expect(grouped.lines[1]?.substitute?.id).toBe(ID.sub2);
     expect(grouped.pendingSubstitutions).toBe(1);
+
+    // Out-of-stock / replaced / rejected items keep showing requestedQuantity instead of "0".
+    expect(displayedItemQuantity(grouped.lines[0]!.item)).toBe('0.3');
+    expect(displayedItemQuantity(grouped.lines[1]!.item)).toBe('1');
+    expect(displayedItemQuantity({ ...items[2]!, finalQuantity: '0', approval: 'ditolak' })).toBe('1');
   });
 });
 

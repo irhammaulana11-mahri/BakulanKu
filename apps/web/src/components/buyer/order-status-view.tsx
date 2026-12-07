@@ -30,6 +30,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import {
   CANCEL_REASON_PRESETS,
   canBuyerCancelOrder,
+  displayedItemQuantity,
   formatOrderDateTime,
   groupOrderItems,
   parseOrderTokenFromHash,
@@ -56,8 +57,8 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [answeringId, setAnsweringId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<unknown>(null);
+  const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
+  const [actionError, setActionError] = useState<{ itemId: string; error: unknown } | null>(null);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reasonChoice, setReasonChoice] = useState<string>(CANCEL_REASON_PRESETS[0]!);
@@ -73,8 +74,12 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   }, []);
 
   const fetchOrder = useCallback(async (signal?: AbortSignal, isManualRefresh = false) => {
-    if (isManualRefresh) setRefreshing(true);
-    else setLoading(true);
+    if (isManualRefresh) {
+      setRefreshing(true);
+      setActionError(null);
+    } else {
+      setLoading(true);
+    }
     setLoadError(null);
 
     try {
@@ -105,7 +110,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   const grouped = useMemo(() => (order ? groupOrderItems(order.items) : null), [order]);
 
   async function handleAnswerSubstitute(substituteItemId: string, approve: boolean) {
-    setAnsweringId(substituteItemId);
+    setAnswering({ id: substituteItemId, approve });
     setActionError(null);
     try {
       const updated = await api.request('answerSubstitutions', {
@@ -115,9 +120,12 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       });
       setOrder(updated);
     } catch (error) {
-      setActionError(error);
+      setActionError({ itemId: substituteItemId, error });
+      if (error instanceof ApiError && error.status === 409) {
+        void fetchOrder(undefined, true);
+      }
     } finally {
-      setAnsweringId(null);
+      setAnswering(null);
     }
   }
 
@@ -143,6 +151,9 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
       setCancelOpen(false);
     } catch (error) {
       setCancelApiError(error);
+      if (error instanceof ApiError && error.status === 409) {
+        void fetchOrder(undefined, true);
+      }
     } finally {
       setCancelling(false);
     }
@@ -160,6 +171,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   if (loadError && !order) {
     const needsLogin = loadError instanceof ApiError && loadError.status === 401;
     const notFound = loadError instanceof ApiError && loadError.status === 404;
+    const loginHref = `/masuk?next=${encodeURIComponent(`/pesanan/${orderId}`)}`;
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-6 pb-24">
         <h1 className="sr-only">Status pesanan</h1>
@@ -167,10 +179,14 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           <StatusBlock
             kind={needsLogin ? 'error' : 'empty'}
             title={needsLogin ? 'Link pesanan diperlukan' : 'Pesanan tidak ditemukan'}
-            description={loadError.message}
+            description={
+              needsLogin
+                ? 'Buka lagi link pesanan dari WhatsApp. Kalau Anda memesan saat sudah masuk, masuk kembali dengan nomor WhatsApp.'
+                : loadError.message
+            }
             action={(
               <Button asChild variant="outline">
-                <Link href={needsLogin ? '/masuk' : '/'}>
+                <Link href={needsLogin ? loginHref : '/'}>
                   {needsLogin ? 'Masuk dengan nomor WhatsApp' : 'Kembali ke beranda'}
                 </Link>
               </Button>
@@ -209,6 +225,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
               type="button"
               variant="ghost"
               className="px-2.5 text-sm"
+              disabled={answering !== null}
               loading={refreshing}
               onClick={() => void fetchOrder(undefined, true)}
             >
@@ -219,7 +236,6 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         </header>
 
         {loadError ? <FormError message={errorMessage(loadError)} /> : null}
-        {actionError ? <FormError message={errorMessage(actionError)} /> : null}
 
         {order.status === 'siap_diambil' && order.pickupCode && (
           <Card className="border-2 border-success bg-success-soft/40 text-center">
@@ -245,7 +261,13 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         <Card>
           <div className="flex items-center justify-between gap-2">
             <RupiahAmount
-              label={order.finalTotal !== null ? 'Total final' : 'Perkiraan total'}
+              label={
+                order.finalTotal === null
+                  ? 'Perkiraan total'
+                  : grouped.pendingSubstitutions > 0 && order.status === 'konfirmasi_harga'
+                    ? 'Total kalau pengganti disetujui'
+                    : 'Total final'
+              }
               amount={shownTotal}
               size="lg"
             />
@@ -269,9 +291,10 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           <h2 id="items-heading" className="text-lg font-extrabold">Rincian barang</h2>
           <ul className="flex flex-col gap-2.5">
             {grouped.lines.map(({ item, substitute }) => {
-              const qtyText = formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit);
+              const qtyText = formatQuantity(displayedItemQuantity(item), item.unit);
               const subtotal = item.finalSubtotal ?? item.estimatedSubtotal;
               const isPendingSub = substitute?.approval === 'menunggu' && order.status === 'konfirmasi_harga';
+              const subError = substitute && actionError?.itemId === substitute.id ? actionError.error : null;
 
               return (
                 <li key={item.id} className="rounded-lg border bg-card p-3.5">
@@ -302,12 +325,14 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
                           </p>
                           <p className="mt-0.5 font-bold">{substitute.productName}</p>
                           <p className="text-sm text-muted-foreground">
-                            {formatQuantity(substitute.finalQuantity ?? substitute.requestedQuantity, substitute.unit)} ·{' '}
+                            {formatQuantity(displayedItemQuantity(substitute), substitute.unit)} ·{' '}
                             {formatRupiah(substitute.unitPrice)} / {substitute.unit}
                           </p>
                         </div>
                         <span className="text-base font-extrabold tabular-nums">
-                          {formatRupiah(substitute.finalSubtotal ?? substitute.estimatedSubtotal)}
+                          {substitute.approval === 'ditolak'
+                            ? formatRupiah(0)
+                            : formatRupiah(substitute.finalSubtotal ?? substitute.estimatedSubtotal)}
                         </span>
                       </div>
 
@@ -318,30 +343,37 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
                         <Badge tone="neutral" className="mt-2">Pengganti ditolak</Badge>
                       )}
 
+                      {subError ? <div className="mt-2"><FormError message={errorMessage(subError)} /></div> : null}
+
                       {isPendingSub && (
-                        <div className="mt-3 grid grid-cols-2 gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="px-3 text-sm"
-                            disabled={!hydrated || answeringId !== null}
-                            loading={answeringId === substitute.id}
-                            onClick={() => void handleAnswerSubstitute(substitute.id, false)}
-                          >
-                            <X aria-hidden />
-                            Tolak
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="success"
-                            className="px-3 text-sm"
-                            disabled={!hydrated || answeringId !== null}
-                            loading={answeringId === substitute.id}
-                            onClick={() => void handleAnswerSubstitute(substitute.id, true)}
-                          >
-                            <Check aria-hidden />
-                            Setuju ganti
-                          </Button>
+                        <div className="mt-3 flex flex-col gap-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="px-3 text-sm"
+                              disabled={!hydrated || answering !== null || refreshing}
+                              loading={answering?.id === substitute.id && !answering.approve}
+                              onClick={() => void handleAnswerSubstitute(substitute.id, false)}
+                            >
+                              <X aria-hidden />
+                              Tolak
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="success"
+                              className="px-3 text-sm"
+                              disabled={!hydrated || answering !== null || refreshing}
+                              loading={answering?.id === substitute.id && answering.approve}
+                              onClick={() => void handleAnswerSubstitute(substitute.id, true)}
+                            >
+                              <Check aria-hidden />
+                              Setuju ganti
+                            </Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Menolak pengganti berarti barang ini tidak jadi dibeli.
+                          </p>
                         </div>
                       )}
                     </div>
