@@ -1,13 +1,14 @@
 import { ChevronDown, CircleAlert } from 'lucide-react';
 import { useId, type ComponentProps } from 'react';
+import { cn } from '@/lib/utils';
 
 type SelectFieldProps = Omit<ComponentProps<'select'>, 'id'> & { label: string; error?: string };
 
 /** Labelled native <select>: the phone's own picker, no JavaScript to load. */
-export function SelectField({ label, error, children, ...props }: SelectFieldProps) {
+export function SelectField({ label, error, children, className, ...props }: SelectFieldProps) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor={id} className="text-base font-semibold">{label}</label>
       <div className="relative">
         <select

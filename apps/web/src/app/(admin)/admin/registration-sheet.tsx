@@ -83,7 +83,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onSignedOu
   ];
 
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()} title={storeName}>
+    <Sheet open onOpenChange={(open) => !open && !busy && onClose()} title={storeName}>
       <dl className="space-y-2">
         {details.map(([label, value]) => (
           <div key={label}>
@@ -108,7 +108,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onSignedOu
           />
           <FormError message={error} />
           <Button type="submit" variant="success" size="lg" loading={busy}>Setujui</Button>
-          <Button type="button" variant="outline" onClick={() => switchTo(true)}>Tolak pendaftaran</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => switchTo(true)}>Tolak pendaftaran</Button>
         </form>
       )}
 
@@ -125,7 +125,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onSignedOu
           />
           <FormError message={error} />
           <Button type="submit" variant="destructive" size="lg" loading={busy}>Kirim penolakan</Button>
-          <Button type="button" variant="ghost" onClick={() => switchTo(false)}>Batal</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => switchTo(false)}>Batal</Button>
         </form>
       )}
     </Sheet>

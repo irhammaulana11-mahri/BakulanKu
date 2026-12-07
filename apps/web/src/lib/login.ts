@@ -9,7 +9,13 @@ const ORIGIN = 'http://this.site';
 export function destinationAfterLogin(user: { isPlatformAdmin: boolean }, next: string | null): string {
   const home = user.isPlatformAdmin ? '/admin' : '/pedagang/pesanan';
   if (!next?.startsWith('/')) return home;
-  const url = new URL(next, ORIGIN);
+  let url: URL;
+  try {
+    url = new URL(next, ORIGIN);
+  } catch {
+    // A malformed `next` must not strand someone whose code was already used.
+    return home;
+  }
   if (url.origin !== ORIGIN || url.pathname.startsWith('//') || url.pathname === '/masuk') return home;
   return `${url.pathname}${url.search}`;
 }

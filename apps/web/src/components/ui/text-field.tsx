@@ -37,7 +37,7 @@ export function TextField({ label, hint, error, optional = false, className, ...
         )}
         {...props}
       />
-      {hint && <p id={hintId} className="text-sm text-muted-foreground">{hint}</p>}
+      {hint && <p id={hintId} className="text-sm break-words text-muted-foreground">{hint}</p>}
       {error && (
         <p id={errorId} className="flex items-start gap-1.5 text-sm font-semibold text-destructive">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />

@@ -33,11 +33,13 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, onV
   const [now, setNow] = useState(() => Date.now());
   const wait = secondsLeft(deadline, now);
 
+  const counting = wait > 0;
+
   useEffect(() => {
-    if (wait === 0) return;
+    if (!counting) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [wait]);
+  }, [counting]);
 
   function startWait(seconds: number) {
     const from = Date.now();
@@ -81,11 +83,12 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, onV
       />
       <FormError message={error} />
       <p role="status" className="font-semibold text-success empty:hidden">{notice}</p>
-      <Button type="submit" size="lg" loading={busy === 'verify'}>{submitLabel}</Button>
+      <Button type="submit" size="lg" loading={busy === 'verify'} disabled={busy === 'resend'}>{submitLabel}</Button>
       <Button
         type="button"
         variant="outline"
-        disabled={wait > 0}
+        // One request at a time: a resend while verifying would replace the code being checked.
+        disabled={counting || busy !== undefined}
         loading={busy === 'resend'}
         onClick={() => run('resend', async () => {
           const sent = await onResend();
@@ -95,7 +98,7 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, onV
       >
         {wait > 0 ? `Kirim ulang kode (${wait} detik)` : 'Kirim ulang kode'}
       </Button>
-      <Button type="button" variant="ghost" onClick={onBack}>{backLabel}</Button>
+      <Button type="button" variant="ghost" disabled={busy !== undefined} onClick={onBack}>{backLabel}</Button>
     </form>
   );
 }
