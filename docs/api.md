@@ -3,7 +3,7 @@
 > Dibuat otomatis dari `apps/api/src/routes/contract.ts` dengan `pnpm openapi`. Jangan diedit manual.
 > Spesifikasi lengkap (bentuk request/response): [openapi.json](openapi.json).
 
-**Status:** sudah berjalan: login, pendaftaran pedagang dan verifikasi admin, kategori, produk, stok, harga harian, toko publik dan katalog, pesanan pembeli (buat, lihat, batalkan), jawaban barang pengganti, pesanan di sisi pedagang (papan, terima, konfirmasi harga, status, batal, selesai dengan kode ambil), dan pengeluaran. Endpoint lain (buku kas, pengaturan toko) sudah dijaga, lalu menjawab `501 belum_tersedia`.
+**Status:** sudah berjalan: login, pendaftaran pedagang dan verifikasi admin, kategori, produk, stok, harga harian, toko publik dan katalog, pesanan pembeli (buat, lihat, batalkan), jawaban barang pengganti, pesanan di sisi pedagang (papan, terima, konfirmasi harga, status, batal, selesai dengan kode ambil), pengeluaran, dan pengaturan toko. Endpoint lain (buku kas) sudah dijaga, lalu menjawab `501 belum_tersedia`.
 
 ## Aturan umum
 
@@ -121,8 +121,8 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
-| `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan | `toko.pengaturan` |
-| `PATCH /v1/merchant/stores/{storeId}/settings` | Pesanan online dan terima otomatis | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan dan jam buka | `toko.pengaturan` |
+| `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 
 ## Harga harian
 

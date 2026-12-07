@@ -1,0 +1,44 @@
+'use client';
+
+import { ChevronRight } from 'lucide-react';
+import Link from 'next/link';
+import { useMerchantStore } from '../merchant-store';
+import { PageHeader } from '../page-header';
+import { SettingsForm } from './settings-form';
+import { ShareLink } from './share-link';
+
+const LINKS = [
+  { href: '/pedagang/mulai', label: 'Panduan mulai' },
+  { href: '/bantuan', label: 'Bantuan' },
+];
+
+export function MoreScreen() {
+  const { store } = useMerchantStore();
+  return (
+    <main className="mx-auto max-w-md px-4 pb-24">
+      <PageHeader title="Lainnya" subtitle={store.name} />
+      <div className="flex flex-col gap-5">
+        <section aria-labelledby="link" className="flex flex-col gap-2">
+          <h2 id="link" className="text-lg font-extrabold">Link toko</h2>
+          <ShareLink />
+        </section>
+        {/* Hidden from staff; the API refuses them anyway. */}
+        {store.permissions.includes('toko.pengaturan') && (
+          <section aria-labelledby="pesanan" className="flex flex-col gap-2">
+            <h2 id="pesanan" className="text-lg font-extrabold">Pesanan dan jam buka</h2>
+            <SettingsForm />
+          </section>
+        )}
+        <ul className="flex flex-col gap-2">
+          {LINKS.map(({ href, label }) => (
+            <li key={href}>
+              <Link href={href} className="flex min-h-14 items-center justify-between rounded-lg border bg-card px-3 font-bold focus-visible:outline-2 focus-visible:outline-ring">
+                {label}<ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
+  );
+}

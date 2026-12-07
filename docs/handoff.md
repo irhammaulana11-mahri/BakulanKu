@@ -29,13 +29,13 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T24, T31, C01–C10, C14, C16, C17, C18.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T14, T15 + C11, T16 + C17, T17, T18 + C12, T19 + C17, T20 + C13, T21 + C18, T22 + C15, T23, T24, T31, C01–C10, C14, C16, C17, C18.
 
 ### Menunggu review
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| T23 | `feature/t23-kode-ambil` | Claude | Antigravity | review selesai (siap merge); menunggu product owner |
+| – | – | – | – | tidak ada |
 
 ### Belum dikerjakan (fase 1)
 
@@ -44,8 +44,8 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | selesai, di-merge |
 | T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16 ✓, T18 ✓ | **Antigravity** | selesai, di-merge |
 | T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | selesai, di-merge |
-| T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | menunggu merge |
-| T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | siap |
+| T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | selesai, di-merge |
+| T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | selesai, di-merge |
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | **perlu persetujuan** |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 | Antigravity | setelah T25 |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10, T19, T23, T26 | dibagi dua | terakhir |
@@ -91,6 +91,8 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T31 disetujui dan di-merge ke `main`, termasuk migrasi `0007`. |
 | 2026-12-08 | Claude | T31 menyentuh file bersama: `packages/shared/src/api.ts`, `lib/api/endpoints.ts`, `docs/openapi.json`; komponen baru `components/support/support-contact.tsx`; `whatsAppUrl` menerima pesan awal. Migrasi `0007`. |
 | 2026-12-08 | Product owner | T19 + C17 direview Claude Code, temuan wajib/saran diperbaiki, lalu di-merge ke `main`. |
+| 2026-12-08 | Claude | T14 menyentuh file bersama: bagian pengaturan toko di `packages/shared/src/api.ts` dan `docs/openapi.json`; `order-board.tsx` mendapat banner panduan (juga disentuh T23). |
+| 2026-12-08 | Product owner | T23 dan T14 disetujui dan di-merge ke `main`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 

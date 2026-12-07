@@ -19,6 +19,7 @@ import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { FirstStepsBanner } from '../settings/first-steps';
 
 /** New orders appear without the merchant touching the phone. */
 const REFRESH_MS = 30_000;
@@ -137,6 +138,7 @@ export function OrderBoard() {
             <Link href={pickupHref()}><Hash aria-hidden />Kode ambil</Link>
           </Button>
         )} />
+      <FirstStepsBanner />
       <div role="group" aria-label="Status pesanan" className="mb-3 grid grid-cols-4 gap-1.5">
         {BOARD_TABS.map((t) => (
           <button
