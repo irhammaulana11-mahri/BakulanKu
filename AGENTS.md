@@ -73,6 +73,8 @@ Android (Capacitor) baru di fase 3. Jangan dibuat sebelum diminta.
 
 Satu branch per fitur, PR kecil (bisa direview < 30 menit).
 
+Pesan commit dan deskripsi PR **tanpa** atribusi AI (tidak ada `Co-Authored-By` untuk agen, tidak ada "Generated with ...").
+
 **Selalu tunggu persetujuan product owner** sebelum: perubahan skema DB, kode auth, kode pembayaran, deploy.
 
 ## Definition of Done
