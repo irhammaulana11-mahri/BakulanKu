@@ -32,8 +32,13 @@ describe('next action', () => {
     expect(nextAction(order({ status: 'disiapkan' }), ALL)).toEqual({ kind: 'siap', label: 'Tandai siap' });
   });
 
-  it('is nothing while waiting for the buyer, at pickup, or once finished', () => {
-    for (const status of ['konfirmasi_harga', 'menunggu_bayar', 'siap_diambil', 'selesai', 'dibatalkan'] as const) {
+  it('is handing over once the order is ready', () => {
+    expect(nextAction(order({ status: 'siap_diambil' }), ALL)).toEqual({ kind: 'serahkan', label: 'Serahkan' });
+    expect(nextAction(order({ status: 'siap_diambil' }), ['pesanan.lihat'])).toBeNull();
+  });
+
+  it('is nothing while waiting for the buyer or once finished', () => {
+    for (const status of ['konfirmasi_harga', 'menunggu_bayar', 'selesai', 'dibatalkan'] as const) {
       expect(nextAction(order({ status }), ALL), status).toBeNull();
     }
   });
