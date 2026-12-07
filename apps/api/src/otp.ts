@@ -4,7 +4,7 @@
  */
 import { createHmac, randomInt } from 'node:crypto';
 import {
-  OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, OTP_RESEND_SECONDS, OTP_TTL_SECONDS,
+  OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, otpMessage,
 } from '@bakulanku/shared';
 import type { Redis } from 'ioredis';
 
@@ -43,10 +43,6 @@ export interface OtpServiceOptions {
   keyPrefix?: string;
   limits?: Partial<OtpLimits>;
 }
-
-export const otpMessage = (code: string, minutes: number) =>
-  `Kode masuk BakulanKu: ${code}\n\nBerlaku ${minutes} menit. Jangan berikan kode ini ke siapa pun, ` +
-  'termasuk yang mengaku dari BakulanKu.';
 
 // KEYS: code, cooldown, hourly counter. ARGV: hash, ttl, resend, maxPerHour.
 // Returns 0 when stored, otherwise the seconds to wait.

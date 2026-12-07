@@ -11,6 +11,8 @@ next-env.d.ts
 *.log
 # WhatsApp (Baileys) session credentials must never be committed
 .wa-session/
+# Dev WhatsApp outbox: holds phone numbers and OTPs
+.outbox/
 # local dev PostgreSQL cluster
 .pgdata/
 .claude/settings.local.json

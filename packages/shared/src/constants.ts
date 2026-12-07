@@ -19,6 +19,17 @@ export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] 
 /** BullMQ queue the API fills and the worker drains. */
 export const NOTIFICATION_QUEUE = 'notifications';
 
+/**
+ * Options for every notification job. Jobs carry phone numbers and message text, so they leave Redis
+ * soon: on success at once, on failure after ten minutes (an OTP is useless by then anyway).
+ */
+export const NOTIFICATION_JOB_OPTIONS = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 5_000 },
+  removeOnComplete: true,
+  removeOnFail: { age: 600 },
+} as const;
+
 export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 5 * 60;
 export const OTP_RESEND_SECONDS = 45;

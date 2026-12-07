@@ -1,0 +1,49 @@
+/**
+ * WhatsApp message templates: the one place for the wording buyers and sellers receive.
+ * Pure functions; the caller enqueues the result.
+ */
+import { PICKUP_CODE_LENGTH } from './constants';
+import { formatRupiah, type Rupiah } from './money';
+
+const MAX_NAME_LENGTH = 80;
+
+/**
+ * User-typed values (store names, reasons) go on one line and are capped,
+ * so they cannot fake extra lines such as a login code.
+ */
+function inline(value: string, max = MAX_NAME_LENGTH): string {
+  const flat = value.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}
+
+export interface OrderMessageInput {
+  storeName: string;
+  orderNumber: string;
+}
+
+export const otpMessage = (code: string, minutes: number) =>
+  `Kode masuk BakulanKu: ${code}\n\nBerlaku ${minutes} menit. Jangan berikan kode ini ke siapa pun, ` +
+  'termasuk yang mengaku dari BakulanKu.';
+
+export const orderReceivedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
+  `Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.\n\n` +
+  'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.';
+
+export const totalConfirmedMessage = ({
+  storeName, orderNumber, total, orderUrl,
+}: OrderMessageInput & { total: Rupiah; orderUrl?: string }) =>
+  `Total pesanan ${inline(orderNumber)} di ${inline(storeName)}: ${formatRupiah(total)}.` +
+  (orderUrl ? `\n\nCek rinciannya (barang habis atau diganti) di sini:\n${orderUrl}` : '');
+
+const PICKUP_CODE = new RegExp(`^\\d{${PICKUP_CODE_LENGTH}}$`);
+
+export function readyForPickupMessage({ storeName, orderNumber, pickupCode }: OrderMessageInput & { pickupCode: string }) {
+  if (!PICKUP_CODE.test(pickupCode)) throw new RangeError('Pickup code has the wrong format');
+  return `Pesanan ${inline(orderNumber)} sudah siap diambil di ${inline(storeName)}.\n\n` +
+    `Kode ambil: *${pickupCode}*\nSebutkan kode ini ke pedagang saat mengambil pesanan.`;
+}
+
+export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderMessageInput & { reason?: string }) =>
+  `Maaf, pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan.` +
+  (reason?.trim() ? `\nAlasan: ${inline(reason, 200)}` : '') +
+  '\n\nKalau ada pertanyaan, hubungi pedagangnya langsung lewat WhatsApp.';
