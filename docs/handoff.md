@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| T31 | `feature/t31-pengaturan-platform` | Claude | Antigravity | menunggu review; 🔒 ada tabel baru, merge menunggu product owner |
+| T31 | `feature/t31-pengaturan-platform` | Claude | Antigravity | sudah direview (siap merge); 🔒 ada tabel baru, menunggu product owner |
 
 ### Belum dikerjakan (fase 1)
 
