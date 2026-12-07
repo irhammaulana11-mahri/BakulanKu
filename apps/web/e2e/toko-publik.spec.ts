@@ -263,6 +263,8 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
 
     await expect(dialog.getByRole('heading', { name: 'Pesanan terkirim' })).toBeVisible();
     await expect(dialog.getByText('#BK-1042')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Lihat status pesanan' }))
+      .toHaveAttribute('href', `/pesanan/${ID.order}#t=rahasia-token-tidak-boleh-dibocorkan`);
     await checkScreen(page, 'dialog[open]');
     expect(idempotencyKeys).toHaveLength(2);
     expect(idempotencyKeys[0]!.length).toBeGreaterThanOrEqual(8);

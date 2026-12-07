@@ -6,6 +6,7 @@ import {
   type Quantity,
 } from '@bakulanku/shared';
 import { ArrowLeft, CircleCheck, Minus, Plus, Store, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +18,7 @@ import { TextAreaField } from '@/components/ui/text-area-field';
 import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
 import type { CartSummary, HydratedCartLine } from '@/lib/buyer/cart';
+import { buildOrderStatusHref } from '@/lib/buyer/order-status';
 import {
   buildCreateOrderBody,
   formatUnitContent,
@@ -71,7 +73,7 @@ export function CartSheet({
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [createdOrder, setCreatedOrder] = useState<ResponseOf<'createOrder'>['order'] | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<ResponseOf<'createOrder'> | null>(null);
 
   // Kept stable across retries of the exact same checkout so weak signals never create duplicate orders.
   const idempotencyKeyRef = useRef<string | null>(null);
@@ -124,7 +126,7 @@ export function CartSheet({
         idempotencyKey,
       });
       idempotencyKeyRef.current = null;
-      setCreatedOrder(result.order);
+      setCreatedOrder(result);
       setForm(EMPTY_FORM);
       setStep('done');
       onOrderCreated();
@@ -188,9 +190,18 @@ export function CartSheet({
             Kirim pesanan
           </Button>
         ) : (
-          <Button type="button" size="lg" className="w-full" onClick={() => handleClose(false)}>
-            Kembali ke toko
-          </Button>
+          <>
+            {createdOrder && (
+              <Button asChild size="lg" className="w-full">
+                <Link href={buildOrderStatusHref(createdOrder.order.id, createdOrder.trackingToken)}>
+                  Lihat status pesanan
+                </Link>
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => handleClose(false)}>
+              Kembali ke toko
+            </Button>
+          </>
         )
       }
     >
@@ -398,16 +409,16 @@ export function CartSheet({
       {step === 'done' && createdOrder && (
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <CircleCheck aria-hidden className="size-12 text-success" />
-          <Badge tone="success" className="text-sm">#{createdOrder.number}</Badge>
+          <Badge tone="success" className="text-sm">#{createdOrder.order.number}</Badge>
           <p className="text-base text-muted-foreground">
-            {createdOrder.status === 'bayar_saat_ambil'
+            {createdOrder.order.status === 'bayar_saat_ambil'
               ? 'Pesanan langsung diterima. Pedagang akan menyiapkan barang Anda.'
               : 'Pesanan masuk ke pedagang untuk dicek ketersediaan dan harga akhirnya.'}
           </p>
           <div className="mt-1 w-full rounded-lg border bg-surface p-4">
             <RupiahAmount
-              label={createdOrder.finalTotal !== null ? 'Total final' : 'Perkiraan total'}
-              amount={createdOrder.finalTotal ?? createdOrder.estimatedTotal}
+              label={createdOrder.order.finalTotal !== null ? 'Total final' : 'Perkiraan total'}
+              amount={createdOrder.order.finalTotal ?? createdOrder.order.estimatedTotal}
               size="lg"
             />
             <p className="mt-2 text-sm text-muted-foreground">
