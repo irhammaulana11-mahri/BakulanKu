@@ -4,9 +4,10 @@ import { PERMISSIONS, apiSchema, hasPermission, type Permission } from '@bakulan
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { OtpRateLimitedError, type OtpService } from '../otp';
+import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
 import { SESSION_DAYS, createSession, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { fail } from './errors';
+import { codeNotSentYet, codeRefused } from './otp-replies';
 
 export interface Services {
   db: Database;
@@ -15,15 +16,15 @@ export interface Services {
   orders?: OrderGate;
   /** The clock, so tests can say what "today" is. */
   now?: () => Date;
+  /** Puts a WhatsApp message on the notification queue. Required for routes that send one. */
+  notify?: (message: OtpDelivery) => Promise<void>;
+  /** PUBLIC_WEB_URL: the base of links in messages. */
+  webUrl?: string;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 /** Placeholder until the user tells us their name, e.g. at checkout. */
 const NEW_USER_NAME = 'Pengguna';
-
-const waitMessage = (seconds: number) => seconds < 120
-  ? `Tunggu ${seconds} detik sebelum minta kode lagi.`
-  : `Sudah terlalu sering minta kode. Coba lagi sekitar ${Math.ceil(seconds / 60)} menit lagi.`;
 
 const toUser = (user: SessionUser) => ({ id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: user.isPlatformAdmin });
 
@@ -54,22 +55,14 @@ export function authHandlers({ db, otp }: Services): Record<string, Handler> {
         return await otp.request('login', phone);
       } catch (error) {
         if (!(error instanceof OtpRateLimitedError)) throw error;
-        reply.header('retry-after', error.retryAfterSeconds);
-        return fail(reply, 429, 'terlalu_sering', waitMessage(error.retryAfterSeconds));
+        return codeNotSentYet(reply, error);
       }
     },
 
     'POST /v1/auth/otp/verify': async (request, reply) => {
       const { phone, code } = request.body as z.infer<typeof apiSchema.otpVerifyBody>;
       const check = await otp.verify('login', phone, code);
-      if (!check.ok) {
-        if (check.reason === 'kode_salah') {
-          return fail(reply, 400, 'kode_salah', `Kode salah. Masih bisa coba ${check.attemptsLeft} kali lagi.`);
-        }
-        return fail(reply, 400, 'kode_tidak_berlaku', check.reason === 'terlalu_banyak_percobaan'
-          ? 'Terlalu banyak salah. Minta kode baru.'
-          : 'Kode sudah tidak berlaku. Minta kode baru.');
-      }
+      if (!check.ok) return codeRefused(reply, check);
       const found = await db.execute(sql`select auth_cari_atau_buat_pengguna(${phone}, ${NEW_USER_NAME}) as id`);
       const { token, user } = await createSession(db, found.rows[0]!.id as string);
       reply.header('set-cookie', sessionCookieHeader(token, SESSION_DAYS * 86_400));

@@ -4,6 +4,7 @@
  */
 import { PICKUP_CODE_LENGTH } from './constants';
 import { formatRupiah, type Rupiah } from './money';
+import { TRIAL_DAYS } from './plans';
 
 const MAX_NAME_LENGTH = 80;
 
@@ -21,9 +22,14 @@ export interface OrderMessageInput {
   orderNumber: string;
 }
 
-export const otpMessage = (code: string, minutes: number) =>
-  `Kode masuk BakulanKu: ${code}\n\nBerlaku ${minutes} menit. Jangan berikan kode ini ke siapa pun, ` +
-  'termasuk yang mengaku dari BakulanKu.';
+const codeWarning = (minutes: number) =>
+  `Berlaku ${minutes} menit. Jangan berikan kode ini ke siapa pun, termasuk yang mengaku dari BakulanKu.`;
+
+export const otpMessage = (code: string, minutes: number) => `Kode masuk BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
+
+/** Sent when a merchant signs up, to prove the WhatsApp number is theirs. */
+export const registrationOtpMessage = (code: string, minutes: number) =>
+  `Kode pendaftaran BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
 
 export const orderReceivedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
   `Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.\n\n` +
@@ -47,3 +53,13 @@ export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderM
   `Maaf, pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan.` +
   (reason?.trim() ? `\nAlasan: ${inline(reason, 200)}` : '') +
   '\n\nKalau ada pertanyaan, hubungi pedagangnya langsung lewat WhatsApp.';
+
+/** Sent to a merchant when the admin approves the registration: where to start. */
+export const merchantApprovedMessage = ({ storeName, link }: { storeName: string; link: string }) =>
+  `Selamat, pendaftaran ${inline(storeName)} di BakulanKu sudah disetujui!\n\n` +
+  `Buka link ini, lalu masuk dengan nomor WhatsApp ini untuk mulai mengisi barang dagangan:\n${link}\n\n` +
+  `Kamu dapat uji coba paket Pedagang gratis ${TRIAL_DAYS} hari.`;
+
+export const registrationRejectedMessage = ({ storeName, reason, link }: { storeName: string; reason: string; link: string }) =>
+  `Maaf, pendaftaran ${inline(storeName)} di BakulanKu belum bisa kami setujui.\nAlasan: ${inline(reason, 200)}\n\n` +
+  `Kalau datanya sudah dibetulkan, kamu bisa daftar lagi di sini:\n${link}`;

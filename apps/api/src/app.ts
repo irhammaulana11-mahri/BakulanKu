@@ -10,6 +10,7 @@ import {
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { guardFor } from './guard';
+import { adminHandlers } from './routes/admin';
 import { authHandlers, type Handler, type Services } from './routes/auth';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
@@ -19,6 +20,7 @@ import { buyerOrderHandlers } from './routes/buyer-orders';
 import { loggableError } from './log-safe';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
+import { registrationHandlers } from './routes/registration';
 import { SESSION_COOKIE, findSession, readCookie, type Session } from './session';
 
 declare module 'fastify' {
@@ -132,6 +134,11 @@ export async function buildApp(options: AppOptions = {}) {
   }
   const handlers: Record<string, Handler> = services ? {
     ...authHandlers(services),
+    ...registrationHandlers({ db: services.db, otp: services.otp, now: services.now ?? (() => new Date()) }),
+    ...adminHandlers({
+      db: services.db, now: services.now ?? (() => new Date()), webUrl: services.webUrl ?? 'http://localhost:3000',
+      notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
+    }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

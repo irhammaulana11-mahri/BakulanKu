@@ -19,6 +19,11 @@ export interface Refusal {
 }
 
 const BY_CONSTRAINT: Record<string, Refusal> = {
+  toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
+  pendaftaran_aktif_per_nomor: {
+    status: 409, code: 'pendaftaran_aktif',
+    message: 'Nomor ini sudah punya pendaftaran yang sedang diperiksa admin. Kabarnya kami kirim lewat WhatsApp paling lambat 1×24 jam.',
+  },
   produk_barcode_per_toko: { status: 409, code: 'barcode_dipakai', message: 'Barcode ini sudah dipakai barang lain di tokomu.' },
   produk_satuan_nama: { status: 400, code: 'satuan_ganda', message: 'Barang ini sudah punya satuan dengan nama itu.' },
   kategori_nama_unik: { status: 409, code: 'kategori_sudah_ada', message: 'Kategori dengan nama itu sudah ada.' },

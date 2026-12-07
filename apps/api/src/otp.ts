@@ -5,10 +5,16 @@
 import { createHmac, randomInt } from 'node:crypto';
 import {
   OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, otpMessage,
+  registrationOtpMessage,
 } from '@bakulanku/shared';
 import type { Redis } from 'ioredis';
 
 export type OtpPurpose = 'login' | 'pendaftaran';
+
+const MESSAGES: Record<OtpPurpose, (code: string, minutes: number) => string> = {
+  login: otpMessage,
+  pendaftaran: registrationOtpMessage,
+};
 
 export interface OtpLimits {
   ttlSeconds: number;
@@ -96,7 +102,7 @@ export function createOtpService({ redis, secret, deliver, keyPrefix = 'otp:', l
       const wait = Number(await redis.eval(REQUEST, 3, k.code, k.cooldown, k.hourly,
         codeHash(purpose, phone, code), config.ttlSeconds, config.resendSeconds, config.maxPerHour));
       if (wait > 0) throw new OtpRateLimitedError(wait);
-      await deliver({ to: phone, text: otpMessage(code, Math.ceil(config.ttlSeconds / 60)) });
+      await deliver({ to: phone, text: MESSAGES[purpose](code, Math.ceil(config.ttlSeconds / 60)) });
       return { resendAfterSeconds: config.resendSeconds, expiresInSeconds: config.ttlSeconds };
     },
 

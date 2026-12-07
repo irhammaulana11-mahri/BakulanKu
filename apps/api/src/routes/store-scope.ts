@@ -5,7 +5,9 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { refusalFor } from '../db-errors';
 import type { StoreAccess } from '../guard';
 import { todayIn } from '../store-time';
-import { fail } from './errors';
+import { Refused, fail } from './errors';
+
+export { Refused };
 
 export const M = '/v1/merchant/stores/:storeId';
 
@@ -14,12 +16,6 @@ export interface StoreDeps {
   now: () => Date;
 }
 
-/** Thrown inside a transaction to roll it back and answer with this refusal. */
-export class Refused extends Error {
-  constructor(readonly status: number, readonly code: string, readonly answer: string) {
-    super(code);
-  }
-}
 
 /** The caller's membership (set by the guard) and their database context. */
 export function context(request: FastifyRequest) {

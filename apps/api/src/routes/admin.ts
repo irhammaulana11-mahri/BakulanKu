@@ -1,0 +1,120 @@
+/**
+ * T09: the admin's queue of merchant registrations, approve and reject. The guard lets only platform admins in;
+ * the database checks again (`setujui_pendaftaran`, the `tolak` policy).
+ */
+import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
+import { merchantApprovedMessage, registrationRejectedMessage, type apiSchema } from '@bakulanku/shared';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import { refusalFor } from '../db-errors';
+import type { OtpDelivery } from '../otp';
+import type { Handler } from './auth';
+import { Refused, fail } from './errors';
+
+const A = '/v1/admin/merchant-registrations';
+const r = s.merchantRegistrations;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Where the approval message sends the new owner; the web app asks a signed-out merchant to log in first. */
+const ONBOARDING_PATH = '/pedagang';
+const SIGN_UP_PATH = '/daftar';
+
+export interface AdminDeps {
+  db: Database;
+  now: () => Date;
+  /** Puts a WhatsApp message on the notification queue. */
+  notify: (message: OtpDelivery) => Promise<void>;
+  /** PUBLIC_WEB_URL: the base of links in messages. */
+  webUrl: string;
+}
+
+const idOf = (request: FastifyRequest) => (request.params as { registrationId: string }).registrationId;
+const adminOf = (request: FastifyRequest) => request.session!.user.id;
+
+/** Why a registration that is not waiting for the admin cannot be decided on now. */
+async function notWaiting(tx: Transaction, id: string): Promise<Refused> {
+  const [current] = await tx.select({ status: r.status }).from(r).where(eq(r.id, id));
+  if (!current) return new Refused(404, 'pendaftaran_tidak_ditemukan', 'Pendaftaran tidak ditemukan.');
+  if (current.status === 'menunggu_otp') {
+    return new Refused(409, 'belum_diverifikasi', 'Pendaftar belum memverifikasi nomor WhatsApp-nya.');
+  }
+  return new Refused(409, 'sudah_diproses',
+    current.status === 'disetujui' ? 'Pendaftaran ini sudah disetujui.' : 'Pendaftaran ini sudah ditolak.');
+}
+
+async function asAdmin<T>(deps: AdminDeps, request: FastifyRequest, reply: FastifyReply,
+  work: (tx: Transaction) => Promise<T>) {
+  try {
+    return await withContext(deps.db, { userId: adminOf(request) }, work);
+  } catch (error) {
+    if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+    const refusal = refusalFor(error);
+    if (refusal) return fail(reply, refusal.status, refusal.code, refusal.message);
+    throw error;
+  }
+}
+
+export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
+  const link = (path: string) => new URL(path, deps.webUrl).href;
+
+  return {
+    [`GET ${A}`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const query = request.query as z.infer<typeof apiSchema.adminRegistrationQuery>;
+      if (query.cursor !== undefined && !UUID.test(query.cursor)) {
+        throw new Refused(400, 'input_tidak_valid', 'Data yang dikirim tidak lengkap atau salah');
+      }
+      // Oldest first, as a queue. The cursor is the last id seen; its exact timestamp is read in the database.
+      const conditions = [eq(r.status, query.status)];
+      if (query.cursor) {
+        conditions.push(sql`(${r.createdAt}, ${r.id}) > (select dibuat_pada, id from pendaftaran_pedagang where id = ${query.cursor})`);
+      }
+      const rows = await tx.select({
+        id: r.id, name: r.name, phone: r.phone, storeName: r.storeName, marketName: s.markets.name,
+        goodsCategory: r.goodsCategory, referralCode: r.referralCode, status: r.status,
+        otpVerifiedAt: r.otpVerifiedAt, createdAt: r.createdAt,
+      }).from(r).innerJoin(s.markets, eq(s.markets.id, r.marketId)).where(and(...conditions))
+        .orderBy(asc(r.createdAt), asc(r.id)).limit(query.limit + 1);
+      const items = rows.slice(0, query.limit).map((row) => ({
+        ...row, otpVerifiedAt: row.otpVerifiedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(),
+      }));
+      return { items, nextCursor: rows.length > query.limit ? items.at(-1)!.id : null };
+    }),
+
+    [`POST ${A}/:registrationId/approve`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const { slug } = request.body as z.infer<typeof apiSchema.approveBody>;
+      const id = idOf(request);
+      // The update policy lets an admin lock only a registration still waiting, so a second approval,
+      // even at the same moment, waits here and then finds nothing.
+      const [registration] = await tx.select().from(r).where(eq(r.id, id)).for('update');
+      if (!registration) throw await notWaiting(tx, id);
+      // Creates store, owner, 30-day trial and default categories, and writes the audit entry.
+      const result = await tx.execute(sql`select setujui_pendaftaran(${id}, ${slug}) as toko_id`);
+      const storeId = result.rows[0]!.toko_id as string;
+      // Inside the transaction: if the message cannot be queued, nothing is approved and the admin can retry.
+      await deps.notify({
+        to: registration.phone,
+        text: merchantApprovedMessage({ storeName: registration.storeName, link: link(ONBOARDING_PATH) }),
+      });
+      return { storeId };
+    }),
+
+    [`POST ${A}/:registrationId/reject`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+      const id = idOf(request);
+      const adminId = adminOf(request);
+      const [rejected] = await tx.update(r)
+        .set({ status: 'ditolak', rejectionReason: reason, processedBy: adminId, processedAt: deps.now() })
+        .where(and(eq(r.id, id), eq(r.status, 'menunggu_verifikasi'))).returning();
+      if (!rejected) throw await notWaiting(tx, id);
+      await tx.insert(s.auditLogs).values({
+        actorUserId: adminId, actorRole: 'admin_platform', action: 'pendaftaran.ditolak', category: 'akun',
+        objectType: 'pendaftaran_pedagang', objectId: id, reason,
+      });
+      await deps.notify({
+        to: rejected.phone,
+        text: registrationRejectedMessage({ storeName: rejected.storeName, reason, link: link(SIGN_UP_PATH) }),
+      });
+      return reply.status(204).send();
+    }),
+  };
+}

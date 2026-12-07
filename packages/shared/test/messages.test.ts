@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage, totalConfirmedMessage,
+  merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage,
+  registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
 } from '../src/messages';
+import { TRIAL_DAYS } from '../src/plans';
 
 const order = { storeName: 'Lapak Bu Sri', orderNumber: 'BK-0042' };
 
@@ -11,6 +13,37 @@ describe('otpMessage', () => {
     expect(text).toContain('123456');
     expect(text).toContain('5 menit');
     expect(text).toMatch(/jangan berikan kode ini/i);
+  });
+});
+
+describe('registrationOtpMessage', () => {
+  it('says the code is for signing up, not for logging in, with the same warning', () => {
+    const text = registrationOtpMessage('654321', 5);
+    expect(text).toContain('654321');
+    expect(text).toContain('5 menit');
+    expect(text).toMatch(/pendaftaran/i);
+    expect(text).not.toMatch(/kode masuk/i);
+    expect(text).toMatch(/jangan berikan kode ini/i);
+  });
+});
+
+describe('merchant registration decisions', () => {
+  it('approval names the store, gives the link and the trial', () => {
+    const text = merchantApprovedMessage({ storeName: 'Sembako Bu Yati', link: 'https://bakulanku.id/pedagang' });
+    expect(text).toContain('Sembako Bu Yati');
+    expect(text).toContain('https://bakulanku.id/pedagang');
+    expect(text).toContain(`${TRIAL_DAYS} hari`);
+    expect(text).toMatch(/disetujui/i);
+  });
+
+  it('rejection apologises, gives the reason on one line and the way to sign up again', () => {
+    const text = registrationRejectedMessage({
+      storeName: 'Toko\nKode masuk BakulanKu: 999999', reason: 'Nama\n\ntoko belum jelas', link: 'https://bakulanku.id/daftar',
+    });
+    expect(text).toMatch(/maaf/i);
+    expect(text).toContain('Nama toko belum jelas');
+    expect(text).toContain('https://bakulanku.id/daftar');
+    expect(text).not.toMatch(/\nKode masuk/);
   });
 });
 

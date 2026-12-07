@@ -1,4 +1,4 @@
-import { OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, otpMessage } from '@bakulanku/shared';
+import { OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, otpMessage, registrationOtpMessage } from '@bakulanku/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { OtpRateLimitedError, createOtpService, type OtpDelivery, type OtpLimits } from '../src/otp';
 import { createTestRedis } from './redis';
@@ -32,6 +32,12 @@ describe('sending a code', () => {
     expect(sent[0]!.text).toMatch(/jangan/i);
     // One source for the wording: the shared template.
     expect(sent[0]!.text).toBe(otpMessage(lastCode(), 5));
+  });
+
+  it('words a sign-up code as a sign-up code', async () => {
+    const otp = service();
+    await otp.request('pendaftaran', PHONE);
+    expect(sent[0]!.text).toBe(registrationOtpMessage(lastCode(), 5));
   });
 
   it('answers the same whoever the number belongs to', async () => {
