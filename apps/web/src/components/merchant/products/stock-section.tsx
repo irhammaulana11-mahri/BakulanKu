@@ -1,0 +1,238 @@
+'use client';
+
+import { PackagePlus } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { ErrorBlock } from '@/components/error-block';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { AmountField, ChoiceChips, FieldError } from '@/components/ui/form-controls';
+import { Sheet } from '@/components/ui/sheet';
+import { TextField } from '@/components/ui/text-field';
+import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
+import type { MerchantAccess } from '@/lib/merchant/access';
+import { formatStockAmount, stockLevel, type Product } from '@/lib/products/list';
+import {
+  ADJUST_KINDS, REASON_CHIPS, formatMovement, previewStock, toAdjustmentBody, validateAdjustment,
+  type AdjustKind, type AdjustmentDraft,
+} from '@/lib/products/stock';
+import { parseAmountInput } from '@/lib/quantity-input';
+import { useLoad } from '@/lib/use-load';
+
+type Movement = ResponseOf<'listStockMovements'>['items'][number];
+
+const timeFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function History({ storeId, product, added }: { storeId: string; product: Product; added: Movement[] }) {
+  const [pages, setPages] = useState<{ items: Movement[]; next: string | null }>({ items: [], next: null });
+  const first = useLoad(async (signal) => {
+    const result = await api.request('listStockMovements', { params: { storeId, productId: product.id }, query: { limit: 30 }, signal });
+    setPages({ items: [], next: result.nextCursor });
+    return result.items;
+  }, `${storeId}:${product.id}`);
+  const [more, setMore] = useState<{ loading: boolean; error: unknown }>({ loading: false, error: null });
+
+  async function loadMore() {
+    if (!pages.next) return;
+    setMore({ loading: true, error: null });
+    try {
+      const result = await api.request('listStockMovements', {
+        params: { storeId, productId: product.id }, query: { limit: 30, cursor: pages.next },
+      });
+      setPages((p) => ({ items: [...p.items, ...result.items], next: result.nextCursor }));
+      setMore({ loading: false, error: null });
+    } catch (error) {
+      setMore({ loading: false, error });
+    }
+  }
+
+  if (first.error) return <ErrorBlock error={first.error} onRetry={first.reload} retrying={first.loading} />;
+  if (!first.data) return <p className="text-muted-foreground">Memuat riwayat…</p>;
+  const shown = new Set(added.map((m) => m.id));
+  const items = [...added, ...first.data.filter((m) => !shown.has(m.id)), ...pages.items];
+  if (items.length === 0) return <p className="text-muted-foreground">Belum ada catatan keluar masuk stok.</p>;
+  return (
+    <>
+      <ul className="flex flex-col divide-y rounded-lg border bg-card">
+        {items.map((m) => {
+          const { label, amount } = formatMovement(m, product.unit);
+          return (
+            <li key={m.id} className="flex items-start gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">{label}{m.orderNumber && <span className="font-normal"> · Pesanan #{m.orderNumber}</span>}</p>
+                {m.reason && <p className="text-sm break-words">{m.reason}</p>}
+                <p className="text-sm text-muted-foreground">
+                  <time dateTime={m.createdAt}>{timeFormat.format(new Date(m.createdAt))}</time>
+                  {m.recordedByName && <> · {m.recordedByName}</>}
+                </p>
+              </div>
+              <p className={amount.startsWith('+') ? 'font-extrabold text-success-strong tabular-nums' : 'font-extrabold text-primary-strong tabular-nums'}>
+                {amount}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      {more.error !== null && <FieldError>{errorMessage(more.error)}</FieldError>}
+      {pages.next && <Button variant="outline" onClick={loadMore} loading={more.loading}>Muat lagi</Button>}
+    </>
+  );
+}
+
+const emptyDraft = (kind: AdjustKind = 'masuk'): AdjustmentDraft => ({ kind, amount: '', reason: '' });
+
+function AdjustSheet({ open, onOpenChange, storeId, product, onSaved }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  storeId: string;
+  product: Product;
+  onSaved: (result: ResponseOf<'adjustStock'>) => void;
+}) {
+  const fractions = product.kind === 'timbang';
+  const [draft, setDraftState] = useState<AdjustmentDraft>(emptyDraft());
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  // One key per request: a retry of the same request reuses it, so a resend never counts twice.
+  const key = useRef(newIdempotencyKey());
+  const setDraft = (next: AdjustmentDraft) => {
+    key.current = newIdempotencyKey();
+    setSaveError(null);
+    setDraftState(next);
+  };
+
+  const parsed = parseAmountInput(draft.amount, { fractions });
+  const after = product.stock !== null && parsed.ok ? previewStock(product.stock, draft.kind, parsed.value) : null;
+  const kind = ADJUST_KINDS.find((k) => k.value === draft.kind)!;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const found = validateAdjustment(draft, { fractions });
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const result = await api.request('adjustStock', {
+        params: { storeId }, idempotencyKey: key.current, body: toAdjustmentBody(product.id, draft, { fractions }),
+      });
+      key.current = newIdempotencyKey();
+      setDraftState(emptyDraft(draft.kind));
+      onSaved(result);
+    } catch (error) {
+      setSaveError(error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Ubah stok ${product.name}`}
+      description={`Stok sekarang ${formatStockAmount(product.stock ?? '0', product.unit)}. Perubahan dicatat dan tidak bisa dihapus.`}
+    >
+      <form id="ubah-stok" noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+        <ChoiceChips
+          legend="Jenis perubahan"
+          name="jenis-stok"
+          options={ADJUST_KINDS}
+          value={draft.kind}
+          onChange={(value) => setDraft({ ...draft, kind: value })}
+        />
+        <AmountField
+          label={kind.amountLabel}
+          unit={product.unit}
+          fractions={fractions}
+          value={draft.amount}
+          onChange={(amount) => setDraft({ ...draft, amount })}
+          error={errors.amount}
+          hint={after === null ? undefined : `Stok jadi ${formatStockAmount(after, product.unit)}`}
+        />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Alasan cepat">
+            {REASON_CHIPS[draft.kind].map((reason) => (
+              <Button key={reason} type="button" variant="outline" aria-pressed={draft.reason === reason}
+                onClick={() => setDraft({ ...draft, reason })}>
+                {reason}
+              </Button>
+            ))}
+          </div>
+          <TextField label="Alasan" value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} error={errors.reason} />
+        </div>
+        {saveError !== null && <FieldError>{errorMessage(saveError)}</FieldError>}
+        <Button type="submit" size="lg" loading={saving}>Simpan perubahan stok</Button>
+      </form>
+    </Sheet>
+  );
+}
+
+/** Stock of one product: balance, correction sheet (owner) and history (stok.lihat). */
+export function StockSection({ storeId, product, access, onStock }: {
+  storeId: string;
+  product: Product;
+  access: MerchantAccess;
+  onStock: (stock: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [added, setAdded] = useState<Movement[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (!product.tracksStock) {
+    return (
+      <section aria-labelledby="stok" className="flex flex-col gap-2">
+        <h2 id="stok" className="text-lg font-extrabold">Stok</h2>
+        <p className="text-muted-foreground">
+          Stok barang ini tidak dicatat.{access.canEditProducts && ' Nyalakan “Catat stok barang ini” di Ubah barang bila perlu.'}
+        </p>
+      </section>
+    );
+  }
+  if (!access.canSeeStock || product.stock === null) return null;
+
+  const level = stockLevel(product, access);
+  const negative = product.stock.startsWith('-');
+  return (
+    <section aria-labelledby="stok" className="flex flex-col gap-3">
+      <h2 id="stok" className="text-lg font-extrabold">Stok</h2>
+      <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+        <p className="text-sm font-semibold text-muted-foreground">Stok sekarang</p>
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="text-3xl font-extrabold tabular-nums">{formatStockAmount(product.stock, product.unit)}</span>
+          {level === 'habis' && <Badge tone="warning">Stok habis</Badge>}
+          {level === 'menipis' && <Badge tone="warning">Stok menipis</Badge>}
+        </p>
+        {product.minStock !== null && access.lowStockAlert && (
+          <p className="text-sm text-muted-foreground">Minimum {formatStockAmount(product.minStock, product.unit)}</p>
+        )}
+        {negative && (
+          <p className="text-sm text-primary-strong">Catatan stok minus: barang keluar lebih banyak dari yang tercatat. Hitung ulang agar cocok dengan rak.</p>
+        )}
+        {notice && <p role="status" className="font-semibold text-success-strong">{notice}</p>}
+        {access.canAdjustStock && (
+          <Button onClick={() => { setNotice(null); setOpen(true); }}>
+            <PackagePlus aria-hidden />Ubah stok
+          </Button>
+        )}
+      </div>
+      {access.canAdjustStock && (
+        <AdjustSheet
+          open={open}
+          onOpenChange={setOpen}
+          storeId={storeId}
+          product={product}
+          onSaved={(result) => {
+            setOpen(false);
+            onStock(result.stock);
+            if (result.movement) setAdded((list) => [result.movement!, ...list]);
+            setNotice(result.movement
+              ? `Tersimpan. Stok sekarang ${formatStockAmount(result.stock, product.unit)}.`
+              : 'Jumlahnya sudah cocok, tidak ada perubahan.');
+          }}
+        />
+      )}
+      <h3 className="font-bold">Riwayat stok</h3>
+      <History storeId={storeId} product={product} added={added} />
+    </section>
+  );
+}

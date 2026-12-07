@@ -12,6 +12,11 @@
   --white: #ffffff;
   --line: #e7dcc6;
   --olive: #5c6b3a;
+  /* Status chips (mockup: Naik / Sama / Belum dicek). */
+  --terracotta-soft: #f6e3d8;
+  --olive-soft: #e3e8d3;
+  --olive-dark: #3f4a26;
+  --sand-deep: #ede4d3;
 
   /* shadcn/ui theme */
   --background: var(--sand);
@@ -56,6 +61,10 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--olive-soft);
+  --color-success-strong: var(--olive-dark);
+  --color-primary-soft: var(--terracotta-soft);
+  --color-chip: var(--sand-deep);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
