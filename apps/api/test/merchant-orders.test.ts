@@ -1,0 +1,205 @@
+/** C13 + T20: the merchant's side of an order: board, accept, confirm the price, prepare, cancel. */
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, WEB, type Harness } from './harness';
+
+let h: Harness;
+let A: Awaited<ReturnType<Harness['store']>>;
+let B: typeof A;
+const M = (storeId: string) => `/v1/merchant/stores/${storeId}`;
+type Product = { id: string; units: { id: string; name: string }[] };
+let noodles: Product, rice: Product, shallot: Product, garlic: Product;
+const line = (p: Product, quantity: string, extra: object = {}) => ({ productId: p.id, unitId: p.units[0]!.id, quantity, ...extra });
+
+let ip = 0, phone = 0;
+async function place(items: object[]) {
+  const response = await h.app.inject({
+    method: 'POST', url: '/v1/stores/lapak-bu-ani/orders', remoteAddress: `10.2.0.${++ip}`,
+    payload: { buyerName: 'Rina', buyerPhone: `+62812901${String(phone++).padStart(5, '0')}`, items },
+    headers: { origin: WEB, 'idempotency-key': crypto.randomUUID() },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  const body = response.json();
+  return { id: body.order.id as string, token: body.trackingToken as string, items: body.order.items as { id: string; productId: string }[],
+    item: (p: Product) => body.order.items.find((i: { productId: string }) => i.productId === p.id).id as string };
+}
+type Order = Awaited<ReturnType<typeof place>>;
+const act = (order: Order, path: string, body?: object, cookie = A.cookie, store = A) =>
+  h.request('POST', `${M(store.storeId)}/orders/${order.id}/${path}`, cookie, body);
+const detail = async (order: Order, cookie = A.cookie) =>
+  (await h.request('GET', `${M(A.storeId)}/orders/${order.id}`, cookie)).json();
+const buyerView = async (order: Order) =>
+  (await h.app.inject({ method: 'GET', url: `/v1/orders/${order.id}`, headers: { 'x-order-token': order.token } })).json();
+const ok = (response: { statusCode: number; body: string }) => expect(response.statusCode, response.body).toBe(200);
+const refused = (response: { statusCode: number; json: () => { error: { code: string } } }, status: number, code: string) =>
+  expect([response.statusCode, response.json().error.code]).toEqual([status, code]);
+const setPrice = (p: Product, price: number) => h.request('PUT', `${M(A.storeId)}/daily-prices`, A.cookie, { items: [{ productId: p.id, price }] });
+
+beforeAll(async () => {
+  h = await createHarness();
+  A = await h.store('lapak-bu-ani');
+  B = await h.store('lapak-lain');
+  const create = async (payload: object) => {
+    const response = await h.request('POST', `${M(A.storeId)}/products`, A.cookie, payload);
+    expect(response.statusCode, response.body).toBe(201);
+    return response.json() as Product;
+  };
+  noodles = await create({ name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500, initialStock: '10' });
+  rice = await create({ name: 'Beras curah', kind: 'timbang', unit: 'kg', price: 13000 });
+  shallot = await create({ name: 'Bawang merah', kind: 'timbang', unit: 'kg', price: 40000 });
+  garlic = await create({ name: 'Bawang putih', kind: 'timbang', unit: 'kg', price: 38000 });
+}, 60_000);
+afterAll(() => h?.close());
+
+describe('order board', () => {
+  it('lists the store’s orders newest first with what blocks a direct accept', async () => {
+    const older = await place([line(noodles, '2')]);
+    const newer = await place([line(rice, '1'), line(noodles, '50')]);
+    const response = await h.request('GET', `${M(A.storeId)}/orders?status=baru`, A.cookie);
+    ok(response);
+    const items = response.json().items as { id: string }[];
+    expect(items.findIndex((o) => o.id === newer.id)).toBeLessThan(items.findIndex((o) => o.id === older.id));
+    expect(await detail(older)).toMatchObject({ canAcceptDirectly: true, buyerPhone: expect.stringMatching(/^\+62/), pickupCode: null });
+    const blocked = await detail(newer);
+    expect(blocked.canAcceptDirectly).toBe(false);
+    expect(blocked.items.map((i: { productName: string; acceptBlocker: string; availableStock: string | null }) =>
+      [i.productName, i.acceptBlocker, i.availableStock])).toEqual(expect.arrayContaining([
+      ['Beras curah', 'perlu_konfirmasi', null], ['Mi goreng', 'stok_kurang', '10'],
+    ]));
+  });
+
+  it('hides another store’s orders', async () => {
+    const order = await place([line(noodles, '1')]);
+    refused(await h.request('GET', `${M(B.storeId)}/orders/${order.id}`, B.cookie), 404, 'pesanan_tidak_ditemukan');
+    refused(await act(order, 'accept', undefined, B.cookie, B), 404, 'pesanan_tidak_ditemukan');
+  });
+});
+
+describe('accepting directly', () => {
+  it('keeps the ordered prices and tells the buyer the total, with the link', async () => {
+    const order = await place([line(noodles, '2')]);
+    h.sent.length = 0;
+    const response = await act(order, 'accept');
+    ok(response);
+    expect(response.json()).toMatchObject({ status: 'bayar_saat_ambil', finalTotal: 7000, canAcceptDirectly: false });
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]!.text).toContain('Rp7.000');
+    expect(h.sent[0]!.text).toContain(`${WEB}/pesanan/${order.id}#t=${order.token}`);
+    refused(await act(order, 'accept'), 409, 'status_tidak_cocok');
+    await act(order, 'cancel', { reason: 'Bereskan stok' });
+  });
+
+  it('never lets two accepts at once promise more than the stock', async () => {
+    const orders = [await place([line(noodles, '6')]), await place([line(noodles, '6')])];
+    const answers = await Promise.all(orders.map((o) => act(o, 'accept')));
+    expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 409]);
+    expect(answers.find((a) => a.statusCode === 409)!.json().error.code).toBe('stok_kurang');
+    await Promise.all(orders.map((o) => act(o, 'cancel', { reason: 'Bereskan stok' })));
+  });
+
+  it('refuses goods that must be weighed first', async () => {
+    refused(await act(await place([line(rice, '1')]), 'accept'), 409, 'perlu_konfirmasi');
+  });
+});
+
+describe('confirming the price', () => {
+  it('uses the price of the day it is confirmed, on the weighed quantity', async () => {
+    const order = await place([line(rice, '1'), line(noodles, '1')]);
+    await setPrice(rice, 14000);
+    h.sent.length = 0;
+    const response = await act(order, 'confirm-price', { items: [
+      { itemId: order.item(rice), status: 'tersedia', finalQuantity: '1.105' },
+      { itemId: order.item(noodles), status: 'habis' },
+    ] });
+    await setPrice(rice, 13000);
+    ok(response);
+    expect(response.json()).toMatchObject({ status: 'bayar_saat_ambil', finalTotal: 15500 });
+    expect(response.json().history.map((x: { status: string }) => x.status)).toEqual(['baru', 'konfirmasi_harga', 'bayar_saat_ambil']);
+    expect(h.sent[0]!.text).toContain('Rp15.500');
+  });
+
+  it('needs every ordered line exactly once and whole numbers for counted goods', async () => {
+    const order = await place([line(rice, '1'), line(noodles, '1')]);
+    refused(await act(order, 'confirm-price', { items: [{ itemId: order.item(rice), status: 'habis' }] }), 400, 'barang_belum_lengkap');
+    refused(await act(order, 'confirm-price', { items: [
+      { itemId: order.item(rice), status: 'habis' }, { itemId: order.item(noodles), status: 'tersedia', finalQuantity: '1.5' },
+    ] }), 400, 'jumlah_pecahan');
+    expect((await detail(order)).status).toBe('baru');
+  });
+
+  it('cancels the order by itself when nothing is left', async () => {
+    const order = await place([line(rice, '1')]);
+    const response = await act(order, 'confirm-price', { items: [{ itemId: order.item(rice), status: 'habis' }] });
+    expect(response.json()).toMatchObject({ status: 'dibatalkan', finalTotal: 0 });
+  });
+
+  it('offers a substitute only where the buyer allowed it, and waits for the answer', async () => {
+    const strict = await place([line(shallot, '1')]);
+    const offer = (o: Order) => ({ items: [{ itemId: o.item(shallot), status: 'diganti', productId: garlic.id, unitId: garlic.units[0]!.id, finalQuantity: '0.5' }] });
+    refused(await act(strict, 'confirm-price', offer(strict)), 400, 'tidak_boleh_diganti');
+
+    const order = await place([line(shallot, '1', { allowSubstitute: true })]);
+    const response = await act(order, 'confirm-price', offer(order));
+    ok(response);
+    expect(response.json()).toMatchObject({ status: 'konfirmasi_harga', finalTotal: 19000 });
+    expect(response.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ productName: 'Bawang merah', status: 'diganti', finalSubtotal: 0 }),
+      expect.objectContaining({ productName: 'Bawang putih', approval: 'menunggu', finalSubtotal: 19000, replacesItemId: order.item(shallot) }),
+    ]));
+    refused(await act(order, 'status', { status: 'disiapkan' }), 409, 'status_tidak_cocok');
+    expect((await buyerView(order)).status).toBe('konfirmasi_harga');
+
+    const substitute = response.json().items.find((i: { approval: string | null }) => i.approval === 'menunggu').id;
+    const withdrawn = await act(order, `items/${substitute}/withdraw-substitute`);
+    ok(withdrawn);
+    expect(withdrawn.json()).toMatchObject({ status: 'dibatalkan', finalTotal: 0 });
+    refused(await act(order, `items/${substitute}/withdraw-substitute`), 409, 'status_tidak_cocok');
+  });
+});
+
+describe('preparing and cancelling', () => {
+  const accepted = async () => {
+    const order = await place([line(noodles, '1')]);
+    ok(await act(order, 'accept'));
+    return order;
+  };
+
+  it('moves to prepared and ready, and sends the buyer a code the merchant does not see', async () => {
+    const first = await accepted();
+    const second = await accepted();
+    for (const order of [first, second]) {
+      ok(await act(order, 'status', { status: 'disiapkan' }));
+      h.sent.length = 0;
+      const ready = await act(order, 'status', { status: 'siap_diambil' });
+      ok(ready);
+      expect(ready.json()).toMatchObject({ status: 'siap_diambil', pickupCode: null });
+      const code = (await buyerView(order)).pickupCode as string;
+      expect(code).toMatch(/^\d{4}$/);
+      expect(h.sent[0]!.text).toContain(code);
+      // Sending the same step again changes nothing and sends nothing.
+      ok(await act(order, 'status', { status: 'siap_diambil' }));
+      expect(h.sent).toHaveLength(1);
+      expect((await buyerView(order)).pickupCode).toBe(code);
+    }
+    expect((await buyerView(first)).pickupCode).not.toBe((await buyerView(second)).pickupCode);
+    refused(await act(first, 'status', { status: 'disiapkan' }), 409, 'status_tidak_cocok');
+    await Promise.all([first, second].map((o) => act(o, 'cancel', { reason: 'Bereskan stok' })));
+  });
+
+  it('only the owner cancels; both the cancel and a refused attempt are audited', async () => {
+    const order = await accepted();
+    const staff = await h.member(A.storeId, 'karyawan', { 'pesanan.konfirmasi_harga': true });
+    expect((await act(order, 'cancel', { reason: 'Coba batalkan' }, staff.cookie)).statusCode).toBe(403);
+    h.sent.length = 0;
+    const response = await act(order, 'cancel', { reason: 'Barang rusak' });
+    expect(response.json().status).toBe('dibatalkan');
+    expect(h.sent[0]!.text).toContain('Barang rusak');
+    const logs = await h.t.owner.db.select().from(h.s.auditLogs).where(and(
+      eq(h.s.auditLogs.storeId, A.storeId), eq(h.s.auditLogs.action, 'pesanan.batalkan')));
+    expect(logs.filter((l) => l.objectId === order.id)).toEqual([
+      expect.objectContaining({ result: 'berhasil', reason: 'Barang rusak', actorUserId: A.owner.id }),
+    ]);
+    expect(logs.some((l) => l.result === 'ditolak' && l.actorUserId === staff.user.id)).toBe(true);
+    refused(await act(order, 'cancel', { reason: 'Sekali lagi' }), 409, 'status_tidak_cocok');
+  });
+});

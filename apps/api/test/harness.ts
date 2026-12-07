@@ -15,14 +15,16 @@ export async function createHarness() {
   const r = createTestRedis();
   const clock = { now: new Date('2026-12-07T05:00:00Z') };
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
-  const app = await buildApp({ services: { db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB] });
+  /** WhatsApp messages the app queued. */
+  const sent: { to: string; text: string }[] = [];
+  const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB,  db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB] });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 
   const cookieFor = async (userId: string) => `bk_session=${(await createSession(t.app.db, userId)).token}`;
 
   return {
-    t, app, clock, s,
+    t, app, clock, s, sent,
     /** A store with sample rows (see packages/db/test/fixtures), its owner signed in. */
     async store(slug: string) {
       const store = await createStoreWithData(t.owner.db, slug, market!.id);

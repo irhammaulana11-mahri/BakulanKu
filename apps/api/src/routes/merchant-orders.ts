@@ -1,0 +1,353 @@
+/**
+ * C13 + T20: the merchant's side of an order. Every status change goes through the shared state
+ * machine, with the order row locked. WhatsApp messages are queued after the change is committed.
+ */
+import { randomInt } from 'node:crypto';
+import { schema as s, type Transaction } from '@bakulanku/db';
+import {
+  acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, orderCancelledMessage, parseQuantity,
+  parseStock, priceLine, readyForPickupMessage, STOCK_RESERVING_STATUSES, sumRupiah, toBaseQuantity, totalConfirmedMessage,
+  PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
+} from '@bakulanku/shared';
+import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import type { StoreAccess } from '../guard';
+import type { OrderGate } from '../order-gate';
+import { hashSessionToken as hashToken } from '../session';
+import { trimDecimal } from '../store-time';
+import type { Handler, Services } from './auth';
+import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
+
+export interface MerchantOrderDeps extends StoreDeps {
+  notify?: Services['notify'];
+  webUrl?: string;
+  /** Rebuilds the buyer's link for messages. */
+  gate?: OrderGate;
+}
+
+type Order = typeof s.orders.$inferSelect;
+type Item = typeof s.orderItems.$inferSelect;
+type ConfirmBody = z.infer<typeof apiSchema.confirmPriceBody>;
+
+const NOTHING_LEFT = 'Semua barang habis atau pengganti ditolak';
+const wrongStatus = () => new Refused(409, 'status_tidak_cocok', 'Pesanan ini sudah berubah. Muat ulang daftar pesanan.');
+
+async function lockOrder(tx: Transaction, storeId: string, orderId: string): Promise<Order> {
+  const [order] = await tx.select().from(s.orders)
+    .where(and(eq(s.orders.id, orderId), eq(s.orders.storeId, storeId))).for('update');
+  if (!order) throw new Refused(404, 'pesanan_tidak_ditemukan', 'Pesanan tidak ditemukan.');
+  return order;
+}
+
+const itemsOf = (tx: Transaction, orderIds: string[]) => tx.select().from(s.orderItems)
+  .where(inArray(s.orderItems.orderId, orderIds)).orderBy(asc(s.orderItems.productName), asc(s.orderItems.id));
+
+/** Stock of the given products, with what other accepted orders already hold, in base units. */
+async function stockLevels(tx: Transaction, productIds: string[]) {
+  if (productIds.length === 0) return {};
+  const balances = await tx.select({
+    productId: s.products.id, inStock: s.products.inStock, onHand: s.productStock.onHand,
+  }).from(s.productStock).innerJoin(s.products, eq(s.products.id, s.productStock.productId))
+    .where(inArray(s.products.id, productIds));
+  const held = await tx.select({
+    productId: s.orderItems.productId, unitContent: s.orderItems.unitContent,
+    quantity: sql<string>`coalesce(${s.orderItems.finalQuantity}, ${s.orderItems.requestedQuantity})`,
+  }).from(s.orderItems).innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId)).where(and(
+    inArray(s.orderItems.productId, productIds), eq(s.orderItems.status, 'tersedia'),
+    inArray(s.orders.status, [...STOCK_RESERVING_STATUSES])));
+
+  return Object.fromEntries(balances.map((b) => {
+    const reserved = held.filter((l) => l.productId === b.productId && parseStock(l.quantity) > 0n)
+      .reduce((sum, l) => sum + parseStock(toBaseQuantity(l.quantity, l.unitContent)), 0n);
+    return [b.productId, { onHand: b.onHand, reserved: formatStock(reserved), inStock: b.inStock }];
+  }));
+}
+
+async function productsById(tx: Transaction, ids: string[]) {
+  const rows = ids.length ? await tx.select().from(s.products).where(inArray(s.products.id, ids)) : [];
+  return new Map(rows.map((p) => [p.id, p]));
+}
+
+async function views(tx: Transaction, store: StoreAccess, orders: Order[]) {
+  if (orders.length === 0) return [];
+  const ids = orders.map((o) => o.id);
+  const [storeRow] = await tx.select({ name: s.stores.name }).from(s.stores).where(eq(s.stores.id, store.storeId));
+  const items = await itemsOf(tx, ids);
+  const history = await tx.select().from(s.orderStatusHistory).where(inArray(s.orderStatusHistory.orderId, ids))
+    .orderBy(asc(s.orderStatusHistory.id));
+  const productIds = [...new Set(items.flatMap((i) => i.productId ?? []))];
+  const products = await productsById(tx, productIds);
+  const levels = await stockLevels(tx, productIds);
+  const showStock = hasPermission(store, 'stok.lihat');
+  const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
+
+  return orders.map((order) => {
+    const own = items.filter((i) => i.orderId === order.id);
+    const blockers = order.status === 'baru' ? directAcceptBlockers(own.map((i) => ({
+      productId: i.productId ?? i.id, kind: products.get(i.productId ?? '')?.kind ?? 'timbang',
+      quantity: trimDecimal(i.requestedQuantity), unitContent: i.unitContent,
+    })), levels) : [];
+    return {
+      id: order.id, number: String(order.number), status: order.status, storeName: storeRow!.name,
+      buyerName: order.buyerName, buyerPhone: order.buyerPhone, source: order.source, paymentMethod: order.paymentMethod,
+      pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
+      estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
+      // The buyer proves the pickup with this code, so the merchant's screens never show it.
+      pickupCode: null,
+      canAcceptDirectly: order.status === 'baru' && own.length > 0 && blockers.length === 0,
+      items: own.map((i) => {
+        const product = products.get(i.productId ?? '');
+        const level = i.productId ? levels[i.productId] : undefined;
+        return {
+          id: i.id, productId: i.productId, unitId: i.unitId, productName: i.productName, unit: i.unit,
+          requestedQuantity: trimDecimal(i.requestedQuantity), finalQuantity: quantity(i.finalQuantity),
+          unitPrice: i.unitPrice, estimatedSubtotal: i.estimatedSubtotal, finalSubtotal: i.finalSubtotal,
+          status: i.status, allowSubstitute: i.allowSubstitute, replacesItemId: i.replacesItemId, approval: i.approval,
+          unitContent: trimDecimal(i.unitContent),
+          acceptBlocker: blockers.find((b) => b.productId === (i.productId ?? i.id))?.reason ?? null,
+          availableStock: showStock && product?.tracksStock && level
+            ? formatStock(parseStock(level.onHand) - parseStock(level.reserved)) : null,
+        };
+      }),
+      history: history.filter((x) => x.orderId === order.id).map((x) => ({ status: x.status, at: x.at.toISOString() })),
+      createdAt: order.createdAt.toISOString(),
+    };
+  });
+}
+
+async function view(tx: Transaction, store: StoreAccess, orderId: string) {
+  const [order] = await tx.select().from(s.orders).where(and(eq(s.orders.id, orderId), eq(s.orders.storeId, store.storeId)));
+  if (!order) throw new Refused(404, 'pesanan_tidak_ditemukan', 'Pesanan tidak ditemukan.');
+  return (await views(tx, store, [order]))[0]!;
+}
+
+async function move(tx: Transaction, order: Order, to: OrderStatus, actor: 'pedagang' | 'sistem',
+  extra: Partial<typeof s.orders.$inferInsert> = {}, facts: TransitionFacts = {}) {
+  if (!canTransition(order.status, to, actor, facts)) throw wrongStatus();
+  await tx.update(s.orders).set({ ...extra, status: to, updatedAt: new Date() }).where(eq(s.orders.id, order.id));
+  order.status = to;
+}
+
+/** After the lines are priced or an offer is withdrawn: wait for the buyer, move on, or give up. */
+async function settle(tx: Transaction, order: Order) {
+  const items = await itemsOf(tx, [order.id]);
+  const finalTotal = sumRupiah(items.map((i) => i.finalSubtotal ?? 0));
+  if (order.status === 'baru') await move(tx, order, 'konfirmasi_harga', 'pedagang', { finalTotal });
+  else await tx.update(s.orders).set({ finalTotal, updatedAt: new Date() }).where(eq(s.orders.id, order.id));
+  if (items.some((i) => i.approval === 'menunggu')) return;
+  if (!items.some((i) => i.status === 'tersedia' && Number(i.finalQuantity) > 0)) {
+    await move(tx, order, 'dibatalkan', 'sistem', { cancelledBy: 'sistem', cancelReason: NOTHING_LEFT }, { nothingLeftToSell: true });
+  } else {
+    await move(tx, order, acceptedStatus(order.paymentMethod), 'sistem', {}, { allSubstitutionsAnswered: true });
+  }
+}
+
+/** Today's price of a sale unit: the daily price for the base unit of weighed and counted goods. */
+async function priceList(tx: Transaction, storeId: string, today: string, unitIds: string[]) {
+  const rows = unitIds.length ? await tx.select({ unit: s.productUnits, product: s.products }).from(s.productUnits)
+    .innerJoin(s.products, eq(s.products.id, s.productUnits.productId))
+    .where(and(inArray(s.productUnits.id, unitIds), eq(s.products.storeId, storeId))) : [];
+  const daily = rows.length ? await tx.selectDistinctOn([s.dailyPrices.productId], {
+    productId: s.dailyPrices.productId, price: s.dailyPrices.price,
+  }).from(s.dailyPrices)
+    .where(and(inArray(s.dailyPrices.productId, rows.map((r) => r.product.id)), lte(s.dailyPrices.date, today)))
+    .orderBy(s.dailyPrices.productId, desc(s.dailyPrices.date)) : [];
+
+  return new Map(rows.map(({ unit, product }) => {
+    const usesDaily = unit.isBase && product.kind !== 'kemasan';
+    return [unit.id, {
+      unit, product,
+      price: usesDaily ? daily.find((d) => d.productId === product.id)?.price ?? null : unit.price,
+      weighed: unit.isBase && product.kind === 'timbang',
+      wholesale: unit.wholesalePrice !== null && unit.wholesaleMinQuantity !== null
+        ? { price: unit.wholesalePrice, minQuantity: trimDecimal(unit.wholesaleMinQuantity) } : undefined,
+    }];
+  }));
+}
+
+function assertWholeUnless(weighed: boolean, quantity: string, name: string, unit: string) {
+  if (!weighed && parseQuantity(quantity) % 1000n !== 0n) {
+    throw new Refused(400, 'jumlah_pecahan', `${name} dihitung per ${unit}, jadi jumlahnya harus bulat.`);
+  }
+}
+
+async function confirmPrice(tx: Transaction, storeId: string, today: string, order: Order, body: ConfirmBody) {
+  if (order.status !== 'baru') throw wrongStatus();
+  const asked = (await itemsOf(tx, [order.id])).filter((i) => i.replacesItemId === null);
+  const answers = new Map(body.items.map((a) => [a.itemId, a]));
+  if (answers.size !== asked.length || asked.some((i) => !answers.has(i.id))) {
+    throw new Refused(400, 'barang_belum_lengkap', 'Setiap barang pesanan harus diisi: tersedia, habis, atau diganti.');
+  }
+  const unitIds = [...asked.flatMap((i) => i.unitId ?? []), ...body.items.flatMap((a) => (a.status === 'diganti' ? [a.unitId] : []))];
+  const prices = await priceList(tx, storeId, today, unitIds);
+  const set = (item: Item, values: Partial<typeof s.orderItems.$inferInsert>) =>
+    tx.update(s.orderItems).set(values).where(eq(s.orderItems.id, item.id));
+
+  for (const item of asked) {
+    const answer = answers.get(item.id)!;
+    if (answer.status === 'tersedia') {
+      const now = prices.get(item.unitId ?? '');
+      const weighed = now?.weighed ?? false;
+      assertWholeUnless(weighed, answer.finalQuantity, item.productName, item.unit);
+      // A unit that lost its price keeps the one the buyer ordered at.
+      const line = priceLine(answer.finalQuantity,
+        { price: now?.price ?? item.unitPrice, wholesale: now?.price != null ? now.wholesale : undefined }, { weighed });
+      await set(item, { finalQuantity: answer.finalQuantity, unitPrice: line.unitPrice, finalSubtotal: line.total });
+      continue;
+    }
+    if (answer.status === 'diganti') {
+      if (!item.allowSubstitute) {
+        throw new Refused(400, 'tidak_boleh_diganti', `Pembeli tidak mau ${item.productName} diganti. Tandai habis saja.`);
+      }
+      const other = prices.get(answer.unitId);
+      if (!other || other.product.id !== answer.productId || other.price === null || !other.unit.isActive
+        || !other.product.isActive || other.product.tobacco) {
+        throw new Refused(400, 'barang_tidak_tersedia', 'Barang pengganti itu tidak bisa ditawarkan.');
+      }
+      assertWholeUnless(other.weighed, answer.finalQuantity, other.product.name, other.unit.name);
+      const line = priceLine(answer.finalQuantity, { price: other.price, wholesale: other.wholesale }, { weighed: other.weighed });
+      await tx.insert(s.orderItems).values({
+        orderId: order.id, storeId, productId: other.product.id, unitId: other.unit.id, productName: other.product.name,
+        unit: other.unit.name, requestedQuantity: answer.finalQuantity, finalQuantity: answer.finalQuantity,
+        unitPrice: line.unitPrice, estimatedSubtotal: line.total, finalSubtotal: line.total,
+        replacesItemId: item.id, approval: 'menunggu',
+      });
+    }
+    await set(item, { status: answer.status, finalQuantity: '0', finalSubtotal: 0 });
+  }
+  await settle(tx, order);
+}
+
+async function newPickupCode(tx: Transaction, storeId: string) {
+  // One code at a time per store, so two orders cannot be given the same one.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kode:${storeId}`}, 0))`);
+  const waiting = await tx.select({ code: s.orders.pickupCode }).from(s.orders)
+    .where(and(eq(s.orders.storeId, storeId), eq(s.orders.status, 'siap_diambil')));
+  const used = new Set(waiting.map((w) => w.code));
+  for (;;) {
+    const code = String(randomInt(10 ** PICKUP_CODE_LENGTH)).padStart(PICKUP_CODE_LENGTH, '0');
+    if (!used.has(code)) return code;
+  }
+}
+
+export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, Handler> {
+  const link = (order: Order) => {
+    if (!deps.gate || !deps.webUrl || !order.idempotencyKey) return undefined;
+    const token = deps.gate.tokenFor(order.storeId, order.idempotencyKey);
+    // After "#", so the secret never reaches a server log.
+    return hashToken(token) === order.trackingTokenHash
+      ? `${new URL(`/pesanan/${order.id}`, deps.webUrl).href}#t=${token}` : undefined;
+  };
+
+  /** What the buyer should hear about the order as it now stands. */
+  const message = (order: Order, storeName: string) => {
+    const base = { storeName, orderNumber: `#${order.number}` };
+    if (order.status === 'dibatalkan') return orderCancelledMessage({ ...base, reason: order.cancelReason ?? undefined });
+    if (order.status === 'siap_diambil') return readyForPickupMessage({ ...base, pickupCode: order.pickupCode! });
+    return totalConfirmedMessage({ ...base, total: order.finalTotal!, orderUrl: link(order) });
+  };
+
+  /**
+   * Locks the order, applies `change`, answers with the order, then tells the buyer if its status moved.
+   * A queue that is down must not undo a decision already made, so it is only logged.
+   */
+  async function change(request: FastifyRequest, reply: FastifyReply,
+    work: (tx: Transaction, order: Order, today: string) => Promise<void>) {
+    const { orderId } = request.params as { orderId: string };
+    const { store } = context(request);
+    let notice: { to: string; text: string } | undefined;
+    const answer = await inStore(deps, request, reply, async (tx, today) => {
+      const order = await lockOrder(tx, store.storeId, orderId);
+      const before = order.status;
+      await work(tx, order, today);
+      const [after] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
+      const result = await view(tx, store, orderId);
+      if (after!.status !== before && after!.status !== 'disiapkan') {
+        notice = { to: after!.buyerPhone, text: message(after!, result.storeName) };
+      }
+      return result;
+    });
+    if (notice && deps.notify) {
+      await deps.notify(notice).catch(() => request.log.warn({ orderId }, 'order notification was not queued'));
+    }
+    return answer;
+  }
+
+  return {
+    [`GET ${M}/orders`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const query = request.query as z.infer<typeof apiSchema.orderQuery>;
+      const { store } = context(request);
+      const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
+      const rows = await tx.select().from(s.orders)
+        .where(and(eq(s.orders.storeId, store.storeId), query.status ? eq(s.orders.status, query.status) : undefined))
+        .orderBy(desc(s.orders.createdAt), desc(s.orders.number)).limit(query.limit).offset(offset);
+      return { items: await views(tx, store, rows), nextCursor: rows.length === query.limit ? String(offset + query.limit) : null };
+    }),
+
+    [`GET ${M}/orders/:orderId`]: (request, reply) => inStore(deps, request, reply, (tx) =>
+      view(tx, context(request).store, (request.params as { orderId: string }).orderId)),
+
+    [`POST ${M}/orders/:orderId/accept`]: (request, reply) => change(request, reply, async (tx, order) => {
+      if (order.status !== 'baru') throw wrongStatus();
+      const items = await itemsOf(tx, [order.id]);
+      const productIds = [...new Set(items.flatMap((i) => i.productId ?? []))];
+      // The same rows, in the same order, as the database's auto-accept locks.
+      if (productIds.length) {
+        await tx.select({ id: s.productStock.productId }).from(s.productStock)
+          .where(inArray(s.productStock.productId, productIds)).orderBy(asc(s.productStock.productId)).for('update');
+      }
+      const products = await productsById(tx, productIds);
+      const blockers = directAcceptBlockers(items.map((i) => ({
+        productId: i.productId ?? i.id, kind: products.get(i.productId ?? '')?.kind ?? 'timbang',
+        quantity: trimDecimal(i.requestedQuantity), unitContent: i.unitContent,
+      })), await stockLevels(tx, productIds));
+      if (blockers.some((b) => b.reason === 'perlu_konfirmasi')) {
+        throw new Refused(409, 'perlu_konfirmasi', 'Ada barang yang harus ditimbang dulu. Pakai Konfirmasi harga.');
+      }
+      if (blockers.length) throw new Refused(409, 'stok_kurang', 'Stok tidak cukup. Pakai Konfirmasi harga.');
+
+      await tx.update(s.orderItems)
+        .set({ finalQuantity: sql`${s.orderItems.requestedQuantity}`, finalSubtotal: sql`${s.orderItems.estimatedSubtotal}` })
+        .where(eq(s.orderItems.orderId, order.id));
+      const finalTotal = sumRupiah(items.map((i) => i.estimatedSubtotal));
+      order.finalTotal = finalTotal;
+      await move(tx, order, acceptedStatus(order.paymentMethod), 'pedagang', { finalTotal }, { stockCoversPackagedOrder: true });
+    }),
+
+    [`POST ${M}/orders/:orderId/confirm-price`]: (request, reply) => change(request, reply, (tx, order, today) =>
+      confirmPrice(tx, order.storeId, today, order, request.body as ConfirmBody)),
+
+    [`POST ${M}/orders/:orderId/items/:itemId/withdraw-substitute`]: (request, reply) =>
+      change(request, reply, async (tx, order) => {
+        const { itemId } = request.params as { itemId: string };
+        const [item] = await tx.select().from(s.orderItems)
+          .where(and(eq(s.orderItems.id, itemId), eq(s.orderItems.orderId, order.id)));
+        if (order.status !== 'konfirmasi_harga' || item?.approval !== 'menunggu') throw wrongStatus();
+        const nothing = { status: 'habis' as const, finalQuantity: '0', finalSubtotal: 0 };
+        await tx.update(s.orderItems).set({ ...nothing, approval: 'ditolak' }).where(eq(s.orderItems.id, item.id));
+        await tx.update(s.orderItems).set(nothing).where(eq(s.orderItems.id, item.replacesItemId!));
+        await settle(tx, order);
+      }),
+
+    [`POST ${M}/orders/:orderId/status`]: (request, reply) => change(request, reply, async (tx, order) => {
+      const { status } = request.body as z.infer<typeof apiSchema.orderStatusBody>;
+      // A repeat after a lost answer.
+      if (order.status === status) return;
+      if (!canTransition(order.status, status, 'pedagang')) throw wrongStatus();
+      const pickupCode = status === 'siap_diambil' ? await newPickupCode(tx, order.storeId) : undefined;
+      await move(tx, order, status, 'pedagang', { pickupCode });
+    }),
+
+    [`POST ${M}/orders/:orderId/cancel`]: (request, reply) => change(request, reply, async (tx, order) => {
+      const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+      const { store, userId } = context(request);
+      const from = order.status;
+      await move(tx, order, 'dibatalkan', 'pedagang', { cancelledBy: 'pedagang', cancelReason: reason });
+      await tx.insert(s.auditLogs).values({
+        actorUserId: userId, actorRole: store.role, action: 'pesanan.batalkan', category: 'keuangan', storeId: store.storeId,
+        objectType: 'pesanan', objectId: order.id, reason, detail: { from },
+      });
+    }),
+  };
+}

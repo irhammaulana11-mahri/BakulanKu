@@ -18,6 +18,7 @@ import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
 import { buyerOrderHandlers } from './routes/buyer-orders';
 import { loggableError } from './log-safe';
+import { merchantOrderHandlers } from './routes/merchant-orders';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { registrationHandlers } from './routes/registration';
@@ -144,6 +145,9 @@ export async function buildApp(options: AppOptions = {}) {
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...(services.orders && buyerOrderHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...merchantOrderHandlers({
+      db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl, gate: services.orders,
+    }),
   } : {};
 
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
