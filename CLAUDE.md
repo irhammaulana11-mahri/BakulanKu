@@ -3,7 +3,7 @@
 Digitalisasi lapak pasar (UMKM): pembeli pesan lewat link toko/WhatsApp, pedagang mengonfirmasi harga final, bayar saat ambil atau QRIS, pembukuan otomatis.
 
 - Sumber kebenaran produk: `docs/BakulanKu-Rencana-Project.md` (PRD)
-- Asumsi yang berlaku: `docs/pertanyaan.md` · Rencana tugas: `docs/plan.md`
+- Asumsi yang berlaku: `docs/pertanyaan.md` · Rencana tugas: `docs/plan.md` · Status & kerja bersama agen: `docs/handoff.md`
 - CR-01 (barang kelontong): `docs/cr-01-dampak.md`
 - Skema: `docs/erd.md` · API: `docs/api.md`, `docs/openapi.json`
 

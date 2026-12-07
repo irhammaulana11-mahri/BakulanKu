@@ -4,6 +4,8 @@ Tujuan fase: uji coba di **1 pasar**. Isinya: landing + daftar pedagang, verifik
 
 Di luar fase ini: QRIS, bon pelanggan (fase 2); kasir, laporan laba rugi, karyawan & izin, Android (fase 3).
 
+**Status terkini dan pembagian tugas antar-agen:** lihat `handoff.md`.
+
 **Cara kerja:** satu tugas = satu branch = satu PR, bisa direview < 30 menit. Tes ditulis dulu. Selesai berarti memenuhi kriteria di bawah **dan** Definition of Done di `CLAUDE.md`.
 
 🔒 = menyentuh skema DB, auth, pembayaran/kas, atau deploy → **butuh persetujuanmu sebelum dikerjakan**.
