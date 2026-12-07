@@ -11,6 +11,7 @@ import { fetchProduct } from '@/lib/products/fetch';
 import { KIND_LABELS, priceLabel, type Category, type Product } from '@/lib/products/list';
 import { useLoad } from '@/lib/use-load';
 import { PageHeader } from '../page-header';
+import { StockSection } from './stock-section';
 import { useMerchantStore } from '../merchant-store';
 
 function Facts({ product, category }: { product: Product; category: Category | undefined }) {
@@ -64,6 +65,7 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
   else if (!loaded.data) body = <StatusBlock kind="loading" title="Memuat barang…" />;
   else if (!product) body = <StatusBlock kind="error" title="Barang tidak ditemukan" description="Mungkin sudah dihapus dari daftar." />;
   else {
+    const { categories } = loaded.data;
     body = (
       <div className="flex flex-col gap-4">
         <Facts product={product} category={loaded.data.categories.find((c) => c.id === product.categoryId)} />
@@ -72,6 +74,12 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
             <Link href={`/pedagang/produk/${product.id}/ubah`}><Pencil aria-hidden />Ubah barang</Link>
           </Button>
         )}
+        <StockSection
+          storeId={store.storeId}
+          product={product}
+          access={access}
+          onStock={(stock) => loaded.setData({ categories, product: { ...product, stock } })}
+        />
       </div>
     );
   }
