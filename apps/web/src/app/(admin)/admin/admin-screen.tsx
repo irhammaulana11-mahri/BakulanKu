@@ -9,14 +9,20 @@ import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
 import { RegistrationQueue } from './registration-queue';
+import { SettingsForm } from './settings-form';
 
-const LOGIN = '/masuk?next=/admin';
+const SECTIONS = {
+  registrations: { href: '/admin', menu: 'Verifikasi pedagang' },
+  settings: { href: '/admin/pengaturan', menu: 'Pengaturan' },
+} as const;
+type Section = keyof typeof SECTIONS;
 
 type Gate = { state: 'checking' } | { state: 'signed-out' } | { state: 'not-admin' } | { state: 'admin' }
   | { state: 'failed'; error: unknown };
 
 /** The API enforces who may decide; this only shows the right screen. */
-export function AdminScreen() {
+export function AdminScreen({ section }: { section: Section }) {
+  const login = `/masuk?next=${SECTIONS[section].href}`;
   const router = useRouter();
   const [gate, setGate] = useState<Gate>({ state: 'checking' });
   const [leaving, setLeaving] = useState(false);
@@ -38,9 +44,9 @@ export function AdminScreen() {
     setLogoutError(undefined);
     try {
       await api.request('logout');
-      router.push(LOGIN);
+      router.push(login);
     } catch (error) {
-      if (isLoginRequired(error)) router.push(LOGIN);
+      if (isLoginRequired(error)) router.push(login);
       else setLogoutError(errorMessage(error));
     } finally {
       setLeaving(false);
@@ -56,7 +62,7 @@ export function AdminScreen() {
         kind="empty"
         title="Silakan masuk dulu"
         description="Halaman ini untuk admin BakulanKu."
-        action={<Button asChild><Link href={LOGIN}>Masuk</Link></Button>}
+        action={<Button asChild><Link href={login}>Masuk</Link></Button>}
       />
     );
   } else if (gate.state === 'not-admin') {
@@ -73,11 +79,21 @@ export function AdminScreen() {
         )}
       />
     );
-  } else content = <RegistrationQueue onSignedOut={signedOut} />;
+  } else if (section === 'settings') content = <SettingsForm onSignedOut={signedOut} />;
+  else content = <RegistrationQueue onSignedOut={signedOut} />;
 
   return (
     <main className="mx-auto max-w-md px-4 py-6">
-      <h1 className="mb-4 text-2xl font-extrabold">Verifikasi pedagang</h1>
+      {gate.state === 'admin' && (
+        <nav aria-label="Menu admin" className="mb-4 grid grid-cols-2 gap-2">
+          {Object.entries(SECTIONS).map(([key, { href, menu }]) => (
+            <Button key={key} asChild variant={key === section ? 'default' : 'outline'}>
+              <Link href={href} aria-current={key === section ? 'page' : undefined}>{menu}</Link>
+            </Button>
+          ))}
+        </nav>
+      )}
+      <h1 className="mb-4 text-2xl font-extrabold">{SECTIONS[section].menu}</h1>
       {content}
       {gate.state === 'admin' && <Button variant="ghost" className="mt-6 w-full" onClick={logout} loading={leaving}>Keluar</Button>}
       <div className="mt-3"><FormError message={logoutError} /></div>
