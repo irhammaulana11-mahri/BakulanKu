@@ -30,7 +30,9 @@ erDiagram
     pesanan ||--o{ pembayaran : "pesanan_id"
     pesanan ||--o{ riwayat_pesanan : "pesanan_id"
     piutang |o--o| piutang : "membalik_id"
+    kategori |o--o{ produk : "kategori_id"
     produk |o--o{ item_pesanan : "produk_id"
+    produk ||--|{ produk_satuan : "produk_id"
     produk ||--o{ harga_harian : "produk_id"
     toko |o--o{ audit_log : "toko_id"
     toko |o--o{ pendaftaran_pedagang : "toko_id"
@@ -38,6 +40,8 @@ erDiagram
     toko ||--o{ anggota_toko : "toko_id"
     toko ||--o{ harga_harian : "toko_id"
     toko ||--o{ item_pesanan : "toko_id"
+    toko ||--o{ kategori : "toko_id"
+    toko ||--o{ produk_satuan : "toko_id"
     toko ||--o{ kas : "toko_id"
     toko ||--o{ pembayaran : "toko_id"
     toko ||--o{ pengeluaran : "toko_id"
@@ -157,7 +161,7 @@ erDiagram
         uuid toko_id FK
         uuid produk_id FK
         text nama_produk
-        satuan satuan
+        text satuan
         decimal_10_3 jumlah_diminta
         decimal_10_3 jumlah_final
         bigint harga_satuan
@@ -214,10 +218,36 @@ erDiagram
         uuid toko_id FK
         text nama
         text kategori
-        satuan satuan
+        uuid kategori_id FK
+        jenis_produk jenis
+        text satuan
+        text barcode
+        boolean tembakau
+        boolean lacak_stok
         boolean aktif
         boolean stok_tersedia
         integer urutan
+        timestamptz dibuat_pada
+    }
+    kategori {
+        uuid id PK
+        uuid toko_id FK
+        text nama
+        integer urutan
+        boolean tembakau
+        timestamptz dibuat_pada
+    }
+    produk_satuan {
+        uuid id PK
+        uuid toko_id FK
+        uuid produk_id FK
+        text nama
+        decimal_12_3 isi
+        bigint harga
+        bigint harga_grosir
+        decimal_10_3 min_grosir
+        boolean dasar
+        boolean aktif
         timestamptz dibuat_pada
     }
     piutang {
@@ -295,6 +325,8 @@ erDiagram
     }
 ```
 
+`produk.satuan` adalah satuan dasar; database membuat dan mengganti nama baris `produk_satuan` dasarnya. `produk.kategori` (teks) adalah kolom lama sebelum CR-01.
+
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
 ## Siapa boleh melihat apa (Row-Level Security)
@@ -302,6 +334,7 @@ erDiagram
 | Tabel | Publik / pembeli | Staf toko | Pemilik | Admin platform | Koordinator |
 |---|---|---|---|---|---|
 | toko, produk, harga_harian | baca (toko aktif) | baca, ubah produk & harga | + ubah toko | baca toko | seperti publik |
+| kategori, produk_satuan | baca (toko aktif; kategori tembakau tersembunyi) | baca, tambah, ubah | = | seperti publik | seperti publik |
 | pesanan, item_pesanan, riwayat_pesanan | pesanan sendiri (link rahasia / akun) | baca, ubah | = | hanya via akses_support (baca pesanan) | - |
 | pembayaran | milik pesanannya | baca, tulis | = | akses_support | - |
 | pengeluaran, kas | - | baca, tulis | = | akses_support | - |

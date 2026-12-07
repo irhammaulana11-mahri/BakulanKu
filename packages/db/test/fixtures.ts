@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../src/client';
 import * as s from '../src/schema';
 
@@ -18,7 +19,11 @@ export async function createStoreWithData(db: Database, slug: string, marketId: 
   const storeId = store!.id;
   await db.insert(s.memberships).values({ userId: owner.id, storeId, role: 'pemilik' });
   await db.insert(s.storeBankAccounts).values({ storeId, bankName: 'BRI', accountNumber: '123', accountHolder: slug });
-  const [product] = await db.insert(s.products).values({ storeId, name: 'Tomat', category: 'Sayur', unit: 'kg' }).returning();
+  await db.execute(sql`select buat_kategori_bawaan(${storeId})`);
+  const [category] = await db.select().from(s.categories)
+    .where(and(eq(s.categories.storeId, storeId), eq(s.categories.name, 'Sayur & buah')));
+  const [product] = await db.insert(s.products)
+    .values({ storeId, name: 'Tomat', kind: 'timbang', categoryId: category!.id, unit: 'kg' }).returning();
   await db.insert(s.dailyPrices).values({ storeId, productId: product!.id, date: '2026-12-07', price: 14000 });
   const tokenHash = randomUUID();
   const [order] = await db.insert(s.orders).values({

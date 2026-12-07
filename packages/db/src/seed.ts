@@ -1,5 +1,5 @@
 /** Sample data for development. All names and numbers are made up. */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { createDb } from './client';
 import * as s from './schema';
 
@@ -22,12 +22,17 @@ if ((await db.select().from(s.stores).where(eq(s.stores.slug, 'sayur-bu-siti')))
     const storeId = store!.id;
     await tx.insert(s.memberships).values({ userId: owner!.id, storeId, role: 'pemilik' });
     await tx.insert(s.subscriptions).values({ storeId });
+    await tx.execute(sql`select buat_kategori_bawaan(${storeId})`);
+    const categories = await tx.select().from(s.categories).where(eq(s.categories.storeId, storeId));
+    const categoryId = (name: string) => categories.find((c) => c.name === name)!.id;
     const catalog = [
-      ['Bawang merah', 'Bumbu', 'kg', 38000], ['Cabai rawit', 'Bumbu', 'kg', 60000], ['Tomat', 'Sayur', 'kg', 14000],
-      ['Kangkung', 'Sayur', 'ikat', 3000], ['Wortel', 'Sayur', 'kg', 12000],
+      ['Bawang merah', 'Bumbu & rempah', 'timbang', 'kg', 38000], ['Cabai rawit', 'Bumbu & rempah', 'timbang', 'kg', 60000],
+      ['Tomat', 'Sayur & buah', 'timbang', 'kg', 14000], ['Kangkung', 'Sayur & buah', 'satuan', 'ikat', 3000],
+      ['Wortel', 'Sayur & buah', 'timbang', 'kg', 12000],
     ] as const;
-    for (const [name, category, unit, price] of catalog) {
-      const [product] = await tx.insert(s.products).values({ storeId, name, category, unit }).returning();
+    for (const [name, category, kind, unit, price] of catalog) {
+      const [product] = await tx.insert(s.products)
+        .values({ storeId, name, categoryId: categoryId(category), kind, unit }).returning();
       await tx.insert(s.dailyPrices).values({ storeId, productId: product!.id, date: today, price });
     }
   });

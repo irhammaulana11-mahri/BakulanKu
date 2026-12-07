@@ -1,12 +1,12 @@
 /**
  * Table and column names are Indonesian (domain contract); TypeScript names are English.
  * Row-Level Security, grants, triggers and functions live in the SQL migration
- * `0001_security.sql`. A new table with `toko_id` needs a policy there.
+ * migrations (`0001_security.sql` onwards). A new table with `toko_id` needs a policy.
  */
 import {
   CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
-  PAYMENT_STATUSES, PLANS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STORE_ROLES, STORE_STATUSES, UNITS,
+  PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STORE_ROLES, STORE_STATUSES,
   type Permission,
 } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
@@ -18,7 +18,7 @@ import {
 export const storeRole = pgEnum('peran_toko', STORE_ROLES);
 export const storeStatus = pgEnum('status_toko', STORE_STATUSES);
 export const goodsCategory = pgEnum('jenis_dagangan', GOODS_CATEGORIES);
-export const unit = pgEnum('satuan', UNITS);
+export const productKind = pgEnum('jenis_produk', PRODUCT_KINDS);
 export const orderStatus = pgEnum('status_pesanan', ORDER_STATUSES);
 export const orderActor = pgEnum('pelaku_pesanan', ORDER_ACTORS);
 export const orderSource = pgEnum('sumber_pesanan', ORDER_SOURCES);
@@ -42,6 +42,8 @@ const money = (name: string) => bigint(name, { mode: 'number' });
 const quantity = (name: string) => numeric(name, { precision: 10, scale: 3 });
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => at('dibuat_pada').notNull().defaultNow();
+/** Stock amounts and unit sizes, always in a product's base unit. */
+const stockQuantity = (name: string) => numeric(name, { precision: 12, scale: 3 });
 
 export const users = pgTable('pengguna', {
   id: id(),
@@ -121,17 +123,76 @@ export const merchantRegistrations = pgTable('pendaftaran_pedagang', {
   uniqueIndex('pendaftaran_aktif_per_nomor').on(t.phone).where(sql`status = 'menunggu_verifikasi'`),
 ]);
 
+/** Merchant-editable. `tobacco` is fixed once created: the app has no right to update it. */
+export const categories = pgTable('kategori', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  name: text('nama').notNull(),
+  sortOrder: integer('urutan').notNull().default(0),
+  tobacco: boolean('tembakau').notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('kategori_id_toko').on(t.id, t.storeId),
+  uniqueIndex('kategori_nama_unik').on(t.storeId, sql`lower(${t.name})`),
+  check('kategori_nama_diisi', sql`length(trim(${t.name})) > 0`),
+]);
+
 export const products = pgTable('produk', {
   id: id(),
   storeId: uuid('toko_id').notNull().references(() => stores.id),
   name: text('nama').notNull(),
-  category: text('kategori').notNull(),
-  unit: unit('satuan').notNull(),
+  /** Free text from before CR-01, kept so older code still reads it. Use `categoryId`. */
+  legacyCategory: text('kategori'),
+  categoryId: uuid('kategori_id'),
+  kind: productKind('jenis').notNull(),
+  /** Name of the base unit. Stock is counted in it. */
+  unit: text('satuan').notNull(),
+  barcode: text('barcode'),
+  tobacco: boolean('tembakau').notNull().default(false),
+  tracksStock: boolean('lacak_stok').notNull().default(false),
   isActive: boolean('aktif').notNull().default(true),
   inStock: boolean('stok_tersedia').notNull().default(true),
   sortOrder: integer('urutan').notNull().default(0),
   createdAt: createdAt(),
-}, (t) => [unique('produk_id_toko').on(t.id, t.storeId), index('produk_toko_idx').on(t.storeId)]);
+}, (t) => [
+  unique('produk_id_toko').on(t.id, t.storeId),
+  foreignKey({ name: 'produk_kategori_fk', columns: [t.categoryId, t.storeId], foreignColumns: [categories.id, categories.storeId] }),
+  uniqueIndex('produk_barcode_per_toko').on(t.storeId, t.barcode).where(sql`barcode IS NOT NULL`),
+  index('produk_toko_idx').on(t.storeId),
+  check('produk_satuan_rapi', sql`${t.unit} = lower(trim(${t.unit})) AND length(${t.unit}) BETWEEN 1 AND 20`),
+  check('kemasan_lacak_stok', sql`${t.kind} <> 'kemasan' OR ${t.tracksStock}`),
+]);
+
+/**
+ * Units a product is sold in. The database creates and renames the base row from `produk.satuan`.
+ * A null price on the base unit means the price comes from `harga_harian`.
+ */
+export const productUnits = pgTable('produk_satuan', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  name: text('nama').notNull(),
+  /** How many base units this unit holds. */
+  content: stockQuantity('isi').notNull(),
+  price: money('harga'),
+  wholesalePrice: money('harga_grosir'),
+  wholesaleMinQuantity: quantity('min_grosir'),
+  isBase: boolean('dasar').notNull().default(false),
+  isActive: boolean('aktif').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('produk_satuan_id_toko').on(t.id, t.storeId),
+  unique('produk_satuan_nama').on(t.productId, t.name),
+  uniqueIndex('produk_satuan_satu_dasar').on(t.productId).where(sql`dasar`),
+  foreignKey({ name: 'produk_satuan_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  check('satuan_nama_rapi', sql`${t.name} = lower(trim(${t.name})) AND length(${t.name}) BETWEEN 1 AND 20`),
+  check('satuan_isi_positif', sql`${t.content} > 0`),
+  check('satuan_dasar_utuh', sql`NOT ${t.isBase} OR (${t.content} = 1 AND ${t.isActive})`),
+  check('satuan_tambahan_berharga', sql`${t.isBase} OR ${t.price} IS NOT NULL`),
+  check('satuan_harga_positif', sql`(${t.price} IS NULL OR ${t.price} > 0) AND (${t.wholesalePrice} IS NULL OR ${t.wholesalePrice} > 0)`),
+  check('satuan_grosir_lengkap', sql`(${t.wholesalePrice} IS NULL) = (${t.wholesaleMinQuantity} IS NULL)
+    AND (${t.wholesaleMinQuantity} IS NULL OR ${t.wholesaleMinQuantity} > 0)`),
+]);
 
 export const dailyPrices = pgTable('harga_harian', {
   id: id(),
@@ -191,7 +252,7 @@ export const orderItems = pgTable('item_pesanan', {
   storeId: uuid('toko_id').notNull().references(() => stores.id),
   productId: uuid('produk_id'),
   productName: text('nama_produk').notNull(),
-  unit: unit('satuan').notNull(),
+  unit: text('satuan').notNull(),
   requestedQuantity: quantity('jumlah_diminta').notNull(),
   finalQuantity: quantity('jumlah_final'),
   unitPrice: money('harga_satuan').notNull(),

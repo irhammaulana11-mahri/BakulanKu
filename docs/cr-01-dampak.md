@@ -191,7 +191,7 @@ Tambahan: **tes migrasi** — terapkan `0000`+`0001`, isi data lama, terapkan mi
 6. `item_pesanan` lama: `isi_dasar` 1.
 7. Baru kemudian `NOT NULL` dan constraint.
 
-Kolom lama tidak dihapus di CR ini, sehingga bisa mundur dengan kode lama. Saat ini satu-satunya data adalah data contoh dev.
+Kolom lama tidak dihapus di CR ini, sehingga kode lama masih bisa **membaca** data. Kode lama tidak bisa menambah produk, karena `jenis` wajib diisi. Saat ini satu-satunya data adalah data contoh dev.
 
 ### Risiko
 

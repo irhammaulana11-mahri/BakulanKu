@@ -11,7 +11,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres';
 
 /** A throwaway migrated database with an owner connection and a restricted app connection. */
-export async function createTestDatabase() {
+export async function createTestDatabase(options: { migrationsFolder?: string } = {}) {
   const suffix = randomBytes(6).toString('hex');
   const name = `bk_test_${suffix}`;
   const role = `bk_app_${suffix}`;
@@ -21,7 +21,7 @@ export async function createTestDatabase() {
 
   const ownerUrl = new URL(ADMIN_URL);
   ownerUrl.pathname = `/${name}`;
-  await runMigrations(ownerUrl.href);
+  await runMigrations(ownerUrl.href, { migrationsFolder: options.migrationsFolder });
   await admin.query(`create role ${role} login password 'test' in role bakulanku_app`);
 
   const appUrl = new URL(ownerUrl);
@@ -31,6 +31,7 @@ export async function createTestDatabase() {
   const app = createDb(appUrl.href);
 
   return {
+    ownerUrl: ownerUrl.href,
     owner,
     app,
     async drop() {
