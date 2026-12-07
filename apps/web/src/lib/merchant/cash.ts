@@ -1,0 +1,109 @@
+import type { CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, PAYMENT_CHANNELS } from '@bakulanku/shared';
+import type { RequestInput, ResponseOf } from '@/lib/api';
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export type CashSource = (typeof CASH_SOURCES)[number];
+export type CashDirection = (typeof CASH_DIRECTIONS)[number];
+export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
+
+export type CashSummary = ResponseOf<'getCashSummary'>;
+export type CashEntry = ResponseOf<'listCashEntries'>['items'][number];
+export type Expense = ResponseOf<'listExpenses'>['items'][number];
+
+export const EXPENSE_CATEGORY_OPTIONS: readonly { value: ExpenseCategory; label: string }[] = [
+  { value: 'kulakan', label: 'Kulakan' },
+  { value: 'transport', label: 'Transport' },
+  { value: 'retribusi', label: 'Retribusi' },
+  { value: 'sewa_lapak', label: 'Sewa lapak' },
+  { value: 'lainnya', label: 'Lainnya' },
+];
+
+export const CASH_SOURCE_LABELS: Record<CashSource, string> = {
+  pesanan: 'Pesanan',
+  kasir: 'Kasir',
+  pengeluaran: 'Pengeluaran',
+  bayar_bon: 'Bayar bon',
+  koreksi: 'Koreksi',
+};
+
+export const CASH_CHANNEL_LABELS: Record<PaymentChannel, string> = {
+  tunai: 'Tunai',
+  qris_di_lapak: 'QRIS di lapak',
+  qris_online: 'QRIS',
+};
+
+export function expenseCategoryLabel(category: ExpenseCategory): string {
+  return EXPENSE_CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category;
+}
+
+export function todayIsoDate(now: Date = new Date()): string {
+  return now.toLocaleDateString('en-CA');
+}
+
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+export function formatCashDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y!, m! - 1, d!)));
+}
+
+export interface ExpenseFormValues {
+  category: ExpenseCategory | '';
+  amount: number | null;
+  note: string;
+  date: string;
+}
+
+export type ExpenseFormErrors = Partial<Record<'category' | 'amount' | 'note' | 'date', string>>;
+
+export function validateExpenseForm(values: ExpenseFormValues, today: string = todayIsoDate()): ExpenseFormErrors {
+  const errors: ExpenseFormErrors = {};
+  if (!values.category) errors.category = 'Pilih jenis pengeluaran';
+  if (values.amount === null || values.amount <= 0) errors.amount = 'Isi nominal pengeluaran';
+  if (values.note.trim().length > 500) errors.note = 'Catatan paling banyak 500 huruf';
+  if (values.date && values.date > today) errors.date = 'Tanggal tidak boleh lewat dari hari ini';
+  return errors;
+}
+
+export function buildExpenseBody(values: ExpenseFormValues): RequestInput<'createExpense'>['body'] {
+  if (!values.category || values.amount === null || values.amount <= 0) {
+    throw new Error('Invalid expense form');
+  }
+  const note = values.note.trim();
+  return {
+    category: values.category,
+    amount: values.amount,
+    ...(note ? { note } : {}),
+    ...(values.date ? { date: values.date } : {}),
+  };
+}
+
+export function reversedEntryIds(entries: readonly CashEntry[]): Set<string> {
+  const set = new Set<string>();
+  for (const entry of entries) {
+    if (entry.reversesId) set.add(entry.reversesId);
+  }
+  return set;
+}
+
+/** Matches server rules: reversals cannot be reversed again, and expenses are voided from the expense list. */
+export function canCorrectCashEntry(entry: CashEntry, reversedIds: ReadonlySet<string>): boolean {
+  return !entry.reversesId && !entry.expenseId && !reversedIds.has(entry.id);
+}
+
+export function validateCashReason(reason: string): string | undefined {
+  const trimmed = reason.trim();
+  if (trimmed.length < 3) return 'Alasan minimal 3 huruf';
+  if (trimmed.length > 300) return 'Alasan paling banyak 300 huruf';
+  return undefined;
+}
