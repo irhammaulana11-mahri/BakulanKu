@@ -6,6 +6,7 @@ import { createTestDatabase, type TestDatabase } from '../../../packages/db/test
 import { buildApp } from '../src/app';
 import { createOtpService } from '../src/otp';
 import { createSession } from '../src/session';
+import { proveAdmin } from './proven-admin';
 import { createTestRedis } from './redis';
 
 const WEB = 'https://bakulanku.test';
@@ -29,7 +30,7 @@ beforeAll(async () => {
   const store = await createStoreWithData(t.owner.db, 'lapak', market!.id);
   const staff = await createUser(t.owner.db, 'Karyawan');
   await t.owner.db.insert(s.memberships).values({ userId: staff.id, storeId: store.storeId, role: 'karyawan' });
-  cookies.admin = await cookieFor((await createUser(t.owner.db, 'Admin', true)).id);
+  cookies.admin = await proveAdmin(t, await cookieFor((await createUser(t.owner.db, 'Admin', true)).id));
   cookies.owner = await cookieFor(store.owner.id);
   cookies.staff = await cookieFor(staff.id);
 });

@@ -11,6 +11,8 @@ export interface RouteContract {
   summary: string;
   /** public: anyone. session: logged in. orderToken: session or the secret order link. admin: platform admin. */
   auth: 'public' | 'session' | 'orderToken' | 'admin';
+  /** Admin routes also need the authenticator code (TOTP), except the ones that ask for it. */
+  beforeTotp?: boolean;
   permission?: Permission;
   /** Plan feature checked with canUse(). */
   feature?: Feature;
@@ -53,6 +55,10 @@ export const contract: RouteContract[] = [
     params: s.params.registrationId, success: ok(s.registrationStatus) },
 
   /* admin verification */
+  { method: 'GET', url: '/v1/admin/totp', tag: 'Admin', summary: 'Apakah kode authenticator sudah dimasukkan', auth: 'admin',
+    beforeTotp: true, success: ok(s.totpState) },
+  { method: 'POST', url: '/v1/admin/totp/verify', tag: 'Admin', summary: 'Masukkan kode authenticator (berlaku 12 jam)',
+    auth: 'admin', beforeTotp: true, body: s.totpVerifyBody, success: noContent, rateLimit: verifyLimit },
   { method: 'GET', url: '/v1/admin/merchant-registrations', tag: 'Admin', summary: 'Antrean verifikasi pedagang', auth: 'admin',
     query: s.adminRegistrationQuery, success: ok(s.adminRegistrationList) },
   { method: 'POST', url: '/v1/admin/merchant-registrations/:registrationId/approve', tag: 'Admin',

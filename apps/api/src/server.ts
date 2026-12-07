@@ -5,6 +5,7 @@ import { loadConfig } from './config';
 import { createNotificationQueue } from './notifications';
 import { createOrderGate } from './order-gate';
 import { createOtpService } from './otp';
+import { createTotpGate } from './totp';
 
 const config = loadConfig();
 const { pool, db } = createDb(config.DATABASE_URL);
@@ -17,7 +18,8 @@ const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifi
 const app = await buildApp({
   trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis,
   services: {
-    db, otp, orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
+    db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }),
+    orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
     webUrl: config.PUBLIC_WEB_URL,
   },
   allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],

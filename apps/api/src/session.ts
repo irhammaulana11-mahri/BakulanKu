@@ -27,6 +27,8 @@ export type SessionUser = typeof s.users.$inferSelect;
 export interface Session {
   tokenHash: string;
   user: SessionUser;
+  /** When this session passed the admin's second factor; null when it never did. */
+  totpAt: Date | null;
 }
 
 export async function createSession(db: Database, userId: string): Promise<{ token: string; user: SessionUser }> {
@@ -48,7 +50,7 @@ export async function findSession(db: Database, token: string): Promise<Session 
   if (!session) return null;
   const [user] = await withContext(db, { userId: session.userId }, (tx) =>
     tx.select().from(s.users).where(eq(s.users.id, session.userId)));
-  return user ? { tokenHash, user } : null;
+  return user ? { tokenHash, user, totpAt: session.totpAt } : null;
 }
 
 export async function revokeSession(db: Database, session: Session): Promise<void> {
