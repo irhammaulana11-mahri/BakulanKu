@@ -19,6 +19,7 @@ export interface Refusal {
 }
 
 const BY_CONSTRAINT: Record<string, Refusal> = {
+  toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
   pendaftaran_aktif_per_nomor: {
     status: 409, code: 'pendaftaran_aktif',
     message: 'Nomor ini sudah punya pendaftaran yang sedang diperiksa admin. Kabarnya kami kirim lewat WhatsApp paling lambat 1×24 jam.',

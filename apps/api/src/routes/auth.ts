@@ -4,7 +4,7 @@ import { PERMISSIONS, apiSchema, hasPermission, type Permission } from '@bakulan
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { OtpRateLimitedError, type OtpService } from '../otp';
+import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
 import { SESSION_DAYS, createSession, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { fail } from './errors';
 import { codeNotSentYet, codeRefused } from './otp-replies';
@@ -16,6 +16,10 @@ export interface Services {
   orders?: OrderGate;
   /** The clock, so tests can say what "today" is. */
   now?: () => Date;
+  /** Puts a WhatsApp message on the notification queue. Required for routes that send one. */
+  notify?: (message: OtpDelivery) => Promise<void>;
+  /** PUBLIC_WEB_URL: the base of links in messages. */
+  webUrl?: string;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
