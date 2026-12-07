@@ -12,6 +12,7 @@ export const REGISTRATION_STATUSES = ['menunggu_otp', 'menunggu_verifikasi', 'di
 export const GOODS_CATEGORIES = ['sayur_buah', 'daging_ikan', 'sembako', 'bumbu_rempah', 'lainnya'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
 export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
+export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] as const;
 
 export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 5 * 60;

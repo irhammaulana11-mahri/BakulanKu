@@ -31,7 +31,7 @@ afterAll(async () => t?.drop());
 const PRIVATE_TABLES = {
   pesanan: s.orders, item_pesanan: s.orderItems, pembayaran: s.payments, pengeluaran: s.expenses, kas: s.cashEntries,
   piutang: s.receivables, rekening_toko: s.storeBankAccounts, langganan: s.subscriptions, tagihan: s.invoices,
-  anggota_toko: s.memberships, audit_log: s.auditLogs,
+  anggota_toko: s.memberships, audit_log: s.auditLogs, produk_stok: s.productStock, stok_mutasi: s.stockMovements,
 } as const;
 const FINANCE = ['pembayaran', 'pengeluaran', 'kas', 'piutang', 'rekening_toko'] as const;
 
@@ -105,7 +105,7 @@ describe('other roles', () => {
   });
 
   it('the market coordinator sees no store finances or orders', async () => {
-    for (const table of [...FINANCE, 'pesanan', 'item_pesanan', 'tagihan'])
+    for (const table of [...FINANCE, 'pesanan', 'item_pesanan', 'tagihan', 'produk_stok', 'stok_mutasi'])
       expect(await visible({ userId: coordinatorId, storeId: A.storeId }, table, A.storeId)).toBe(0);
   });
 
@@ -160,11 +160,11 @@ describe('other roles', () => {
 describe('append-only books', () => {
   const asA = () => ({ userId: A.owner.id, storeId: A.storeId });
 
-  it.each(['kas', 'audit_log', 'piutang'])('the app cannot update or delete %s', async (table) => {
+  it.each(['kas', 'audit_log', 'piutang', 'stok_mutasi'])('the app cannot update or delete %s', async (table) => {
     for (const statement of [`update ${table} set toko_id = toko_id`, `delete from ${table}`])
       await rejects(withContext(t.app.db, asA(), (tx) => tx.execute(sql.raw(statement))), /permission denied/);
   });
-  it.each(['kas', 'audit_log', 'piutang'])('not even the table owner can change %s', async (table) => {
+  it.each(['kas', 'audit_log', 'piutang', 'stok_mutasi'])('not even the table owner can change %s', async (table) => {
     for (const statement of [`update ${table} set toko_id = toko_id`, `delete from ${table}`, `truncate ${table} cascade`])
       await rejects(t.owner.pool.query(statement), /append-only/);
   });

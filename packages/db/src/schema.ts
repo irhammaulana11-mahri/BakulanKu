@@ -6,7 +6,8 @@
 import {
   CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
-  PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STORE_ROLES, STORE_STATUSES,
+  PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
+  STORE_STATUSES,
   type Permission,
 } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
@@ -30,6 +31,7 @@ export const expenseCategory = pgEnum('kategori_pengeluaran', EXPENSE_CATEGORIES
 export const cashDirection = pgEnum('arah_kas', CASH_DIRECTIONS);
 export const cashSource = pgEnum('sumber_kas', CASH_SOURCES);
 export const receivableKind = pgEnum('jenis_piutang', RECEIVABLE_KINDS);
+export const stockMovementKind = pgEnum('jenis_mutasi_stok', STOCK_MOVEMENT_KINDS);
 export const plan = pgEnum('paket', PLANS);
 export const billingCycle = pgEnum('siklus_tagihan', ['bulanan', 'tahunan']);
 export const invoiceStatus = pgEnum('status_tagihan', INVOICE_STATUSES);
@@ -260,10 +262,56 @@ export const orderItems = pgTable('item_pesanan', {
   finalSubtotal: money('subtotal_final'),
   status: orderItemStatus('status').notNull().default('tersedia'),
 }, (t) => [
+  unique('item_pesanan_id_toko').on(t.id, t.storeId),
   foreignKey({ name: 'item_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
   foreignKey({ name: 'item_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
   index('item_pesanan_idx').on(t.orderId),
   check('item_jumlah_positif', sql`${t.requestedQuantity} > 0 AND (${t.finalQuantity} IS NULL OR ${t.finalQuantity} >= 0)`),
+]);
+
+/**
+ * Balance in base units, plus what that stock cost. Staff only: `produk` is public, this is not.
+ * The database creates the row with the product and moves it from `stok_mutasi`; the app may
+ * only set the minimum.
+ */
+export const productStock = pgTable('produk_stok', {
+  productId: uuid('produk_id').primaryKey(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  onHand: stockQuantity('stok').notNull().default('0'),
+  minimum: stockQuantity('stok_minimum'),
+  value: money('nilai_stok').notNull().default(0),
+}, (t) => [
+  foreignKey({ name: 'stok_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  index('produk_stok_toko_idx').on(t.storeId),
+  check('stok_minimum_wajar', sql`${t.minimum} IS NULL OR ${t.minimum} >= 0`),
+]);
+
+/** Append-only. `quantity` and `value` (cost) are signed; a mistake is fixed by another row. */
+export const stockMovements = pgTable('stok_mutasi', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  kind: stockMovementKind('jenis').notNull(),
+  quantity: stockQuantity('jumlah').notNull(),
+  value: money('nilai').notNull().default(0),
+  orderItemId: uuid('item_pesanan_id'),
+  /** Groups the rows of one stock-take (phase 3). */
+  stockTakeId: uuid('opname_id'),
+  reason: text('alasan'),
+  recordedBy: uuid('dicatat_oleh').references(() => users.id),
+  idempotencyKey: text('idempotency_key'),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: 'mutasi_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  foreignKey({ name: 'mutasi_item_fk', columns: [t.orderItemId, t.storeId], foreignColumns: [orderItems.id, orderItems.storeId] }),
+  unique('mutasi_idempotensi').on(t.storeId, t.idempotencyKey),
+  uniqueIndex('mutasi_sekali_per_item').on(t.orderItemId).where(sql`jenis = 'keluar'`),
+  index('mutasi_produk_idx').on(t.storeId, t.productId, t.createdAt),
+  check('mutasi_arah', sql`${t.quantity} <> 0
+    AND (${t.kind} <> 'masuk' OR ${t.quantity} > 0)
+    AND (${t.kind} NOT IN ('keluar', 'rusak') OR ${t.quantity} < 0)
+    AND (CASE WHEN ${t.quantity} > 0 THEN ${t.value} >= 0 ELSE ${t.value} <= 0 END)`),
+  check('mutasi_beralasan', sql`${t.kind} NOT IN ('penyesuaian', 'rusak') OR length(trim(coalesce(${t.reason}, ''))) > 0`),
 ]);
 
 export const payments = pgTable('pembayaran', {

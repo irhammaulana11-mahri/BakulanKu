@@ -33,6 +33,10 @@ erDiagram
     kategori |o--o{ produk : "kategori_id"
     produk |o--o{ item_pesanan : "produk_id"
     produk ||--|{ produk_satuan : "produk_id"
+    produk ||--|| produk_stok : "produk_id"
+    produk ||--o{ stok_mutasi : "produk_id"
+    item_pesanan |o--o{ stok_mutasi : "item_pesanan_id"
+    pengguna |o--o{ stok_mutasi : "dicatat_oleh"
     produk ||--o{ harga_harian : "produk_id"
     toko |o--o{ audit_log : "toko_id"
     toko |o--o{ pendaftaran_pedagang : "toko_id"
@@ -42,6 +46,8 @@ erDiagram
     toko ||--o{ item_pesanan : "toko_id"
     toko ||--o{ kategori : "toko_id"
     toko ||--o{ produk_satuan : "toko_id"
+    toko ||--o{ produk_stok : "toko_id"
+    toko ||--o{ stok_mutasi : "toko_id"
     toko ||--o{ kas : "toko_id"
     toko ||--o{ pembayaran : "toko_id"
     toko ||--o{ pengeluaran : "toko_id"
@@ -229,6 +235,27 @@ erDiagram
         integer urutan
         timestamptz dibuat_pada
     }
+    produk_stok {
+        uuid produk_id PK, FK
+        uuid toko_id FK
+        decimal_12_3 stok
+        decimal_12_3 stok_minimum
+        bigint nilai_stok
+    }
+    stok_mutasi {
+        uuid id PK
+        uuid toko_id FK
+        uuid produk_id FK
+        jenis_mutasi_stok jenis
+        decimal_12_3 jumlah
+        bigint nilai
+        uuid item_pesanan_id FK
+        uuid opname_id
+        text alasan
+        uuid dicatat_oleh FK
+        text idempotency_key
+        timestamptz dibuat_pada
+    }
     kategori {
         uuid id PK
         uuid toko_id FK
@@ -327,6 +354,8 @@ erDiagram
 
 `produk.satuan` adalah satuan dasar; database membuat dan mengganti nama baris `produk_satuan` dasarnya. `produk.kategori` (teks) adalah kolom lama sebelum CR-01.
 
+`stok_mutasi` append-only; `produk_stok` hanya berubah lewat trigger darinya.
+
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
 ## Siapa boleh melihat apa (Row-Level Security)
@@ -335,6 +364,7 @@ erDiagram
 |---|---|---|---|---|---|
 | toko, produk, harga_harian | baca (toko aktif) | baca, ubah produk & harga | + ubah toko | baca toko | seperti publik |
 | kategori, produk_satuan | baca (toko aktif; kategori tembakau tersembunyi) | baca, tambah, ubah | = | seperti publik | seperti publik |
+| produk_stok, stok_mutasi | - | baca, catat mutasi, atur stok minimum (saldo tidak bisa diedit) | = | - | - |
 | pesanan, item_pesanan, riwayat_pesanan | pesanan sendiri (link rahasia / akun) | baca, ubah | = | hanya via akses_support (baca pesanan) | - |
 | pembayaran | milik pesanannya | baca, tulis | = | akses_support | - |
 | pengeluaran, kas | - | baca, tulis | = | akses_support | - |

@@ -88,6 +88,13 @@ describe('CR-01 catalog migration on existing data', () => {
         or not bool_and(u.dasar and u.isi = 1 and u.nama = p.satuan and u.harga is null)`)).toEqual([]);
   });
 
+  it('starts every existing product with an empty stock balance and no movements', async () => {
+    expect(await rows(`
+      select p.nama from produk p left join produk_stok b on b.produk_id = p.id
+      where b.produk_id is null or b.stok <> 0 or b.nilai_stok <> 0 or b.toko_id <> p.toko_id`)).toEqual([]);
+    expect(await rows(`select 1 from stok_mutasi`)).toEqual([]);
+  });
+
   it('leaves existing order lines untouched', async () => {
     expect(await rows(`select satuan, jumlah_diminta, harga_satuan, subtotal_perkiraan from item_pesanan`))
       .toEqual([{ satuan: 'kg', jumlah_diminta: '0.250', harga_satuan: '60000', subtotal_perkiraan: '15000' }]);
