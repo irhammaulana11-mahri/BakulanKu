@@ -9,7 +9,19 @@ import {
   hasZodFastifySchemaValidationErrors, jsonSchemaTransform, serializerCompiler, validatorCompiler,
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { authHandlers, type Handler, type Services } from './routes/auth';
 import { contract, type RouteContract } from './routes/contract';
+import { fail } from './routes/errors';
+import { SESSION_COOKIE, findSession, readCookie, type Session } from './session';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** The signed-in user, when the request carries a valid session cookie. */
+    session: Session | null;
+  }
+}
+
+const CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const SECURITY: Record<RouteContract['auth'], Record<string, string[]>[]> = {
   public: [], session: [{ session: [] }], admin: [{ session: [] }], orderToken: [{ session: [] }, { orderToken: [] }],
@@ -33,10 +45,17 @@ export interface AppOptions {
   /** Shared rate-limit counters. Without it they live in this process only (tests, local tools). */
   redis?: Redis;
   rateLimitNamespace?: string;
+  /** Database and OTP; without them every route answers 501 (contract-only mode). */
+  services?: Services;
+  /** Origins of the web app. A changing request from any other origin is refused. */
+  allowedOrigins?: string[];
 }
 
 export async function buildApp(options: AppOptions = {}) {
-  const { trustedProxyHops = 0, logger = false, logStream, redis, rateLimitNamespace = 'batas:' } = options;
+  const {
+    trustedProxyHops = 0, logger = false, logStream, redis, rateLimitNamespace = 'batas:', services,
+    allowedOrigins = ['http://localhost:3000'],
+  } = options;
   const app = Fastify({
     trustProxy: (_address, hop) => hop < trustedProxyHops,
     bodyLimit: 100 * 1024,
@@ -84,6 +103,24 @@ export async function buildApp(options: AppOptions = {}) {
     transform: jsonSchemaTransform,
   });
 
+  // The cookie is SameSite=Lax; this also stops cross-site fetches. Clients without a browser send
+  // no Origin and cannot ride on someone else's cookie, so they pass.
+  app.addHook('onRequest', async (request, reply) => {
+    if (!CHANGING_METHODS.has(request.method)) return;
+    const origin = request.headers.origin;
+    const crossSite = origin ? !allowedOrigins.includes(origin) : request.headers['sec-fetch-site'] === 'cross-site';
+    if (crossSite) return fail(reply, 403, 'asal_tidak_diizinkan', 'Permintaan ini harus dikirim dari aplikasi BakulanKu.');
+  });
+
+  app.decorateRequest('session', null);
+  if (services) {
+    app.addHook('preHandler', async (request) => {
+      const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+      if (token) request.session = await findSession(services.db, token);
+    });
+  }
+  const handlers: Record<string, Handler> = services ? authHandlers(services) : {};
+
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
 
   for (const route of contract) {
@@ -107,9 +144,9 @@ export async function buildApp(options: AppOptions = {}) {
         ...(route.body && { body: route.body }),
         response,
       },
-      // No handler is implemented yet. Auth and permission guards land before any handler (docs/plan.md).
-      handler: (_request, reply) =>
-        reply.status(501).send({ error: { code: 'belum_tersedia', message: 'Fitur ini belum tersedia.' } }),
+      // Routes without a handler yet answer 501. The guard for every route (T04) comes before more handlers.
+      handler: handlers[`${route.method} ${route.url}`]
+        ?? ((_request, reply) => fail(reply, 501, 'belum_tersedia', 'Fitur ini belum tersedia.')),
     });
   }
 

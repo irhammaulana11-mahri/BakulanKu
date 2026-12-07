@@ -76,6 +76,14 @@ describe('checking a code', () => {
     expect(await otp.verify('login', PHONE, code)).toEqual({ ok: false, reason: 'kode_tidak_berlaku' });
   });
 
+  it('lets a new code be asked for right after a successful login, within the hourly cap', async () => {
+    const otp = service();
+    await otp.request('login', PHONE);
+    expect(await otp.verify('login', PHONE, lastCode())).toEqual({ ok: true });
+    await otp.request('login', PHONE);
+    expect(sent).toHaveLength(2);
+  });
+
   it('counts wrong codes down, then throws the code away', async () => {
     const otp = service();
     await otp.request('login', PHONE);

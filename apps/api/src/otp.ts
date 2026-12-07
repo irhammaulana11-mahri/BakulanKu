@@ -65,12 +65,13 @@ redis.call('EXPIRE', KEYS[1], ARGV[2])
 if tonumber(ARGV[3]) > 0 then redis.call('SET', KEYS[2], 1, 'EX', ARGV[3]) end
 return 0`;
 
-// KEYS: code. ARGV: hash, maxAttempts. Returns -1 unknown/expired, -2 used up, -3 accepted, else attempts left.
+// KEYS: code, cooldown. ARGV: hash, maxAttempts. A correct code also lifts the resend wait.
+// Returns -1 unknown/expired, -2 used up, -3 accepted, else attempts left.
 // Comparing keyed hashes with == leaks nothing useful: an attacker cannot compute them.
 const VERIFY = `
 local stored = redis.call('HGET', KEYS[1], 'h')
 if not stored then return -1 end
-if stored == ARGV[1] then redis.call('DEL', KEYS[1]) return -3 end
+if stored == ARGV[1] then redis.call('DEL', KEYS[1], KEYS[2]) return -3 end
 local used = redis.call('HINCRBY', KEYS[1], 'a', 1)
 local left = tonumber(ARGV[2]) - used
 if left <= 0 then redis.call('DEL', KEYS[1]) return -2 end
@@ -106,7 +107,8 @@ export function createOtpService({ redis, secret, deliver, keyPrefix = 'otp:', l
     async verify(purpose: OtpPurpose, phone: string, code: string): Promise<OtpCheck> {
       // A typo is not a guess: it does not spend an attempt.
       if (!CODE_PATTERN.test(code)) return { ok: false, reason: 'kode_salah', attemptsLeft: config.maxAttempts };
-      const result = Number(await redis.eval(VERIFY, 1, keys(purpose, phone).code,
+      const k = keys(purpose, phone);
+      const result = Number(await redis.eval(VERIFY, 2, k.code, k.cooldown,
         codeHash(purpose, phone, code), config.maxAttempts));
       if (result === -3) return { ok: true };
       if (result === -2) return { ok: false, reason: 'terlalu_banyak_percobaan' };

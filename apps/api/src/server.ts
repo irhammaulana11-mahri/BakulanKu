@@ -6,15 +6,17 @@ import { createNotificationQueue } from './notifications';
 import { createOtpService } from './otp';
 
 const config = loadConfig();
-const { pool } = createDb(config.DATABASE_URL);
+const { pool, db } = createDb(config.DATABASE_URL);
 await assertRestrictedRole(pool);
 
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const notifications = createNotificationQueue(redis);
-// Used by the auth routes (T03).
-export const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifications.send });
+const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifications.send });
 
-const app = await buildApp({ trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis });
+const app = await buildApp({
+  trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis,
+  services: { db, otp }, allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],
+});
 app.addHook('onClose', async () => {
   await notifications.queue.close();
   await redis.quit();

@@ -20,6 +20,10 @@ Belum dijawab = saya pakai **asumsi default**. Jawab dengan nomornya saja.
 - No. 1: pesanan yang berisi **barang pengganti** kini menunggu jawaban pembeli sebelum lanjut. Keputusan CR-01 lainnya ada di `docs/cr-01-dampak.md` bagian 0.
 - No. 2: daftar satuan tidak lagi tetap; barang yang tidak ditimbang tetap tidak boleh pecahan.
 
+## Jawaban product owner
+
+- No. 5 (7 Des 2026): WhatsApp memakai layanan **wazap.bolinggo.org** (PRD: "MVP: WAZAP (Baileys)"). Kita tidak menjalankan sesi Baileys sendiri. Produksi tetap direncanakan pindah ke WhatsApp Business API resmi. Nomor HP dan isi pesan (termasuk OTP) dikirim ke layanan ini, jadi lokasi servernya perlu dipastikan sesuai UU PDP.
+
 ## Keputusan kecil yang sudah saya ambil
 
 - Pembatalan oleh pedagang hanya bisa dilakukan **pemilik** (sesuai aturan "pembatalan transaksi khusus pemilik"), termasuk menolak pesanan baru.
