@@ -1,0 +1,127 @@
+/** C10: stock history and single-product corrections. Every correction is a new movement plus an audit row. */
+import { schema as s, type Transaction } from '@bakulanku/db';
+import { apiSchema, costOfStock, formatStock, parseStock } from '@bakulanku/shared';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { trimDecimal } from '../store-time';
+import type { Handler } from './auth';
+import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
+
+type Adjustment = z.infer<typeof apiSchema.stockAdjustmentBody>;
+
+const notFound = () => new Refused(404, 'produk_tidak_ada', 'Barang tidak ditemukan.');
+
+async function findProduct(tx: Transaction, storeId: string, productId: string) {
+  const [product] = await tx.select().from(s.products)
+    .where(and(eq(s.products.id, productId), eq(s.products.storeId, storeId)));
+  if (!product) throw notFound();
+  return product;
+}
+
+/** Movements as the API shows them: no cost value, the recorder's name and the order number if any. */
+function movements(tx: Transaction) {
+  return tx.select({
+    id: s.stockMovements.id, kind: s.stockMovements.kind, quantity: s.stockMovements.quantity,
+    reason: s.stockMovements.reason, orderNumber: s.orders.number, recordedByName: s.users.name,
+    createdAt: s.stockMovements.createdAt,
+  }).from(s.stockMovements)
+    .leftJoin(s.users, eq(s.users.id, s.stockMovements.recordedBy))
+    .leftJoin(s.orderItems, eq(s.orderItems.id, s.stockMovements.orderItemId))
+    .leftJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+    .$dynamic();
+}
+
+type MovementRow = Awaited<ReturnType<ReturnType<typeof movements>['execute']>>[number];
+const view = (m: MovementRow) => ({
+  id: m.id, kind: m.kind, quantity: trimDecimal(m.quantity), reason: m.reason,
+  orderNumber: m.orderNumber === null ? null : String(m.orderNumber), recordedByName: m.recordedByName,
+  createdAt: m.createdAt.toISOString(),
+});
+
+async function movementById(tx: Transaction, id: string) {
+  const [row] = await movements(tx).where(eq(s.stockMovements.id, id));
+  return view(row!);
+}
+
+async function onHand(tx: Transaction, productId: string) {
+  const [row] = await tx.select({ onHand: s.productStock.onHand }).from(s.productStock)
+    .where(eq(s.productStock.productId, productId));
+  return trimDecimal(row!.onHand);
+}
+
+/** The signed change a request asks for, in thousandths of the base unit. */
+function changeFor(body: Adjustment, current: bigint): bigint {
+  if (body.kind === 'masuk') return parseStock(body.quantity);
+  if (body.kind === 'rusak') return -parseStock(body.quantity);
+  return parseStock(body.countedQuantity) - current;
+}
+
+const requested = (body: Adjustment) => (body.kind === 'penyesuaian' ? body.countedQuantity : body.quantity);
+
+/** A retry with the same key must be the same request; masuk/rusak can be compared exactly. */
+function sameRequest(existing: typeof s.stockMovements.$inferSelect, body: Adjustment) {
+  if (existing.productId !== body.productId || existing.kind !== body.kind || existing.reason !== body.reason) return false;
+  return body.kind === 'penyesuaian' || parseStock(existing.quantity) === changeFor(body, 0n);
+}
+
+export function stockHandlers(deps: StoreDeps): Record<string, Handler> {
+  return {
+    [`GET ${M}/products/:productId/stock-movements`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const { productId } = request.params as { productId: string };
+      const query = request.query as z.infer<typeof apiSchema.stockMovementQuery>;
+      await findProduct(tx, context(request).store.storeId, productId);
+      const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
+      const rows = await movements(tx).where(eq(s.stockMovements.productId, productId))
+        .orderBy(desc(s.stockMovements.createdAt), desc(s.stockMovements.id)).limit(query.limit).offset(offset);
+      return { items: rows.map(view), nextCursor: rows.length === query.limit ? String(offset + query.limit) : null };
+    }),
+
+    [`POST ${M}/stock-adjustments`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const body = request.body as Adjustment;
+      const key = request.headers['idempotency-key'] as string;
+      const { store, userId } = context(request);
+
+      // Same key at the same moment: the second waits, then finds the first one's movement.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`stok:${store.storeId}:${key}`}, 0))`);
+      const [earlier] = await tx.select().from(s.stockMovements)
+        .where(and(eq(s.stockMovements.storeId, store.storeId), eq(s.stockMovements.idempotencyKey, key)));
+      if (earlier) {
+        if (!sameRequest(earlier, body)) {
+          throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk perubahan stok lain. Muat ulang lalu coba lagi.');
+        }
+        reply.status(201);
+        return { stock: await onHand(tx, earlier.productId), movement: await movementById(tx, earlier.id) };
+      }
+
+      const product = await findProduct(tx, store.storeId, body.productId);
+      if (!product.tracksStock) {
+        throw new Refused(400, 'stok_tidak_dicatat', `Stok ${product.name} tidak dicatat. Nyalakan pencatatan stok dulu di pengaturan barang.`);
+      }
+      if (product.kind !== 'timbang' && parseStock(requested(body)) % 1000n !== 0n) {
+        throw new Refused(400, 'jumlah_pecahan', `${product.name} dihitung per ${product.unit}, jadi jumlahnya harus bulat.`);
+      }
+
+      // Lock the balance so a sale or another recount cannot slip in between reading and writing.
+      const [balance] = await tx.select().from(s.productStock)
+        .where(eq(s.productStock.productId, product.id)).for('update');
+      const before = parseStock(balance!.onHand);
+      const change = changeFor(body, before);
+      reply.status(201);
+      if (change === 0n) return { stock: formatStock(before), movement: null };
+
+      const quantity = formatStock(change);
+      const value = change < 0n ? -costOfStock(balance!.value, balance!.onHand, formatStock(-change)) : 0;
+      const [movement] = await tx.insert(s.stockMovements).values({
+        storeId: store.storeId, productId: product.id, kind: body.kind, quantity, value,
+        reason: body.reason, recordedBy: userId, idempotencyKey: key,
+      }).returning({ id: s.stockMovements.id });
+      const after = formatStock(before + change);
+      await tx.insert(s.auditLogs).values({
+        actorUserId: userId, actorRole: store.role, action: 'stok.koreksi', category: 'keuangan', storeId: store.storeId,
+        objectType: 'produk', objectId: product.id, reason: body.reason,
+        detail: { kind: body.kind, quantity, before: formatStock(before), after },
+      });
+      return { stock: after, movement: await movementById(tx, movement!.id) };
+    }),
+  };
+}

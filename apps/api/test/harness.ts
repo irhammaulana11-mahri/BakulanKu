@@ -32,8 +32,11 @@ export async function createHarness() {
       await t.owner.db.insert(s.memberships).values({ userId: user.id, storeId, role, grants });
       return { user, cookie: await cookieFor(user.id) };
     },
-    request(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, cookie: string, payload?: object) {
-      return app.inject({ method, url, payload, headers: { cookie, origin: WEB, 'idempotency-key': crypto.randomUUID() } });
+    request(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, cookie: string, payload?: object,
+      headers: Record<string, string> = {}) {
+      return app.inject({
+        method, url, payload, headers: { cookie, origin: WEB, 'idempotency-key': crypto.randomUUID(), ...headers },
+      });
     },
     async close() {
       await app.close();

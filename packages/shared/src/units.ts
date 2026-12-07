@@ -29,6 +29,11 @@ export function parseStock(value: string): bigint {
   return parsed.startsWith('-') ? -thousandths : thousandths;
 }
 
+/** Writes integer thousandths back as a balance string, e.g. -1500n -> "-1.5". */
+export function formatStock(value: bigint): string {
+  return value < 0n ? `-${formatThousandths(-value)}` : formatThousandths(value);
+}
+
 function formatThousandths(value: bigint): StockQuantity {
   const fraction = (value % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
   return `${value / 1000n}${fraction && `.${fraction}`}`;

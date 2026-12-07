@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { guardFor } from './guard';
 import { authHandlers, type Handler, type Services } from './routes/auth';
 import { catalogHandlers } from './routes/catalog';
+import { stockHandlers } from './routes/stock';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { SESSION_COOKIE, findSession, readCookie, type Session } from './session';
@@ -128,6 +129,7 @@ export async function buildApp(options: AppOptions = {}) {
   const handlers: Record<string, Handler> = services ? {
     ...authHandlers(services),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
   } : {};
 
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));

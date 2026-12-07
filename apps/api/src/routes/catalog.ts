@@ -1,43 +1,20 @@
 /** C09: categories, products (kinds, sale units, plan limits) and daily prices. */
-import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
+import { schema as s, type Transaction } from '@bakulanku/db';
 import { apiSchema, hasPermission, limitsFor } from '@bakulanku/shared';
 import { and, asc, desc, eq, ilike, inArray, lt, lte, max, sql } from 'drizzle-orm';
-import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { refusalFor } from '../db-errors';
 import { requireFeature, type StoreAccess } from '../guard';
-import { todayIn, trimDecimal } from '../store-time';
+import { trimDecimal } from '../store-time';
 import type { Handler } from './auth';
-import { fail } from './errors';
+import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type ProductBody = z.infer<typeof apiSchema.productBody>;
 type ProductPatch = z.infer<typeof apiSchema.productPatchBody>;
 type Wholesale = { price: number; minQuantity: string } | null | undefined;
 
-/** Thrown inside a transaction to roll it back and answer with this refusal. */
-class Refused extends Error {
-  constructor(readonly status: number, readonly code: string, readonly answer: string) {
-    super(code);
-  }
-}
-
-const M = '/v1/merchant/stores/:storeId';
 const DAILY_PRICED = ['timbang', 'satuan'] as const;
 
-export interface CatalogDeps {
-  db: Database;
-  now: () => Date;
-}
-
-function context(request: FastifyRequest) {
-  const store = request.store as StoreAccess;
-  return { store, userId: request.session!.user.id, db: { userId: request.session!.user.id, storeId: store.storeId } };
-}
-
-async function storeToday(tx: Transaction, storeId: string, now: Date) {
-  const [store] = await tx.select({ timezone: s.stores.timezone }).from(s.stores).where(eq(s.stores.id, storeId));
-  return todayIn(store!.timezone, now);
-}
+export type CatalogDeps = StoreDeps;
 
 const wholesaleColumns = (wholesale: Wholesale) => ({
   wholesalePrice: wholesale?.price ?? null, wholesaleMinQuantity: wholesale?.minQuantity ?? null,
@@ -118,20 +95,6 @@ async function loadProducts(tx: Transaction, store: StoreAccess, today: string, 
       })),
     };
   });
-}
-
-/** Runs `work` in the store's context and turns refusals, from us or the database, into answers. */
-async function inStore<T>(deps: CatalogDeps, request: FastifyRequest, reply: FastifyReply,
-  work: (tx: Transaction, today: string) => Promise<T>) {
-  const { db } = context(request);
-  try {
-    return await withContext(deps.db, db, async (tx) => work(tx, await storeToday(tx, db.storeId, deps.now())));
-  } catch (error) {
-    if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
-    const refusal = refusalFor(error);
-    if (refusal) return fail(reply, refusal.status, refusal.code, refusal.message);
-    throw error;
-  }
 }
 
 export function catalogHandlers(deps: CatalogDeps): Record<string, Handler> {
