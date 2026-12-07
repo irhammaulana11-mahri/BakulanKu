@@ -32,16 +32,19 @@ describe('quantity', () => {
     expect(parseQuantity('0.025')).toBe(25n);
   });
   it('matches the mockup: weighed goods round to the nearest Rp100', () => {
-    expect(lineTotal(38000, '0.6', 'kg')).toBe(22800);
-    expect(lineTotal(60000, '0.25', 'kg')).toBe(15000);
-    expect(lineTotal(14000, '1', 'kg')).toBe(14000);
-    expect(lineTotal(38000, '0.333', 'kg')).toBe(12700); // 12654
-    expect(lineTotal(10000, '0.125', 'kg')).toBe(1300); // 1250, half rounds up
+    const weighed = { weighed: true };
+    expect(lineTotal(38000, '0.6', weighed)).toBe(22800);
+    expect(lineTotal(60000, '0.25', weighed)).toBe(15000);
+    expect(lineTotal(14000, '1', weighed)).toBe(14000);
+    expect(lineTotal(38000, '0.333', weighed)).toBe(12700); // 12654
+    expect(lineTotal(10000, '0.125', weighed)).toBe(1300); // 1250, half rounds up
   });
-  it('multiplies counted goods exactly and refuses fractions of them', () => {
-    expect(lineTotal(3000, '3', 'ikat')).toBe(9000);
-    expect(lineTotal(2550, '1', 'butir')).toBe(2550);
-    expect(() => lineTotal(3000, '1.5', 'ikat')).toThrow();
+  it('multiplies counted goods exactly, without rounding, and refuses fractions of them', () => {
+    const counted = { weighed: false };
+    expect(lineTotal(3000, '3', counted)).toBe(9000);
+    expect(lineTotal(2550, '1', counted)).toBe(2550); // e.g. a packaged item: never rounded
+    expect(lineTotal(2550, '2.000', counted)).toBe(5100);
+    expect(() => lineTotal(3000, '1.5', counted)).toThrow(/fraction/);
   });
   it('formats with an Indonesian decimal comma', () => {
     expect(formatQuantity('0.600', 'kg')).toBe('0,6 kg');

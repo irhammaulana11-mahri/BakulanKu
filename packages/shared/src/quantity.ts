@@ -19,24 +19,29 @@ export function parseQuantity(quantity: Quantity): bigint {
   return BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
 }
 
-export function isValidQuantityForUnit(quantity: Quantity, unit: Unit): boolean {
-  return unit === 'kg' || parseQuantity(quantity) % 1000n === 0n;
+export interface LineKind {
+  /**
+   * True only for weigh-goods sold in their base unit (loose rice, chillies). Everything else,
+   * packaged goods and units such as a dus or sak included, is sold in whole numbers.
+   */
+  weighed: boolean;
 }
 
-export function lineTotal(unitPrice: Rupiah, quantity: Quantity, unit: Unit): Rupiah {
+export function lineTotal(unitPrice: Rupiah, quantity: Quantity, { weighed }: LineKind): Rupiah {
   assertRupiah(unitPrice);
   if (unitPrice < 0) throw new RangeError('Price cannot be negative');
-  if (!isValidQuantityForUnit(quantity, unit)) throw new RangeError(`${unit} cannot be sold in fractions`);
+  const amount = parseQuantity(quantity);
+  if (!weighed && amount % 1000n !== 0n) throw new RangeError('Counted goods cannot be sold in fractions');
 
-  const thousandths = BigInt(unitPrice) * parseQuantity(quantity); // rupiah * 1000
-  const step = unit === 'kg' ? WEIGHED_ROUNDING_RUPIAH : 1n;
+  const thousandths = BigInt(unitPrice) * amount; // rupiah * 1000
+  const step = weighed ? WEIGHED_ROUNDING_RUPIAH : 1n;
   const divisor = 1000n * step;
   const total = Number(((thousandths + divisor / 2n) / divisor) * step);
   assertRupiah(total);
   return total;
 }
 
-export function formatQuantity(quantity: Quantity, unit: Unit): string {
+export function formatQuantity(quantity: Quantity, unit: string): string {
   const trimmed = quantity.includes('.') ? quantity.replace(/\.?0+$/, '') : quantity;
   return `${trimmed.replace('.', ',')} ${unit}`;
 }
