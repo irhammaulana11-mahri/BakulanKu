@@ -29,13 +29,13 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal 6 commit di depan `origin/main`), T02, T03, T04, T05, T06, T07, T09, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T17, T18 + C12, T20 + C13, T22 + C15, T24, C01–C10, C14, C16.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T17, T18 + C12, T20 + C13, T22 + C15, T24, C01–C10, C14, C16.
 
 ### Menunggu review
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| T08 + T10 | `feature/t10-t08-web` | Claude | Antigravity | menunggu review |
+| – | – | – | – | tidak ada |
 
 ### Belum dikerjakan (fase 1)
 
@@ -43,7 +43,7 @@ T01 (CI ada, `main` lokal 6 commit di depan `origin/main`), T02, T03, T04, T05, 
 |---|---|---|---|---|
 | T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | siap |
 | T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16, T18 ✓ | **Antigravity** | setelah T16 |
-| T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | siap |
+| T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | dikerjakan (claude), `feature/t21-c18-papan-pesanan` |
 | T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | setelah T21 |
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | siap |
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | **perlu persetujuan** |
@@ -75,10 +75,14 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 
 | Tanggal | Agen | Catatan |
 |---|---|---|
-| 2026-12-07 | Claude | File ini dibuat. Pembagian tugas di bagian 3 masih usulan; product owner dapat mengubahnya. |
+| 2026-12-07 | Claude | File ini dibuat. |
+| 2026-12-07 | Product owner | Pembagian tugas di bagian 3 disetujui. |
+| 2026-12-07 | Product owner | T08 + T10 disetujui dan di-merge tanpa menunggu review Antigravity. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
 - T25 🔒 (buku kas): boleh mulai dikerjakan?
 - T11: teks kebijakan privasi/syarat masih draf, perlu disetujui.
-- `main` belum di-push (6 commit). Push kapan?
+- `main` belum di-push. Push kapan?
+- Landing menyebut QRIS, bon, dan laporan laba rugi yang belum ada di fase 1: ditandai "segera"?
+- Web memakai "Anda", pesan WhatsApp memakai "kamu": diseragamkan ke yang mana?
