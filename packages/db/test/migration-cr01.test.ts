@@ -95,6 +95,12 @@ describe('CR-01 catalog migration on existing data', () => {
     expect(await rows(`select 1 from stok_mutasi`)).toEqual([]);
   });
 
+  it('treats old order lines as base units without substitutes, and keeps auto-accept off', async () => {
+    expect(await rows(`select isi_dasar, boleh_diganti, menggantikan_item_id, persetujuan, produk_satuan_id from item_pesanan`))
+      .toEqual([{ isi_dasar: '1.000', boleh_diganti: false, menggantikan_item_id: null, persetujuan: null, produk_satuan_id: null }]);
+    expect(await rows(`select 1 from toko where terima_otomatis`)).toEqual([]);
+  });
+
   it('leaves existing order lines untouched', async () => {
     expect(await rows(`select satuan, jumlah_diminta, harga_satuan, subtotal_perkiraan from item_pesanan`))
       .toEqual([{ satuan: 'kg', jumlah_diminta: '0.250', harga_satuan: '60000', subtotal_perkiraan: '15000' }]);

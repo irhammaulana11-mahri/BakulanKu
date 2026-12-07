@@ -7,7 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
   PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
-  STORE_STATUSES,
+  STORE_STATUSES, SUBSTITUTE_ANSWERS,
   type Permission,
 } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
@@ -24,6 +24,7 @@ export const orderStatus = pgEnum('status_pesanan', ORDER_STATUSES);
 export const orderActor = pgEnum('pelaku_pesanan', ORDER_ACTORS);
 export const orderSource = pgEnum('sumber_pesanan', ORDER_SOURCES);
 export const orderItemStatus = pgEnum('status_item', ORDER_ITEM_STATUSES);
+export const substituteAnswer = pgEnum('persetujuan_pengganti', SUBSTITUTE_ANSWERS);
 export const paymentMethod = pgEnum('metode_bayar', PAYMENT_METHODS);
 export const paymentChannel = pgEnum('kanal_bayar', PAYMENT_CHANNELS);
 export const paymentStatus = pgEnum('status_bayar', PAYMENT_STATUSES);
@@ -84,6 +85,8 @@ export const stores = pgTable('toko', {
   status: storeStatus('status').notNull().default('aktif'),
   phone: text('no_wa').notNull(),
   acceptsOnlineOrders: boolean('terima_pesanan_online').notNull().default(true),
+  /** Accept orders of packaged goods without the merchant, when stock covers them. */
+  autoAccept: boolean('terima_otomatis').notNull().default(false),
   openingHours: jsonb('jam_buka').$type<{ open: string; close: string; days: number[] }>(),
   timezone: text('zona_waktu').notNull().default(DEFAULT_TIMEZONE),
   createdAt: createdAt(),
@@ -261,11 +264,25 @@ export const orderItems = pgTable('item_pesanan', {
   estimatedSubtotal: money('subtotal_perkiraan').notNull(),
   finalSubtotal: money('subtotal_final'),
   status: orderItemStatus('status').notNull().default('tersedia'),
+  unitId: uuid('produk_satuan_id'),
+  /** Base units per sale unit, copied by the database from `produk_satuan` when the line is made. */
+  unitContent: stockQuantity('isi_dasar').notNull().default('1'),
+  allowSubstitute: boolean('boleh_diganti').notNull().default(false),
+  /** Set on a substitute line; the buyer's request stays as it was. */
+  replacesItemId: uuid('menggantikan_item_id'),
+  approval: substituteAnswer('persetujuan'),
 }, (t) => [
+  foreignKey({ name: 'item_satuan_fk', columns: [t.unitId, t.storeId], foreignColumns: [productUnits.id, productUnits.storeId] }),
+  foreignKey({ name: 'item_pengganti_fk', columns: [t.replacesItemId, t.storeId], foreignColumns: [t.id, t.storeId] }),
+  uniqueIndex('item_satu_pengganti').on(t.replacesItemId).where(sql`menggantikan_item_id IS NOT NULL`),
+  check('item_isi_positif', sql`${t.unitContent} > 0`),
+  check('pengganti_berpasangan', sql`(${t.replacesItemId} IS NULL) = (${t.approval} IS NULL)`),
+  check('pengganti_ditolak_gratis', sql`${t.approval} IS DISTINCT FROM 'ditolak' OR ${t.finalSubtotal} = 0`),
   unique('item_pesanan_id_toko').on(t.id, t.storeId),
   foreignKey({ name: 'item_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
   foreignKey({ name: 'item_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
   index('item_pesanan_idx').on(t.orderId),
+  index('item_produk_idx').on(t.productId),
   check('item_jumlah_positif', sql`${t.requestedQuantity} > 0 AND (${t.finalQuantity} IS NULL OR ${t.finalQuantity} >= 0)`),
 ]);
 
@@ -312,6 +329,19 @@ export const stockMovements = pgTable('stok_mutasi', {
     AND (${t.kind} NOT IN ('keluar', 'rusak') OR ${t.quantity} < 0)
     AND (CASE WHEN ${t.quantity} > 0 THEN ${t.value} >= 0 ELSE ${t.value} <= 0 END)`),
   check('mutasi_beralasan', sql`${t.kind} NOT IN ('penyesuaian', 'rusak') OR length(trim(coalesce(${t.reason}, ''))) > 0`),
+]);
+
+/**
+ * Cost of goods of one order line, saved when the sale happens. Kept beside `item_pesanan`
+ * because buyers can read their own lines. Null cost means it was not known.
+ */
+export const orderItemCosts = pgTable('item_pesanan_modal', {
+  orderItemId: uuid('item_pesanan_id').primaryKey(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  cost: money('hpp'),
+}, (t) => [
+  foreignKey({ name: 'modal_item_fk', columns: [t.orderItemId, t.storeId], foreignColumns: [orderItems.id, orderItems.storeId] }),
+  check('modal_tidak_negatif', sql`${t.cost} IS NULL OR ${t.cost} >= 0`),
 ]);
 
 export const payments = pgTable('pembayaran', {

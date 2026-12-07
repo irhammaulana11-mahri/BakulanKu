@@ -36,6 +36,10 @@ erDiagram
     produk ||--|| produk_stok : "produk_id"
     produk ||--o{ stok_mutasi : "produk_id"
     item_pesanan |o--o{ stok_mutasi : "item_pesanan_id"
+    item_pesanan ||--o| item_pesanan_modal : "item_pesanan_id"
+    item_pesanan |o--o| item_pesanan : "menggantikan_item_id"
+    produk_satuan |o--o{ item_pesanan : "produk_satuan_id"
+    toko ||--o{ item_pesanan_modal : "toko_id"
     pengguna |o--o{ stok_mutasi : "dicatat_oleh"
     produk ||--o{ harga_harian : "produk_id"
     toko |o--o{ audit_log : "toko_id"
@@ -174,6 +178,16 @@ erDiagram
         bigint subtotal_perkiraan
         bigint subtotal_final
         status_item status
+        uuid produk_satuan_id FK
+        decimal_12_3 isi_dasar
+        boolean boleh_diganti
+        uuid menggantikan_item_id FK
+        persetujuan_pengganti persetujuan
+    }
+    item_pesanan_modal {
+        uuid item_pesanan_id PK, FK
+        uuid toko_id FK
+        bigint hpp
     }
     riwayat_pesanan {
         bigint id PK
@@ -317,6 +331,7 @@ erDiagram
         status_toko status
         text no_wa
         boolean terima_pesanan_online
+        boolean terima_otomatis
         jsonb jam_buka
         text zona_waktu
         timestamptz dibuat_pada
@@ -356,6 +371,8 @@ erDiagram
 
 `stok_mutasi` append-only; `produk_stok` hanya berubah lewat trigger darinya.
 
+Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fungsi `jawab_pengganti`. Katalog publik menanyakan ketersediaan lewat `ketersediaan_produk` (ya/tidak, tanpa angka).
+
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
 ## Siapa boleh melihat apa (Row-Level Security)
@@ -365,6 +382,7 @@ erDiagram
 | toko, produk, harga_harian | baca (toko aktif) | baca, ubah produk & harga | + ubah toko | baca toko | seperti publik |
 | kategori, produk_satuan | baca (toko aktif; kategori tembakau tersembunyi) | baca, tambah, ubah | = | seperti publik | seperti publik |
 | produk_stok, stok_mutasi | - | baca, catat mutasi, atur stok minimum (saldo tidak bisa diedit) | = | - | - |
+| item_pesanan_modal | - | baca, tambah | = | - | - |
 | pesanan, item_pesanan, riwayat_pesanan | pesanan sendiri (link rahasia / akun) | baca, ubah | = | hanya via akses_support (baca pesanan) | - |
 | pembayaran | milik pesanannya | baca, tulis | = | akses_support | - |
 | pengeluaran, kas | - | baca, tulis | = | akses_support | - |

@@ -4,6 +4,8 @@ export const PAYMENT_CHANNELS = ['tunai', 'qris_di_lapak', 'qris_online'] as con
 export const PAYMENT_STATUSES = ['menunggu', 'lunas', 'gagal', 'kedaluwarsa'] as const;
 export const ORDER_SOURCES = ['web', 'whatsapp', 'aplikasi', 'kasir'] as const;
 export const ORDER_ITEM_STATUSES = ['tersedia', 'habis', 'diganti'] as const;
+/** The buyer's answer on a substitute line. */
+export const SUBSTITUTE_ANSWERS = ['menunggu', 'disetujui', 'ditolak'] as const;
 export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
 export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
 export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;

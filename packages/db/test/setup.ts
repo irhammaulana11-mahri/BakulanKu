@@ -10,6 +10,18 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres';
 
+/**
+ * `pool.end()` resolves before the server has closed the sockets. Dropping with force at that
+ * moment terminates them, which surfaces as an unhandled error and fails an otherwise green run.
+ */
+async function waitForDisconnect(admin: pg.Client, database: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const { rows } = await admin.query('select 1 from pg_stat_activity where datname = $1 limit 1', [database]);
+    if (rows.length === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 /** A throwaway migrated database with an owner connection and a restricted app connection. */
 export async function createTestDatabase(options: { migrationsFolder?: string } = {}) {
   const suffix = randomBytes(6).toString('hex');
@@ -36,6 +48,7 @@ export async function createTestDatabase(options: { migrationsFolder?: string } 
     app,
     async drop() {
       await Promise.all([owner.pool.end(), app.pool.end()]);
+      await waitForDisconnect(admin, name);
       await admin.query(`drop database ${name} with (force)`);
       await admin.query(`drop role ${role}`);
       await admin.end();

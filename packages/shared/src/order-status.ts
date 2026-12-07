@@ -80,6 +80,14 @@ export function nextStatuses(from: OrderStatus, actor?: OrderActor): OrderStatus
   return targets.filter(([, rule]) => !actor || rule[actor] !== undefined).map(([to]) => to);
 }
 
+/**
+ * Orders in these statuses hold their goods: reserved stock is computed from them, never stored.
+ * The database function `stok_dicadangkan` uses the same list.
+ */
+export const STOCK_RESERVING_STATUSES = [
+  'menunggu_bayar', 'bayar_saat_ambil', 'disiapkan', 'siap_diambil',
+] as const satisfies readonly OrderStatus[];
+
 /** Where an order goes once its total is final. */
 export function acceptedStatus(method: (typeof PAYMENT_METHODS)[number]): OrderStatus {
   return method === 'qris' ? 'menunggu_bayar' : 'bayar_saat_ambil';

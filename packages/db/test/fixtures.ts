@@ -30,10 +30,11 @@ export async function createStoreWithData(db: Database, slug: string, marketId: 
     storeId, buyerName: 'Bu Sri', buyerPhone: nextPhone(), source: 'web', estimatedTotal: 14000, trackingTokenHash: tokenHash,
   }).returning();
   const orderId = order!.id;
-  await db.insert(s.orderItems).values({
+  const [item] = await db.insert(s.orderItems).values({
     orderId, storeId, productId: product!.id, productName: 'Tomat', unit: 'kg',
     requestedQuantity: '1', unitPrice: 14000, estimatedSubtotal: 14000,
-  });
+  }).returning();
+  await db.insert(s.orderItemCosts).values({ orderItemId: item!.id, storeId, cost: 9000 });
   await db.insert(s.stockMovements).values({ storeId, productId: product!.id, kind: 'masuk', quantity: '10', value: 100000 });
   await db.insert(s.payments).values({ storeId, orderId, channel: 'tunai', amount: 14000 });
   const [expense] = await db.insert(s.expenses)

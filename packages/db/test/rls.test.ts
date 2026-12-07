@@ -32,6 +32,7 @@ const PRIVATE_TABLES = {
   pesanan: s.orders, item_pesanan: s.orderItems, pembayaran: s.payments, pengeluaran: s.expenses, kas: s.cashEntries,
   piutang: s.receivables, rekening_toko: s.storeBankAccounts, langganan: s.subscriptions, tagihan: s.invoices,
   anggota_toko: s.memberships, audit_log: s.auditLogs, produk_stok: s.productStock, stok_mutasi: s.stockMovements,
+  item_pesanan_modal: s.orderItemCosts,
 } as const;
 const FINANCE = ['pembayaran', 'pengeluaran', 'kas', 'piutang', 'rekening_toko'] as const;
 
@@ -105,7 +106,7 @@ describe('other roles', () => {
   });
 
   it('the market coordinator sees no store finances or orders', async () => {
-    for (const table of [...FINANCE, 'pesanan', 'item_pesanan', 'tagihan', 'produk_stok', 'stok_mutasi'])
+    for (const table of [...FINANCE, 'pesanan', 'item_pesanan', 'tagihan', 'produk_stok', 'stok_mutasi', 'item_pesanan_modal'])
       expect(await visible({ userId: coordinatorId, storeId: A.storeId }, table, A.storeId)).toBe(0);
   });
 
