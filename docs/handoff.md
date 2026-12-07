@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T27 (pembeli) | `feature/t27-e2e-pembeli` | Antigravity | Claude | menunggu review |
 
 ### Belum dikerjakan (fase 1)
 
@@ -48,7 +48,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | selesai, di-merge |
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | selesai, di-merge |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 ✓ | **Antigravity** | selesai, di-merge |
-| T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | dikerjakan sisi pembeli (agy), `feature/t27-e2e-pembeli` |
+| T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | sisi pembeli menunggu review (`feature/t27-e2e-pembeli`) |
 | T28 🔒, T29 🔒, T30 | Pengerasan, deploy, pentest | T27 | product owner | belum |
 
 Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pembeli (`apps/web/src/app/[slugToko]`, `(pembeli)`), Claude di sisi pedagang (`(pedagang)/pedagang`) dan API.
