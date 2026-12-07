@@ -136,7 +136,8 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     await expect(dialog.getByText('Pesanan langsung diterima')).toBeVisible();
     await dialog.getByRole('link', { name: 'Lihat status pesanan' }).click();
     await expect(page).toHaveURL(new RegExp(`/pesanan/${ID.order}#t=${TOKEN}$`));
-    await expect(page.getByText('Bayar saat ambil').first()).toBeVisible();
+    const history = page.getByRole('list', { name: 'Riwayat pesanan' }).getByRole('listitem');
+    await expect(history.last()).toContainText('Bayar saat ambil');
     await expect(page.getByText('Rp39.000').first()).toBeVisible();
 
     // Merchant marks order ready for pickup with 4-digit code.
@@ -278,6 +279,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     await page.getByRole('button', { name: 'Setuju ganti' }).click();
 
     await expect(page.getByText('Pengganti disetujui')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Riwayat pesanan' }).getByRole('listitem').last()).toContainText('Bayar saat ambil');
     await expect(page.getByText('Total final')).toBeVisible();
     await expect(page.getByText('Rp31.500').first()).toBeVisible();
 
@@ -333,14 +335,16 @@ test.describe('buyer end-to-end journeys (T27)', () => {
 
     await mockApi(page, {
       [`GET /v1/orders/${ID.order}`]: () => ok(apiSchema.order, currentOrder),
-      [`POST /v1/orders/${ID.order}/substitutions`]: () => {
+      [`POST /v1/orders/${ID.order}/substitutions`]: (request) => {
+        const body = apiSchema.substitutionBody.parse(request.postDataJSON());
+        expect(body.answers).toEqual([{ itemId: ID.sub2, approve: false }]);
         currentOrder = {
           ...currentOrder,
           status: 'dibatalkan',
           finalTotal: 0,
           items: [
-            currentOrder.items[0]!,
-            { ...currentOrder.items[1]!, finalQuantity: '0', finalSubtotal: 0, approval: 'ditolak' },
+            { ...currentOrder.items[0]!, status: 'habis' },
+            { ...currentOrder.items[1]!, status: 'habis', finalQuantity: '0', finalSubtotal: 0, approval: 'ditolak' },
           ],
           history: [
             ...currentOrder.history,
@@ -354,7 +358,8 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     await page.goto(`/pesanan/${ID.order}#t=${TOKEN}`);
     await page.getByRole('button', { name: 'Tolak' }).click();
     await expect(page.getByText('Pengganti ditolak')).toBeVisible();
-    await expect(page.getByText('Dibatalkan').first()).toBeVisible();
+    await expect(page.getByText('Habis', { exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Riwayat pesanan' }).getByRole('listitem').last()).toContainText('Dibatalkan');
     await expect(page.getByRole('button', { name: 'Batalkan pesanan' })).toHaveCount(0);
     await checkScreen(page);
   });

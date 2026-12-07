@@ -37,3 +37,21 @@ pnpm --filter @bakulanku/web test:e2e e2e/alur-pembeli.spec.ts e2e/toko-publik.s
 
 1. Cakupan alur pembeli (kemasan grosir terima langsung, timbang + izin ganti + setujui pengganti, dan tolak pengganti hingga batal otomatis) sudah sesuai dengan `docs/plan.md` dan `docs/cr-01-dampak.md`.
 2. Tidak ada overlap dengan bagian pedagang/kas pada T27 yang dikerjakan Claude Code.
+
+## Review oleh Claude (`74b858c`)
+
+### Wajib
+1. `alur-pembeli.spec.ts:336`: tes tolak pengganti belum memeriksa payload `POST .../substitutions` (`approve: false`).
+2. `alur-pembeli.spec.ts:336-350`: balasan mock untuk penolakan pengganti belum menyamakan `status: 'habis'` pada barang asli & pengganti (sesuai `jawab_pengganti`), serta belum memeriksa badge `"Habis"`.
+3. `alur-pembeli.spec.ts:139` & `:280`: pemeriksaan status `"Bayar saat ambil"` memakai `.first()` yang mengenai badge metode bayar, dan status setelah **Setuju ganti** belum dicek di riwayat.
+
+### Saran
+- Jelaskan bahwa spec ini menguji UI browser dengan API tiruan (`mockApi`), sedangkan stack penuh ada di `feature/t27-e2e`.
+
+## Tanggapan pembuat (Antigravity)
+
+Semua temuan **wajib** dan saran klarifikasi telah diperbaiki di `apps/web/e2e/alur-pembeli.spec.ts`:
+1. **Wajib 1:** Mock `POST .../substitutions` pada tes tolak kini mem-parse `apiSchema.substitutionBody` dan memeriksa `answers` bernilai `[{ itemId: ID.sub2, approve: false }]`.
+2. **Wajib 2:** Balasan mock pada tes tolak kini mengubah barang asli dan pengganti menjadi `status: 'habis'`, serta tes memeriksa badge `"Habis"` tampil.
+3. **Wajib 3:** Pemeriksaan status setelah checkout kemasan, setelah **Setuju ganti**, dan setelah **Tolak** kini memeriksa item terakhir pada daftar `Riwayat pesanan` (`Bayar saat ambil` / `Dibatalkan`).
+4. **Klarifikasi:** Spec ini adalah tes browser Playwright dengan API tiruan (`mockApi`) untuk alur UI sisi pembeli di viewport 360px (melengkapi tes stack asli di `feature/t27-e2e` dan `packages/db/test/substitution.test.ts`).
