@@ -29,22 +29,22 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
 
 ### Sudah selesai dan di-merge ke `main`
 
-T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T17, T18 + C12, T20 + C13, T22 + C15, T24, C01–C10, C14, C16.
+T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09, T10, T11 (teks masih draf, perlu persetujuan), T12/T13 (lewat C09, C16), T15 + C11, T16 + C17, T17, T18 + C12, T20 + C13, T21 + C18, T22 + C15, T24, C01–C10, C14, C16, C17 (katalog/keranjang/checkout), C18.
 
 ### Menunggu review
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| T08 + T10 (susulan) | `fix/t08-t10-review-antigravity` | Claude | Antigravity | review selesai, perbaikan siap; **menunggu persetujuan merge** (menyentuh halaman masuk). Catatan: `docs/review/T08-T10.md` |
+| – | – | – | – | tidak ada |
 
 ### Belum dikerjakan (fase 1)
 
 | ID | Tugas | Butuh (sudah?) | Usulan pengerja | Status |
 |---|---|---|---|---|
-| T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | siap |
-| T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16, T18 ✓ | **Antigravity** | setelah T16 |
-| T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | dikerjakan (claude), `feature/t21-c18-papan-pesanan` |
-| T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | setelah T21 |
+| T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | selesai, di-merge |
+| T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16 ✓, T18 ✓ | **Antigravity** | siap |
+| T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | selesai, di-merge |
+| T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | dikerjakan (claude), `feature/t23-kode-ambil` |
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | siap |
 | T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | **perlu persetujuan** |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 | Antigravity | setelah T25 |
@@ -82,9 +82,11 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | Tanggal | Agen | Catatan |
 |---|---|---|
 | 2026-12-07 | Claude | File ini dibuat. |
+| 2026-12-07 | Claude | T21: `components/ui/form-controls.tsx` (`AmountField`) mendapat `step`; `merchant-store.tsx` mendapat tombol Masuk. |
 | 2026-12-07 | Product owner | Pembagian tugas di bagian 3 disetujui. |
 | 2026-12-07 | Product owner | T08 + T10 disetujui dan di-merge tanpa menunggu review Antigravity. |
 | 2026-12-07 | Claude | Komponen bersama `SelectField` dan `TextAreaField` (dari T08/T10): `className` kini ke pembungkus, seperti `TextField`. Petunjuk `TextField` memakai `break-words`. Ada di `fix/t08-t10-review-antigravity`. |
+| 2026-12-07 | Product owner | T16 + C17 disetujui dan di-merge ke `main`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 

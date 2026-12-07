@@ -2,7 +2,7 @@
 
 import { CircleAlert, Minus, Plus } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
-import { formatStock, parseStock } from '@bakulanku/shared';
+import { formatQuantity, formatStock, parseStock } from '@bakulanku/shared';
 import { formatAmountInput, parseAmountInput } from '@/lib/quantity-input';
 import { formatRupiahInput, parseRupiahInput } from '@/lib/rupiah-input';
 import { cn } from '@/lib/utils';
@@ -80,9 +80,11 @@ export function RupiahField({ label, value, onChange, hint, error, className }: 
 
 const stepClass = 'inline-flex size-12 shrink-0 items-center justify-center rounded-lg border-2 border-muted-foreground bg-card text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:opacity-40';
 
-/** Amount that can be typed ("1,5") or stepped with − and + by whole units. */
-export function AmountField({ label, value, onChange, unit, fractions, hint, error, className }: {
+/** Amount that can be typed ("1,5") or stepped with − and +, by whole units unless `step` says otherwise. */
+export function AmountField({ label, value, onChange, unit, fractions, hint, error, className, step: size = '1' }: {
   label: string;
+  /** Decimal string, e.g. "0.05" for a scale. */
+  step?: string;
   /** As typed, e.g. "12" or "2,5". */
   value: string;
   onChange: (value: string) => void;
@@ -94,11 +96,12 @@ export function AmountField({ label, value, onChange, unit, fractions, hint, err
 }) {
   const parsed = parseAmountInput(value, { fractions: true });
   const current = parsed.ok && parsed.value !== null ? parseStock(parsed.value) : null;
-  // Whole steps; an amount with a fraction snaps to the next whole number.
+  // An amount between two steps snaps to the next one.
   const step = (direction: 1 | -1) => {
     const now = current ?? 0n;
-    const floor = (now / 1000n) * 1000n;
-    const next = direction > 0 ? floor + 1000n : floor === now ? now - 1000n : floor;
+    const by = parseStock(size);
+    const floor = (now / by) * by;
+    const next = direction > 0 ? floor + by : floor === now ? now - by : floor;
     if (next >= 0n) onChange(formatAmountInput(formatStock(next)));
   };
   const downDisabled = current === null || current <= 0n;
@@ -106,7 +109,7 @@ export function AmountField({ label, value, onChange, unit, fractions, hint, err
     <FieldShell label={label} hint={hint} error={error} className={className}>
       {({ id, describedBy, invalid }) => (
         <div className="flex items-center gap-2">
-          <button type="button" className={stepClass} aria-label={`Kurangi 1 ${unit}`} aria-disabled={downDisabled || undefined}
+          <button type="button" className={stepClass} aria-label={`Kurangi ${formatQuantity(size, unit)}`} aria-disabled={downDisabled || undefined}
             onClick={() => !downDisabled && step(-1)}>
             <Minus aria-hidden className="size-5" />
           </button>
@@ -124,7 +127,7 @@ export function AmountField({ label, value, onChange, unit, fractions, hint, err
             />
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-muted-foreground">{unit}</span>
           </div>
-          <button type="button" className={stepClass} aria-label={`Tambah 1 ${unit}`} onClick={() => step(1)}>
+          <button type="button" className={stepClass} aria-label={`Tambah ${formatQuantity(size, unit)}`} onClick={() => step(1)}>
             <Plus aria-hidden className="size-5" />
           </button>
         </div>

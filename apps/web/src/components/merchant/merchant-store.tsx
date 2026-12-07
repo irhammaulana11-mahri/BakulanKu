@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, isLoginRequired } from '@/lib/api';
 import { merchantAccess, pickMerchantStore, type MeStore, type MerchantAccess } from '@/lib/merchant/access';
@@ -31,6 +34,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 /** Loads /me once for the merchant screens below it and picks the stall to work on. */
 export function MerchantStoreProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const me = useLoad((signal) => api.request('getMe', { signal }), 'me');
   const store = me.data ? pickMerchantStore(me.data) : null;
   const value = useMemo(() => (store ? { store, access: merchantAccess(store) } : null), [store]);
@@ -43,6 +47,7 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
             kind="empty"
             title="Silakan masuk dulu"
             description="Masuk dengan nomor WhatsApp Anda untuk membuka lapak."
+            action={<Button asChild><Link href={`/masuk?next=${pathname}`}>Masuk</Link></Button>}
           />
         </Frame>
       );
