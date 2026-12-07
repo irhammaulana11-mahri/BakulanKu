@@ -24,6 +24,8 @@ describe('design tokens', () => {
     ['earth', 'sand'], ['earth', 'white'], ['earth-soft', 'sand'], ['earth-soft', 'surface'], ['earth-soft', 'white'],
     ['white', 'terracotta'], ['white', 'terracotta-dark'], ['white', 'olive'],
     ['terracotta-dark', 'sand'], ['terracotta-dark', 'white'], ['olive', 'sand'],
+    // Status chips: warning, success and neutral.
+    ['terracotta-dark', 'terracotta-soft'], ['olive-dark', 'olive-soft'], ['earth-soft', 'sand-deep'], ['earth', 'sand-deep'],
   ])('%s on %s is readable (>= 4.5:1)', (text, background) => {
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
   });

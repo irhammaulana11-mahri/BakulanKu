@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '@/components/placeholder';
+import { ProductListScreen } from '@/components/merchant/products/product-list-screen';
 
 export const metadata: Metadata = { title: 'Produk' };
 
 export default function Page() {
-  return <Placeholder title="Produk" />;
+  return <ProductListScreen />;
 }
