@@ -3,6 +3,7 @@ import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase } from '../../../packages/db/test/setup';
 import { buildApp } from '../src/app';
+import { createOrderGate } from '../src/order-gate';
 import { createOtpService } from '../src/otp';
 import { createSession } from '../src/session';
 import { createTestRedis } from './redis';
@@ -14,7 +15,7 @@ export async function createHarness() {
   const r = createTestRedis();
   const clock = { now: new Date('2026-12-07T05:00:00Z') };
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
-  const app = await buildApp({ services: { db: t.app.db, otp, now: () => clock.now }, allowedOrigins: [WEB] });
+  const app = await buildApp({ services: { db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB] });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 

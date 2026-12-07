@@ -1,0 +1,201 @@
+/**
+ * C12 + T18: ordering without an account, following the order by its secret link, cancelling it.
+ * Everything runs in the buyer's database context; prices are always read here, never accepted.
+ */
+import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
+import { apiSchema, parseQuantity, priceLine, sumRupiah } from '@bakulanku/shared';
+import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import type { OrderGate } from '../order-gate';
+import { hashSessionToken as hashToken } from '../session';
+import { todayIn, trimDecimal } from '../store-time';
+import type { Handler } from './auth';
+import { fail } from './errors';
+import { Refused } from './store-scope';
+
+type OrderBody = z.infer<typeof apiSchema.createOrderBody>;
+
+export interface BuyerOrderDeps {
+  db: Database;
+  gate: OrderGate;
+  now: () => Date;
+}
+
+/** Pickup times a little in the past are a slow connection, not a mistake. */
+const PICKUP_GRACE_MS = 5 * 60_000;
+
+async function viewOrder(tx: Transaction, orderId: string) {
+  const [order] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
+  if (!order) return null;
+  const [store] = await tx.select({ name: s.stores.name }).from(s.stores).where(eq(s.stores.id, order.storeId));
+  const items = await tx.select().from(s.orderItems).where(eq(s.orderItems.orderId, orderId))
+    .orderBy(asc(s.orderItems.productName), asc(s.orderItems.id));
+  const history = await tx.select().from(s.orderStatusHistory).where(eq(s.orderStatusHistory.orderId, orderId))
+    .orderBy(asc(s.orderStatusHistory.id));
+  const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
+  return {
+    id: order.id, number: String(order.number), status: order.status, storeName: store?.name ?? 'Toko',
+    buyerName: order.buyerName, source: order.source, paymentMethod: order.paymentMethod,
+    pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
+    estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
+    pickupCode: order.status === 'siap_diambil' ? order.pickupCode : null,
+    items: items.map((i) => ({
+      id: i.id, productId: i.productId, unitId: i.unitId, productName: i.productName, unit: i.unit,
+      requestedQuantity: trimDecimal(i.requestedQuantity), finalQuantity: quantity(i.finalQuantity),
+      unitPrice: i.unitPrice, estimatedSubtotal: i.estimatedSubtotal, finalSubtotal: i.finalSubtotal,
+      status: i.status, allowSubstitute: i.allowSubstitute, replacesItemId: i.replacesItemId, approval: i.approval,
+    })),
+    history: history.map((entry) => ({ status: entry.status, at: entry.at.toISOString() })),
+    createdAt: order.createdAt.toISOString(),
+  };
+}
+
+/** The lines as the store sells them right now. Tobacco and hidden goods do not exist for a buyer. */
+async function priceItems(tx: Transaction, storeId: string, today: string, items: OrderBody['items']) {
+  const unitIds = items.map((i) => i.unitId);
+  const rows = await tx.select({ unit: s.productUnits, product: s.products }).from(s.productUnits)
+    .innerJoin(s.products, eq(s.products.id, s.productUnits.productId))
+    .where(and(inArray(s.productUnits.id, unitIds), eq(s.products.storeId, storeId),
+      eq(s.products.isActive, true), eq(s.products.tobacco, false), eq(s.productUnits.isActive, true)));
+  const productIds = items.map((i) => i.productId);
+  const daily = await tx.selectDistinctOn([s.dailyPrices.productId], { productId: s.dailyPrices.productId, price: s.dailyPrices.price })
+    .from(s.dailyPrices).where(and(inArray(s.dailyPrices.productId, productIds), lte(s.dailyPrices.date, today)))
+    .orderBy(s.dailyPrices.productId, desc(s.dailyPrices.date));
+  const availability = await tx.execute<{ produk_satuan_id: string; tersedia: boolean }>(
+    sql`select produk_satuan_id, tersedia from ketersediaan_produk(${storeId})`);
+  const available = new Set(availability.rows.filter((r) => r.tersedia).map((r) => r.produk_satuan_id));
+
+  return items.map((item) => {
+    const row = rows.find((r) => r.unit.id === item.unitId && r.product.id === item.productId);
+    const usesDaily = row && row.unit.isBase && row.product.kind !== 'kemasan';
+    const price = !row ? null : usesDaily ? daily.find((d) => d.productId === row.product.id)?.price ?? null : row.unit.price;
+    if (!row || price === null) {
+      throw new Refused(400, 'barang_tidak_tersedia', 'Ada barang yang sudah tidak dijual. Muat ulang halaman toko, lalu pesan lagi.');
+    }
+    const { product, unit } = row;
+    if (!available.has(unit.id)) {
+      throw new Refused(409, 'barang_habis', `${product.name} (${unit.name}) sedang habis.`);
+    }
+    const weighed = unit.isBase && product.kind === 'timbang';
+    if (!weighed && parseQuantity(item.quantity) % 1000n !== 0n) {
+      throw new Refused(400, 'jumlah_pecahan', `${product.name} dibeli per ${unit.name}, jadi jumlahnya harus bulat.`);
+    }
+    const wholesale = unit.wholesalePrice !== null && unit.wholesaleMinQuantity !== null
+      ? { price: unit.wholesalePrice, minQuantity: trimDecimal(unit.wholesaleMinQuantity) } : undefined;
+    const line = priceLine(item.quantity, { price, wholesale }, { weighed });
+    return {
+      storeId, productId: product.id, unitId: unit.id, productName: product.name, unit: unit.name,
+      requestedQuantity: item.quantity, unitPrice: line.unitPrice, estimatedSubtotal: line.total,
+      allowSubstitute: item.allowSubstitute,
+    };
+  });
+}
+
+/** A retry must be the same order; the link alone must not be enough to hide a different one. */
+function sameRequest(existing: NonNullable<Awaited<ReturnType<typeof viewOrder>>>, phone: string, storedPhone: string, body: OrderBody) {
+  const key = (productId: string | null, unitId: string | null, quantity: string) =>
+    `${productId}:${unitId}:${parseQuantity(quantity)}`;
+  const before = existing.items.map((i) => key(i.productId, i.unitId, i.requestedQuantity)).sort();
+  const after = body.items.map((i) => key(i.productId, i.unitId, i.quantity)).sort();
+  return phone === storedPhone && existing.buyerName === body.buyerName && before.join() === after.join();
+}
+
+export function buyerOrderHandlers({ db, gate, now }: BuyerOrderDeps): Record<string, Handler> {
+  /** Who may see this order: whoever holds the link, or the signed-in buyer it belongs to. */
+  const buyer = (request: FastifyRequest): DbContext => {
+    const token = request.headers['x-order-token'];
+    return {
+      orderTokenHash: typeof token === 'string' ? hashToken(token) : undefined,
+      userId: request.session?.user.id,
+    };
+  };
+  const notFound = 'Pesanan tidak ditemukan. Buka lagi link pesanan dari WhatsApp.';
+
+  return {
+    'POST /v1/stores/:slug/orders': async (request, reply) => {
+      const { slug } = request.params as { slug: string };
+      const body = request.body as OrderBody;
+      const idempotencyKey = request.headers['idempotency-key'] as string;
+      const [store] = await withContext(db, {}, (tx) => tx.select().from(s.stores)
+        .where(and(eq(s.stores.slug, slug), eq(s.stores.status, 'aktif'))));
+      if (!store) return fail(reply, 404, 'toko_tidak_ditemukan', 'Toko tidak ditemukan atau sedang tidak aktif.');
+
+      const trackingToken = gate.tokenFor(store.id, idempotencyKey);
+      const trackingTokenHash = hashToken(trackingToken);
+      const context = { orderTokenHash: trackingTokenHash, userId: request.session?.user.id };
+
+      try {
+        const order = await withContext(db, context, async (tx) => {
+          // The same request arriving twice at once: the second waits and finds the first one's order.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`link:${trackingTokenHash}`}, 0))`);
+          const [earlier] = await tx.select({ id: s.orders.id, phone: s.orders.buyerPhone }).from(s.orders)
+            .where(eq(s.orders.trackingTokenHash, trackingTokenHash));
+          if (earlier) {
+            const existing = (await viewOrder(tx, earlier.id))!;
+            if (!sameRequest(existing, body.buyerPhone, earlier.phone, body)) {
+              throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk pesanan lain. Muat ulang lalu coba lagi.');
+            }
+            return existing;
+          }
+
+          if (!store.acceptsOnlineOrders) {
+            throw new Refused(409, 'toko_tidak_menerima', 'Toko ini sedang tidak menerima pesanan online. Hubungi pedagang lewat WhatsApp.');
+          }
+          const pickupAt = body.pickupAt ? new Date(body.pickupAt) : null;
+          if (pickupAt && pickupAt.getTime() < now().getTime() - PICKUP_GRACE_MS) {
+            throw new Refused(400, 'waktu_ambil_lewat', 'Waktu ambil sudah lewat. Pilih waktu lain.');
+          }
+          if (!(await gate.allow(body.buyerPhone))) {
+            throw new Refused(429, 'terlalu_sering', 'Nomor ini sudah banyak memesan. Coba lagi satu jam lagi, atau hubungi pedagang.');
+          }
+          const lines = await priceItems(tx, store.id, todayIn(store.timezone, now()), body.items);
+          // Takes the store's lock on limited plans until this transaction ends.
+          if (!(await storeCanTakeOrder(tx, store.id, now()))) {
+            throw new Refused(409, 'pesanan_penuh', 'Pesanan online toko ini sudah penuh bulan ini. Silakan hubungi pedagang lewat WhatsApp.');
+          }
+
+          const [created] = await tx.insert(s.orders).values({
+            storeId: store.id, buyerUserId: request.session?.user.id, buyerName: body.buyerName,
+            buyerPhone: body.buyerPhone, source: body.source, pickupAt, note: body.note,
+            estimatedTotal: sumRupiah(lines.map((l) => l.estimatedSubtotal)), trackingTokenHash, idempotencyKey,
+            createdAt: now(),
+          }).returning({ id: s.orders.id });
+          await tx.insert(s.orderItems).values(lines.map((line) => ({ ...line, orderId: created!.id })));
+          // The database decides: only if the store allows it, all goods are packaged and stock covers them.
+          await tx.execute(sql`select terima_otomatis_pesanan(${created!.id})`);
+          return (await viewOrder(tx, created!.id))!;
+        });
+        reply.status(201);
+        return { order, trackingToken };
+      } catch (error) {
+        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+        throw error;
+      }
+    },
+
+    'GET /v1/orders/:orderId': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const order = await withContext(db, buyer(request), (tx) => viewOrder(tx, orderId));
+      return order ?? fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
+    },
+
+    'POST /v1/orders/:orderId/cancel': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+      try {
+        return await withContext(db, buyer(request), async (tx) => {
+          await tx.execute(sql`select batalkan_pesanan_pembeli(${orderId}, ${reason})`);
+          return viewOrder(tx, orderId);
+        });
+      } catch (error) {
+        const message = String((error as { cause?: { message?: string } }).cause?.message ?? '');
+        if (message === 'order not found') return fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
+        if (message === 'order cannot be cancelled by the buyer') {
+          return fail(reply, 409, 'tidak_bisa_dibatalkan', 'Pesanan ini sudah tidak bisa dibatalkan. Hubungi pedagang lewat WhatsApp.');
+        }
+        throw error;
+      }
+    },
+  };
+}

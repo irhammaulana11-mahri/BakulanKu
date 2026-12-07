@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { createNotificationQueue } from './notifications';
+import { createOrderGate } from './order-gate';
 import { createOtpService } from './otp';
 
 const config = loadConfig();
@@ -15,7 +16,7 @@ const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifi
 
 const app = await buildApp({
   trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis,
-  services: { db, otp }, allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],
+  services: { db, otp, orders: createOrderGate({ redis, secret: config.ORDER_SECRET }) }, allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],
 });
 app.addHook('onClose', async () => {
   await notifications.queue.close();

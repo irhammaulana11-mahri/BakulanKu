@@ -1,3 +1,4 @@
+import type { OrderGate } from '../order-gate';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
 import { PERMISSIONS, apiSchema, hasPermission, type Permission } from '@bakulanku/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -10,6 +11,8 @@ import { fail } from './errors';
 export interface Services {
   db: Database;
   otp: OtpService;
+  /** Anonymous ordering; without it the order routes answer 501. */
+  orders?: OrderGate;
   /** The clock, so tests can say what "today" is. */
   now?: () => Date;
 }
