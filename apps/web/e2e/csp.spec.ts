@@ -80,3 +80,12 @@ test('serves strict CSP and existing security headers without violations on the 
   const swRes = await request.get('/sw.js');
   expect(swRes.status()).toBe(200);
 });
+
+test('applies CSP to store slugs starting with excluded prefixes', async ({ request }) => {
+  for (const slugPath of ['/apik-segar', '/icons-toko', '/favicon-ico']) {
+    const res = await request.get(slugPath);
+    expect(res.status(), slugPath).toBe(200);
+    const csp = res.headers()['content-security-policy'] ?? '';
+    expect(csp, slugPath).toMatch(/script-src [^;]*'nonce-[A-Za-z0-9+/=]+'/);
+  }
+});

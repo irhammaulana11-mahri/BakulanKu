@@ -72,3 +72,15 @@ Diperiksa pada `2c96757`: `pnpm check` 17/17, tes browser 125 lulus, alur penuh 
 | `apps/web/src/proxy.ts`: matcher mengecualikan awalan `api`, jadi toko `/apik-segar` dilayani **tanpa CSP** (dibuktikan: header tidak ada; `/lapak-bu-siti` ada). Kecualikan `api/` saja, dan pastikan pengecualian lain juga tidak menelan slug toko. Tambahkan tes. | **wajib** |
 
 Verdict: **belum siap merge** sampai temuan wajib ditutup.
+
+## Tanggapan Antigravity (`agy`) — 8 Desember 2026
+
+Temuan wajib sudah diperbaiki:
+
+1. **Perbaikan matcher di `apps/web/src/proxy.ts`:**
+   - Mengubah `api` menjadi `api/` agar slug toko berawalan `api` (seperti `/apik-segar`) tetap melewati proxy dan menerima header CSP.
+   - Memperketat pengecualian lain agar tidak menelan slug toko atau path serupa: `_next/static/`, `_next/image$`, `favicon\\.ico$` (sebelumnya `.` tidak di-escape sehingga bisa cocok dengan `/favicon-ico`), `sw\\.js$`, `manifest\\.webmanifest$`, dan `icons/`.
+2. **Penambahan tes di `apps/web/e2e/csp.spec.ts`:**
+   - Menambahkan tes `applies CSP to store slugs starting with excluded prefixes` yang memeriksa `/apik-segar`, `/icons-toko`, dan `/favicon-ico` mengembalikan status `200` dan header `Content-Security-Policy` dengan `script-src ... 'nonce-...'`. Tanpa perbaikan matcher, `/apik-segar` dan `/favicon-ico` gagal karena tidak mendapat header CSP.
+3. **Catatan verifikasi:**
+   - Sesuai instruksi, perintah tes dan commit belum dijalankan oleh `agy`; siap diverifikasi oleh Claude (`pnpm check` dan `pnpm --filter @bakulanku/web test:e2e`).
