@@ -15907,7 +15907,7 @@
     },
     "/v1/merchant/stores/{storeId}/settings": {
       "get": {
-        "summary": "Pengaturan pesanan",
+        "summary": "Pengaturan pesanan dan jam buka",
         "tags": [
           "Pengaturan toko"
         ],
@@ -15942,11 +15942,44 @@
                     },
                     "autoAccept": {
                       "type": "boolean"
+                    },
+                    "openingHours": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "open": {
+                              "type": "string"
+                            },
+                            "close": {
+                              "type": "string"
+                            },
+                            "days": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            }
+                          },
+                          "required": [
+                            "open",
+                            "close",
+                            "days"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "acceptsOnlineOrders",
-                    "autoAccept"
+                    "autoAccept",
+                    "openingHours"
                   ],
                   "additionalProperties": false
                 }
@@ -16180,7 +16213,7 @@
         }
       },
       "patch": {
-        "summary": "Pesanan online dan terima otomatis",
+        "summary": "Ubah pesanan online, terima otomatis, dan jam buka",
         "tags": [
           "Pengaturan toko"
         ],
@@ -16197,6 +16230,41 @@
                   },
                   "autoAccept": {
                     "type": "boolean"
+                  },
+                  "openingHours": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "open": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "close": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "days": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 7
+                            }
+                          }
+                        },
+                        "required": [
+                          "open",
+                          "close",
+                          "days"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -16234,11 +16302,44 @@
                     },
                     "autoAccept": {
                       "type": "boolean"
+                    },
+                    "openingHours": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "open": {
+                              "type": "string"
+                            },
+                            "close": {
+                              "type": "string"
+                            },
+                            "days": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            }
+                          },
+                          "required": [
+                            "open",
+                            "close",
+                            "days"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "acceptsOnlineOrders",
-                    "autoAccept"
+                    "autoAccept",
+                    "openingHours"
                   ],
                   "additionalProperties": false
                 }

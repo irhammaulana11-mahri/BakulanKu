@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '@/components/placeholder';
+import { MoreScreen } from '@/components/merchant/settings/more-screen';
 
 export const metadata: Metadata = { title: 'Lainnya' };
 
 export default function Page() {
-  return <Placeholder title="Lainnya" />;
+  return <MoreScreen />;
 }

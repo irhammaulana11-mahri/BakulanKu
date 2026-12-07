@@ -15,6 +15,7 @@ import { platformSettingsHandlers } from './routes/platform-settings';
 import { authHandlers, type Handler, type Services } from './routes/auth';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
+import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
 import { buyerOrderHandlers } from './routes/buyer-orders';
@@ -143,6 +144,7 @@ export async function buildApp(options: AppOptions = {}) {
       notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
     }),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
