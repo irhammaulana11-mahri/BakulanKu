@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { guardFor } from './guard';
 import { authHandlers, type Handler, type Services } from './routes/auth';
 import { catalogHandlers } from './routes/catalog';
+import { expenseHandlers } from './routes/expenses';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
 import { buyerOrderHandlers } from './routes/buyer-orders';
@@ -135,6 +136,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...(services.orders && buyerOrderHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
+    ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
   } : {};
 
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
