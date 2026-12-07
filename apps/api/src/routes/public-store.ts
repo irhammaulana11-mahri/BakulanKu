@@ -1,0 +1,126 @@
+/**
+ * C11 + T15: the public store page and catalogue.
+ * Always read with an empty database context, so a signed-in owner sees exactly what buyers see:
+ * no tobacco, no inactive goods, no stock figures or cost (the policies and the explicit filters below agree).
+ */
+import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
+import { apiSchema } from '@bakulanku/shared';
+import { and, asc, desc, eq, ilike, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import type { z } from 'zod';
+import { todayIn, trimDecimal } from '../store-time';
+import type { Handler } from './auth';
+import { fail } from './errors';
+
+export interface PublicStoreDeps {
+  db: Database;
+  now: () => Date;
+}
+
+const ANONYMOUS = {};
+const notFound = 'Toko tidak ditemukan atau sedang tidak aktif.';
+
+async function findStore(tx: Transaction, slug: string) {
+  const [store] = await tx.select({
+    id: s.stores.id, slug: s.stores.slug, name: s.stores.name, stall: s.stores.stall, phone: s.stores.phone,
+    openingHours: s.stores.openingHours, acceptsOnlineOrders: s.stores.acceptsOnlineOrders,
+    timezone: s.stores.timezone, marketName: s.markets.name,
+  }).from(s.stores).leftJoin(s.markets, eq(s.markets.id, s.stores.marketId))
+    .where(and(eq(s.stores.slug, slug), eq(s.stores.status, 'aktif')));
+  return store ?? null;
+}
+
+/** The base unit of weighed and counted goods is priced daily; every other unit carries its own price. */
+const dailyPriced = (unitIsBase: SQL | typeof s.productUnits.isBase) =>
+  sql`(${unitIsBase} and ${s.products.kind} in ('timbang', 'satuan'))`;
+
+/** Listed: active, not tobacco, and at least one active unit with a price today. */
+function listed(storeId: string, today: string) {
+  return and(
+    eq(s.products.storeId, storeId), eq(s.products.isActive, true), eq(s.products.tobacco, false),
+    sql`exists (select 1 from ${s.productUnits} u where u.produk_id = ${s.products.id} and u.aktif and (
+      (${dailyPriced(sql`u.dasar`)} and exists (
+        select 1 from ${s.dailyPrices} d where d.produk_id = ${s.products.id} and d.tanggal <= ${today}))
+      or (not ${dailyPriced(sql`u.dasar`)} and u.harga is not null)))`,
+  );
+}
+
+export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handler> {
+  const read = <T>(work: (tx: Transaction) => Promise<T>) => withContext(deps.db, ANONYMOUS, work);
+
+  return {
+    'GET /v1/stores/:slug': async (request, reply) => {
+      const { slug } = request.params as { slug: string };
+      const store = await read((tx) => findStore(tx, slug));
+      if (!store) return fail(reply, 404, 'toko_tidak_ditemukan', notFound);
+      return {
+        id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
+        phone: store.phone, openingHours: store.openingHours,
+        // The monthly order limit of the plan is checked when the order is placed (T17/T18).
+        isAcceptingOrders: store.acceptsOnlineOrders,
+      };
+    },
+
+    'GET /v1/stores/:slug/products': async (request, reply) => {
+      const { slug } = request.params as { slug: string };
+      const query = request.query as z.infer<typeof apiSchema.catalogQuery>;
+      const result = await read(async (tx) => {
+        const store = await findStore(tx, slug);
+        if (!store) return null;
+        const today = todayIn(store.timezone, deps.now());
+        const where = listed(store.id, today);
+        const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
+
+        const filters = [where];
+        if (query.categoryId) filters.push(eq(s.products.categoryId, query.categoryId));
+        if (query.q) filters.push(ilike(s.products.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
+        const products = await tx.select({
+          id: s.products.id, name: s.products.name, categoryId: s.products.categoryId, kind: s.products.kind,
+        }).from(s.products).where(and(...filters))
+          .orderBy(asc(s.products.sortOrder), asc(s.products.name), asc(s.products.id))
+          .limit(query.limit).offset(offset);
+
+        const categories = await tx.select({ id: s.categories.id, name: s.categories.name }).from(s.categories)
+          .where(and(eq(s.categories.storeId, store.id), eq(s.categories.tobacco, false), sql`exists (
+            select 1 from ${s.products} where ${s.products.categoryId} = ${s.categories.id} and ${where})`))
+          .orderBy(asc(s.categories.sortOrder), asc(s.categories.name));
+
+        if (products.length === 0) return { categories, items: [], nextCursor: null };
+        const ids = products.map((p) => p.id);
+        const [units, prices, availability] = await Promise.all([
+          tx.select().from(s.productUnits)
+            .where(and(inArray(s.productUnits.productId, ids), eq(s.productUnits.isActive, true)))
+            .orderBy(desc(s.productUnits.isBase), asc(s.productUnits.content), asc(s.productUnits.name)),
+          tx.selectDistinctOn([s.dailyPrices.productId], {
+            productId: s.dailyPrices.productId, price: s.dailyPrices.price, date: s.dailyPrices.date,
+          }).from(s.dailyPrices).where(and(inArray(s.dailyPrices.productId, ids), lte(s.dailyPrices.date, today)))
+            .orderBy(s.dailyPrices.productId, desc(s.dailyPrices.date)),
+          tx.execute<{ produk_satuan_id: string; tersedia: boolean }>(
+            sql`select produk_satuan_id, tersedia from ketersediaan_produk(${store.id})`),
+        ]);
+        const available = new Set(availability.rows.filter((r) => r.tersedia).map((r) => r.produk_satuan_id));
+
+        const items = products.map((p) => {
+          const daily = prices.find((d) => d.productId === p.id);
+          const usesDaily = p.kind === 'timbang' || p.kind === 'satuan';
+          const priced = units.filter((u) => u.productId === p.id).flatMap((u) => {
+            const price = u.isBase && usesDaily ? daily?.price ?? null : u.price;
+            if (price === null) return [];
+            return [{
+              id: u.id, name: u.name, content: trimDecimal(u.content), isBase: u.isBase, price,
+              available: available.has(u.id),
+              wholesale: u.wholesalePrice !== null && u.wholesaleMinQuantity !== null
+                ? { price: u.wholesalePrice, minQuantity: trimDecimal(u.wholesaleMinQuantity) } : null,
+            }];
+          });
+          return {
+            id: p.id, name: p.name, categoryId: p.categoryId, kind: p.kind,
+            priceDate: usesDaily && daily ? daily.date : null, units: priced,
+          };
+        });
+        return { categories, items, nextCursor: products.length === query.limit ? String(offset + query.limit) : null };
+      });
+      if (!result) return fail(reply, 404, 'toko_tidak_ditemukan', notFound);
+      return result;
+    },
+  };
+}
