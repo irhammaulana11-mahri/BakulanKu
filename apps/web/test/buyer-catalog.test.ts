@@ -1,0 +1,160 @@
+import { apiSchema } from '@bakulanku/shared';
+import type { ResponseOf } from '@/lib/api';
+import { hydrateCart } from '@/lib/buyer/cart';
+import {
+  WEIGHED_QUICK_AMOUNTS,
+  buildCreateOrderBody,
+  buildPickupIso,
+  filterPublicProducts,
+  formatOpeningHours,
+  formatUnitContent,
+  validateCheckout,
+  whatsappStoreUrl,
+} from '@/lib/buyer/catalog';
+import { describe, expect, it } from 'vitest';
+
+type PublicProduct = ResponseOf<'listStoreProducts'>['items'][number];
+
+const ID = {
+  cabai: '00000000-0000-4000-8000-000000000101',
+  cabaiKg: '00000000-0000-4000-8000-000000000201',
+  kopi: '00000000-0000-4000-8000-000000000102',
+  kopiSachet: '00000000-0000-4000-8000-000000000202',
+  kopiRenceng: '00000000-0000-4000-8000-000000000203',
+  catSayur: '00000000-0000-4000-8000-000000000301',
+  catMinuman: '00000000-0000-4000-8000-000000000302',
+};
+
+const PRODUCTS: PublicProduct[] = [
+  {
+    id: ID.cabai,
+    name: 'Cabai Rawit Merah',
+    categoryId: ID.catSayur,
+    kind: 'timbang',
+    priceDate: '2026-12-07',
+    units: [{ id: ID.cabaiKg, name: 'kg', content: '1', isBase: true, price: 60_000, available: true, wholesale: null }],
+  },
+  {
+    id: ID.kopi,
+    name: 'Kopi Kapal Api',
+    categoryId: ID.catMinuman,
+    kind: 'kemasan',
+    priceDate: null,
+    units: [
+      { id: ID.kopiSachet, name: 'sachet', content: '1', isBase: true, price: 1_500, available: true, wholesale: null },
+      {
+        id: ID.kopiRenceng, name: 'renceng', content: '10', isBase: false, price: 14_000, available: true,
+        wholesale: { price: 13_000, minQuantity: '3' },
+      },
+    ],
+  },
+];
+
+describe('filterPublicProducts', () => {
+  it('filters by category and search text without case sensitivity', () => {
+    expect(filterPublicProducts(PRODUCTS, { categoryId: 'semua', q: '' })).toHaveLength(2);
+    expect(filterPublicProducts(PRODUCTS, { categoryId: ID.catSayur, q: '' }).map((p) => p.id)).toEqual([ID.cabai]);
+    expect(filterPublicProducts(PRODUCTS, { categoryId: 'semua', q: '  kapal ' }).map((p) => p.id)).toEqual([ID.kopi]);
+    expect(filterPublicProducts(PRODUCTS, { categoryId: ID.catSayur, q: 'kopi' })).toEqual([]);
+  });
+});
+
+describe('display helpers', () => {
+  it('offers quarter, half and one for weighed goods', () => {
+    expect(WEIGHED_QUICK_AMOUNTS).toEqual([
+      { value: '0.25', label: '¼' },
+      { value: '0.5', label: '½' },
+      { value: '1', label: '1' },
+    ]);
+  });
+
+  it('formats opening hours cleanly in Indonesian', () => {
+    expect(formatOpeningHours({ open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6, 7] })).toBe('Setiap hari · 06:00–13:00');
+    expect(formatOpeningHours({ open: '06:00', close: '14:00', days: [1, 2, 3, 4, 5, 6] })).toBe('Sen–Sab · 06:00–14:00');
+    expect(formatOpeningHours({ open: '07:00', close: '12:00', days: [1, 3, 5] })).toBe('Sen, Rab, Jum · 07:00–12:00');
+    expect(formatOpeningHours(null)).toBeNull();
+  });
+
+  it('formats unit content when larger than 1 base unit', () => {
+    expect(formatUnitContent('1', 'sachet')).toBeNull();
+    expect(formatUnitContent('10', 'sachet')).toBe('isi 10 sachet');
+    expect(formatUnitContent('2.5', 'kg')).toBe('isi 2,5 kg');
+  });
+
+  it('builds a wa.me link from an Indonesian phone number', () => {
+    expect(whatsappStoreUrl('+6281234567890')).toBe('https://wa.me/6281234567890');
+    expect(whatsappStoreUrl('0812-3456-7890')).toBe('https://wa.me/6281234567890');
+  });
+});
+
+describe('pickup time and checkout validation', () => {
+  const now = new Date('2026-12-07T02:00:00.000Z'); // 09:00 WIB
+
+  it('computes pickup ISO timestamps for quick choices and custom time', () => {
+    expect(buildPickupIso('secepatnya', '', now)).toEqual({ ok: true, value: null });
+    expect(buildPickupIso('1jam', '', now)).toEqual({ ok: true, value: '2026-12-07T03:00:00.000Z' });
+    expect(buildPickupIso('2jam', '', now)).toEqual({ ok: true, value: '2026-12-07T04:00:00.000Z' });
+
+    const later = new Date(now.getTime() + 90 * 60_000);
+    const hh = String(later.getHours()).padStart(2, '0');
+    const mm = String(later.getMinutes()).padStart(2, '0');
+    const custom = buildPickupIso('jam', `${hh}:${mm}`, now);
+    expect(custom.ok).toBe(true);
+    if (custom.ok) expect(custom.value).not.toBeNull();
+
+    const earlier = new Date(now.getTime() - 30 * 60_000);
+    const pastHh = String(earlier.getHours()).padStart(2, '0');
+    const pastMm = String(earlier.getMinutes()).padStart(2, '0');
+    const past = buildPickupIso('jam', `${pastHh}:${pastMm}`, now);
+    expect(past.ok).toBe(false);
+  });
+
+  it('validates buyer name, phone, note, and cart availability', () => {
+    const lines = hydrateCart([
+      { productId: ID.cabai, unitId: ID.cabaiKg, quantity: '0.25', allowSubstitute: false },
+      { productId: ID.kopi, unitId: ID.kopiRenceng, quantity: '3', allowSubstitute: true },
+    ], PRODUCTS);
+
+    const invalid = validateCheckout({
+      buyerName: 'A',
+      buyerPhone: '12345',
+      pickupChoice: 'jam',
+      pickupTime: '',
+      note: '',
+    }, lines, now);
+    expect(invalid.buyerName).toBeDefined();
+    expect(invalid.buyerPhone).toBeDefined();
+    expect(invalid.pickupTime).toBeDefined();
+
+    const valid = validateCheckout({
+      buyerName: 'Bu Rina',
+      buyerPhone: '0812 3456 7890',
+      pickupChoice: '1jam',
+      pickupTime: '',
+      note: 'Cabai yang segar',
+    }, lines, now);
+    expect(valid).toEqual({});
+
+    const payload = buildCreateOrderBody({
+      buyerName: '  Bu Rina  ',
+      buyerPhone: '0812 3456 7890',
+      pickupChoice: '1jam',
+      pickupTime: '',
+      note: '  Cabai yang segar  ',
+    }, lines, now);
+
+    // Must match the shared API contract strictly (and never send client prices).
+    const parsed = apiSchema.createOrderBody.parse(payload);
+    expect(parsed).toEqual({
+      buyerName: 'Bu Rina',
+      buyerPhone: '+6281234567890',
+      source: 'web',
+      pickupAt: '2026-12-07T03:00:00.000Z',
+      note: 'Cabai yang segar',
+      items: [
+        { productId: ID.cabai, unitId: ID.cabaiKg, quantity: '0.25', allowSubstitute: false },
+        { productId: ID.kopi, unitId: ID.kopiRenceng, quantity: '3', allowSubstitute: true },
+      ],
+    });
+  });
+});
