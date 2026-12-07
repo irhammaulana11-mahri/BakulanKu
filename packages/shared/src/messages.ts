@@ -21,9 +21,14 @@ export interface OrderMessageInput {
   orderNumber: string;
 }
 
-export const otpMessage = (code: string, minutes: number) =>
-  `Kode masuk BakulanKu: ${code}\n\nBerlaku ${minutes} menit. Jangan berikan kode ini ke siapa pun, ` +
-  'termasuk yang mengaku dari BakulanKu.';
+const codeWarning = (minutes: number) =>
+  `Berlaku ${minutes} menit. Jangan berikan kode ini ke siapa pun, termasuk yang mengaku dari BakulanKu.`;
+
+export const otpMessage = (code: string, minutes: number) => `Kode masuk BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
+
+/** Sent when a merchant signs up, to prove the WhatsApp number is theirs. */
+export const registrationOtpMessage = (code: string, minutes: number) =>
+  `Kode pendaftaran BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
 
 export const orderReceivedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
   `Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.\n\n` +

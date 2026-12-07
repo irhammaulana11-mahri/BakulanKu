@@ -1,0 +1,108 @@
+/**
+ * T07: markets and merchant sign-up. Public routes; a registration is reached only through its random id,
+ * which the sign-up answer hands out, so the database context is that id (see the policies on
+ * `pendaftaran_pedagang`).
+ *
+ * A number that already waits for the admin is refused when its code is checked, not at sign-up: only the
+ * owner of the number learns it, and sign-up answers the same for every number.
+ */
+import { randomUUID } from 'node:crypto';
+import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
+import type { apiSchema } from '@bakulanku/shared';
+import { and, asc, eq } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import { refusalFor } from '../db-errors';
+import { OtpRateLimitedError, type OtpService } from '../otp';
+import type { Handler } from './auth';
+import { Refused, fail } from './errors';
+import { codeNotSentYet, codeRefused } from './otp-replies';
+
+const R = '/v1/merchant-registrations';
+const r = s.merchantRegistrations;
+
+export interface RegistrationDeps {
+  db: Database;
+  otp: OtpService;
+  now: () => Date;
+}
+
+type Registration = typeof r.$inferSelect;
+const statusOf = (registration: Registration) => ({
+  status: registration.status, storeName: registration.storeName, rejectionReason: registration.rejectionReason,
+});
+
+async function findRegistration(tx: Transaction, id: string): Promise<Registration> {
+  const [registration] = await tx.select().from(r).where(eq(r.id, id));
+  if (!registration) throw new Refused(404, 'pendaftaran_tidak_ditemukan', 'Pendaftaran tidak ditemukan.');
+  return registration;
+}
+
+/** Runs `work` as this registration and turns refusals, from us, the code service or the database, into answers. */
+async function asRegistration<T>(deps: RegistrationDeps, reply: FastifyReply, registrationId: string,
+  work: (tx: Transaction) => Promise<T>) {
+  try {
+    return await withContext(deps.db, { registrationId }, work);
+  } catch (error) {
+    if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+    if (error instanceof OtpRateLimitedError) return codeNotSentYet(reply, error);
+    const refusal = refusalFor(error);
+    if (refusal) return fail(reply, refusal.status, refusal.code, refusal.message);
+    throw error;
+  }
+}
+
+const idOf = (request: FastifyRequest) => (request.params as { registrationId: string }).registrationId;
+
+export function registrationHandlers(deps: RegistrationDeps): Record<string, Handler> {
+  return {
+    'GET /v1/markets': async () => ({
+      items: await withContext(deps.db, {}, (tx) => tx
+        .select({ id: s.markets.id, name: s.markets.name, city: s.markets.city }).from(s.markets)
+        .orderBy(asc(s.markets.name), asc(s.markets.id))),
+    }),
+
+    [`POST ${R}`]: async (request, reply) => {
+      const body = request.body as z.infer<typeof apiSchema.registrationBody>;
+      const registrationId = randomUUID();
+      return asRegistration(deps, reply, registrationId, async (tx) => {
+        const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
+        if (!market) throw new Refused(400, 'pasar_tidak_ditemukan', 'Pasar tidak ditemukan. Pilih pasar dari daftar.');
+        await tx.insert(r).values({
+          id: registrationId, name: body.name, phone: body.phone, storeName: body.storeName, marketId: body.marketId,
+          goodsCategory: body.goodsCategory, referralCode: body.referralCode || null,
+        });
+        // Last: when the code cannot be sent (too soon, queue down) the registration is rolled back.
+        const sent = await deps.otp.request('pendaftaran', body.phone);
+        reply.status(201);
+        return { registrationId, ...sent };
+      });
+    },
+
+    [`POST ${R}/:registrationId/otp`]: (request, reply) =>
+      asRegistration(deps, reply, idOf(request), async (tx) => {
+        const registration = await findRegistration(tx, idOf(request));
+        if (registration.status !== 'menunggu_otp') {
+          throw new Refused(409, 'sudah_terverifikasi', 'Nomor ini sudah diverifikasi, tidak perlu kode lagi.');
+        }
+        return deps.otp.request('pendaftaran', registration.phone);
+      }),
+
+    [`POST ${R}/:registrationId/verify`]: (request, reply) =>
+      asRegistration(deps, reply, idOf(request), async (tx) => {
+        const { code } = request.body as z.infer<typeof apiSchema.registrationVerifyBody>;
+        const registration = await findRegistration(tx, idOf(request));
+        // A repeat after a lost answer: the number is already proven, so just tell where it stands.
+        if (registration.status !== 'menunggu_otp') return statusOf(registration);
+        const check = await deps.otp.verify('pendaftaran', registration.phone, code);
+        if (!check.ok) return codeRefused(reply, check);
+        // The database refuses a second registration waiting for the admin on the same number.
+        const [updated] = await tx.update(r).set({ status: 'menunggu_verifikasi', otpVerifiedAt: deps.now() })
+          .where(and(eq(r.id, registration.id), eq(r.status, 'menunggu_otp'))).returning();
+        return statusOf(updated ?? await findRegistration(tx, registration.id));
+      }),
+
+    [`GET ${R}/:registrationId`]: (request, reply) =>
+      asRegistration(deps, reply, idOf(request), async (tx) => statusOf(await findRegistration(tx, idOf(request)))),
+  };
+}

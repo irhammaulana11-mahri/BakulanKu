@@ -18,6 +18,7 @@ import { buyerOrderHandlers } from './routes/buyer-orders';
 import { loggableError } from './log-safe';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
+import { registrationHandlers } from './routes/registration';
 import { SESSION_COOKIE, findSession, readCookie, type Session } from './session';
 
 declare module 'fastify' {
@@ -131,6 +132,7 @@ export async function buildApp(options: AppOptions = {}) {
   }
   const handlers: Record<string, Handler> = services ? {
     ...authHandlers(services),
+    ...registrationHandlers({ db: services.db, otp: services.otp, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

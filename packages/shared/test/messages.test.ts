@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage, totalConfirmedMessage,
+  orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage, registrationOtpMessage,
+  totalConfirmedMessage,
 } from '../src/messages';
 
 const order = { storeName: 'Lapak Bu Sri', orderNumber: 'BK-0042' };
@@ -10,6 +11,17 @@ describe('otpMessage', () => {
     const text = otpMessage('123456', 5);
     expect(text).toContain('123456');
     expect(text).toContain('5 menit');
+    expect(text).toMatch(/jangan berikan kode ini/i);
+  });
+});
+
+describe('registrationOtpMessage', () => {
+  it('says the code is for signing up, not for logging in, with the same warning', () => {
+    const text = registrationOtpMessage('654321', 5);
+    expect(text).toContain('654321');
+    expect(text).toContain('5 menit');
+    expect(text).toMatch(/pendaftaran/i);
+    expect(text).not.toMatch(/kode masuk/i);
     expect(text).toMatch(/jangan berikan kode ini/i);
   });
 });
