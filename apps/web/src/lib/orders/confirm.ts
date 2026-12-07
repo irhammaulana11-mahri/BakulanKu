@@ -2,7 +2,7 @@
  * Price confirmation on the phone. The totals here are a preview that mirrors the server's pricing;
  * only amounts and choices are sent, and the server prices them again.
  */
-import { priceLine, sumRupiah, type apiSchema, type UnitPrice } from '@bakulanku/shared';
+import { priceLine, quantitySchema, sumRupiah, type apiSchema, type UnitPrice } from '@bakulanku/shared';
 import type { z } from 'zod';
 import type { Product } from '@/lib/products/list';
 import { formatAmountInput, parseAmountInput } from '@/lib/quantity-input';
@@ -63,7 +63,17 @@ export function linePreview(line: OrderLine, choice: Choice, products: readonly 
   if (!parsed.ok) return { ...base, total: null, amount: null, error: parsed.error };
   if (parsed.value === null) return { ...base, total: null, amount: null, error: 'Isi jumlahnya' };
   if (!/[1-9]/.test(parsed.value)) return { ...base, total: null, amount: null, error: 'Jumlah harus lebih dari nol' };
-  return { ...base, amount: parsed.value, total: priceLine(parsed.value, priced, { weighed: base.weighed }).total };
+  const tooBig = { ...base, total: null, amount: null, error: 'Angkanya terlalu besar' };
+  // Stock holds more digits than an order line does.
+  if (!quantitySchema.safeParse(parsed.value).success) return tooBig;
+  try {
+    const sold = priceLine(parsed.value, priced, { weighed: base.weighed });
+    return { ...base, price: sold.unitPrice, amount: parsed.value, total: sold.total };
+  } catch (error) {
+    // The total no longer fits in whole rupiah.
+    if (!(error instanceof RangeError)) throw error;
+    return tooBig;
+  }
 }
 
 export function totalPreview(lines: readonly OrderLine[], choices: Choices, products: readonly Product[]): number | null {

@@ -136,6 +136,9 @@ test('offers a substitute where the buyer allowed it', async ({ page }) => {
 
   await expect(chili).toContainText('Diganti: Sabun Lifebuoy');
   await expect(page.getByTestId('total-final')).toHaveText('Rp57.000');
+  // The pick can be changed again without going through "Ada" first.
+  await chili.getByRole('button', { name: 'Ubah pengganti' }).click();
+  await sheet.getByRole('button', { name: /Sabun Lifebuoy.*lusin/ }).click();
   await page.getByRole('button', { name: 'Kirim tawaran ke Bu Sri' }).click();
   await expect.poll(() => posts(calls).length).toBe(1);
   expect(posts(calls)[0]!.body).toMatchObject({ items: [
@@ -229,4 +232,42 @@ test('the link in the approval message leads to the board, which asks a signed-o
   await page.goto('/pedagang');
   await expect(page).toHaveURL(/\/pedagang\/pesanan$/);
   await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/pedagang/pesanan');
+});
+
+test('withdrawing one of two offers says what happened', async ({ page }) => {
+  const offer = (n: number, original: number) => line(n, sabun, '1', 51000, {
+    replacesItemId: id(700 + original), approval: 'menunggu', finalQuantity: '1', finalSubtotal: 51000, unit: 'lusin',
+  });
+  const replaced = (n: number) => line(n, cabai, '0.5', 30000, { status: 'diganti', finalQuantity: '0', finalSubtotal: 0 });
+  const waiting = order(5, {
+    buyerName: 'Pak Darto', status: 'konfirmasi_harga', finalTotal: 102000,
+    items: [replaced(10), replaced(11), offer(12, 10), offer(13, 11)],
+  });
+  await mockApi(page, orderRoutes([waiting], {
+    [`POST ${storePath(`/orders/${waiting.id}/items/${id(712)}/withdraw-substitute`)}`]: () => answer(waiting),
+  }));
+  await page.goto(`/pedagang/pesanan/${waiting.id}`);
+  await page.getByRole('button', { name: 'Tarik tawaran' }).first().click();
+  await expect(page.getByRole('status').filter({ hasText: 'Tawaran ditarik' })).toBeVisible();
+});
+
+test('says how much stock is left when it is not enough', async ({ page }) => {
+  const short = order(6, {
+    buyerName: 'Mbak Rina', items: [line(14, sabun, '5', 22500, { acceptBlocker: 'stok_kurang', availableStock: '3' })],
+  });
+  await mockApi(page, orderRoutes([short]));
+  await page.goto(`/pedagang/pesanan/${short.id}`);
+  await expect(page.getByRole('article', { name: 'Sabun Lifebuoy' })).toContainText('Stok tidak cukup, sisa 3 pcs');
+});
+
+test('a tap that fails without signal does not reload the whole board', async ({ page }) => {
+  const calls = await mockApi(page, orderRoutes([packaged()], {
+    [`POST ${storePath(`/orders/${id(802)}/accept`)}`]: () => fail(503, 'server_bermasalah', 'Server sedang bermasalah.'),
+  }));
+  await page.goto('/pedagang/pesanan');
+  await expect(card(page, 'Mbak Rina')).toBeVisible();
+  const loaded = calls.length;
+  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Server sedang bermasalah' })).toBeVisible();
+  expect(calls.length).toBe(loaded + 1);
 });

@@ -14,6 +14,9 @@ export const BOARD_TABS = [
 
 export type TabId = (typeof BOARD_TABS)[number]['id'];
 
+/** The board asks status by status, so an order that moves meanwhile can arrive twice: the later answer wins. */
+export const uniqueOrders = (orders: readonly Order[]): Order[] => [...new Map(orders.map((o) => [o.id, o])).values()];
+
 /** Waiting orders are a queue (oldest first); finished ones are history (newest first). */
 export function sortForTab(tab: TabId, orders: readonly Order[]): Order[] {
   const direction = tab === 'selesai' ? -1 : 1;
@@ -47,7 +50,11 @@ export function orderChip(order: Order): { label: string; tone: 'neutral' | 'war
 }
 
 export function itemsSummary(items: readonly OrderLine[]): string {
-  return items.filter((i) => i.status === 'tersedia')
+  const sold = items.filter((i) => i.status === 'tersedia' && i.finalQuantity !== '0');
+  // With nothing left to sell, say what was asked for.
+  const lines = sold.length ? sold : items.filter((i) => i.replacesItemId === null)
+    .map((i) => ({ ...i, finalQuantity: null }));
+  return lines
     .map((i) => `${i.productName} ${formatQuantity(i.finalQuantity ?? i.requestedQuantity, i.unit)}`)
     .join(', ');
 }

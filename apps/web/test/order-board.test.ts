@@ -1,6 +1,6 @@
 import { ORDER_STATUSES, type Permission } from '@bakulanku/shared';
 import { describe, expect, it } from 'vitest';
-import { BOARD_TABS, itemsSummary, nextAction, orderChip, sortForTab } from '@/lib/orders/board';
+import { BOARD_TABS, itemsSummary, uniqueOrders, nextAction, orderChip, sortForTab } from '@/lib/orders/board';
 import { order, orderLine } from './support/orders';
 
 const ALL: Permission[] = ['pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan'];
@@ -52,6 +52,19 @@ describe('card text', () => {
       orderLine({ productName: 'Tomat', unit: 'kg', requestedQuantity: '1', finalQuantity: '1.2' }),
       orderLine({ productName: 'Kol', status: 'habis', finalQuantity: '0' }),
     ])).toBe('Bawang merah 0,5 kg, Tomat 1,2 kg');
+  });
+
+  it('still lists what was asked when nothing could be sold', () => {
+    expect(itemsSummary([
+      orderLine({ productName: 'Kol', unit: 'kg', requestedQuantity: '1', status: 'habis', finalQuantity: '0' }),
+      orderLine({ productName: 'Sawi', status: 'habis', finalQuantity: '0', replacesItemId: 'x' }),
+    ])).toBe('Kol 1 kg');
+  });
+
+  it('keeps one card for an order that moved between two status requests', () => {
+    const before = order({ status: 'bayar_saat_ambil' });
+    const after = { ...before, status: 'disiapkan' as const };
+    expect(uniqueOrders([before, after])).toEqual([after]);
   });
 
   it('says plainly what the order waits for', () => {

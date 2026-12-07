@@ -10,7 +10,7 @@ import type { Order, OrderLine } from '@/lib/orders/board';
 import {
   askedLines, confirmBody, initialChoices, linePreview, totalPreview, type Choice, type ConfirmBody,
 } from '@/lib/orders/confirm';
-import type { Product } from '@/lib/products/list';
+import { formatStockAmount, type Product } from '@/lib/products/list';
 import { formatAmountInput } from '@/lib/quantity-input';
 import { SubstituteSheet } from './substitute-sheet';
 
@@ -24,6 +24,8 @@ function ConfirmLine({ line, choice, products, onChange, onReplace }: {
   const headingId = useId();
   const preview = linePreview(line, choice, products);
   const substitute = choice.status === 'diganti' ? products.find((p) => p.id === choice.productId) : null;
+  /** Stock is counted in the product's base unit. */
+  const baseUnit = products.find((p) => p.id === line.productId)?.unit ?? line.unit;
   const asked = formatQuantity(line.requestedQuantity, line.unit);
   const options: { value: Choice['status']; label: string }[] = [
     { value: 'tersedia', label: 'Ada' },
@@ -35,14 +37,20 @@ function ConfirmLine({ line, choice, products, onChange, onReplace }: {
     <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       <div>
         <div className="flex items-baseline justify-between gap-2">
-          <h2 id={headingId} className="text-base font-bold break-words">{line.productName}</h2>
+          <h2 id={headingId} className="min-w-0 text-base font-bold break-words">{line.productName}</h2>
           <span className="shrink-0 font-extrabold">{preview.total === null ? '–' : formatRupiah(preview.total)}</span>
         </div>
         <p className="text-sm text-muted-foreground">
           Diminta {asked}{choice.status !== 'habis' && <> · {formatRupiah(preview.price)} / {preview.unit}</>}
         </p>
         {substitute && <p className="text-sm font-semibold text-primary-strong">Diganti: {substitute.name} ({preview.unit})</p>}
+        {line.acceptBlocker === 'stok_kurang' && (
+          <p className="text-sm font-semibold text-primary-strong">
+            Stok tidak cukup{line.availableStock !== null && `, sisa ${formatStockAmount(line.availableStock, baseUnit)}`}
+          </p>
+        )}
       </div>
+      {substitute && <Button variant="outline" onClick={onReplace}>Ubah pengganti</Button>}
       <ChoiceChips
         legend="Barang"
         name={`status-${line.id}`}

@@ -9,10 +9,10 @@ import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { runAction } from '@/lib/orders/actions';
 import {
-  BOARD_TABS, itemsSummary, nextAction, orderChip, sortForTab, sourceLabel, type Order, type TabId,
+  BOARD_TABS, itemsSummary, nextAction, orderChip, sortForTab, sourceLabel, uniqueOrders, type Order, type TabId,
 } from '@/lib/orders/board';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,7 @@ const FINISHED = BOARD_TABS.find((tab) => tab.id === 'selesai')!.statuses;
 async function fetchOrders(storeId: string, statuses: readonly Order['status'][], signal: AbortSignal) {
   const pages = await Promise.all(statuses.map((status) =>
     api.request('listMerchantOrders', { params: { storeId }, query: { status, limit: 100 }, signal })));
-  return pages.flatMap((page) => page.items);
+  return uniqueOrders(pages.flatMap((page) => page.items));
 }
 
 function useRefresh(reload: () => void) {
@@ -42,7 +42,11 @@ function useRefresh(reload: () => void) {
   }, [reload]);
 }
 
-function OrderCard({ order, onChanged }: { order: Order; onChanged: () => void }) {
+function OrderCard({ order, onChanged }: {
+  order: Order;
+  /** `result` is the order as the server now has it, when the action went through. */
+  onChanged: (result?: Order) => void;
+}) {
   const { store } = useMerchantStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,19 +60,20 @@ function OrderCard({ order, onChanged }: { order: Order; onChanged: () => void }
     setBusy(true);
     setError('');
     try {
-      await runAction(store.storeId, order, action.kind);
+      onChanged(await runAction(store.storeId, order, action.kind));
     } catch (failure) {
       setError(errorMessage(failure));
+      // Reload only when the order changed under us, not when the signal dropped.
+      if (failure instanceof ApiError && failure.status === 409) onChanged();
     }
     setBusy(false);
-    onChanged();
   }
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       <Link href={href} className="flex min-h-12 flex-col gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring">
         <span className="flex items-baseline justify-between gap-2">
-          <strong className="text-base break-words">{order.buyerName}</strong>
+          <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
           <span className="shrink-0 text-xs text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
         </span>
         <span className="text-sm text-muted-foreground">{itemsSummary(order.items)}</span>
@@ -96,6 +101,12 @@ export function OrderBoard() {
     tab === 'selesai' ? store.storeId : null);
   useRefresh(active.reload);
 
+  /** Shows the new state at once, so a slow reload never leaves the old button to be tapped again. */
+  function changed(result?: Order) {
+    if (result && active.data) active.setData(active.data.map((o) => (o.id === result.id ? result : o)));
+    active.reload();
+  }
+
   const source = tab === 'selesai' ? finished : active;
   const current = BOARD_TABS.find((t) => t.id === tab)!;
   const inTab = (orders: Order[], statuses: readonly Order['status'][]) => orders.filter((o) => statuses.includes(o.status));
@@ -112,7 +123,7 @@ export function OrderBoard() {
   } else {
     body = (
       <ul className="flex flex-col gap-3">
-        {shown.map((order) => <OrderCard key={order.id} order={order} onChanged={active.reload} />)}
+        {shown.map((order) => <OrderCard key={order.id} order={order} onChanged={changed} />)}
       </ul>
     );
   }

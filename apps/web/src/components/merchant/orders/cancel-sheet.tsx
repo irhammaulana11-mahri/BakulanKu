@@ -24,7 +24,12 @@ export function CancelSheet({ open, buyerName, sending, onCancel, onClose }: {
   return (
     <Sheet
       open={open}
-      onOpenChange={(next) => !next && onClose()}
+      onOpenChange={(next) => {
+        if (next) return;
+        setReason('');
+        setError('');
+        onClose();
+      }}
       title="Batalkan pesanan"
       description={`${buyerName} diberi tahu lewat WhatsApp. Pembatalan tercatat dan tidak bisa diurungkan.`}
       footer={<Button variant="destructive" loading={sending} onClick={submit}>Ya, batalkan pesanan</Button>}

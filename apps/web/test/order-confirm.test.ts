@@ -54,6 +54,20 @@ describe('line preview', () => {
     expect(linePreview(line, { status: 'tersedia', quantity: '0' }, catalog).total).toBeNull();
   });
 
+  it('answers a number too big to send with a message instead of crashing', () => {
+    // Easy to do: the price typed into the amount field.
+    expect(linePreview(lineFor(cabai), { status: 'tersedia', quantity: '10000000' }, catalog))
+      .toMatchObject({ total: null, amount: null, error: 'Angkanya terlalu besar' });
+    const mahal = product({ price: 2_000_000_000 });
+    expect(linePreview(lineFor(mahal), { status: 'tersedia', quantity: '9999999' }, [mahal]))
+      .toMatchObject({ total: null, error: 'Angkanya terlalu besar' });
+  });
+
+  it('shows the unit price that is really applied', () => {
+    expect(linePreview(lineFor(bawang), { status: 'tersedia', quantity: '5' }, catalog).price).toBe(35000);
+    expect(linePreview(lineFor(bawang), { status: 'tersedia', quantity: '4' }, catalog).price).toBe(40000);
+  });
+
   it('counts nothing for a sold-out line and prices a substitute by its own unit', () => {
     const line = lineFor(cabai);
     expect(linePreview(line, { status: 'habis' }, catalog).total).toBe(0);

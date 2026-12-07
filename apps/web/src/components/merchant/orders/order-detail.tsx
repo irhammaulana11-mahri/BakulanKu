@@ -39,7 +39,7 @@ function Lines({ order, onWithdraw, sending }: {
         return (
           <li key={line.id} className="flex flex-col gap-1 rounded-lg border bg-card p-3">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-bold break-words">{line.productName}</span>
+              <span className="min-w-0 font-bold break-words">{line.productName}</span>
               <span className="shrink-0 font-extrabold">
                 {sold ? formatRupiah(line.finalSubtotal ?? line.estimatedSubtotal) : formatRupiah(0)}
               </span>
@@ -115,6 +115,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     if (result.status === 'konfirmasi_harga') return 'Tawaran pengganti dikirim. Tunggu jawaban pembeli.';
     return 'Total sudah dikirim ke pembeli.';
   };
+  const withdrawn = (result: Order) => {
+    if (result.status === 'konfirmasi_harga') return 'Tawaran ditarik. Masih menunggu jawaban pembeli untuk yang lain.';
+    if (result.status === 'dibatalkan') return outcome(result);
+    return 'Tawaran ditarik. Total sudah dikirim ke pembeli.';
+  };
 
   return (
     <main className="mx-auto max-w-md px-4 pb-24">
@@ -130,14 +135,14 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           </Button>
         </div>
         {order.note && (
-          <p className="rounded-lg border border-dashed border-muted-foreground bg-muted p-3 text-sm">Catatan pembeli: “{order.note}”</p>
+          <p className="rounded-lg border border-dashed border-muted-foreground bg-muted p-3 text-sm break-words">Catatan pembeli: “{order.note}”</p>
         )}
         {notice && <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">{notice}</p>}
         <FormError message={error} />
 
         {confirming ? (
           products.data
-            ? <ConfirmForm order={order} products={products.data} sending={sending}
+            ? <ConfirmForm key={order.id} order={order} products={products.data} sending={sending}
                 onSend={(body) => send(() => api.request('confirmPrice', { params, body }), outcome)} />
             : products.error
               ? <ErrorBlock error={products.error} onRetry={products.reload} retrying={products.loading} />
@@ -146,7 +151,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           <>
             <Lines order={order} sending={sending}
               onWithdraw={canConfirm && order.status === 'konfirmasi_harga'
-                ? (line) => send(() => api.request('withdrawSubstitute', { params: { ...params, itemId: line.id } }), outcome)
+                ? (line) => send(() => api.request('withdrawSubstitute', { params: { ...params, itemId: line.id } }), withdrawn)
                 : null} />
             <p className="flex items-baseline justify-between gap-2">
               <span className="text-muted-foreground">{order.finalTotal === null ? 'Perkiraan total' : 'Total'}</span>
