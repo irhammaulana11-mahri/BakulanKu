@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { ChoiceChips, RupiahField } from '@/components/ui/form-controls';
@@ -22,14 +22,15 @@ interface ExpenseSheetProps {
   onOpenChange: (open: boolean) => void;
   storeId: string;
   defaultDate: string;
-  onCreated: () => void;
+  onCreated: (savedDate: string) => void;
 }
 
 export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreated }: ExpenseSheetProps) {
   const hydrated = useHydrated();
+  const formId = useId();
   const today = todayIsoDate();
   const [form, setForm] = useState<ExpenseFormValues>({
-    category: 'kulakan',
+    category: '',
     amount: null,
     note: '',
     date: defaultDate,
@@ -42,7 +43,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
   useEffect(() => {
     if (open) {
       idempotencyKeyRef.current = null;
-      setForm({ category: 'kulakan', amount: null, note: '', date: defaultDate });
+      setForm({ category: '', amount: null, note: '', date: defaultDate });
       setErrors({});
       setSubmitError(null);
     }
@@ -72,13 +73,13 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
     setSubmitting(true);
     const idempotencyKey = (idempotencyKeyRef.current ??= newIdempotencyKey());
     try {
-      await api.request('createExpense', {
+      const created = await api.request('createExpense', {
         params: { storeId },
-        body: buildExpenseBody(form),
+        body: buildExpenseBody(form, today),
         idempotencyKey,
       });
       idempotencyKeyRef.current = null;
-      onCreated();
+      onCreated(created.date);
       onOpenChange(false);
     } catch (error) {
       setSubmitError(error);
@@ -96,7 +97,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
       footer={(
         <Button
           type="submit"
-          form="merchant-expense-form"
+          form={formId}
           size="lg"
           className="w-full"
           loading={submitting}
@@ -106,7 +107,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
         </Button>
       )}
     >
-      <form id="merchant-expense-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <ChoiceChips
           legend="Kategori"
           name="expense-category"

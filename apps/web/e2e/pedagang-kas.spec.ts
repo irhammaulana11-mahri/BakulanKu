@@ -1,11 +1,12 @@
 import { apiSchema } from '@bakulanku/shared';
 import { expect, test } from '@playwright/test';
 import type { ResponseOf } from '@/lib/api';
+import { todayIsoDate } from '@/lib/merchant/cash';
 import { checkScreen, SCREENSHOTS } from './checks';
-import { mockApi, ok, uuid, type Responder } from './mock-api';
+import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
 
 const STORE_ID = uuid(1);
-const TODAY = new Date().toLocaleDateString('en-CA');
+const TODAY = todayIsoDate();
 const ENTRY_ORDER_ID = uuid(401);
 const ENTRY_EXPENSE_ID = uuid(402);
 const ENTRY_REVERSAL_ID = uuid(403);
@@ -95,8 +96,9 @@ function cashRoutes(overrides: Record<string, Responder> = {}): Record<string, R
 }
 
 test.describe('merchant cash book & expenses (T26)', () => {
-  test('shows daily cash summary, cash book entries, and records a new expense with Idempotency-Key', async ({ page }) => {
+  test('shows daily cash summary, retries expense with same Idempotency-Key, and voids an expense', async ({ page }) => {
     const keys: string[] = [];
+    let attempt = 0;
     let currentSummary = SUMMARY;
     let currentExpenses: ResponseOf<'listExpenses'>['items'] = EXPENSES.items;
 
@@ -104,7 +106,11 @@ test.describe('merchant cash book & expenses (T26)', () => {
       [`GET /v1/merchant/stores/${STORE_ID}/cash/summary`]: () => ok(apiSchema.cashSummary, currentSummary),
       [`GET /v1/merchant/stores/${STORE_ID}/expenses`]: () => ok(apiSchema.expenseList, { items: currentExpenses, nextCursor: null }),
       [`POST /v1/merchant/stores/${STORE_ID}/expenses`]: (request) => {
+        attempt += 1;
         keys.push(request.headers()['idempotency-key'] ?? '');
+        if (attempt === 1) {
+          return refused(503, 'server_sibuk', 'Koneksi sedang sibuk, coba simpan lagi.');
+        }
         const body = apiSchema.expenseBody.parse(request.postDataJSON());
         const created = {
           id: NEW_EXPENSE_ID,
@@ -123,6 +129,14 @@ test.describe('merchant cash book & expenses (T26)', () => {
         };
         return ok(apiSchema.expense, created, 201);
       },
+      [`POST /v1/merchant/stores/${STORE_ID}/expenses/${NEW_EXPENSE_ID}/void`]: (request) => {
+        const body = apiSchema.reasonBody.parse(request.postDataJSON());
+        expect(body.reason).toBe('Salah input nominal');
+        currentExpenses = currentExpenses.map((e) =>
+          e.id === NEW_EXPENSE_ID ? { ...e, voidedAt: `${TODAY}T03:05:00.000Z` } : e,
+        );
+        return ok(apiSchema.expense, currentExpenses.find((e) => e.id === NEW_EXPENSE_ID)!);
+      },
     }));
 
     await page.goto('/pedagang/kas');
@@ -135,7 +149,7 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await checkScreen(page);
     await page.screenshot({ path: `${SCREENSHOTS}/pedagang-kas-360.png`, fullPage: true });
 
-    // Record an expense.
+    // Record an expense: fail first (503), then retry with the exact same Idempotency-Key.
     await page.getByRole('button', { name: 'Catat pengeluaran' }).click();
     const dialog = page.locator('dialog[open]');
     await dialog.getByRole('radio', { name: 'Retribusi' }).check();
@@ -143,16 +157,55 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await dialog.getByLabel('Catatan').fill('Retribusi harian');
     await checkScreen(page, 'dialog[open]');
     await page.screenshot({ path: `${SCREENSHOTS}/pedagang-pengeluaran-360.png`, fullPage: true });
+
+    await dialog.getByRole('button', { name: 'Simpan pengeluaran' }).click();
+    await expect(dialog.getByText('Koneksi sedang sibuk, coba simpan lagi.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Simpan pengeluaran' }).click();
 
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Rp30.000').first()).toBeVisible();
-    expect(keys).toHaveLength(1);
+    expect(keys).toHaveLength(2);
     expect(keys[0]!.length).toBeGreaterThanOrEqual(8);
+    expect(keys[0]).toBe(keys[1]);
 
-    // Switch to Expenses tab to see the newly added expense.
+    // Switch to Expenses tab and void the newly added expense.
     await page.getByRole('radio', { name: 'Pengeluaran' }).check();
     await expect(page.getByText('Retribusi harian')).toBeVisible();
+    const newRow = page.locator('li', { hasText: 'Retribusi harian' });
+    await newRow.getByRole('button', { name: 'Batalkan' }).click();
+    const voidDialog = page.locator('dialog[open]');
+    await expect(voidDialog).toContainText('Retribusi Rp5.000');
+    await voidDialog.getByLabel('Alasan pembatalan').fill('Salah input nominal');
+    await voidDialog.getByRole('button', { name: 'Ya, batalkan pengeluaran' }).click();
+    await expect(voidDialog).toBeHidden();
+    await expect(newRow.getByText('Dibatalkan')).toBeVisible();
+  });
+
+  test('switches dates cleanly without leaking previous day summary and supports pagination', async ({ page }) => {
+    await mockApi(page, cashRoutes({
+      [`GET /v1/merchant/stores/${STORE_ID}/cash/summary`]: (_req, url) => {
+        const d = url.searchParams.get('date');
+        if (d === TODAY) return ok(apiSchema.cashSummary, SUMMARY);
+        return ok(apiSchema.cashSummary, { date: d!, moneyIn: 0, moneyOut: 0, net: 0, unpaidOrders: 38_000 });
+      },
+      [`GET /v1/merchant/stores/${STORE_ID}/cash/entries`]: (_req, url) => {
+        const from = url.searchParams.get('from');
+        const cursor = url.searchParams.get('cursor');
+        if (from !== TODAY) return ok(apiSchema.cashEntryList, { items: [], nextCursor: null });
+        if (!cursor) return ok(apiSchema.cashEntryList, { items: [ENTRIES.items[0]!], nextCursor: '1' });
+        return ok(apiSchema.cashEntryList, { items: [ENTRIES.items[1]!], nextCursor: null });
+      },
+    }));
+
+    await page.goto('/pedagang/kas');
+    await expect(page.getByText('Pesanan #BK-1042')).toBeVisible();
+    await page.getByRole('button', { name: 'Muat lagi' }).click();
+    await expect(page.getByText('Beli kantong plastik & es')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Hari sebelumnya' }).click();
+    await expect(page.getByText('Belum ada transaksi kas')).toBeVisible();
+    await expect(page.getByText('Bersih hari ini')).toHaveCount(0);
+    await expect(page.getByText('Rp145.000')).toHaveCount(0);
   });
 
   test('owner can reverse a non-expense cash entry with a reason', async ({ page }) => {

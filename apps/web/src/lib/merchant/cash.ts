@@ -1,4 +1,4 @@
-import type { CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, PAYMENT_CHANNELS } from '@bakulanku/shared';
+import { DEFAULT_TIMEZONE, type CASH_DIRECTIONS, type CASH_SOURCES, type EXPENSE_CATEGORIES, type PAYMENT_CHANNELS } from '@bakulanku/shared';
 import type { RequestInput, ResponseOf } from '@/lib/api';
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -36,8 +36,8 @@ export function expenseCategoryLabel(category: ExpenseCategory): string {
   return EXPENSE_CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category;
 }
 
-export function todayIsoDate(now: Date = new Date()): string {
-  return now.toLocaleDateString('en-CA');
+export function todayIsoDate(now: Date = new Date(), timeZone: string = DEFAULT_TIMEZONE): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
 }
 
 export function shiftIsoDate(isoDate: string, deltaDays: number): string {
@@ -75,16 +75,17 @@ export function validateExpenseForm(values: ExpenseFormValues, today: string = t
   return errors;
 }
 
-export function buildExpenseBody(values: ExpenseFormValues): RequestInput<'createExpense'>['body'] {
+export function buildExpenseBody(values: ExpenseFormValues, today: string = todayIsoDate()): RequestInput<'createExpense'>['body'] {
   if (!values.category || values.amount === null || values.amount <= 0) {
     throw new Error('Invalid expense form');
   }
   const note = values.note.trim();
+  const includeDate = Boolean(values.date && values.date !== today);
   return {
     category: values.category,
     amount: values.amount,
     ...(note ? { note } : {}),
-    ...(values.date ? { date: values.date } : {}),
+    ...(includeDate ? { date: values.date } : {}),
   };
 }
 

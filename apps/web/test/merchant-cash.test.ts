@@ -52,15 +52,22 @@ describe('expense form validation and payload', () => {
     expect(future.date).toBeDefined();
   });
 
-  it('builds a strict createExpense payload for valid input', () => {
+  it('builds a strict createExpense payload and omits date when matching today', () => {
     const values = { category: 'retribusi' as const, amount: 5_000, note: '  Retribusi pasar  ', date: today };
     expect(validateExpenseForm(values, today)).toEqual({});
-    const body = buildExpenseBody(values);
-    expect(apiSchema.expenseBody.parse(body)).toEqual({
+    const todayBody = buildExpenseBody(values, today);
+    expect(apiSchema.expenseBody.parse(todayBody)).toEqual({
       category: 'retribusi',
       amount: 5_000,
       note: 'Retribusi pasar',
-      date: today,
+    });
+
+    const pastBody = buildExpenseBody({ ...values, date: '2026-12-07' }, today);
+    expect(apiSchema.expenseBody.parse(pastBody)).toEqual({
+      category: 'retribusi',
+      amount: 5_000,
+      note: 'Retribusi pasar',
+      date: '2026-12-07',
     });
   });
 });
@@ -97,9 +104,10 @@ describe('cash entry correction rules', () => {
     expect(validateCashReason('Salah catat nominal')).toBeUndefined();
   });
 
-  it('shifts ISO dates cleanly by days', () => {
+  it('shifts ISO dates cleanly and uses Asia/Jakarta timezone for today', () => {
     expect(shiftIsoDate('2026-12-08', -1)).toBe('2026-12-07');
     expect(shiftIsoDate('2026-12-08', 1)).toBe('2026-12-09');
-    expect(todayIsoDate(new Date('2026-12-08T02:00:00.000Z'))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // 2026-12-07T18:00:00Z is already 2026-12-08 01:00 in Asia/Jakarta.
+    expect(todayIsoDate(new Date('2026-12-07T18:00:00.000Z'))).toBe('2026-12-08');
   });
 });

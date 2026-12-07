@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
@@ -31,6 +31,7 @@ export function ReasonSheet({
   onSubmitReason,
 }: ReasonSheetProps) {
   const hydrated = useHydrated();
+  const formId = useId();
   const [reason, setReason] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [apiError, setApiError] = useState<unknown>(null);
@@ -74,7 +75,7 @@ export function ReasonSheet({
       footer={(
         <Button
           type="submit"
-          form="cash-reason-form"
+          form={formId}
           variant="destructive"
           size="lg"
           className="w-full"
@@ -85,7 +86,7 @@ export function ReasonSheet({
         </Button>
       )}
     >
-      <form id="cash-reason-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <TextField
           label={label}
           placeholder={placeholder}
