@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T25 | `feature/t25-buku-kas` | Claude | Antigravity | menunggu review |
 
 ### Belum dikerjakan (fase 1)
 
@@ -46,7 +46,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | selesai, di-merge |
 | T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | selesai, di-merge |
 | T14 | Kontrak + API + web: pengaturan toko, terima otomatis, onboarding | T13 ✓ | **Claude** | selesai, di-merge |
-| T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | **perlu persetujuan** |
+| T25 🔒 | API buku kas, ringkasan harian, koreksi | T22 ✓, T24 ✓ | Claude | menunggu review, `feature/t25-buku-kas` |
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 | Antigravity | setelah T25 |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10, T19, T23, T26 | dibagi dua | terakhir |
 | T28 🔒, T29 🔒, T30 | Pengerasan, deploy, pentest | T27 | product owner | belum |
@@ -93,10 +93,11 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T19 + C17 direview Claude Code, temuan wajib/saran diperbaiki, lalu di-merge ke `main`. |
 | 2026-12-08 | Claude | T14 menyentuh file bersama: bagian pengaturan toko di `packages/shared/src/api.ts` dan `docs/openapi.json`; `order-board.tsx` mendapat banner panduan (juga disentuh T23). |
 | 2026-12-08 | Product owner | T23 dan T14 disetujui dan di-merge ke `main`. |
+| 2026-12-08 | Product owner | T25 🔒 disetujui untuk dikerjakan. |
+| 2026-12-08 | Claude | T25: `routes/expenses.ts` kini mengekspor `offsetFrom` dan `withinRange`; `docs/api.md` diperbarui. Tanpa migrasi dan tanpa perubahan `packages/shared`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
-- T25 🔒 (buku kas): boleh mulai dikerjakan?
 - T11: teks kebijakan privasi/syarat masih draf, perlu disetujui.
 - `main` belum di-push. Push kapan?
 - Landing menyebut QRIS, bon, dan laporan laba rugi yang belum ada di fase 1: ditandai "segera"?
