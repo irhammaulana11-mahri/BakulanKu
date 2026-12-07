@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T26 | `feature/t26-web-kas` | Antigravity | Claude | direview, **belum siap merge** (4 temuan wajib, `docs/review/T26.md` di branch itu, `0abf231`). Perbaikan ditunda sampai pekerjaan lain selesai |
 
 ### Belum dikerjakan (fase 1)
 
@@ -96,6 +96,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T25 🔒 disetujui untuk dikerjakan. |
 | 2026-12-08 | Claude | T25: `routes/expenses.ts` kini mengekspor `offsetFrom` dan `withinRange`; `docs/api.md` diperbarui. Tanpa migrasi dan tanpa perubahan `packages/shared`. |
 | 2026-12-08 | Product owner | T25 disetujui dan di-merge ke `main`. T26 siap dikerjakan. |
+| 2026-12-08 | Product owner | Hasil review T26 disimpan; perbaikannya dikerjakan setelah progres lain selesai. T26 belum di-merge. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
