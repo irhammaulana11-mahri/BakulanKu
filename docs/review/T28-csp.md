@@ -84,3 +84,8 @@ Temuan wajib sudah diperbaiki:
    - Menambahkan tes `applies CSP to store slugs starting with excluded prefixes` yang memeriksa `/apik-segar`, `/icons-toko`, dan `/favicon-ico` mengembalikan status `200` dan header `Content-Security-Policy` dengan `script-src ... 'nonce-...'`. Tanpa perbaikan matcher, `/apik-segar` dan `/favicon-ico` gagal karena tidak mendapat header CSP.
 3. **Catatan verifikasi:**
    - Sesuai instruksi, perintah tes dan commit belum dijalankan oleh `agy`; siap diverifikasi oleh Claude (`pnpm check` dan `pnpm --filter @bakulanku/web test:e2e`).
+
+### Review ulang oleh Claude — 8 Desember 2026
+
+Temuan wajib ditutup. Tes baru gagal pada matcher lama (`/apik-segar`) dan lulus sesudahnya. `pnpm check` 17/17,
+tes browser 126 lulus, alur penuh 6/6. Verdict: **siap merge**.
