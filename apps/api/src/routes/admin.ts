@@ -114,7 +114,9 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
         to: rejected.phone,
         text: registrationRejectedMessage({ storeName: rejected.storeName, reason, link: link(SIGN_UP_PATH) }),
       });
-      return reply.status(204).send();
+      // Only set the status here: sending now would answer before the transaction commits.
+      reply.status(204);
+      return null;
     }),
   };
 }

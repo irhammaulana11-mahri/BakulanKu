@@ -1,7 +1,7 @@
 /** T09: the admin's registration queue, approve and reject, the onboarding link by WhatsApp; admins only. */
 import { Writable } from 'node:stream';
 import { TRIAL_DAYS } from '@bakulanku/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
@@ -314,6 +314,22 @@ describe('rejecting', () => {
     expect((await approve(approved.id, 'sudah-jadi')).statusCode).toBe(200);
     expect((await reject(approved.id, 'Terlambat')).statusCode).toBe(409);
     expect((await row(approved.id)).status).toBe('disetujui');
+  });
+
+  it('never answers success before the change is committed', async () => {
+    const { id } = await signUp();
+    // A deferred trigger fails at COMMIT, after every statement in the transaction has succeeded.
+    await t.owner.db.execute(sql`create function gagal_saat_commit() returns trigger language plpgsql
+      as $$ begin raise exception 'commit gagal'; end $$`);
+    await t.owner.db.execute(sql`create constraint trigger gagal_saat_commit after insert on audit_log
+      deferrable initially deferred for each row execute function gagal_saat_commit()`);
+    try {
+      expect((await reject(id, 'Nama toko belum jelas')).statusCode).toBe(500);
+      expect((await row(id)).status).toBe('menunggu_verifikasi');
+    } finally {
+      await t.owner.db.execute(sql`drop trigger gagal_saat_commit on audit_log`);
+      await t.owner.db.execute(sql`drop function gagal_saat_commit()`);
+    }
   });
 
   it('needs a reason', async () => {
