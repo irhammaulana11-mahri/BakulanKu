@@ -2,6 +2,15 @@ packages:
   - apps/*
   - packages/*
 
+# A version must be a week old before it can be installed; list urgent security fixes in minimumReleaseAgeExclude.
+minimumReleaseAge: 10080
+# Refuse a version published with weaker proof of origin than the ones before it.
+trustPolicy: no-downgrade
+# Only for releases of the last 30 days: some old, widely used versions predate such proof (undici-types 6).
+trustPolicyIgnoreAfter: 43200
+# Dependencies of dependencies come from the registry only, never from git or a URL.
+blockExoticSubdeps: true
+
 # Only these dependencies may run install scripts (supply-chain hardening).
 onlyBuiltDependencies:
   - esbuild
