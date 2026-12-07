@@ -41,7 +41,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Tugas | Butuh (sudah?) | Usulan pengerja | Status |
 |---|---|---|---|---|
-| T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | siap |
+| T16 + C17 | Web `/[slugToko]`: katalog, keranjang, checkout, satuan, izin ganti | T15 ✓, C12 ✓, C14 ✓ | **Antigravity** | dikerjakan (agy), `feature/t16-c17-web-pembeli` |
 | T19 + C17 | Web: kirim pesanan, halaman status dari link rahasia, jawab pengganti | T16, T18 ✓ | **Antigravity** | setelah T16 |
 | T21 + C18 | Web pedagang: papan pesanan, Terima, konfirmasi harga + pengganti | T20 ✓, C13 ✓ | **Claude** | dikerjakan (claude), `feature/t21-c18-papan-pesanan` |
 | T23 | Web: input kode ambil di lapak | T21, T22 ✓ | **Claude** | setelah T21 |
