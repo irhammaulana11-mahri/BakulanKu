@@ -113,6 +113,8 @@ Handler belum ada (semua 501), jadi perubahan bentuk tidak merusak klien mana pu
 | `POST .../pos-sales` (kasir; belum ada di kontrak) | `kasir.transaksi` | 3 |
 | Laporan untung per produk & nilai stok | `kas.lihat_laporan` | 3 |
 
+**Tambahan saat menulis kontrak (C08):** `POST .../orders/{orderId}/items/{itemId}/withdraw-substitute` (menarik tawaran, §2 mensyaratkannya); `GET .../settings`; `stock-adjustments` menerima `masuk` dan `rusak` selain hitung ulang, karena kulakan baru ada di fase 3.
+
 **Izin baru:** `stok.lihat` (bawaan karyawan) dan `stok.opname` (khusus pemilik, diaudit, karena merupakan koreksi). HPP hanya tampil untuk `kas.lihat_laporan`.
 
 **`canUse` baru:** `multi_unit`, `wholesale_price`, `purchasing` (kulakan, pemasok, HPP), `stock_opname`, `low_stock_alert` — mulai Pedagang. Batas produk aktif: Pemula 100, lainnya tak terbatas.

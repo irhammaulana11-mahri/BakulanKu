@@ -29,6 +29,32 @@ describe('API contract', () => {
     ]) expect(routes).toContain(expected);
   });
 
+  it('covers the CR-01 phase 1 scope', () => {
+    const permissions = Object.fromEntries(contract.map((r) => [`${r.method} ${r.url.replace('/v1/merchant/stores/:storeId', 'M')}`,
+      r.permission ?? r.auth]));
+    expect(permissions).toMatchObject({
+      'POST /v1/orders/:orderId/substitutions': 'orderToken',
+      'POST M/orders/:orderId/accept': 'pesanan.proses',
+      'POST M/orders/:orderId/items/:itemId/withdraw-substitute': 'pesanan.konfirmasi_harga',
+      'GET M/categories': 'produk.lihat',
+      'POST M/categories': 'produk.ubah',
+      'PATCH M/categories/:categoryId': 'produk.ubah',
+      'GET M/products/:productId/stock-movements': 'stok.lihat',
+      'POST M/stock-adjustments': 'stok.opname',
+      'GET M/settings': 'toko.pengaturan',
+      'PATCH M/settings': 'toko.pengaturan',
+    });
+  });
+
+  it('checks the plan for stock and names the features that depend on the fields sent', () => {
+    const route = (method: string, suffix: string) => contract.find((r) => r.method === method && r.url.endsWith(suffix))!;
+    expect(route('POST', '/stock-adjustments').feature).toBe('basic_stock');
+    expect(route('POST', '/stock-adjustments').headers).toBeDefined();
+    for (const method of ['POST', 'PATCH'])
+      expect(route(method, method === 'POST' ? '/products' : '/products/:productId').fieldFeatures)
+        .toEqual(['multi_unit', 'wholesale_price']);
+  });
+
   it('declares a permission on every merchant route', () => {
     for (const route of contract.filter((r) => r.url.startsWith('/v1/merchant/'))) {
       expect(route.auth, route.url).toBe('session');
@@ -50,7 +76,7 @@ describe('API contract', () => {
     expect(bad.json().error.code).toBe('input_tidak_valid');
     const extra = await app.inject({
       method: 'POST', url: '/v1/stores/sayur-bu-siti/orders', headers: { 'idempotency-key': 'abcdefgh' },
-      payload: { buyerName: 'Bu Sri', buyerPhone: '081234562210', items: [{ productId: crypto.randomUUID(), quantity: '1', unitPrice: 1 }] },
+      payload: { buyerName: 'Bu Sri', buyerPhone: '081234562210', items: [{ productId: crypto.randomUUID(), unitId: crypto.randomUUID(), quantity: '1', unitPrice: 1 }] },
     });
     expect(extra.statusCode).toBe(400);
   });

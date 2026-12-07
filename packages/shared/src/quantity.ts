@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { assertRupiah, type Rupiah } from './money';
 
-export const UNITS = ['kg', 'ikat', 'butir', 'buah', 'pak'] as const;
-export type Unit = (typeof UNITS)[number];
-
 /** Weighed goods round to the nearest Rp100, matching the price confirmation mockup. */
 export const WEIGHED_ROUNDING_RUPIAH = 100n;
 

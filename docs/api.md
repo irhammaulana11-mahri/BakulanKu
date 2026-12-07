@@ -11,17 +11,23 @@
 - Uang: rupiah utuh (integer). Jumlah/berat: string desimal, mis. `"0.25"`. Waktu: ISO 8601.
 - Galat selalu `{ "error": { "code": "...", "message": "..." } }`; `message` berbahasa Indonesia.
 - Sesi: cookie `bk_session` (httpOnly, Secure, SameSite=Lax). Pembeli tanpa akun memakai header `X-Order-Token` dari respons pembuatan pesanan.
-- `Idempotency-Key` wajib untuk membuat pesanan dan pengeluaran, agar kirim ulang saat sinyal buruk tidak membuat data ganda.
-- Harga tidak pernah diterima dari pembeli; server menghitung dari `harga_harian`.
+- `Idempotency-Key` wajib untuk membuat pesanan, pengeluaran, dan perubahan stok, agar kirim ulang saat sinyal buruk tidak membuat data ganda.
+- Harga tidak pernah diterima dari pembeli. Satuan dasar barang timbang dan satuan memakai `harga_harian`; satuan lain dan semua barang kemasan memakai harga di produk. Harga grosir berlaku per baris, hanya bila lebih murah.
+- Stok selalu dalam satuan dasar. Publik hanya mendapat `available` ya/tidak, tanpa angka stok atau modal.
+- Rokok/tembakau tidak tampil di katalog publik dan ditolak di pesanan online; satuannya hanya `bungkus`, `slop`, `dus`.
+- Multi-satuan dan harga grosir mulai paket Pedagang; paket Pemula maksimal 100 produk.
 - Toko yang bukan milik pengguna dijawab `404`; anggota tanpa izin dijawab `403` dan percobaan aksi sensitif dicatat di audit log.
 
 ## Alur pesanan
 
-1. `POST /stores/{slug}/orders` → `baru`
-2. `POST .../confirm-price` → `konfirmasi_harga`, lalu sistem langsung memindahkan ke `bayar_saat_ambil` (MVP)
-3. `POST .../status {disiapkan}` → `disiapkan`
-4. `POST .../status {siap_diambil}` → `siap_diambil`, kode ambil dibuat dan dikirim via WA
-5. `POST .../pickups {code, paymentChannel}` → `selesai`, pembayaran lunas dan satu baris kas dibuat dalam satu transaksi
+1. `POST /stores/{slug}/orders` → `baru`. Bila toko mengaktifkan terima otomatis, semua barang kemasan, dan stok cukup, langsung diterima.
+2. Dari `baru`, pedagang memilih:
+   - `POST .../accept` (hanya bila `canAcceptDirectly`) → `bayar_saat_ambil` / `menunggu_bayar`, total memakai harga saat pesanan dibuat; atau
+   - `POST .../confirm-price` → `konfirmasi_harga`. Tanpa pengganti, sistem langsung meneruskan. Bila semua barang habis, pesanan dibatalkan sistem.
+3. Bila ada pengganti, pesanan menunggu `POST /orders/{orderId}/substitutions`. Setelah semua dijawab, pesanan lanjut (atau batal bila tidak ada barang tersisa). Pedagang bisa menarik tawaran yang tidak dijawab.
+4. `POST .../status {disiapkan}` → `disiapkan`
+5. `POST .../status {siap_diambil}` → `siap_diambil`, kode ambil dibuat dan dikirim via WA
+6. `POST .../pickups {code, paymentChannel}` → `selesai`: pembayaran, kas, stok, dan HPP dicatat dalam satu transaksi
 
 ## Auth
 
@@ -64,6 +70,7 @@
 | `POST /v1/stores/{slug}/orders` | Buat pesanan tanpa login | publik |
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
+| `POST /v1/orders/{orderId}/substitutions` | Setujui atau tolak barang pengganti | link pesanan / login |
 
 ## Pesanan pedagang
 
@@ -71,18 +78,42 @@
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/orders` | Papan pesanan | `pesanan.lihat` |
 | `GET /v1/merchant/stores/{storeId}/orders/{orderId}` | Detail pesanan | `pesanan.lihat` |
+| `POST /v1/merchant/stores/{storeId}/orders/{orderId}/accept` | Terima langsung: semua barang kemasan dan stok cukup | `pesanan.proses` |
+| `POST /v1/merchant/stores/{storeId}/orders/{orderId}/items/{itemId}/withdraw-substitute` | Tarik tawaran pengganti yang belum dijawab (barang jadi habis) | `pesanan.konfirmasi_harga` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/confirm-price` | Timbang dan kirim total final | `pesanan.konfirmasi_harga` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/status` | Tandai disiapkan / siap diambil | `pesanan.proses` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/cancel` | Batalkan dengan alasan (diaudit) | `pesanan.batalkan` |
 | `POST /v1/merchant/stores/{storeId}/pickups` | Scan kode ambil: selesai dan masuk buku kas | `pesanan.proses` |
 
+## Kategori
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/categories` | Daftar kategori | `produk.lihat` |
+| `POST /v1/merchant/stores/{storeId}/categories` | Tambah kategori | `produk.ubah` |
+| `PATCH /v1/merchant/stores/{storeId}/categories/{categoryId}` | Ganti nama atau urutan kategori | `produk.ubah` |
+
 ## Produk
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
-| `GET /v1/merchant/stores/{storeId}/products` | Daftar produk | `produk.lihat` |
-| `POST /v1/merchant/stores/{storeId}/products` | Tambah produk | `produk.ubah` |
-| `PATCH /v1/merchant/stores/{storeId}/products/{productId}` | Ubah produk | `produk.ubah` |
+| `GET /v1/merchant/stores/{storeId}/products` | Daftar produk, bisa dicari atau lewat barcode | `produk.lihat` |
+| `POST /v1/merchant/stores/{storeId}/products` | Tambah produk (paket Pemula maksimal 100) | `produk.ubah` |
+| `PATCH /v1/merchant/stores/{storeId}/products/{productId}` | Ubah produk dan satuannya | `produk.ubah` |
+
+## Stok
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/products/{productId}/stock-movements` | Riwayat keluar masuk stok | `stok.lihat` |
+| `POST /v1/merchant/stores/{storeId}/stock-adjustments` | Barang masuk, rusak, atau hitung ulang satu produk (diaudit) | `stok.opname` |
+
+## Pengaturan toko
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan | `toko.pengaturan` |
+| `PATCH /v1/merchant/stores/{storeId}/settings` | Pesanan online dan terima otomatis | `toko.pengaturan` |
 
 ## Harga harian
 

@@ -23,9 +23,11 @@ export interface StockLevel {
   inStock: boolean;
 }
 
+export const ACCEPT_BLOCKERS = ['perlu_konfirmasi', 'stok_kurang'] as const;
+
 export interface AcceptBlocker {
   productId: string;
-  reason: 'perlu_konfirmasi' | 'stok_kurang';
+  reason: (typeof ACCEPT_BLOCKERS)[number];
 }
 
 /** One entry per product that stands in the way. A missing stock record counts as short. */

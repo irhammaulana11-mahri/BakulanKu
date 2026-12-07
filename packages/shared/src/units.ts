@@ -8,6 +8,14 @@ export const stockQuantitySchema = z
   .regex(/^\d{1,9}(\.\d{1,3})?$/, 'Jumlah stok tidak valid (paling banyak 3 angka di belakang koma)');
 export type StockQuantity = z.infer<typeof stockQuantitySchema>;
 
+/** Unit names are free text, kept lowercase and trimmed as the database requires. */
+export const unitNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Nama satuan wajib diisi')
+  .max(20, 'Nama satuan paling banyak 20 huruf');
+
 /** A stock balance may be negative: goods handed over are recorded even if the books were short. */
 export const stockBalanceSchema = z.string().regex(/^-?\d{1,9}(\.\d{1,3})?$/);
 

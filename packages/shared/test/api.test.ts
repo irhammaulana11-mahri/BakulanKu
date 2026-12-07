@@ -1,0 +1,114 @@
+/** The request and response shapes carry rules of their own: what a client may send, what it may see. */
+import { describe, expect, it } from 'vitest';
+import * as api from '../src/api';
+
+const id = () => crypto.randomUUID();
+const accepts = (schema: { safeParse(value: unknown): { success: boolean } }, value: unknown) =>
+  schema.safeParse(value).success;
+
+const product = { name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500 };
+const box = { name: 'dus', content: '40', price: 120000 };
+
+describe('buyer order', () => {
+  const order = (item: object) => ({ buyerName: 'Bu Sri', buyerPhone: '081234562210', items: [item] });
+  const line = { productId: id(), unitId: id(), quantity: '2' };
+
+  it('names the unit, and substitutes are off unless asked for', () => {
+    expect(api.createOrderBody.parse(order(line)).items[0]!.allowSubstitute).toBe(false);
+    expect(accepts(api.createOrderBody, order({ productId: id(), quantity: '1' }))).toBe(false);
+  });
+
+  it.each(['price', 'unitPrice', 'unitContent'])('does not take %s from the client', (field) => {
+    expect(accepts(api.createOrderBody, order({ ...line, [field]: 1 }))).toBe(false);
+  });
+});
+
+describe('substitutes', () => {
+  it('the merchant picks a product and unit, never a price', () => {
+    const swap = { itemId: id(), status: 'diganti', productId: id(), unitId: id(), finalQuantity: '1' };
+    expect(accepts(api.confirmPriceBody, { items: [swap] })).toBe(true);
+    expect(accepts(api.confirmPriceBody, { items: [{ ...swap, price: 1 }] })).toBe(false);
+    expect(accepts(api.confirmPriceBody, { items: [{ ...swap, unitId: undefined }] })).toBe(false);
+  });
+
+  it('lists each line once', () => {
+    const itemId = id();
+    expect(accepts(api.confirmPriceBody, { items: [{ itemId, status: 'habis' }, { itemId, status: 'habis' }] })).toBe(false);
+    expect(accepts(api.substitutionBody, { answers: [{ itemId, approve: true }] })).toBe(true);
+    expect(accepts(api.substitutionBody, { answers: [{ itemId, approve: true }, { itemId, approve: false }] })).toBe(false);
+    expect(accepts(api.substitutionBody, { answers: [] })).toBe(false);
+  });
+});
+
+describe('product form', () => {
+  it('takes a packaged product with a bigger unit and wholesale price', () => {
+    expect(accepts(api.productBody, {
+      ...product, wholesale: { price: 3200, minQuantity: '10' }, units: [box], initialStock: '80', minStock: '10',
+    })).toBe(true);
+  });
+
+  it('tidies unit names', () => {
+    const parsed = api.productBody.parse({ ...product, unit: ' PCS ', units: [{ ...box, name: 'Dus' }] });
+    expect([parsed.unit, parsed.units![0]!.name]).toEqual(['pcs', 'dus']);
+  });
+
+  it.each([
+    ['two units with one name', { units: [box, { ...box, name: 'DUS' }] }],
+    ['a unit named like the base unit', { units: [{ ...box, name: 'pcs' }] }],
+    ['an empty unit size', { units: [{ ...box, content: '0' }] }],
+    ['packaged goods without stock tracking', { tracksStock: false }],
+    ['a tobacco flag chosen by hand', { isTobacco: true }],
+  ])('refuses %s', (_label, change) => {
+    expect(accepts(api.productBody, { ...product, ...change })).toBe(false);
+  });
+
+  it('needs a price when the kind changes, because it moves where the price lives', () => {
+    expect(accepts(api.productPatchBody, { kind: 'kemasan' })).toBe(false);
+    expect(accepts(api.productPatchBody, { kind: 'kemasan', price: 3500 })).toBe(true);
+    expect(accepts(api.productPatchBody, { inStock: false })).toBe(true);
+  });
+
+  it('does not rename the base unit, which stock is counted in', () => {
+    expect(accepts(api.productPatchBody, { unit: 'dus' })).toBe(false);
+  });
+});
+
+describe('stock change', () => {
+  const base = { productId: id(), reason: 'Hitung rak' };
+
+  it.each([
+    [{ kind: 'masuk', quantity: '40' }], [{ kind: 'rusak', quantity: '2' }], [{ kind: 'penyesuaian', countedQuantity: '0' }],
+  ])('accepts %o', (change) => {
+    expect(accepts(api.stockAdjustmentBody, { ...base, ...change })).toBe(true);
+  });
+
+  it.each([
+    [{ kind: 'masuk', quantity: '0' }], [{ kind: 'rusak', quantity: '-2' }], [{ kind: 'keluar', quantity: '1' }],
+    [{ kind: 'penyesuaian', quantity: '1' }],
+  ])('refuses %o: sales alone take stock out', (change) => {
+    expect(accepts(api.stockAdjustmentBody, { ...base, ...change })).toBe(false);
+  });
+
+  it('needs a reason', () => {
+    expect(accepts(api.stockAdjustmentBody, { productId: id(), kind: 'masuk', quantity: '1' })).toBe(false);
+  });
+});
+
+describe('what the public may see', () => {
+  it('strips stock figures and cost from catalog and order responses', () => {
+    const unit = { id: id(), name: 'pcs', content: '1', isBase: true, price: 3500, wholesale: null, available: true };
+    const catalog = api.publicProductList.parse({
+      categories: [], nextCursor: null,
+      items: [{ id: id(), name: 'Mi', categoryId: null, kind: 'kemasan', priceDate: null, units: [{ ...unit, stock: '9' }], stock: '9' }],
+    });
+    expect(JSON.stringify(catalog)).not.toContain('"stock"');
+
+    const item = api.orderItem.parse({
+      id: id(), productId: null, unitId: null, productName: 'Mi', unit: 'pcs', requestedQuantity: '1', finalQuantity: null,
+      unitPrice: 3500, estimatedSubtotal: 3500, finalSubtotal: null, status: 'tersedia',
+      allowSubstitute: false, replacesItemId: null, approval: null, cost: 1, availableStock: '9',
+    });
+    expect(item).not.toHaveProperty('cost');
+    expect(item).not.toHaveProperty('availableStock');
+  });
+});

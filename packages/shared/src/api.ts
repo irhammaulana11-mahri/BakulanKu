@@ -5,15 +5,19 @@
 import { z } from 'zod';
 import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
-  OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES,
+  OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
+  SUBSTITUTE_ANSWERS,
 } from './constants';
+import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
 import { ORDER_STATUSES } from './order-status';
 import { PERMISSIONS, STORE_ROLES } from './permissions';
 import { phoneSchema } from './phone';
 import { PLANS } from './plans';
-import { UNITS, quantitySchema } from './quantity';
+import { PRODUCT_KINDS } from './product';
+import { quantitySchema } from './quantity';
 import { slugSchema } from './slug';
+import { stockBalanceSchema, stockQuantitySchema, unitNameSchema } from './units';
 
 const id = z.uuid();
 const date = z.iso.date();
@@ -23,6 +27,8 @@ const name = z.string().trim().min(2).max(80);
 const note = z.string().trim().max(500);
 const reason = z.string().trim().min(3).max(300);
 const positiveQuantity = quantitySchema.refine((q) => /[1-9]/.test(q), 'Jumlah harus lebih dari nol');
+const positiveStock = stockQuantitySchema.refine((q) => /[1-9]/.test(q), 'Jumlah harus lebih dari nol');
+const distinct = (values: readonly string[]) => new Set(values).size === values.length;
 const otpCode = z.string().regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), 'Kode harus 6 angka');
 const list = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), nextCursor: z.string().nullable() });
 const page = { cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(100).default(30) };
@@ -38,6 +44,8 @@ export const params = {
   storeProduct: z.object({ storeId: id, productId: id }),
   storeExpense: z.object({ storeId: id, expenseId: id }),
   storeCashEntry: z.object({ storeId: id, entryId: id }),
+  storeCategory: z.object({ storeId: id, categoryId: id }),
+  storeOrderItem: z.object({ storeId: id, orderId: id, itemId: id }),
 };
 
 export const headers = {
@@ -90,11 +98,24 @@ export const publicStore = z.object({
   openingHours: z.object({ open: z.string(), close: z.string(), days: z.array(z.int()) }).nullable(),
   isAcceptingOrders: z.boolean(),
 });
+const wholesalePrice = z.object({ price, minQuantity: quantitySchema });
+const productUnitFields = {
+  id, name: z.string(),
+  /** Base units in one of this unit, e.g. "40" for a dus of 40. Not a stock figure. */
+  content: stockQuantitySchema,
+  isBase: z.boolean(), wholesale: wholesalePrice.nullable(),
+};
+export const catalogQuery = z.object({ categoryId: id.optional(), q: z.string().trim().max(60).optional(), ...page });
+/** Never carries stock figures or cost, and never lists tobacco. */
 export const publicProductList = z.object({
+  categories: z.array(z.object({ id, name: z.string() })),
   items: z.array(z.object({
-    id, name: z.string(), category: z.string(), unit: z.enum(UNITS),
-    price, priceDate: date, inStock: z.boolean(),
+    id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS),
+    /** Date of the daily price used; null when no unit is priced daily. */
+    priceDate: date.nullable(),
+    units: z.array(z.object({ ...productUnitFields, price, available: z.boolean() })).min(1),
   })),
+  nextCursor: z.string().nullable(),
 });
 
 /* ---------- orders ---------- */
@@ -106,13 +127,20 @@ export const createOrderBody = z.strictObject({
   pickupAt: dateTime.nullable().default(null),
   note: note.optional(),
   // Prices are never accepted from the client.
-  items: z.array(z.strictObject({ productId: id, quantity: positiveQuantity })).min(1).max(50),
+  items: z.array(z.strictObject({
+    productId: id, unitId: id, quantity: positiveQuantity,
+    /** The buyer allows the merchant to offer something else; each offer still needs approval. */
+    allowSubstitute: z.boolean().default(false),
+  })).min(1).max(50),
 });
 export const orderItem = z.object({
-  id, productId: id.nullable(), productName: z.string(), unit: z.enum(UNITS),
+  id, productId: id.nullable(), unitId: id.nullable(), productName: z.string(), unit: z.string(),
   requestedQuantity: quantitySchema, finalQuantity: quantitySchema.nullable(),
   unitPrice: rupiahSchema, estimatedSubtotal: rupiahSchema, finalSubtotal: rupiahSchema.nullable(),
   status: z.enum(ORDER_ITEM_STATUSES),
+  allowSubstitute: z.boolean(),
+  /** Set on a substitute line, together with the buyer's answer. */
+  replacesItemId: id.nullable(), approval: z.enum(SUBSTITUTE_ANSWERS).nullable(),
 });
 export const order = z.object({
   id, number: z.string(), status: z.enum(ORDER_STATUSES), storeName: z.string(), buyerName: z.string(),
@@ -125,17 +153,32 @@ export const order = z.object({
   history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: dateTime })),
   createdAt: dateTime,
 });
-export const merchantOrder = order.extend({ buyerPhone: z.string() });
+export const merchantOrderItem = orderItem.extend({
+  unitContent: stockQuantitySchema,
+  /** Why this line keeps the order from being accepted without confirmation. */
+  acceptBlocker: z.enum(ACCEPT_BLOCKERS).nullable(),
+  /** In base units, after other orders' reservations. Null if untracked or without `stok.lihat`. */
+  availableStock: stockBalanceSchema.nullable(),
+});
+export const merchantOrder = order.extend({
+  buyerPhone: z.string(), canAcceptDirectly: z.boolean(), items: z.array(merchantOrderItem),
+});
 export const orderCreated = z.object({ order, trackingToken: z.string() });
 export const orderQuery = z.object({ status: z.enum(ORDER_STATUSES).optional(), ...page });
 export const merchantOrderList = list(merchantOrder);
 export const confirmPriceBody = z.strictObject({
-  // Every item of the order must be listed exactly once.
+  // Every item the buyer asked for must be listed exactly once.
   items: z.array(z.discriminatedUnion('status', [
     z.strictObject({ itemId: id, status: z.literal('tersedia'), finalQuantity: positiveQuantity }),
     z.strictObject({ itemId: id, status: z.literal('habis') }),
-    z.strictObject({ itemId: id, status: z.literal('diganti'), productId: id, finalQuantity: positiveQuantity }),
-  ])).min(1).max(50),
+    z.strictObject({
+      itemId: id, status: z.literal('diganti'), productId: id, unitId: id, finalQuantity: positiveQuantity,
+    }),
+  ])).min(1).max(50).refine((items) => distinct(items.map((i) => i.itemId)), 'Barang yang sama tercantum dua kali'),
+});
+export const substitutionBody = z.strictObject({
+  answers: z.array(z.strictObject({ itemId: id, approve: z.boolean() })).min(1).max(50)
+    .refine((answers) => distinct(answers.map((a) => a.itemId)), 'Barang yang sama dijawab dua kali'),
 });
 export const orderStatusBody = z.strictObject({ status: z.enum(['disiapkan', 'siap_diambil']) });
 export const pickupBody = z.strictObject({
@@ -144,20 +187,108 @@ export const pickupBody = z.strictObject({
   paymentChannel: z.enum(PAYMENT_CHANNELS).exclude(['qris_online']),
 });
 
+/* ---------- categories ---------- */
+const categoryName = z.string().trim().min(2).max(40);
+export const category = z.object({ id, name: z.string(), sortOrder: z.int(), isTobacco: z.boolean() });
+export const categoryList = z.object({ items: z.array(category) });
+export const categoryBody = z.strictObject({ name: categoryName });
+export const categoryPatchBody = z.strictObject({ name: categoryName, sortOrder: z.int().min(0).max(10_000) }).partial();
+
 /* ---------- products and daily prices ---------- */
-export const productBody = z.strictObject({ name, category: z.string().trim().min(1).max(40), unit: z.enum(UNITS), price });
-export const productPatchBody = z.strictObject({
-  name, category: z.string().trim().min(1).max(40), isActive: z.boolean(), inStock: z.boolean(),
-}).partial();
-export const product = z.object({
-  id, name: z.string(), category: z.string(), unit: z.enum(UNITS),
-  isActive: z.boolean(), inStock: z.boolean(), price: price.nullable(),
+const wholesaleBody = z.strictObject({ price, minQuantity: positiveQuantity });
+const barcode = z.string().trim().min(4).max(64);
+const unitBody = z.strictObject({
+  name: unitNameSchema, content: positiveStock, price, wholesale: wholesaleBody.nullable().optional(),
 });
-export const productList = z.object({ items: z.array(product) });
+const unitNamesDiffer = (units: readonly { name: string }[] = [], base?: string) =>
+  distinct([...(base ? [base] : []), ...units.map((u) => u.name)]);
+const DUPLICATE_UNIT = 'Nama satuan tidak boleh sama';
+
+export const productBody = z.strictObject({
+  name,
+  categoryId: id.optional(),
+  kind: z.enum(PRODUCT_KINDS),
+  /** Base unit: the smallest one sold, which stock is counted in. */
+  unit: unitNameSchema,
+  /** Price of the base unit. For weighed and counted goods it becomes today's price. */
+  price,
+  wholesale: wholesaleBody.optional(),
+  barcode: barcode.optional(),
+  /** Always on for packaged goods. */
+  tracksStock: z.boolean().optional(),
+  initialStock: stockQuantitySchema.optional(),
+  minStock: stockQuantitySchema.optional(),
+  /** Bigger units such as renceng, dus or sak. */
+  units: z.array(unitBody).max(10).optional(),
+})
+  .refine((p) => unitNamesDiffer(p.units, p.unit), DUPLICATE_UNIT)
+  .refine((p) => p.kind !== 'kemasan' || p.tracksStock !== false, 'Barang kemasan wajib dilacak stoknya')
+  .refine((p) => p.initialStock === undefined || p.kind === 'kemasan' || p.tracksStock === true,
+    'Aktifkan lacak stok sebelum mengisi stok awal');
+
+/** The base unit's name cannot change: stock is counted in it. */
+export const productPatchBody = z.strictObject({
+  name,
+  categoryId: id.nullable(),
+  kind: z.enum(PRODUCT_KINDS),
+  price,
+  wholesale: wholesaleBody.nullable(),
+  barcode: barcode.nullable(),
+  isActive: z.boolean(),
+  inStock: z.boolean(),
+  tracksStock: z.boolean(),
+  minStock: stockQuantitySchema.nullable(),
+  /** With `id` changes that unit, without adds one. Units are switched off, never deleted. */
+  units: z.array(unitBody.extend({ id: id.optional(), isActive: z.boolean().optional() })).max(10),
+})
+  .partial()
+  .refine((p) => unitNamesDiffer(p.units), DUPLICATE_UNIT)
+  .refine((p) => p.kind === undefined || p.price !== undefined, 'Isi harga saat mengganti jenis barang');
+
+export const productQuery = z.object({
+  categoryId: id.optional(), q: z.string().trim().max(60).optional(), barcode: barcode.optional(), ...page,
+});
+export const product = z.object({
+  id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), unit: z.string(),
+  barcode: z.string().nullable(), isActive: z.boolean(), inStock: z.boolean(), isTobacco: z.boolean(),
+  tracksStock: z.boolean(),
+  /** In base units; may be negative. Null if untracked or without `stok.lihat`. */
+  stock: stockBalanceSchema.nullable(),
+  minStock: stockQuantitySchema.nullable(),
+  price: price.nullable(),
+  units: z.array(z.object({ ...productUnitFields, price: price.nullable(), isActive: z.boolean() })),
+});
+export const productList = list(product);
+
+/* ---------- stock ---------- */
+export const stockMovementQuery = z.object({ ...page });
+export const stockMovement = z.object({
+  id, kind: z.enum(STOCK_MOVEMENT_KINDS), quantity: stockBalanceSchema, reason: z.string().nullable(),
+  orderNumber: z.string().nullable(), recordedByName: z.string().nullable(), createdAt: dateTime,
+});
+export const stockMovementList = list(stockMovement);
+const stockChange = { productId: id, reason };
+/** Quantities in base units. Sales take stock out by themselves, so `keluar` is not accepted. */
+export const stockAdjustmentBody = z.discriminatedUnion('kind', [
+  z.strictObject({ ...stockChange, kind: z.literal('masuk'), quantity: positiveStock }),
+  z.strictObject({ ...stockChange, kind: z.literal('rusak'), quantity: positiveStock }),
+  z.strictObject({ ...stockChange, kind: z.literal('penyesuaian'), countedQuantity: stockQuantitySchema }),
+]);
+export const stockAdjustmentResult = z.object({
+  stock: stockBalanceSchema,
+  /** Null when the count already matched. */
+  movement: stockMovement.nullable(),
+});
+
+/* ---------- store settings ---------- */
+export const storeSettings = z.object({ acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean() });
+export const storeSettingsBody = storeSettings.strict().partial();
+
+/** Weighed and counted goods only; packaged goods keep their price on the product. */
 export const dailyPriceList = z.object({
   date,
   items: z.array(z.object({
-    productId: id, name: z.string(), unit: z.enum(UNITS),
+    productId: id, name: z.string(), unit: z.string(),
     price: price.nullable(), previousPrice: price.nullable(), checkedToday: z.boolean(),
   })),
 });

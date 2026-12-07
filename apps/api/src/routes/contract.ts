@@ -14,6 +14,8 @@ export interface RouteContract {
   permission?: Permission;
   /** Plan feature checked with canUse(). */
   feature?: Feature;
+  /** Features checked with canUse() only when the request uses the matching fields. */
+  fieldFeatures?: Feature[];
   params?: z.ZodType;
   query?: z.ZodType;
   headers?: z.ZodType;
@@ -63,7 +65,7 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/stores/:slug', tag: 'Toko publik', summary: 'Profil toko', auth: 'public',
     params: s.params.slug, success: ok(s.publicStore) },
   { method: 'GET', url: '/v1/stores/:slug/products', tag: 'Toko publik', summary: 'Katalog dengan harga terbaru', auth: 'public',
-    params: s.params.slug, success: ok(s.publicProductList) },
+    params: s.params.slug, query: s.catalogQuery, success: ok(s.publicProductList) },
   { method: 'POST', url: '/v1/stores/:slug/orders', tag: 'Pesanan pembeli', summary: 'Buat pesanan tanpa login', auth: 'public',
     feature: 'online_orders', params: s.params.slug, headers: s.headers.idempotency, body: s.createOrderBody,
     success: created(s.orderCreated), rateLimit: { max: 10, timeWindow: '10 minutes' } },
@@ -71,12 +73,21 @@ export const contract: RouteContract[] = [
     params: s.params.orderId, success: ok(s.order) },
   { method: 'POST', url: '/v1/orders/:orderId/cancel', tag: 'Pesanan pembeli', summary: 'Batalkan sebelum disiapkan', auth: 'orderToken',
     params: s.params.orderId, body: s.reasonBody, success: ok(s.order) },
+  { method: 'POST', url: '/v1/orders/:orderId/substitutions', tag: 'Pesanan pembeli', summary: 'Setujui atau tolak barang pengganti',
+    auth: 'orderToken', params: s.params.orderId, body: s.substitutionBody, success: ok(s.order) },
 
   /* merchant orders */
   { method: 'GET', url: `${M}/orders`, tag: 'Pesanan pedagang', summary: 'Papan pesanan', auth: 'session',
     permission: 'pesanan.lihat', params: s.params.storeId, query: s.orderQuery, success: ok(s.merchantOrderList) },
   { method: 'GET', url: `${M}/orders/:orderId`, tag: 'Pesanan pedagang', summary: 'Detail pesanan', auth: 'session',
     permission: 'pesanan.lihat', params: s.params.storeOrder, success: ok(s.merchantOrder) },
+  { method: 'POST', url: `${M}/orders/:orderId/accept`, tag: 'Pesanan pedagang',
+    summary: 'Terima langsung: semua barang kemasan dan stok cukup', auth: 'session', permission: 'pesanan.proses',
+    params: s.params.storeOrder, success: ok(s.merchantOrder) },
+  { method: 'POST', url: `${M}/orders/:orderId/items/:itemId/withdraw-substitute`, tag: 'Pesanan pedagang',
+    summary: 'Tarik tawaran pengganti yang belum dijawab (barang jadi habis)', auth: 'session',
+    permission: 'pesanan.konfirmasi_harga', feature: 'price_confirmation', params: s.params.storeOrderItem,
+    success: ok(s.merchantOrder) },
   { method: 'POST', url: `${M}/orders/:orderId/confirm-price`, tag: 'Pesanan pedagang', summary: 'Timbang dan kirim total final',
     auth: 'session', permission: 'pesanan.konfirmasi_harga', feature: 'price_confirmation',
     params: s.params.storeOrder, body: s.confirmPriceBody, success: ok(s.merchantOrder) },
@@ -88,13 +99,32 @@ export const contract: RouteContract[] = [
     auth: 'session', permission: 'pesanan.proses', feature: 'pay_at_pickup', params: s.params.storeId, body: s.pickupBody,
     success: ok(s.merchantOrder), rateLimit: { max: 30, timeWindow: '10 minutes' } },
 
-  /* products and daily prices */
-  { method: 'GET', url: `${M}/products`, tag: 'Produk', summary: 'Daftar produk', auth: 'session',
-    permission: 'produk.lihat', params: s.params.storeId, success: ok(s.productList) },
-  { method: 'POST', url: `${M}/products`, tag: 'Produk', summary: 'Tambah produk', auth: 'session',
-    permission: 'produk.ubah', params: s.params.storeId, body: s.productBody, success: created(s.product) },
-  { method: 'PATCH', url: `${M}/products/:productId`, tag: 'Produk', summary: 'Ubah produk', auth: 'session',
-    permission: 'produk.ubah', params: s.params.storeProduct, body: s.productPatchBody, success: ok(s.product) },
+  /* categories, products, stock and daily prices */
+  { method: 'GET', url: `${M}/categories`, tag: 'Kategori', summary: 'Daftar kategori', auth: 'session',
+    permission: 'produk.lihat', params: s.params.storeId, success: ok(s.categoryList) },
+  { method: 'POST', url: `${M}/categories`, tag: 'Kategori', summary: 'Tambah kategori', auth: 'session',
+    permission: 'produk.ubah', params: s.params.storeId, body: s.categoryBody, success: created(s.category) },
+  { method: 'PATCH', url: `${M}/categories/:categoryId`, tag: 'Kategori', summary: 'Ganti nama atau urutan kategori', auth: 'session',
+    permission: 'produk.ubah', params: s.params.storeCategory, body: s.categoryPatchBody, success: ok(s.category) },
+  { method: 'GET', url: `${M}/products`, tag: 'Produk', summary: 'Daftar produk, bisa dicari atau lewat barcode', auth: 'session',
+    permission: 'produk.lihat', params: s.params.storeId, query: s.productQuery, success: ok(s.productList) },
+  { method: 'POST', url: `${M}/products`, tag: 'Produk', summary: 'Tambah produk (paket Pemula maksimal 100)', auth: 'session',
+    permission: 'produk.ubah', fieldFeatures: ['multi_unit', 'wholesale_price'], params: s.params.storeId,
+    body: s.productBody, success: created(s.product) },
+  { method: 'PATCH', url: `${M}/products/:productId`, tag: 'Produk', summary: 'Ubah produk dan satuannya', auth: 'session',
+    permission: 'produk.ubah', fieldFeatures: ['multi_unit', 'wholesale_price'], params: s.params.storeProduct,
+    body: s.productPatchBody, success: ok(s.product) },
+  { method: 'GET', url: `${M}/products/:productId/stock-movements`, tag: 'Stok', summary: 'Riwayat keluar masuk stok',
+    auth: 'session', permission: 'stok.lihat', feature: 'basic_stock', params: s.params.storeProduct,
+    query: s.stockMovementQuery, success: ok(s.stockMovementList) },
+  { method: 'POST', url: `${M}/stock-adjustments`, tag: 'Stok',
+    summary: 'Barang masuk, rusak, atau hitung ulang satu produk (diaudit)', auth: 'session', permission: 'stok.opname',
+    feature: 'basic_stock', params: s.params.storeId, headers: s.headers.idempotency, body: s.stockAdjustmentBody,
+    success: created(s.stockAdjustmentResult) },
+  { method: 'GET', url: `${M}/settings`, tag: 'Pengaturan toko', summary: 'Pengaturan pesanan', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.storeSettings) },
+  { method: 'PATCH', url: `${M}/settings`, tag: 'Pengaturan toko', summary: 'Pesanan online dan terima otomatis', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, body: s.storeSettingsBody, success: ok(s.storeSettings) },
   { method: 'GET', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Harga hari ini dan kemarin', auth: 'session',
     permission: 'produk.lihat', params: s.params.storeId, query: s.dateQuery, success: ok(s.dailyPriceList) },
   { method: 'PUT', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Simpan harga hari ini (banyak sekaligus)', auth: 'session',

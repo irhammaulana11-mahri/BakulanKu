@@ -19,6 +19,7 @@ const describeRules = (route: RouteContract) =>
     route.auth === 'admin' && 'Hanya admin platform.',
     route.permission && `Izin: \`${route.permission}\`.`,
     route.feature && `Fitur paket: \`${route.feature}\`.`,
+    route.fieldFeatures && `Fitur paket bila isiannya dipakai: ${route.fieldFeatures.map((f) => `\`${f}\``).join(', ')}.`,
   ].filter(Boolean).join(' ');
 
 export interface AppOptions {
