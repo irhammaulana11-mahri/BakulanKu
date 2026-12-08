@@ -1,0 +1,3223 @@
+{
+ "rows": [
+  {
+   "screen": "landing",
+   "viewport": "360",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 4547,
+   "axe": [],
+   "h1": "Terima pesanan pasar, uang lapak tercatat rapi"
+  },
+  {
+   "screen": "landing",
+   "viewport": "390",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 4437,
+   "axe": [],
+   "h1": "Terima pesanan pasar, uang lapak tercatat rapi"
+  },
+  {
+   "screen": "landing",
+   "viewport": "768",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 4277,
+   "axe": [],
+   "h1": "Terima pesanan pasar, uang lapak tercatat rapi"
+  },
+  {
+   "screen": "landing",
+   "viewport": "1024",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 4277,
+   "axe": [],
+   "h1": "Terima pesanan pasar, uang lapak tercatat rapi"
+  },
+  {
+   "screen": "landing",
+   "viewport": "1365",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 4277,
+   "axe": [],
+   "h1": "Terima pesanan pasar, uang lapak tercatat rapi"
+  },
+  {
+   "screen": "daftar",
+   "viewport": "360",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1033,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar",
+   "viewport": "390",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 985,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar",
+   "viewport": "768",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar",
+   "viewport": "1024",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 985,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar",
+   "viewport": "1365",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 985,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "masuk",
+   "viewport": "360",
+   "url": "/masuk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Masuk ke BakulanKu"
+  },
+  {
+   "screen": "masuk",
+   "viewport": "390",
+   "url": "/masuk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Masuk ke BakulanKu"
+  },
+  {
+   "screen": "masuk",
+   "viewport": "768",
+   "url": "/masuk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Masuk ke BakulanKu"
+  },
+  {
+   "screen": "masuk",
+   "viewport": "1024",
+   "url": "/masuk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Masuk ke BakulanKu"
+  },
+  {
+   "screen": "masuk",
+   "viewport": "1365",
+   "url": "/masuk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Masuk ke BakulanKu"
+  },
+  {
+   "screen": "bantuan",
+   "viewport": "360",
+   "url": "/bantuan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 2566,
+   "axe": [],
+   "h1": "Bantuan"
+  },
+  {
+   "screen": "bantuan",
+   "viewport": "390",
+   "url": "/bantuan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 2410,
+   "axe": [],
+   "h1": "Bantuan"
+  },
+  {
+   "screen": "bantuan",
+   "viewport": "768",
+   "url": "/bantuan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 2182,
+   "axe": [],
+   "h1": "Bantuan"
+  },
+  {
+   "screen": "bantuan",
+   "viewport": "1024",
+   "url": "/bantuan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 2182,
+   "axe": [],
+   "h1": "Bantuan"
+  },
+  {
+   "screen": "bantuan",
+   "viewport": "1365",
+   "url": "/bantuan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 2182,
+   "axe": [],
+   "h1": "Bantuan"
+  },
+  {
+   "screen": "privasi",
+   "viewport": "360",
+   "url": "/kebijakan-privasi",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 11562,
+   "axe": [],
+   "h1": "Kebijakan Privasi"
+  },
+  {
+   "screen": "privasi",
+   "viewport": "390",
+   "url": "/kebijakan-privasi",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 10986,
+   "axe": [],
+   "h1": "Kebijakan Privasi"
+  },
+  {
+   "screen": "privasi",
+   "viewport": "768",
+   "url": "/kebijakan-privasi",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 7525,
+   "axe": [],
+   "h1": "Kebijakan Privasi"
+  },
+  {
+   "screen": "privasi",
+   "viewport": "1024",
+   "url": "/kebijakan-privasi",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 7525,
+   "axe": [],
+   "h1": "Kebijakan Privasi"
+  },
+  {
+   "screen": "privasi",
+   "viewport": "1365",
+   "url": "/kebijakan-privasi",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 7525,
+   "axe": [],
+   "h1": "Kebijakan Privasi"
+  },
+  {
+   "screen": "syarat",
+   "viewport": "360",
+   "url": "/syarat-layanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 10922,
+   "axe": [],
+   "h1": "Syarat Layanan"
+  },
+  {
+   "screen": "syarat",
+   "viewport": "390",
+   "url": "/syarat-layanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 10270,
+   "axe": [],
+   "h1": "Syarat Layanan"
+  },
+  {
+   "screen": "syarat",
+   "viewport": "768",
+   "url": "/syarat-layanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 7338,
+   "axe": [],
+   "h1": "Syarat Layanan"
+  },
+  {
+   "screen": "syarat",
+   "viewport": "1024",
+   "url": "/syarat-layanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 7338,
+   "axe": [],
+   "h1": "Syarat Layanan"
+  },
+  {
+   "screen": "syarat",
+   "viewport": "1365",
+   "url": "/syarat-layanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 7338,
+   "axe": [],
+   "h1": "Syarat Layanan"
+  },
+  {
+   "screen": "offline",
+   "viewport": "360",
+   "url": "/offline",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Tidak ada sinyal"
+  },
+  {
+   "screen": "offline",
+   "viewport": "390",
+   "url": "/offline",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Tidak ada sinyal"
+  },
+  {
+   "screen": "offline",
+   "viewport": "768",
+   "url": "/offline",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Tidak ada sinyal"
+  },
+  {
+   "screen": "offline",
+   "viewport": "1024",
+   "url": "/offline",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Tidak ada sinyal"
+  },
+  {
+   "screen": "offline",
+   "viewport": "1365",
+   "url": "/offline",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Tidak ada sinyal"
+  },
+  {
+   "screen": "notfound-404",
+   "viewport": "360",
+   "url": "/halaman-tidak-ada",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Halaman toko"
+  },
+  {
+   "screen": "notfound-404",
+   "viewport": "390",
+   "url": "/halaman-tidak-ada",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Halaman toko"
+  },
+  {
+   "screen": "notfound-404",
+   "viewport": "768",
+   "url": "/halaman-tidak-ada",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Halaman toko"
+  },
+  {
+   "screen": "notfound-404",
+   "viewport": "1024",
+   "url": "/halaman-tidak-ada",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Halaman toko"
+  },
+  {
+   "screen": "notfound-404",
+   "viewport": "1365",
+   "url": "/halaman-tidak-ada",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Halaman toko"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "viewport": "360",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Lapak saya"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "viewport": "390",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Lapak saya"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "viewport": "768",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Lapak saya"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Lapak saya"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Lapak saya"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "viewport": "360",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "viewport": "390",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "viewport": "768",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "viewport": "1024",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "viewport": "1365",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "beranda-pembeli-tanpa-sesi",
+   "viewport": "360",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "beranda-pembeli-tanpa-sesi",
+   "viewport": "390",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "beranda-pembeli-tanpa-sesi",
+   "viewport": "768",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "beranda-pembeli-tanpa-sesi",
+   "viewport": "1024",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "beranda-pembeli-tanpa-sesi",
+   "viewport": "1365",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "viewport": "360",
+   "url": "/koordinator",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pedagang saya"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "viewport": "390",
+   "url": "/koordinator",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pedagang saya"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "viewport": "768",
+   "url": "/koordinator",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pedagang saya"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "viewport": "1024",
+   "url": "/koordinator",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pedagang saya"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "viewport": "1365",
+   "url": "/koordinator",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pedagang saya"
+  },
+  {
+   "screen": "daftar-error-kosong",
+   "viewport": "360",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1183,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-error-kosong",
+   "viewport": "390",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1135,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-error-kosong",
+   "viewport": "768",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1115,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-error-kosong",
+   "viewport": "1024",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1115,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-error-kosong",
+   "viewport": "1365",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1115,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah2-otp",
+   "viewport": "360",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah2-otp",
+   "viewport": "390",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah2-otp",
+   "viewport": "768",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah2-otp",
+   "viewport": "1024",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah2-otp",
+   "viewport": "1365",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "viewport": "360",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "viewport": "390",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "viewport": "768",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "viewport": "1024",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "viewport": "1365",
+   "url": "/daftar",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Daftarkan lapak Anda"
+  },
+  {
+   "screen": "admin-totp",
+   "viewport": "360",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-totp",
+   "viewport": "390",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-totp",
+   "viewport": "768",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-totp",
+   "viewport": "1024",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-totp",
+   "viewport": "1365",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-antrean",
+   "viewport": "360",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-antrean",
+   "viewport": "390",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-antrean",
+   "viewport": "768",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-antrean",
+   "viewport": "1024",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-antrean",
+   "viewport": "1365",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-detail-pendaftar",
+   "viewport": "360",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-detail-pendaftar",
+   "viewport": "390",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-detail-pendaftar",
+   "viewport": "768",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-detail-pendaftar",
+   "viewport": "1024",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-detail-pendaftar",
+   "viewport": "1365",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-disetujui",
+   "viewport": "360",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-disetujui",
+   "viewport": "390",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-disetujui",
+   "viewport": "768",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-disetujui",
+   "viewport": "1024",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-disetujui",
+   "viewport": "1365",
+   "url": "/admin",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Verifikasi pedagang"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "viewport": "360",
+   "url": "/admin/pengaturan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pengaturan"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "viewport": "390",
+   "url": "/admin/pengaturan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pengaturan"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "viewport": "768",
+   "url": "/admin/pengaturan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pengaturan"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "viewport": "1024",
+   "url": "/admin/pengaturan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pengaturan"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "viewport": "1365",
+   "url": "/admin/pengaturan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pengaturan"
+  },
+  {
+   "screen": "pedagang-setelah-masuk",
+   "viewport": "360",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-setelah-masuk",
+   "viewport": "390",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-setelah-masuk",
+   "viewport": "768",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-setelah-masuk",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-setelah-masuk",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-mulai",
+   "viewport": "360",
+   "url": "/pedagang/mulai",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Panduan mulai"
+  },
+  {
+   "screen": "pedagang-mulai",
+   "viewport": "390",
+   "url": "/pedagang/mulai",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Panduan mulai"
+  },
+  {
+   "screen": "pedagang-mulai",
+   "viewport": "768",
+   "url": "/pedagang/mulai",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Panduan mulai"
+  },
+  {
+   "screen": "pedagang-mulai",
+   "viewport": "1024",
+   "url": "/pedagang/mulai",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Panduan mulai"
+  },
+  {
+   "screen": "pedagang-mulai",
+   "viewport": "1365",
+   "url": "/pedagang/mulai",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Panduan mulai"
+  },
+  {
+   "screen": "pedagang-pesanan-kosong",
+   "viewport": "360",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-pesanan-kosong",
+   "viewport": "390",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-pesanan-kosong",
+   "viewport": "768",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-pesanan-kosong",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-pesanan-kosong",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-produk-kosong",
+   "viewport": "360",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-kosong",
+   "viewport": "390",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-kosong",
+   "viewport": "768",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-kosong",
+   "viewport": "1024",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-kosong",
+   "viewport": "1365",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-kas-kosong",
+   "viewport": "360",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-kosong",
+   "viewport": "390",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-kosong",
+   "viewport": "768",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-kosong",
+   "viewport": "1024",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 779,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-kosong",
+   "viewport": "1365",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kasir",
+   "viewport": "360",
+   "url": "/pedagang/kasir",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kasir"
+  },
+  {
+   "screen": "pedagang-kasir",
+   "viewport": "390",
+   "url": "/pedagang/kasir",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kasir"
+  },
+  {
+   "screen": "pedagang-kasir",
+   "viewport": "768",
+   "url": "/pedagang/kasir",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kasir"
+  },
+  {
+   "screen": "pedagang-kasir",
+   "viewport": "1024",
+   "url": "/pedagang/kasir",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Kasir"
+  },
+  {
+   "screen": "pedagang-kasir",
+   "viewport": "1365",
+   "url": "/pedagang/kasir",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kasir"
+  },
+  {
+   "screen": "pedagang-lainnya",
+   "viewport": "360",
+   "url": "/pedagang/lainnya",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1050,
+   "axe": [],
+   "h1": "Lainnya"
+  },
+  {
+   "screen": "pedagang-lainnya",
+   "viewport": "390",
+   "url": "/pedagang/lainnya",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1050,
+   "axe": [],
+   "h1": "Lainnya"
+  },
+  {
+   "screen": "pedagang-lainnya",
+   "viewport": "768",
+   "url": "/pedagang/lainnya",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1030,
+   "axe": [],
+   "h1": "Lainnya"
+  },
+  {
+   "screen": "pedagang-lainnya",
+   "viewport": "1024",
+   "url": "/pedagang/lainnya",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1030,
+   "axe": [],
+   "h1": "Lainnya"
+  },
+  {
+   "screen": "pedagang-lainnya",
+   "viewport": "1365",
+   "url": "/pedagang/lainnya",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1030,
+   "axe": [],
+   "h1": "Lainnya"
+  },
+  {
+   "screen": "pedagang-kode-ambil",
+   "viewport": "360",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil",
+   "viewport": "390",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil",
+   "viewport": "768",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-produk-baru",
+   "viewport": "360",
+   "url": "/pedagang/produk/baru",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Tambah barang"
+  },
+  {
+   "screen": "pedagang-produk-baru",
+   "viewport": "390",
+   "url": "/pedagang/produk/baru",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Tambah barang"
+  },
+  {
+   "screen": "pedagang-produk-baru",
+   "viewport": "768",
+   "url": "/pedagang/produk/baru",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Tambah barang"
+  },
+  {
+   "screen": "pedagang-produk-baru",
+   "viewport": "1024",
+   "url": "/pedagang/produk/baru",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Tambah barang"
+  },
+  {
+   "screen": "pedagang-produk-baru",
+   "viewport": "1365",
+   "url": "/pedagang/produk/baru",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Tambah barang"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "viewport": "360",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "viewport": "390",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "viewport": "768",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "viewport": "1024",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "viewport": "1365",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-produk-daftar",
+   "viewport": "360",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-daftar",
+   "viewport": "390",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-daftar",
+   "viewport": "768",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-daftar",
+   "viewport": "1024",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-produk-daftar",
+   "viewport": "1365",
+   "url": "/pedagang/produk",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Produk"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "viewport": "360",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "viewport": "390",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "viewport": "768",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "viewport": "1024",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "viewport": "1365",
+   "url": "/pedagang/produk/harga",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Harga hari ini"
+  },
+  {
+   "screen": "toko-publik",
+   "viewport": "360",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "toko-publik",
+   "viewport": "390",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "toko-publik",
+   "viewport": "768",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "toko-publik",
+   "viewport": "1024",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 786,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "toko-publik",
+   "viewport": "1365",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-keranjang",
+   "viewport": "360",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-keranjang",
+   "viewport": "390",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-keranjang",
+   "viewport": "768",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-keranjang",
+   "viewport": "1024",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-keranjang",
+   "viewport": "1365",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-data-pemesan",
+   "viewport": "360",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-data-pemesan",
+   "viewport": "390",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-data-pemesan",
+   "viewport": "768",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-data-pemesan",
+   "viewport": "1024",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-data-pemesan",
+   "viewport": "1365",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 930,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-pesanan-terkirim",
+   "viewport": "360",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-pesanan-terkirim",
+   "viewport": "390",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-pesanan-terkirim",
+   "viewport": "768",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-pesanan-terkirim",
+   "viewport": "1024",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 786,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-pesanan-terkirim",
+   "viewport": "1365",
+   "url": "/lapak-uji-sri",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Lapak Uji Sri"
+  },
+  {
+   "screen": "pembeli-status-baru",
+   "viewport": "360",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-baru",
+   "viewport": "390",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-baru",
+   "viewport": "768",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-baru",
+   "viewport": "1024",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-baru",
+   "viewport": "1365",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pedagang-papan-pesanan",
+   "viewport": "360",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-papan-pesanan",
+   "viewport": "390",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-papan-pesanan",
+   "viewport": "768",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-papan-pesanan",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-papan-pesanan",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pesanan"
+  },
+  {
+   "screen": "pedagang-konfirmasi-harga",
+   "viewport": "360",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-konfirmasi-harga",
+   "viewport": "390",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-konfirmasi-harga",
+   "viewport": "768",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-konfirmasi-harga",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-konfirmasi-harga",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-total-terkirim",
+   "viewport": "360",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-total-terkirim",
+   "viewport": "390",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-total-terkirim",
+   "viewport": "768",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-total-terkirim",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-total-terkirim",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "viewport": "360",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 912,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "viewport": "390",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 880,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "viewport": "768",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "viewport": "1024",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 880,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "viewport": "1365",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pedagang-siap-diambil",
+   "viewport": "360",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-siap-diambil",
+   "viewport": "390",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-siap-diambil",
+   "viewport": "768",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-siap-diambil",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pedagang-siap-diambil",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Bu Rina"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "viewport": "360",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1132,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "viewport": "390",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1132,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "viewport": "768",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1132,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "viewport": "1024",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1132,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "viewport": "1365",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1132,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "viewport": "360",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "viewport": "390",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "viewport": "768",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-serah-terima-selesai",
+   "viewport": "360",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-serah-terima-selesai",
+   "viewport": "390",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-serah-terima-selesai",
+   "viewport": "768",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-serah-terima-selesai",
+   "viewport": "1024",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pedagang-serah-terima-selesai",
+   "viewport": "1365",
+   "url": "/pedagang/pesanan/ambil",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kode ambil"
+  },
+  {
+   "screen": "pembeli-status-selesai",
+   "viewport": "360",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 984,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-selesai",
+   "viewport": "390",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 984,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-selesai",
+   "viewport": "768",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-selesai",
+   "viewport": "1024",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 984,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-status-selesai",
+   "viewport": "1365",
+   "url": "/pesanan/76ee0288-e0f0-434f-97c8-6a26ee86354d",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 984,
+   "axe": [],
+   "h1": "Pesanan #1001"
+  },
+  {
+   "screen": "pembeli-beranda",
+   "viewport": "360",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "pembeli-beranda",
+   "viewport": "390",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "pembeli-beranda",
+   "viewport": "768",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "pembeli-beranda",
+   "viewport": "1024",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "pembeli-beranda",
+   "viewport": "1365",
+   "url": "/beranda",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Beranda"
+  },
+  {
+   "screen": "pembeli-pesanan",
+   "viewport": "360",
+   "url": "/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Pesanan saya"
+  },
+  {
+   "screen": "pembeli-pesanan",
+   "viewport": "390",
+   "url": "/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Pesanan saya"
+  },
+  {
+   "screen": "pembeli-pesanan",
+   "viewport": "768",
+   "url": "/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Pesanan saya"
+  },
+  {
+   "screen": "pembeli-pesanan",
+   "viewport": "1024",
+   "url": "/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Pesanan saya"
+  },
+  {
+   "screen": "pembeli-pesanan",
+   "viewport": "1365",
+   "url": "/pesanan",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Pesanan saya"
+  },
+  {
+   "screen": "pembeli-bon",
+   "viewport": "360",
+   "url": "/bon",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Bon saya"
+  },
+  {
+   "screen": "pembeli-bon",
+   "viewport": "390",
+   "url": "/bon",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Bon saya"
+  },
+  {
+   "screen": "pembeli-bon",
+   "viewport": "768",
+   "url": "/bon",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Bon saya"
+  },
+  {
+   "screen": "pembeli-bon",
+   "viewport": "1024",
+   "url": "/bon",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Bon saya"
+  },
+  {
+   "screen": "pembeli-bon",
+   "viewport": "1365",
+   "url": "/bon",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Bon saya"
+  },
+  {
+   "screen": "pembeli-akun",
+   "viewport": "360",
+   "url": "/akun",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Akun"
+  },
+  {
+   "screen": "pembeli-akun",
+   "viewport": "390",
+   "url": "/akun",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Akun"
+  },
+  {
+   "screen": "pembeli-akun",
+   "viewport": "768",
+   "url": "/akun",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Akun"
+  },
+  {
+   "screen": "pembeli-akun",
+   "viewport": "1024",
+   "url": "/akun",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Akun"
+  },
+  {
+   "screen": "pembeli-akun",
+   "viewport": "1365",
+   "url": "/akun",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Akun"
+  },
+  {
+   "screen": "pedagang-kas-terisi",
+   "viewport": "360",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-terisi",
+   "viewport": "390",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-terisi",
+   "viewport": "768",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-terisi",
+   "viewport": "1024",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-kas-terisi",
+   "viewport": "1365",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "viewport": "360",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "viewport": "390",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "viewport": "768",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "viewport": "1024",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "viewport": "1365",
+   "url": "/pedagang/kas",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Kas"
+  },
+  {
+   "screen": "pedagang-offline-reload",
+   "viewport": "360",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 800,
+   "axe": [],
+   "h1": "Tap the dino to play"
+  },
+  {
+   "screen": "pedagang-offline-reload",
+   "viewport": "390",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 844,
+   "axe": [],
+   "h1": "Tap the dino to play"
+  },
+  {
+   "screen": "pedagang-offline-reload",
+   "viewport": "768",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 1024,
+   "axe": [],
+   "h1": "Tap the dino to play"
+  },
+  {
+   "screen": "pedagang-offline-reload",
+   "viewport": "1024",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 768,
+   "axe": [],
+   "h1": "Tap the dino to play"
+  },
+  {
+   "screen": "pedagang-offline-reload",
+   "viewport": "1365",
+   "url": "/",
+   "overflowPx": 0,
+   "smallTargets": 0,
+   "smallSamples": [],
+   "pageHeight": 900,
+   "axe": [],
+   "h1": "Tap the dino to play"
+  }
+ ],
+ "consoleIssues": [
+  {
+   "screen": "landing",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "daftar",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "masuk",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "bantuan",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "privasi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "syarat",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "offline",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "notfound-404",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "notfound-404",
+   "type": "error",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "screen": "notfound-404",
+   "type": "error",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "type": "error",
+   "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "type": "error",
+   "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "screen": "beranda-pembeli-tanpa-sesi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "koordinator-tanpa-sesi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "admin-totp",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "admin-pengaturan",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-mulai",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-pesanan-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-produk-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-kas-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-kasir",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-lainnya",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-kode-ambil",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-produk-baru",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-produk-daftar",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-harga-hari-ini",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-papan-pesanan",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-status-dikonfirmasi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-status-siap-kode-ambil",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "type": "error",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "screen": "pembeli-status-selesai",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-beranda",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-pesanan",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-bon",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pembeli-akun",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  },
+  {
+   "screen": "pedagang-kas-terisi",
+   "type": "warning",
+   "text": "Service Worker registration blocked by Playwright"
+  }
+ ],
+ "netIssues": [
+  {
+   "screen": "notfound-404",
+   "status": 404,
+   "url": "http://localhost:3200/api/v1/stores/halaman-tidak-ada"
+  },
+  {
+   "screen": "notfound-404",
+   "status": 404,
+   "url": "http://localhost:3200/api/v1/stores/halaman-tidak-ada/products?limit=100"
+  },
+  {
+   "screen": "pedagang-tanpa-sesi",
+   "status": 401,
+   "url": "http://localhost:3200/api/v1/me"
+  },
+  {
+   "screen": "admin-tanpa-sesi",
+   "status": 401,
+   "url": "http://localhost:3200/api/v1/me"
+  },
+  {
+   "screen": "daftar-langkah3-menunggu",
+   "status": "net::ERR_ABORTED",
+   "url": "http://localhost:3200/api/v1/me"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "status": "net::ERR_ABORTED",
+   "url": "http://localhost:3200/api/v1/merchant/stores/59b1b4c3-8805-4829-adc5-017c9e2ec072/products?limit=100"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "status": "net::ERR_ABORTED",
+   "url": "http://localhost:3200/api/v1/merchant/stores/59b1b4c3-8805-4829-adc5-017c9e2ec072/categories"
+  },
+  {
+   "screen": "pedagang-harga-kosong",
+   "status": "net::ERR_ABORTED",
+   "url": "http://localhost:3200/api/v1/merchant/stores/59b1b4c3-8805-4829-adc5-017c9e2ec072/products?limit=100"
+  },
+  {
+   "screen": "pedagang-kode-ambil-salah",
+   "status": 404,
+   "url": "http://localhost:3200/api/v1/merchant/stores/:id/pickups"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "status": "net::ERR_INTERNET_DISCONNECTED",
+   "url": "http://localhost:3200/pedagang/pesanan"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "status": "net::ERR_ABORTED",
+   "url": "http://localhost:3200/icon.svg?icon.1pha-u3p2c7fo.svg"
+  },
+  {
+   "screen": "pedagang-catat-pengeluaran",
+   "status": "net::ERR_INTERNET_DISCONNECTED",
+   "url": "http://localhost:3200/pedagang/pesanan"
+  }
+ ]
+}

@@ -25,7 +25,7 @@ klaim → rencana singkat → tes dulu → implementasi → pnpm check
   → ringkasan di docs/review/<ID>.md → review agen lain → perbaikan → product owner merge
 ```
 
-## 3. Status tugas (per 7 Desember 2026)
+## 3. Status tugas (snapshot dokumen per 8 Desember 2026)
 
 ### Sudah selesai dan di-merge ke `main`
 
@@ -37,7 +37,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 |---|---|---|---|---|
 | – | – | – | – | tidak ada |
 
-### Belum dikerjakan (fase 1)
+### Rekap task fase 1 dan status berdasarkan catatan handoff
 
 | ID | Tugas | Butuh (sudah?) | Usulan pengerja | Status |
 |---|---|---|---|---|
@@ -108,6 +108,58 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 ## 6. Pertanyaan terbuka untuk product owner
 
 - T11: teks kebijakan privasi/syarat masih draf, perlu disetujui.
-- `main` belum di-push. Push kapan?
+- ~~`main` belum di-push.~~ Terverifikasi 8 Des 2026: `main` = `origin/main` (`286bf46`).
 - Landing menyebut QRIS, bon, dan laporan laba rugi yang belum ada di fase 1: ditandai "segera"?
 - Web memakai "Anda", pesan WhatsApp memakai "kamu": diseragamkan ke yang mana?
+
+## 7. Fokus lanjutan setelah snapshot 8 Desember 2026
+
+Baca `docs/README-AGENT.md`, `docs/AI-TEAM-OPERATING-MODEL.md`, `docs/UI-UX-REMEDIATION-PLAN.md`, `docs/ANDROID-DELIVERY-STRATEGY.md`, dan `docs/AGENT-PROMPTS.md` sebelum membuat task lanjutan.
+
+| ID baru | Fokus | Pemilik awal | Status |
+|---|---|---|---|
+| UIR-00 | Audit baseline UI/UX seluruh halaman yang benar-benar ada di repo | BK-ORCH + Antigravity | Laporan selesai 8 Des 2026 (`docs/audit/UI-UX-BASELINE.md`) |
+| AND-00 | Technical spike Web/Next.js + Capacitor / opsi mobile terpisah | BK-ORCH + Antigravity | Inventaris selesai; PO memilih opsi C (PWA online-first); POC tidak dibuat |
+| SEC-00 | Rekonsiliasi temuan security lama, celah CR-01, konfigurasi server dan kebutuhan T30 | BK-SEC + product owner | Laporan selesai (tahap baca kode); celah CR-01 sudah ditutup; server dan T30 belum |
+
+**Peringatan status:** tabel tugas di atas merupakan catatan saat ZIP dibuat, bukan status Git langsung. Sebelum melanjutkan, periksa `git status`, branch, commit `main`, PR, CI, dan migrasi terkini. T30 masih tercatat belum dikerjakan; T29 menyatakan instalasi nyata di server belum diverifikasi. Jangan menyebut aplikasi siap produksi hanya karena `pnpm check` lokal pernah lulus.
+
+## 8. Hasil audit baseline (8 Desember 2026, read-only, tanpa commit)
+
+Laporan: `docs/audit/{BASELINE,UI-UX-BASELINE,SECURITY-BASELINE,ANDROID-FEASIBILITY,WORK-BREAKDOWN}.md`; metrik: `docs/audit/ui/UIR-00/metrics.json`; screenshot diarsipkan di luar Git (lokasi + SHA-256 di `docs/audit/UI-UX-BASELINE.md`). Status UIR-00, AND-00 (tahap inventaris), SEC-00 (tahap baca kode): **laporan selesai, menunggu persetujuan product owner**. Tidak ada task implementasi dimulai.
+
+Fakta terverifikasi pada `286bf46`:
+- `main` = `origin/main`. Catatan "`main` belum di-push" di §3 dan §6 sudah usang.
+- Lulus: lint, build web, typecheck web (dijalankan terpisah), tes api 417, db 219, shared 379, web 213, worker 14, wa 20, payments 9, e2e 130, e2e-full 6, `pnpm audit --prod`.
+- **`pnpm check` utuh gagal** pada run paralel (typecheck web berbalapan dengan build; satu tes CLI admin timeout). Lihat BL-01, BL-02.
+- Placeholder "sedang disiapkan": pembeli (beranda, pesanan, bon, akun), kasir, koordinator.
+- Kartu harga menyebut QRIS, laporan untung rugi, bon, kulakan, opname, ekspor Excel yang belum ada, tanpa label "segera".
+- Celah CR-01 (baris pesanan tanpa `produk_id`) sudah ditutup di migrasi `0005`.
+- 53 layar × 5 viewport: 0 overflow, 0 target < 48 px, 0 pelanggaran axe @360.
+- Tidak terverifikasi: status CI GitHub, Semgrep, pemasangan di server (T29), pentest (T30), perangkat Android, service worker offline.
+- Mockup Artifact dapat dibuka (26 artboard).
+
+## 9. Keputusan Product Owner pasca-audit (8 Desember 2026)
+
+Sumber: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rencana: `docs/plan.md` bagian H dan `docs/audit/WORK-BREAKDOWN.md`. **Status: dokumen diperbarui; implementasi belum dimulai, menunggu persetujuan implementasi PO.** Tidak ada commit, merge, atau penghapusan branch/worktree dilakukan.
+
+| Tanggal | Keputusan |
+|---|---|
+| 2026-12-08 | Android: opsi C, PWA online-first untuk pilot; tanpa static export, tanpa `apps/mobile`; TWA hanya bila Play Store diperlukan; native fase berikutnya. Transaksi offline tidak boleh diklaim. |
+| 2026-12-08 | Prioritas: P0 W-01/W-02/W-03; P1 W-04, W-05, W-06, W-07, W-10, W-11a, W-16, W-17, W-19; P2/ditunda W-11b, W-12, W-13, W-14, W-15, W-18. W-08 (QRIS) dan W-09 (Koordinator) tidak diprioritaskan tetapi tetap di roadmap dengan syarat keamanannya. |
+| 2026-12-08 | Landing: fitur belum ada masuk "Dalam Pengembangan", tanpa tanggal rilis tanpa persetujuan PO. Placeholder disembunyikan dari navigasi; deep link yang berfungsi tidak rusak. Urutan admin: verifikasi, toko & pengguna, audit log, dashboard, paket & tagihan. Koordinator ditunda. |
+| 2026-12-08 | Desain: teks sekunder `#5A4632`; sidebar + tabel admin desktop; mockup tetap referensi; design system tidak diganti tanpa dokumen + persetujuan. |
+| 2026-12-08 | Session: admin 15 mnt/8 jam; pemilik 30 mnt/7 hari; karyawan/kasir 15 mnt/12 jam; pembeli maks 30 hari; aksi sensitif autentikasi ulang; PR session/auth tersendiri + review keamanan. |
+| 2026-12-08 | Keamanan/deploy: T29 tidak selesai hanya karena berkas ada; T30 wajib sebelum pilot; syarat 1–7 pada keputusan G. |
+| 2026-12-08 | Git: tidak ada penghapusan otomatis; inventaris dibuat di `docs/audit/GIT-INVENTORY.md`; dokumentasi baru lewat PR kecil terpisah; tanpa `.env`/ZIP. |
+
+Peringatan pembagian kerja: `feature/ui-styling-polish` menyentuh `app/page.tsx`, `bottom-nav*.tsx`, `ui/card.tsx` (berpotongan dengan W-01, W-05, W-06). Jangan dijadikan dasar task; W-01 dan W-05 mulai dari `main`. Detail di WORK-BREAKDOWN §4 dan §6.
+
+### Pertanyaan terbuka untuk PO (dari perencanaan ini)
+1. Screenshot audit (265 PNG, ±21 MB) masuk Git atau diarsip di luar repo?
+2. Nasib `feature/ui-styling-polish`, `feature/t27-e2e-pembeli`, `review/cabang-antigravity` (W-15).
+3. `apps/web/AGENTS.md` (tidak terlacak) dan `BakulanKu.zip`: dibiarkan di luar Git (disarankan) atau dihapus manual oleh PO.
+4. Konfirmasi pembuatan `docs/WORK-BREAKDOWN.md`: dokumen tunggal tetap `docs/audit/WORK-BREAKDOWN.md` (tidak diduplikasi).
+5. Web memakai "Anda", pesan WA memakai "kamu": diseragamkan ke yang mana? (belum diputuskan)
+6. T11: teks kebijakan privasi/syarat masih draf; teks QRIS di bantuan/syarat perlu disetujui bersamaan dengan W-01.
+

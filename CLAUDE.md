@@ -5,6 +5,10 @@ Digitalisasi lapak pasar (UMKM): pembeli pesan lewat link toko/WhatsApp, pedagan
 - Sumber kebenaran produk: `docs/BakulanKu-Rencana-Project.md` (PRD)
 - Asumsi yang berlaku: `docs/pertanyaan.md` · Rencana tugas: `docs/plan.md` · Status & kerja bersama agen: `docs/handoff.md`
 - CR-01 (barang kelontong): `docs/cr-01-dampak.md`
+- Peta agent dan aturan kerja paralel: `docs/README-AGENT.md`, `docs/AI-TEAM-OPERATING-MODEL.md`, `docs/AGENT-PROMPTS.md`
+- Perbaikan UI/UX: `docs/UI-UX-REMEDIATION-PLAN.md`
+- Delivery Android: `docs/ANDROID-DELIVERY-STRATEGY.md` (keputusan PO 8 Des 2026: pilot = PWA online-first)
+- Keputusan PO pasca-audit dan rencana kerja: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`, `docs/audit/WORK-BREAKDOWN.md`, laporan di `docs/audit/`
 - Skema: `docs/erd.md` · API: `docs/api.md`, `docs/openapi.json`
 
 > `AGENTS.md` adalah salinan file ini. Ubah `CLAUDE.md`, lalu `pnpm sync:agents`. CI menolak bila keduanya berbeda.
@@ -25,12 +29,12 @@ packages/payments  PaymentGateway: adapter Xendit sandbox, webhook idempoten
 
 Route web: `(pembeli)`, `(pedagang)/pedagang`, `(admin)/admin`, `(koordinator)/koordinator`, toko publik `/[slugToko]`. Setiap path tingkat atas yang baru **wajib** ditambahkan ke `RESERVED_SLUGS` di `packages/shared`.
 
-Android (Capacitor) baru di fase 3. Jangan dibuat sebelum diminta.
+Target produk mencakup Web dan Android. **Keputusan PO (8 Des 2026): pilot Android = PWA online-first (opsi C).** Pertahankan Next.js 16 App Router, backend Fastify + PostgreSQL, dan autentikasi cookie yang sekarang. Jangan memaksakan Next.js static export, jangan membangun `apps/mobile` (React/Vite/Capacitor) sekarang, dan jangan membuat Android native. TWA/Bubblewrap hanya dievaluasi bila Play Store diperlukan; React Native atau Capacitor native dipertimbangkan di fase berikutnya dengan persetujuan PO. **Jangan mengklaim transaksi offline tersedia.** Pengurangan stok, pencatatan kas, dan perubahan status pesanan tidak boleh lewat antrean offline sebelum ada sinkronisasi dan idempotensi yang teruji.
 
 ## Konvensi
 
 - Nama variabel, fungsi, tipe, file kode, dan komentar: **bahasa Inggris**.
-- Semua teks yang dilihat pengguna (UI, pesan WA, pesan error API): **Bahasa Indonesia sehari-hari** ("Uang masuk", bukan "Pemasukan kas").
+- Semua teks yang dilihat pengguna (UI, pesan WA, pesan error API): **Bahasa Indonesia sehari-hari** ("Uang masuk", bukan "Pemasukan kas"). Sapaan di **semua kanal** (web, landing, pembeli, pedagang, admin, pesan WhatsApp, notifikasi sistem) adalah **"Anda"**, bukan "kamu" (keputusan PO 8 Des 2026). WhatsApp boleh lebih santai dan natural, tetap dengan "Anda".
 - Kosakata domain tetap Indonesia karena itu kontraknya: nama tabel dan kolom DB (`toko`, `toko_id`), nilai status (`siap_diambil`), kunci izin (`kas.lihat_laporan`). Properti Drizzle/TypeScript memakai bahasa Inggris (`orders.storeId` → `pesanan.toko_id`).
 - Path dan field JSON API: bahasa Inggris.
 - Waktu disimpan `timestamptz` (UTC); "hari ini" dan "bulan ini" dihitung di zona waktu toko.
@@ -60,6 +64,8 @@ Android (Capacitor) baru di fase 3. Jangan dibuat sebelum diminta.
 13. HPP = rata-rata tertimbang dari kulakan. Harga jual dan HPP disimpan di item transaksi saat transaksi terjadi.
 14. Batas paket lewat `canUse()`: multi-satuan, harga grosir, kulakan/HPP, dan stok opname mulai paket Pedagang; Pemula maksimal 100 produk.
 15. Rokok/produk tembakau hanya dijual lewat Kasir (tatap muka): tidak tampil di katalog publik atau pesanan online, dan tidak ada satuan "batang". Ditegakkan di API (dan database), bukan hanya UI.
+16. Klaim produk jujur: fitur yang belum tersedia (QRIS, laporan laba rugi, bon pelanggan, kulakan/HPP, stok opname, ekspor Excel, multi-lapak, transaksi offline) tidak boleh tampil sebagai fitur aktif di UI, landing, bantuan, syarat, atau pesan WA. Taruh di bagian "Dalam Pengembangan", tanpa tanggal rilis tanpa persetujuan PO.
+17. Kebijakan session (keputusan PO): admin idle 15 menit/maks 8 jam; pemilik idle 30 menit/maks 7 hari; karyawan/kasir idle 15 menit/maks 12 jam; pembeli maks 30 hari pada perangkat tepercaya. Aksi sensitif (aturan 4) butuh autentikasi ulang. Rotasi dan pencabutan refresh token hanya saat token native dibangun. Perubahan session/auth **wajib PR tersendiri**, tidak dicampur UI atau skema lain, dan wajib review keamanan.
 
 ### Akses database
 
@@ -116,3 +122,20 @@ pnpm --filter @bakulanku/api admin:reset-totp -- --phone 08xx            # HP ad
 ```
 
 Tanpa Docker: `scripts/dev-postgres.sh start` menjalankan PostgreSQL 16 lokal di port 5433 (ganti port `5432` → `5433` di `.env`), dan jalankan Redis lokal dengan `redis-server`.
+
+
+## Aturan kerja lintas AI agent
+
+- Claude Code adalah orchestrator/integrator utama (`BK-ORCH`/`BK-INT`) dan pemilik backend (`BK-BE`) melalui sesi/subagent yang terpisah.
+- Antigravity adalah spesialis frontend (`BK-FE`), visual QA (`BK-QA`), dan reviewer independen untuk backend/security.
+- Claude Code mereview frontend; Antigravity mereview backend. Auditor wajib read-only dan bukan implementer task yang direview.
+- Satu task = satu branch = satu worktree = satu implementer. Jangan dua agent mengedit file yang sama.
+- Sebelum coding UI, jalankan audit baseline dan ikuti `docs/UI-UX-REMEDIATION-PLAN.md`.
+- Task paralel frontend/backend baru dimulai setelah kontrak OpenAPI untuk task tersebut dibekukan.
+- Semua status task, file bersama, dan hasil review wajib diperbarui di `docs/plan.md` serta `docs/handoff.md`.
+- Gunakan prompt tahap demi tahap di `docs/AGENT-PROMPTS.md`. Prompt bootstrap `docs/BakulanKu-Prompt-Awal-Agent.md` hanya untuk repo kosong, bukan repo yang sudah berjalan.
+- Security auditor bersifat read-only pada audit awal: menyusun temuan dan rekomendasi, tidak mengubah auth, database, atau konfigurasi keamanan tanpa persetujuan PO.
+- OpenAPI adalah kontrak integrasi. Hanya **satu PR kontrak** (`packages/shared/src/api.ts`, `routes/contract.ts`, `docs/openapi.json`) terbuka pada satu waktu; frontend menunggu kontrak beku.
+- Tidak boleh menghapus branch atau worktree secara otomatis; pembersihan hanya atas persetujuan PO. Jangan commit `.env`, ZIP, atau artefak yang tidak diperlukan. Dokumentasi baru masuk lewat PR kecil dan terpisah.
+- Kerja sesudah audit baseline mengikuti `docs/audit/WORK-BREAKDOWN.md` (prioritas, dependensi, matriks konflik berkas, daftar PR). Jangan mengubah status task lama tanpa bukti.
+- Pilot pedagang nyata hanya setelah: staging terpasang dan `deploy/check.sh` lulus, `restore-test.sh` berhasil dan terdokumentasi, CI + Semgrep terverifikasi, pentest independen (T30) dengan temuan kritis/tinggi selesai, dan persetujuan PO. T29 tidak dinyatakan selesai hanya karena berkas deploy ada.

@@ -2,7 +2,9 @@
 
 > Digitalisasi toko dan lapak pasar (UMKM): sayur-mayur, daging/ikan, bumbu, sampai sembako dan barang kelontong: pemesanan lewat WhatsApp, aplikasi Android, dan web; pembayaran di muka atau saat ambil; pembukuan pedagang otomatis.
 
-Versi dokumen: 0.3 · 7 Desember 2026 · Status: perencanaan, mockup lengkap
+Versi dokumen: 0.4 · 8 Desember 2026 · Status: PRD baseline + addendum tata kerja agent dan kanal Web/Android
+
+Addendum pelaksanaan: `docs/README-AGENT.md`, `docs/AI-TEAM-OPERATING-MODEL.md`, `docs/UI-UX-REMEDIATION-PLAN.md`, dan `docs/ANDROID-DELIVERY-STRATEGY.md`.
 
 Mockup: https://claude.ai/artifact/A9yUiQYumQDiMNMZZxuxGL
 
@@ -304,3 +306,12 @@ Belum dibuat mockup-nya: **layar untuk barang kelontong** (produk & stok multi-s
 - Sumber data awal katalog induk (barcode produk kemasan): dikumpulkan sendiri saat uji coba, atau kerja sama dengan pemasok/distributor?
 - Rokok: cukup di Kasir saja (keputusan awal), atau perlu pesanan online dengan verifikasi umur di fase berikutnya?
 - Badan usaha dan rekening penampung untuk langganan & payment gateway.
+
+
+## 16. Addendum pelaksanaan Web + Android dan peningkatan UI (8 Desember 2026)
+
+Target kanal produk tetap Web dan Android. Keduanya menggunakan backend/API, database, kontrak OpenAPI, serta aturan bisnis yang sama. Landing page, admin platform, dan koordinator pasar tetap web-first; buyer dan pedagang menjadi prioritas aplikasi Android.
+
+Roadmap lama menaruh Android pada fase 3. Untuk menyesuaikan target dua kanal, jalankan technical spike `AND-00` lebih dahulu dan putuskan urutan implementasi berdasarkan bukti kompatibilitas Next.js, Capacitor, session, route dinamis, dan kemampuan native. Jangan langsung mengekspor Next.js atau memasukkan remote URL Capacitor ke build produksi.
+
+Perbaikan visual dilakukan bertahap melalui audit UIR-00, review design system, lalu task per kelompok layar. Detail agent, gate, screenshot, viewport, dan acceptance criteria terdapat di `docs/UI-UX-REMEDIATION-PLAN.md` serta `docs/AI-TEAM-OPERATING-MODEL.md`.

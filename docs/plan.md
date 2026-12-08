@@ -126,3 +126,67 @@ T27 (tes end-to-end) bertambah satu alur kemasan (Terima) dan satu alur penggant
 | C23 | CR-01 | Web kasir + scan barcode | C19, C22 | Berjalan di HP murah |
 | C24 | CR-01 | Web kulakan, pemasok, opname, riwayat mutasi | C20, C21 | Sesuai mockup baru |
 | C25 | CR-01 | Laporan untung per produk & nilai stok | C20 | Rumus disetujui; kulakan tidak terhitung dua kali |
+
+
+---
+
+## G. Audit kualitas UI/UX dan delivery Android (rencana lanjutan)
+
+Bagian ini ditambahkan setelah review dokumen snapshot 8 Desember 2026. Semua task baru berstatus menunggu audit baseline. Jangan mulai redesign atau membuat aplikasi Android native sebelum UIR-00 dan AND-00 selesai serta disetujui product owner.
+
+| ID | Task | Agen utama | Dependensi | Kriteria selesai | Status |
+|---|---|---|---|---|---|
+| UIR-00 | Audit read-only seluruh UI yang ada, screenshot before, mockup comparison, temuan per route dan viewport | Claude Code + Antigravity | Repo aktual tersedia; akses mockup atau export | `docs/audit/UI-UX-BASELINE.md` berisi severity, reproduksi, screenshot 360/390/768/1024/1365px dan daftar prioritas | **Laporan selesai 8 Des 2026** (`docs/audit/UI-UX-BASELINE.md`, metrik `docs/audit/ui/UIR-00/metrics.json`; screenshot diarsipkan di luar Git); temuan diterima PO |
+| UIR-01 | Review design tokens, layout primitives, navigasi, typography, component inventory | Antigravity | UIR-00 | Rekomendasi tertulis dan design-system acceptance oleh product owner; belum ada redesign massal | Menunggu UIR-00 |
+| UIR-02 | Penyempurnaan landing page, pendaftaran, OTP, dan onboarding pedagang | Antigravity | UIR-01; API contract tetap | Visual QA, E2E, accessibility, screenshot before/after, tanpa API change tersembunyi | Menunggu UIR-01 |
+| UIR-03 | Penyempurnaan buyer storefront, cart, checkout, order status, substitution | Antigravity | UIR-01; OpenAPI dibekukan | Skenario buyer lulus; semua status dan error state benar; screenshot before/after | Menunggu UIR-01 |
+| UIR-04 | Penyempurnaan merchant pesanan, produk/stok, harga harian, kas | Antigravity | UIR-01; OpenAPI dibekukan | Alur harian singkat, 360px dan desktop lulus, regression test lulus | Menunggu UIR-01 |
+| UIR-05 | Penyempurnaan admin platform dan koordinator | Antigravity | UIR-01 | Tabel/filter/form responsif, izin dan data keuangan tidak bocor, QA lulus | Menunggu UIR-01 |
+| UIR-06 | Final UI regression, accessibility, responsive, weak-network states | Antigravity QA + Claude Code | UIR-02 s.d. UIR-05 | Tidak ada blocker, screenshot, console, axe, Playwright, pnpm check lulus | Menunggu UIR-02–05 |
+| AND-00 | Audit Next.js, session/cookie, route dinamis, server features, dan feasibility Capacitor | Claude Code + Antigravity | Source repo aktual | Laporan opsi A/B/C, POC kecil, risiko auth/CORS/deeplink/offline/native, dan rekomendasi berhenti untuk persetujuan | **Inventaris + laporan selesai 8 Des 2026** (`docs/audit/ANDROID-FEASIBILITY.md`); POC tidak dibuat; PO memilih opsi C |
+| AND-01 | Keputusan arsitektur Android dan setup aplikasi mobile sesuai hasil AND-00 | Product owner + BK-ORCH | AND-00 | Keputusan tertulis dan boundary apps/web vs apps/mobile disetujui | **Diputuskan PO 8 Des 2026: opsi C (PWA online-first); tidak ada `apps/mobile`** |
+| AND-02 | Android vertical slice: login/sesi, buyer storefront, order status, merchant order board | Antigravity | AND-01; API contract dibekukan | Build debug di perangkat/emulator, deep links, secure session, network failure states, test lulus | **Ditunda** (native fase berikutnya, perlu persetujuan PO dan rancangan token auth) |
+| AND-03 | Native capabilities: FCM, camera/barcode, offline queue dan printer bila diprioritaskan | Antigravity + BK-BE | AND-02; API/idempotency tersedia | Permission review, security review, duplicate/offline tests dan uji perangkat rendah | **Ditunda** (lihat W-11b; offline transaksional tidak boleh diklaim) |
+| SEC-00 | Audit ulang gap OWASP/T28, RLS CR-01, privacy retention, server config dan T30 readiness | Antigravity Security + Claude Code | Repo & server status aktual | Security baseline diperbarui, temuan P0/P1 ditutup, pentest independen dijadwalkan | **Laporan selesai 8 Des 2026** (`docs/audit/SECURITY-BASELINE.md`, tahap baca kode); temuan ditutup lewat W-02, W-03, W-16, W-17 |
+
+### Aturan pembagian kerja untuk task baru
+
+- Claude Code: orchestrator, backend, API contract, integrasi, dan review kode frontend.
+- Antigravity: frontend, Android setelah keputusan, visual QA, dan review backend/security read-only.
+- UIR-00 dan AND-00 adalah audit read-only. Implementasi baru boleh dimulai setelah product owner menyetujui laporan.
+- Untuk satu fitur yang memerlukan backend dan frontend, kunci OpenAPI/payload/error model terlebih dahulu. Backend dan frontend boleh berjalan paralel sesudah kontrak dibekukan.
+- Satu PR tidak boleh mencampur redesign UI, migrasi DB, dan perubahan auth/payment sekaligus.
+- Kriteria terperinci terdapat di `docs/UI-UX-REMEDIATION-PLAN.md`, `docs/ANDROID-DELIVERY-STRATEGY.md`, dan `docs/AI-TEAM-OPERATING-MODEL.md`.
+
+## H. Rencana pasca-audit (keputusan Product Owner, 8 Desember 2026)
+
+Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas yang disentuh, dependensi, kriteria selesai, matriks konflik, daftar PR): [audit/WORK-BREAKDOWN.md](audit/WORK-BREAKDOWN.md). **Belum ada implementasi dimulai; menunggu persetujuan implementasi PO.** 🔒 = persetujuan per PR.
+
+| ID | Prioritas | Tugas | Pemilik | Bergantung | Status |
+|---|---|---|---|---|---|
+| W-01 | P0 | Koreksi klaim landing/bantuan/syarat; fitur belum ada ke "Dalam Pengembangan", tanpa tanggal | FE | keputusan nasib `ui-styling-polish` | menunggu persetujuan implementasi |
+| W-02 🔒 | P0 | Pasang `deploy/` di staging; `check.sh` + `restore-test.sh`; bukti tertulis | PO + ORCH | – | belum |
+| W-03 | P0 | Pentest independen sebelum pilot | PO + SEC | W-02, W-16 | belum |
+| W-04 🔒 | P1 | `pnpm check` deterministik (`turbo.json`) | BE | – | menunggu |
+| W-05 | P1 | Sembunyikan menu placeholder dari navigasi; deep link tetap hidup | FE | W-01 | menunggu |
+| UIR-01 | P1 | Tinjau design system + putuskan `ui-styling-polish` | FE (dokumen) | W-01 | menunggu |
+| W-06 | P1 | Responsive + sidebar/tabel Admin (`#5A4632`, mockup) | FE | W-05, UIR-01 | menunggu |
+| W-07a–d | P1 | Admin lanjutan: (a) toko & pengguna, (b) audit log, (c) dashboard, (d) 🔒 paket & tagihan; kontrak dulu | BE → FE | W-06; kontrak berurutan | menunggu |
+| W-10 | P1 | Sinkronisasi dokumentasi dan Git; PR dokumen kecil terpisah | ORCH | – | dokumen diperbarui di working tree (belum commit) |
+| W-11a | P1 | Uji offline fallback dan koneksi PWA di perangkat nyata | QA + PO | W-02, W-19 | menunggu |
+| W-16 | P1 | Verifikasi CI GitHub + Semgrep | PO + ORCH | akses status CI | belum |
+| W-17a | P1 | Rancangan kebijakan session (idle/maks per peran, autentikasi ulang aksi sensitif) | BE (dok) + SEC | – | menunggu |
+| W-17b–e 🔒 | P1 | Migrasi session, penegakan idle/maks, autentikasi ulang, UX; PR tersendiri + review keamanan | BE → FE | W-17a disetujui | menunggu |
+| W-19 | P1 | Uji PWA di Android murah | QA + PO | W-02 | menunggu |
+| W-11b | P2/ditunda | Transaksi offline + antrean sinkronisasi | – | idempotensi + sinkronisasi teruji | ditunda |
+| W-12, W-13, W-14, W-18 | P2 | Tes loading/error; visual minor; timeout tes CLI; rate limit lanjutan | lihat WORK-BREAKDOWN | – | menunggu |
+| W-15 | P2 | Pembersihan branch/worktree — hanya atas persetujuan PO, **setelah** hasil merge W-21 terverifikasi; inventaris di [audit/GIT-INVENTORY.md](audit/GIT-INVENTORY.md) | PO | W-21 | ditunda |
+| W-20 | P1 | Standarisasi sapaan "Anda" di web, landing, pembeli, pedagang, admin, pesan WhatsApp, notifikasi sistem (keputusan PO 8 Des 2026) | FE (web) + BE (templat WA/error API) | W-01 | disetujui sebagai keputusan; implementasi belum disetujui (di luar Gelombang 1) |
+| W-21 | P1 | Integrasi tiga cabang lama lewat PR terpisah: `feature/t27-e2e-pembeli`, `review/cabang-antigravity` (sisa commit), lalu `feature/ui-styling-polish` setelah W-01, W-05, UIR-01; audit diff, tes, konflik manual, tanpa force merge | ORCH (audit/integrasi), Antigravity (tinjau FE) | W-01, W-05, UIR-01 (khusus `ui-styling-polish`) | audit dan PR disiapkan (lihat handoff §10) |
+| W-08 🔒 | tidak diprioritaskan | QRIS/webhook — tetap di roadmap | BE | W-02/W-03, kebijakan session; persyaratan keamanan di WORK-BREAKDOWN §7 | ditahan |
+| W-09 | tidak diprioritaskan | Koordinator pasar — tetap di roadmap | BE | W-07; tes penolakan keuangan dulu | ditahan |
+
+**Gerbang pilot pedagang nyata:** W-01, W-02, W-16, W-03 (temuan kritis/tinggi selesai), W-05, W-17c dan persetujuan eksplisit PO. T29 baru ditandai selesai setelah W-02.
+
+**Aturan konflik:** satu PR kontrak OpenAPI pada satu waktu; FE web berurutan W-01 → W-05 → UIR-01 → W-06; PR session/auth dan migrasi tersendiri; `plan.md`/`handoff.md` hanya ORCH. Lihat WORK-BREAKDOWN §4–§6.
+

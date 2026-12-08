@@ -1,4 +1,6 @@
-# Prompt awal untuk AI agent — BakulanKu
+# Prompt awal untuk AI agent — BakulanKu (arsip bootstrap)
+
+> **Peringatan:** prompt ini dibuat untuk membuat repo baru dari nol. Jangan kirim prompt ini lagi ke project BakulanKu yang sudah berjalan. Untuk repo berjalan, gunakan `docs/AGENT-PROMPTS.md` → Prompt 0 (Audit Baseline read-only), lalu lanjutkan sesuai task yang disetujui product owner.
 
 Cara pakai:
 1. Buat repo kosong (misalnya `bakulanku`), lalu taruh file `BakulanKu-Rencana-Project.md` di `docs/PRD.md`.
