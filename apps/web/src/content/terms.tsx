@@ -9,12 +9,12 @@ const ORDERS_PER_PHONE_PER_HOUR = 5;
 export const termsPage: InfoPageContent = {
   path: '/syarat-layanan',
   title: 'Syarat Layanan',
-  description: 'Aturan memakai BakulanKu untuk pedagang, karyawan toko, dan pembeli.',
+  description: 'Aturan memakai BakulanKu untuk pedagang dan pembeli.',
   updatedAt: '2026-12-07',
   numbered: true,
   intro: (
     <p>
-      Syarat ini berlaku untuk semua yang memakai BakulanKu: pedagang, karyawan toko, dan pembeli. Dengan memakai
+      Syarat ini berlaku untuk semua yang memakai BakulanKu: pedagang dan pembeli (juga karyawan toko, bila fitur karyawan sudah tersedia). Dengan memakai
       BakulanKu, Anda setuju dengan syarat ini dan dengan Kebijakan Privasi.
     </p>
   ),
@@ -54,7 +54,7 @@ export const termsPage: InfoPageContent = {
             Pembeli bisa memesan tanpa akun, cukup dengan nama dan nomor WhatsApp. Pesanan bisa diikuti lewat link rahasia
             yang Anda terima setelah memesan.
           </Item>
-          <Item>Untuk melihat riwayat dan bon, Anda masuk dengan kode yang dikirim ke WhatsApp.</Item>
+          <Item>Untuk melihat riwayat pesanan, Anda masuk dengan kode yang dikirim ke WhatsApp.</Item>
           <Item>Jangan berikan kode masuk kepada siapa pun, termasuk yang mengaku dari BakulanKu.</Item>
           <Item>Anda bertanggung jawab menjaga HP dan nomor WhatsApp Anda. Bila nomor hilang atau berpindah tangan, segera hubungi kami.</Item>
           <Item>Satu orang bisa menjadi pemilik di tokonya sendiri dan pembeli di toko lain.</Item>
@@ -85,7 +85,6 @@ export const termsPage: InfoPageContent = {
               Bayar saat ambil: setelah total final dikirim, pesanan lanjut disiapkan. Anda masih bisa membatalkan sampai
               pesanan mulai disiapkan.
             </Item>
-            <Item>Bayar QRIS di muka, bila toko menyediakannya: membayar berarti Anda setuju dengan total final.</Item>
           </List>
           <Sub>Pembatalan</Sub>
           <List>
@@ -110,12 +109,13 @@ export const termsPage: InfoPageContent = {
       body: (
         <>
           <List>
-            <Item>Bayar saat ambil: tunai atau QRIS di lapak.</Item>
             <Item>
-              Bayar QRIS di muka, bila tersedia: uang masuk langsung ke akun pedagang lewat Xendit. BakulanKu tidak menampung
-              uang. Biaya transaksi QRIS mengikuti ketentuan penyedia pembayaran.
+              Bayar saat ambil: tunai, atau QRIS milik pedagang di lapak. Pedagang yang mencatat pembayarannya di BakulanKu.
             </Item>
-            <Item>Pengembalian uang pembayaran QRIS: <Fact name="qrisRefund" />.</Item>
+            <Item>
+              Pembayaran QRIS lewat BakulanKu (bayar di muka) belum tersedia. BakulanKu tidak menampung uang: pembayaran
+              terjadi langsung antara Anda dan pedagang.
+            </Item>
           </List>
           <Sub>Kode ambil</Sub>
           <List>
@@ -136,8 +136,8 @@ export const termsPage: InfoPageContent = {
           <List>
             <Item>Toko baru yang disetujui mendapat uji coba paket Pedagang selama {TRIAL_DAYS} hari.</Item>
             <Item>
-              Bila tagihan tidak terbayar, kami mengirim pengingat lewat WhatsApp pada hari ke-1 dan ke-5. Pada hari ke-10,
-              toko turun ke paket Pemula. Data tidak dihapus.
+              Penagihan langganan berbayar belum dibuka. Aturan penagihan dan pengingat akan dijelaskan di sini sebelum
+              dibuka.
             </Item>
             <Item>Setelah turun paket, produk di atas 100 tetap ada, tetapi tidak bisa menambah produk baru.</Item>
           </List>
@@ -160,8 +160,8 @@ export const termsPage: InfoPageContent = {
             <Item>Mengisi data pendaftaran dengan benar. Pendaftaran diperiksa admin, paling lama 1 × 24 jam.</Item>
             <Item>Menjual barang yang sah, dengan harga, berat, dan timbangan yang jujur.</Item>
             <Item>Mengirim total final yang sesuai dengan barang yang diserahkan.</Item>
-            <Item>Memakai data pembeli hanya untuk melayani pesanan dan bon, dan menjaganya sesuai UU PDP.</Item>
-            <Item>Mengatur izin karyawan, dan bertanggung jawab atas apa yang dilakukan karyawan di tokonya.</Item>
+            <Item>Memakai data pembeli hanya untuk melayani pesanan, dan menjaganya sesuai UU PDP.</Item>
+            <Item>Bila fitur karyawan sudah tersedia, mengatur izin karyawan dan bertanggung jawab atas apa yang dilakukan karyawan di tokonya.</Item>
             <Item>Menjaga rekening pencairan tetap benar. Ganti rekening wajib memakai kode ke WhatsApp pemilik.</Item>
             <Item>Memenuhi kewajiban pajak dan izin usahanya sendiri.</Item>
           </List>
@@ -230,7 +230,7 @@ export const termsPage: InfoPageContent = {
             Pesan WhatsApp bisa terlambat atau gagal karena gangguan jaringan atau layanan WhatsApp. Status terbaru selalu ada
             di link pesanan.
           </Item>
-          <Item>Catatan kas dan laporan membantu, tetapi pedagang tetap memeriksa uangnya sendiri.</Item>
+          <Item>Catatan kas membantu, tetapi pedagang tetap memeriksa uangnya sendiri.</Item>
           <Item>
             BakulanKu bertanggung jawab atas kerugian karena kesalahan BakulanKu sendiri, sesuai hukum yang berlaku. Batasnya:{' '}
             <Fact name="liabilityCap" />. Hak Anda sebagai konsumen menurut hukum tidak dikurangi oleh syarat ini.

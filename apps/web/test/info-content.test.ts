@@ -4,7 +4,7 @@ import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, TRIAL_DAYS } from '@bakulanku/
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { helpPage } from '@/content/help';
-import { PLAN_OFFERS } from '@/content/plans';
+import { IN_DEVELOPMENT, PLAN_OFFERS } from '@/content/plans';
 import { privacyPage } from '@/content/privacy';
 import { termsPage } from '@/content/terms';
 import { pendingFacts } from '@/lib/info';
@@ -112,5 +112,61 @@ describe('help page', () => {
     for (const phrase of ['Bagaimana cara memesan?', 'konfirmasi harga', 'kode ambil', 'Bagaimana cara mendaftar', 'WhatsApp']) {
       expect(body).toContain(phrase);
     }
+  });
+});
+
+/** Product Owner decision, 8 December 2026: what does not exist yet must not be presented as active. */
+describe('feature claims', () => {
+  /** The "Dalam Pengembangan" block lists unbuilt features on purpose; every other sentence is checked. */
+  const outsideInDevelopment = (body: string) =>
+    body.replace(/Dalam Pengembangan Belum tersedia, dan belum ada tanggal rilisnya\..*?(?=Bayar tahunan)/s, ' ');
+  /** FAQ questions only name a topic; the claim is in the answer. */
+  const claims = (body: string) => outsideInDevelopment(body).split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.endsWith('?'));
+
+  const forbiddenWhenActive = [/qris tercatat/i, /karyawan/i, /laba rugi|untung rugi/i, /bon pelanggan|\bbon\b/i, /kulakan|hpp|harga pokok/i, /opname/i, /excel/i, /lebih dari satu lapak|multi-?lapak/i];
+
+  it('lists only working features in the active plan lists', () => {
+    for (const offer of PLAN_OFFERS) {
+      for (const point of offer.points) {
+        for (const pattern of forbiddenWhenActive) expect(point, `${offer.plan}: ${point}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it('keeps every unavailable feature in "Dalam Pengembangan", without dates', () => {
+    const items = IN_DEVELOPMENT.join(' | ');
+    for (const pattern of forbiddenWhenActive.slice(2)) expect(items).toMatch(pattern);
+    expect(items).toMatch(/karyawan/i);
+    expect(items).toMatch(/qris/i);
+    expect(items).not.toMatch(/\b(20\d\d|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|segera|bulan depan)\b/i);
+  });
+
+  it('does not describe unbuilt features as working in the terms, privacy policy or help', () => {
+    // These words may appear only in a sentence that says the feature is not available yet.
+    const notYet = /belum (tersedia|dibuka)|dalam pengembangan|bila fitur|direncanakan/i;
+    for (const page of [termsPage, privacyPage, helpPage]) {
+      const sentences = claims(text(page));
+      for (const sentence of sentences) {
+        if (/karyawan|bon\b|tagihan|laba rugi|untung rugi|opname|kulakan|excel|hari ke-10/i.test(sentence)) {
+          expect(sentence, sentence).toMatch(notYet);
+        }
+      }
+    }
+  });
+
+  it('does not offer online QRIS in the terms, privacy policy or help', () => {
+    for (const page of [termsPage, privacyPage, helpPage]) {
+      const body = text(page);
+      expect(body).not.toMatch(/bayar qris di muka, bila/i);
+      expect(body).not.toMatch(/bila toko (memakai|menyediakan) qris/i);
+      for (const sentence of claims(body)) {
+        if (/qris/i.test(sentence) && /di muka|lewat bakulanku|xendit|online/i.test(sentence)) expect(sentence, sentence).toMatch(/belum|direncanakan/i);
+      }
+    }
+    expect(text(termsPage)).toContain('belum tersedia');
+  });
+
+  it('addresses readers as "Anda", never "kamu"', () => {
+    for (const page of [termsPage, privacyPage, helpPage]) expect(text(page)).not.toMatch(/\bkamu\b/i);
   });
 });

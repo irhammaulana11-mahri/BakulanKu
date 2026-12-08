@@ -42,7 +42,7 @@ export const helpPage: InfoPageContent = {
             [
               'Bagaimana cara membayar?',
               <P key="a">
-                Bayar saat mengambil pesanan, tunai atau QRIS di lapak. Bila toko menyediakan, Anda juga bisa bayar QRIS di muka.
+                Bayar saat mengambil pesanan, tunai atau QRIS milik pedagang di lapak. Pembayaran QRIS di muka lewat BakulanKu belum tersedia.
               </P>,
             ],
             [
@@ -72,7 +72,7 @@ export const helpPage: InfoPageContent = {
             [
               'Apakah saya perlu masuk (login)?',
               <P key="a">
-                Tidak untuk memesan. Untuk melihat riwayat pesanan dan bon, masuk dengan kode yang dikirim ke WhatsApp Anda.
+                Tidak untuk memesan. Untuk melihat riwayat pesanan, masuk dengan kode yang dikirim ke WhatsApp Anda.
               </P>,
             ],
           ]}
@@ -119,15 +119,15 @@ export const helpPage: InfoPageContent = {
             [
               'Bagaimana menyelesaikan pesanan?',
               <P key="a">
-                Saat pembeli datang, masukkan kode ambil yang ia sebutkan. Bila belum lunas, terima pembayaran tunai atau QRIS.
+                Saat pembeli datang, masukkan kode ambil yang ia sebutkan. Bila belum lunas, terima pembayaran tunai atau QRIS milik Anda di lapak, lalu catat di BakulanKu.
                 Transaksi otomatis masuk buku kas. Setelah {PICKUP_MAX_ATTEMPTS} kali kode salah, pengambilan dikunci.
               </P>,
             ],
             [
               'Bisakah karyawan ikut memakai?',
               <P key="a">
-                Bisa. Paket Pedagang untuk pemilik + 1 karyawan, Juragan hingga 5 karyawan. Pemilik mengatur izin tiap
-                karyawan. Laporan, pembatalan, dan ganti rekening hanya bisa dilakukan pemilik.
+                Akun karyawan dan pengaturan izin belum tersedia (masuk daftar Dalam Pengembangan). Untuk sekarang, toko
+                dipakai lewat akun pemilik. Pembatalan dan koreksi transaksi hanya bisa dilakukan pemilik.
               </P>,
             ],
             [
@@ -140,15 +140,15 @@ export const helpPage: InfoPageContent = {
             [
               'Siapa yang bisa melihat uang toko saya?',
               <P key="a">
-                Anda sebagai pemilik, dan karyawan sesuai izin yang Anda beri. Admin BakulanKu hanya bisa membukanya untuk
+                Anda sebagai pemilik. Admin BakulanKu hanya bisa membukanya untuk
                 membantu, dengan alasan dan nomor tiket, dan itu tercatat. Koordinator pasar tidak bisa melihat uang toko.
               </P>,
             ],
             [
               'Apa yang terjadi kalau telat bayar langganan?',
               <P key="a">
-                Kami mengingatkan lewat WhatsApp pada hari ke-1 dan ke-5. Pada hari ke-10, toko turun ke paket Pemula. Data
-                Anda tidak dihapus.
+                Penagihan langganan berbayar belum dibuka, jadi belum ada tagihan yang bisa telat. Aturan penagihan dan
+                pengingat akan dijelaskan di sini sebelum dibuka. Data Anda tidak dihapus.
               </P>,
             ],
           ]}

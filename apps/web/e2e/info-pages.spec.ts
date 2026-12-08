@@ -96,3 +96,21 @@ test('landing page footer links to the three information pages', async ({ page }
   await checkA11y(page);
   await page.screenshot({ path: `${SCREENSHOTS}/landing-360.png`, fullPage: true });
 });
+
+// Product Owner decision (8 Dec 2026): unbuilt features are never presented as active.
+test.describe('feature claims', () => {
+  test('the terms list unbuilt features under "Dalam Pengembangan" and say online QRIS is not available', async ({ page }) => {
+    await page.goto('/syarat-layanan');
+    await expect(page.getByRole('heading', { level: 3, name: 'Dalam Pengembangan' })).toBeVisible();
+    await expect(page.getByText('Pembayaran QRIS lewat BakulanKu (bayar di muka) belum tersedia.')).toBeVisible();
+    await expect(page.getByText(/bila toko (memakai|menyediakan) qris/i)).toHaveCount(0);
+  });
+
+  test('the help page says online QRIS and employee accounts are not available yet', async ({ page }) => {
+    await page.goto('/bantuan');
+    await page.getByText('Bagaimana cara membayar?').click();
+    await expect(page.getByText(/Pembayaran QRIS di muka lewat BakulanKu belum tersedia/)).toBeVisible();
+    await page.getByText('Bisakah karyawan ikut memakai?').click();
+    await expect(page.getByText(/Akun karyawan dan pengaturan izin belum tersedia/)).toBeVisible();
+  });
+});

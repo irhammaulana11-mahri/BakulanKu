@@ -5,11 +5,12 @@ import {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Faq } from '@/components/info/faq';
+import { InDevelopment } from '@/components/info/in-development';
 import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { PLAN_OFFERS } from '@/content/plans';
+import { IN_DEVELOPMENT, PLAN_OFFERS } from '@/content/plans';
 import { SignUpByWhatsApp } from '@/components/support/support-contact';
 
 // A static page with text and icons only: it must open fast on a weak signal (T08: LCP < 2.5 s).
@@ -128,6 +129,7 @@ export default function LandingPage() {
                 </ul>
               </Card>
             ))}
+            <InDevelopment items={IN_DEVELOPMENT} />
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
             Bayar tahunan: gratis 2 bulan. Harga masih bisa berubah sebelum peluncuran.

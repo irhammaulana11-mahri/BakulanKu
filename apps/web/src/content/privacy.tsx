@@ -32,7 +32,7 @@ export const privacyPage: InfoPageContent = {
           </P>
           <P>BakulanKu dikelola oleh <Fact name="operator" />, beralamat di <Fact name="officeAddress" />.</P>
           <P>
-            Data pesanan dan bon Anda dipakai bersama oleh BakulanKu dan pedagang tempat Anda belanja. Pembagian perannya:{' '}
+            Data pesanan Anda dipakai bersama oleh BakulanKu dan pedagang tempat Anda belanja. Pembagian perannya:{' '}
             <Fact name="controllerRole" />.
           </P>
         </>
@@ -48,7 +48,6 @@ export const privacyPage: InfoPageContent = {
             <Item>Nama dan nomor WhatsApp. Anda bisa memesan tanpa akun; cukup dua data ini.</Item>
             <Item>Isi pesanan: barang, jumlah atau berat, harga, total, catatan, waktu ambil, dan apakah barang boleh diganti.</Item>
             <Item>Cara bayar, status pembayaran, dan kode ambil.</Item>
-            <Item>Bon (utang) yang dicatat pedagang atas nama Anda.</Item>
             <Item>Riwayat pesanan, bila Anda masuk dengan akun.</Item>
           </List>
           <Sub>Kalau Anda berdagang atau bekerja di toko</Sub>
@@ -56,9 +55,8 @@ export const privacyPage: InfoPageContent = {
             <Item>Data pendaftaran: nama, nomor WhatsApp, nama toko, pasar, jenis dagangan, dan kode referral bila ada.</Item>
             <Item>Data toko: nama dan link toko, nomor los, nomor WhatsApp toko, dan jam buka.</Item>
             <Item>Rekening pencairan: nama bank, nomor rekening, dan nama pemilik rekening.</Item>
-            <Item>Catatan usaha: produk, harga, stok, pesanan, uang masuk, pengeluaran, dan bon pelanggan.</Item>
-            <Item>Karyawan toko dan izin yang diberikan pemilik.</Item>
-            <Item>Paket langganan dan tagihannya.</Item>
+            <Item>Catatan usaha: produk, harga, stok, pesanan, uang masuk, dan pengeluaran.</Item>
+            <Item>Paket langganan dan masa uji coba toko.</Item>
           </List>
           <Sub>Yang tercatat otomatis</Sub>
           <List>
@@ -83,9 +81,9 @@ export const privacyPage: InfoPageContent = {
           <List>
             <Item>Meneruskan pesanan Anda ke pedagang, lalu mengabarkan total harga, status, dan kode ambil lewat WhatsApp.</Item>
             <Item>Mengirim kode masuk (OTP) lewat WhatsApp untuk memastikan nomor itu milik Anda.</Item>
-            <Item>Membantu pedagang mencatat uang masuk, pengeluaran, stok, dan bon.</Item>
+            <Item>Membantu pedagang mencatat uang masuk, pengeluaran, dan stok.</Item>
             <Item>Memeriksa pendaftaran pedagang dan mengirim link untuk mulai berjualan.</Item>
-            <Item>Menagih langganan dan mengirim pengingat tagihan.</Item>
+            <Item>Mengelola paket dan masa uji coba toko.</Item>
             <Item>Menjaga keamanan: mencegah spam dan penipuan, membatasi percobaan masuk, dan mencatat jejak audit.</Item>
             <Item>Membantu Anda saat menghubungi bantuan.</Item>
           </List>
@@ -143,18 +141,18 @@ export const privacyPage: InfoPageContent = {
           <Sub>Di dalam BakulanKu</Sub>
           <List>
             <Item>
-              <strong>Pedagang tempat Anda memesan</strong> melihat nama, nomor WhatsApp, isi pesanan, dan bon Anda di tokonya,
+              <strong>Pedagang tempat Anda memesan</strong> melihat nama, nomor WhatsApp, dan isi pesanan Anda di tokonya,
               untuk melayani pesanan Anda.
             </Item>
-            <Item><strong>Karyawan toko</strong> melihat sesuai izin yang diberikan pemilik toko.</Item>
+            <Item><strong>Karyawan toko</strong>, bila fitur karyawan sudah tersedia, melihat sesuai izin yang diberikan pemilik toko.</Item>
             <Item>
               <strong>Admin BakulanKu</strong> memeriksa pendaftaran dan mengelola toko, tetapi tidak melihat keuangan toko.
               Untuk membantu masalah keuangan, admin harus menulis alasan dan nomor tiket; aksesnya berbatas waktu dan
               tercatat.
             </Item>
             <Item>
-              <strong>Koordinator pasar</strong> hanya melihat status dan aktivitas pedagang, tidak melihat uang masuk,
-              laporan, atau bon.
+              <strong>Koordinator pasar</strong> hanya melihat status dan aktivitas pedagang, tidak melihat uang masuk
+              atau laporan.
             </Item>
           </List>
           <Sub>Penyedia layanan di luar BakulanKu</Sub>
@@ -169,9 +167,10 @@ export const privacyPage: InfoPageContent = {
               WhatsApp.
             </Item>
             <Item>
-              <strong>Xendit</strong>, penyedia pembayaran QRIS, bila toko memakai QRIS. Xendit menerima data yang
-              diperlukan untuk memproses pembayaran. Uangnya masuk langsung ke akun pedagang di Xendit; BakulanKu tidak
-              menampung uang. <Fact name="xenditArrangement" />
+              <strong>Xendit</strong>, penyedia pembayaran QRIS, direncanakan untuk pembayaran QRIS di muka. Fitur itu belum
+              tersedia dan belum ada data Anda yang dikirim ke Xendit. Bila nanti diaktifkan, uangnya masuk langsung ke
+              akun pedagang; BakulanKu tidak menampung uang, dan kebijakan ini diperbarui lebih dulu.{' '}
+              <Fact name="xenditArrangement" />
             </Item>
             <Item>
               <strong>Cloudflare</strong>, layanan jaringan yang mengantar dan melindungi lalu lintas situs. Permintaan dari
@@ -209,7 +208,7 @@ export const privacyPage: InfoPageContent = {
             ['Pesan WhatsApp yang menunggu dikirim', `Dihapus begitu terkirim. Bila gagal, paling lama ${FAILED_MESSAGE_MINUTES} menit.`],
             ['Sesi masuk', `${SESSION_DAYS} hari, atau sampai Anda keluar.`],
             [
-              'Pesanan, buku kas, dan bon',
+              'Pesanan dan buku kas',
               <>
                 Catatan uang tidak bisa diubah atau dihapus; koreksi dicatat sebagai transaksi baru. Masa simpan:{' '}
                 <Fact name="retentionOrders" />.
@@ -261,7 +260,7 @@ export const privacyPage: InfoPageContent = {
             </Item>
           </List>
           <P>
-            Untuk data pesanan dan bon di satu toko, Anda juga bisa menghubungi pedagangnya langsung. Bila tanggapan kami
+            Untuk data pesanan di satu toko, Anda juga bisa menghubungi pedagangnya langsung. Bila tanggapan kami
             tidak memuaskan, Anda bisa mengadu ke lembaga pelindungan data pribadi yang ditetapkan pemerintah.
           </P>
         </>
