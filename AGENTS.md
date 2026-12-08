@@ -11,7 +11,7 @@ Digitalisasi lapak pasar (UMKM): pembeli pesan lewat link toko/WhatsApp, pedagan
 - Keputusan PO pasca-audit dan rencana kerja: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`, `docs/audit/WORK-BREAKDOWN.md`, laporan di `docs/audit/`
 - Skema: `docs/erd.md` · API: `docs/api.md`, `docs/openapi.json`
 
-> `AGENTS.md` adalah salinan file ini. Ubah `CLAUDE.md`, lalu `pnpm sync:agents`. CI menolak bila keduanya berbeda.
+> `AGENTS.md` adalah salinan file ini. Ubah `CLAUDE.md`, lalu `pnpm sync:agents`. `pnpm check` menolak bila keduanya berbeda.
 
 ## Stack dan struktur
 
@@ -85,7 +85,7 @@ Pesan commit dan deskripsi PR **tanpa** atribusi AI (tidak ada `Co-Authored-By` 
 
 ## Definition of Done
 
-- [ ] Lint, typecheck, unit test, dan build lulus di CI (GitHub Actions)
+- [ ] Gerbang lokal lulus untuk commit yang diajukan: `scripts/check-local.sh` (lint, typecheck, unit test, build, audit dependensi, e2e). Keputusan PO 8 Des 2026: tidak memakai CI GitHub.
 - [ ] Ada tes untuk aturan bisnis dan batas izin
 - [ ] Teks UI Bahasa Indonesia, tombol ≥ 48px, kontras teks ≥ 4.5:1, nyaman di layar 360–390px dan HP Android murah
 - [ ] Tidak ada TODO keamanan tanpa issue
@@ -113,6 +113,7 @@ pnpm lint
 pnpm typecheck
 pnpm build
 pnpm check                      # lint + typecheck + test + build
+scripts/check-local.sh            # gerbang lokal pengganti CI: pnpm check, audit, e2e (--quick tanpa e2e, --record menulis laporan)
 pnpm --filter @bakulanku/web test:e2e        # browser, API tiruan (butuh build)
 pnpm --filter @bakulanku/web test:e2e:full   # alur penuh: API, database, worker asli (butuh build, port 4000 kosong)
 pnpm db:generate                # buat migrasi dari perubahan skema Drizzle
@@ -138,4 +139,4 @@ Tanpa Docker: `scripts/dev-postgres.sh start` menjalankan PostgreSQL 16 lokal di
 - OpenAPI adalah kontrak integrasi. Hanya **satu PR kontrak** (`packages/shared/src/api.ts`, `routes/contract.ts`, `docs/openapi.json`) terbuka pada satu waktu; frontend menunggu kontrak beku.
 - Tidak boleh menghapus branch atau worktree secara otomatis; pembersihan hanya atas persetujuan PO. Jangan commit `.env`, ZIP, atau artefak yang tidak diperlukan. Dokumentasi baru masuk lewat PR kecil dan terpisah.
 - Kerja sesudah audit baseline mengikuti `docs/audit/WORK-BREAKDOWN.md` (prioritas, dependensi, matriks konflik berkas, daftar PR). Jangan mengubah status task lama tanpa bukti.
-- Pilot pedagang nyata hanya setelah: staging terpasang dan `deploy/check.sh` lulus, `restore-test.sh` berhasil dan terdokumentasi, CI + Semgrep terverifikasi, pentest independen (T30) dengan temuan kritis/tinggi selesai, dan persetujuan PO. T29 tidak dinyatakan selesai hanya karena berkas deploy ada.
+- Pilot pedagang nyata hanya setelah: staging terpasang dan `deploy/check.sh` lulus, `restore-test.sh` berhasil dan terdokumentasi, gerbang lokal (`scripts/check-local.sh --record`) lulus dan tercatat, Semgrep lokal tanpa temuan blocking, pentest independen (T30) dengan temuan kritis/tinggi selesai, dan persetujuan PO. T29 tidak dinyatakan selesai hanya karena berkas deploy ada.
