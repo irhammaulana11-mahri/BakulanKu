@@ -235,7 +235,7 @@ export function catalogHandlers(deps: CatalogDeps): Record<string, Handler> {
       const priced = await tx.select({ id: s.products.id }).from(s.products).where(and(
         inArray(s.products.id, ids), eq(s.products.storeId, store.storeId), inArray(s.products.kind, [...DAILY_PRICED])));
       if (priced.length !== ids.length) {
-        throw new Refused(400, 'bukan_harga_harian', 'Ada barang yang harganya bukan harga harian, atau bukan barang tokomu.');
+        throw new Refused(400, 'bukan_harga_harian', 'Ada barang yang harganya bukan harga harian, atau bukan barang toko Anda.');
       }
       for (const item of items) await setDailyPrice(tx, store.storeId, item.productId, today, item.price, userId);
       return dailyPrices(tx, store.storeId, today);

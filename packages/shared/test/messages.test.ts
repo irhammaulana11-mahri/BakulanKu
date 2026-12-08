@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage,
@@ -105,5 +106,10 @@ describe('address form', () => {
     for (const text of texts) expect(text).not.toMatch(/\b(kamu|kau|engkau)\b/i);
     expect(texts[2]).toContain('Anda dapat uji coba');
     expect(texts[3]).toContain('Anda bisa daftar');
+  });
+
+  it('keeps "kamu" out of every template in messages.ts, including the ones not called above', () => {
+    const source = readFileSync(new URL('../src/messages.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/\b(kamu|kau|engkau)\b|\b(toko|pesanan|data|akun|barang)(mu)\b/i);
   });
 });
