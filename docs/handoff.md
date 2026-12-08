@@ -163,3 +163,21 @@ Peringatan pembagian kerja: `feature/ui-styling-polish` menyentuh `app/page.tsx`
 5. Web memakai "Anda", pesan WA memakai "kamu": diseragamkan ke yang mana? (belum diputuskan)
 6. T11: teks kebijakan privasi/syarat masih draf; teks QRIS di bantuan/syarat perlu disetujui bersamaan dengan W-01.
 
+
+## 10. Status Gelombang 0 dan 1 (8 Desember 2026)
+
+Persetujuan PO: hanya Gelombang 0, Gelombang 1, dan audit/integrasi tiga cabang lama. Gelombang 2 menunggu review PO.
+
+| Task | Branch | Status | Bukti |
+|---|---|---|---|
+| Gelombang 0 (tiga PR dokumen) | – | Sudah di `main` lewat commit `f3aabd8`; tiga PR terpisah tidak diperlukan lagi | `git ls-tree main docs/audit`; CLAUDE.md/AGENTS.md sama dengan `docs/ops-rules` |
+| W-01 klaim fitur dan QRIS | `feature/w01-landing-claims` (2f0e643) | Siap review | unit web 218, e2e landing+info 30, lint, typecheck, build lulus; review baca-saja Antigravity: 2 temuan wajib + 3 saran diperbaiki |
+| W-04 Turbo deterministik | `chore/w04-turbo-deterministic` (5976f1f) | Siap review | `build` bergantung pada `typecheck`; `pnpm check` lulus 3 kali berturut-turut (17/17 task) |
+| W-17a rancangan session | `docs/w17a-session-policy` (86b3b3a) | Siap review PO | `docs/audit/SESSION-POLICY.md`, tanpa kode; 4 pertanyaan untuk PO |
+| W-21 t27-e2e-pembeli | `integ/t27-e2e-pembeli` | Siap PR | satu konflik `docs/handoff.md` diselesaikan manual; e2e `alur-pembeli` 3/3 lulus (headed), lint, typecheck lulus |
+| W-21 review/cabang-antigravity | – | Tidak perlu di-merge | selisih non-dokumen terhadap `main` identik dengan t27 + ui-styling-polish; dua commit "tmp" tanpa isi unik |
+| W-21 ui-styling-polish | – | Menunggu W-01, W-05, UIR-01 | tumpang tindih `page.tsx` dengan W-01 |
+| W-02 staging | – | PO; daftar periksa di `docs/audit/staging/CHECKLIST.md` | – |
+| W-16 CI/Semgrep | – | PO; lembar hasil di `docs/audit/ci/CI-VERIFICATION.md` | – |
+
+Penyimpangan: delegasi W-01 ke `agy` gagal dua kali (izin perintah ditolak otomatis), jadi W-01 dikerjakan Claude Code dan Antigravity hanya mereview. Pengujian web berikutnya memakai browser terlihat (`--headed`) atas permintaan PO. Screenshot sebelum/sesudah W-01 ada di `~/BakulanKu-archive/pr-assets/W-01/` (di luar Git).
