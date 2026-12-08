@@ -1,10 +1,10 @@
-import { Calculator, ClipboardList, Menu, Package, Wallet } from 'lucide-react';
+import { ClipboardList, Menu, Package, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BottomNav } from '@/components/bottom-nav';
 
+/** Kasir is not built yet, so it has no tab. Add it when the page works. */
 const items = [
   { href: '/pedagang/pesanan', label: 'Pesanan', icon: ClipboardList },
-  { href: '/pedagang/kasir', label: 'Kasir', icon: Calculator },
   { href: '/pedagang/produk', label: 'Produk', icon: Package },
   { href: '/pedagang/kas', label: 'Kas', icon: Wallet },
   { href: '/pedagang/lainnya', label: 'Lainnya', icon: Menu },
