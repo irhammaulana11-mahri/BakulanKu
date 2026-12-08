@@ -4911,7 +4911,8 @@
                     "productCount": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "Jumlah produk yang tampil di katalog publik (aktif, di toko aktif)"
                     },
                     "createdAt": {
                       "type": "string",
