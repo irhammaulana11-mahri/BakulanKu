@@ -23,11 +23,11 @@ echo "$text" >&2
 [ -z "${BK_NO_ALERT:-}" ] || exit 1
 load_env "$ETC_DIR/app.env"
 stamp=/run/bakulanku-alert
-if [ -n "${ALERT_PHONE:-}" ] && [ -z "$(find "$stamp" -mmin -60 2>/dev/null)" ]; then
+if [[ ${ALERT_PHONE:-} =~ ^[0-9]+$ ]] && [ -z "$(find "$stamp" -mmin -60 2>/dev/null)" ]; then
   body=$(printf '{"session_id":"%s","to":"%s","type":"text","message":"%s"}' "$WA_WAZAP_SESSION_ID" "$ALERT_PHONE" "$text")
-  # The key goes through a config on stdin so it never shows in the process list.
-  printf 'header = "X-API-Key: %s"\n' "$WA_WAZAP_TOKEN" \
-    | curl -fsS -m 15 -K - -H 'Content-Type: application/json' -d "$body" -o /dev/null "$WA_WAZAP_URL/messages/send" 2>/dev/null \
+  # Neither the key nor the number shows in the process list: one comes from a pipe, the other from stdin.
+  printf '%s' "$body" | curl -fsS -m 15 -K <(printf 'header = "X-API-Key: %s"\n' "$WA_WAZAP_TOKEN") \
+    -H 'Content-Type: application/json' --data-binary @- -o /dev/null "$WA_WAZAP_URL/messages/send" 2>/dev/null \
     && touch "$stamp"
 fi
 exit 1

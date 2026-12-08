@@ -8,11 +8,15 @@ cd "$(dirname "$0")"
 . ./lib.sh
 need_root
 command=${1:-}; shift || true
-load_env "$ETC_DIR/app.env" "$ETC_DIR/migrate.env"
-run() { cd "$APP_DIR"; as_app env HOME="$APP_DIR" pnpm --filter @bakulanku/api "$@"; }
+# Only what the command needs, and as a user the running application cannot interfere with.
+run() {
+  load_env "$ETC_DIR/migrate.env"
+  export TOTP_ENCRYPTION_KEY="$(env_value TOTP_ENCRYPTION_KEY "$ETC_DIR/app.env")"
+  cd "$APP_DIR/apps/api" && as_build env HOME="$BUILD_HOME" node --import tsx src/admin-cli.ts "$@"
+}
 case $command in
-  buat-admin) run admin:create -- "$@" ;;
-  ganti-kunci) run admin:reset-totp -- "$@" ;;
+  buat-admin) run "$@" ;;
+  ganti-kunci) run --reset-totp "$@" ;;
   pasar)
     [ $# = 2 ] || die 'pakai: admin.sh pasar "Nama pasar" "Kota"'
     # psql quotes the values itself, and only does so for input read from stdin.

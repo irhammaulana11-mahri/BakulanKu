@@ -10,7 +10,7 @@ DOMAIN=${1:-}
 
 # --- Checks first: nothing is changed unless all of them pass ---------------------------------------
 [ "$(realpath ..)" = "$SRC_DIR" ] || die "letakkan kode di $SRC_DIR (sekarang di $(realpath ..))"
-for tool in rsync openssl nginx psql redis-cli curl; do command -v $tool >/dev/null || die "$tool belum terpasang"; done
+for tool in rsync openssl nginx psql redis-cli curl npm git; do command -v $tool >/dev/null || die "$tool belum terpasang"; done
 node_path=$(command -v node) || die "node belum terpasang"
 [[ $node_path != /home/* && $node_path != /root/* ]] || die "node harus terpasang untuk seluruh sistem, bukan di $node_path"
 [ "$(node -p 'process.versions.node.split(".")[0]')" = 22 ] || die "butuh Node 22"
@@ -24,18 +24,28 @@ for name in bakulanku_app bakulanku_owner bakulanku_api; do
 done
 [ -z "$(as_postgres psql -tAc "select 1 from pg_database where datname='$DB_NAME'")" ] || die "database $DB_NAME sudah ada"
 redis_db=${BK_REDIS_DB:-3}
+redis-cli ping 2>/dev/null | grep -q PONG || die "Redis tidak menjawab tanpa password; sesuaikan skrip ini dan REDIS_URL"
+nginx -t 2>/dev/null || die "konfigurasi nginx sekarang sudah bermasalah (nginx -t); bereskan dulu"
 [ "$(redis-cli -n "$redis_db" dbsize | awk '{print $NF}')" = 0 ] \
-  || die "database Redis nomor $redis_db tidak kosong; pilih nomor lain: sudo BK_REDIS_DB=4 deploy/setup.sh $DOMAIN"
-policy=$(redis-cli config get maxmemory-policy | tail -1)
+  || die "database Redis nomor $redis_db tidak kosong; pilih nomor lain: sudo BK_REDIS_DB=4 $SRC_DIR/deploy/setup.sh $DOMAIN"
+policy=$(redis-cli config get maxmemory-policy 2>/dev/null | tail -1 || true)
 [ "$policy" = noeviction ] || echo "PERINGATAN: maxmemory-policy Redis '$policy'. Antrean pesan butuh 'noeviction'."
 
+# --- Web server first: if nginx refuses the site, nothing else has been changed yet ------------------
+sed "s|@DOMAIN@|$DOMAIN|g" nginx/bakulanku.conf > /etc/nginx/sites-available/bakulanku
+ln -sf /etc/nginx/sites-available/bakulanku /etc/nginx/sites-enabled/bakulanku
+nginx -t || { rm /etc/nginx/sites-enabled/bakulanku /etc/nginx/sites-available/bakulanku; die "nginx menolak situs ini"; }
+
 # --- User and folders -------------------------------------------------------------------------------
-id "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
-install -d -m 755 -o "$APP_USER" -g "$APP_USER" "$APP_DIR"
+for user in "$APP_USER" "$BUILD_USER"; do
+  id "$user" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$user"
+done
+install -d -m 755 "$RELEASES_DIR"
+install -d -m 750 -o "$BUILD_USER" -g "$BUILD_USER" "$BUILD_HOME"
 install -d -m 755 "$DATA_DIR"
 install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
 install -d -m 700 "$DATA_DIR/backup" "$DATA_DIR/backup/db" "$DATA_DIR/backup/config"
-install -d -m 750 -g "$APP_USER" "$ETC_DIR"
+install -d -m 700 "$ETC_DIR"
 
 # --- Database ---------------------------------------------------------------------------------------
 secret() { openssl rand -hex 32; }
@@ -65,18 +75,14 @@ WA_WAZAP_SESSION_ID=
 ALERT_PHONE=
 ENV
 echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:5432/$DB_NAME" > "$ETC_DIR/migrate.env"
-chgrp "$APP_USER" "$ETC_DIR/app.env"; chmod 640 "$ETC_DIR/app.env"
 umask 022
 
-# --- Services and web server ------------------------------------------------------------------------
+# --- Services ------------------------------------------------------------------------
 sed "s|@NODE@|$node_path|g" systemd/bakulanku-api.service > /etc/systemd/system/bakulanku-api.service
 sed "s|@NODE@|$node_path|g" systemd/bakulanku-web.service > /etc/systemd/system/bakulanku-web.service
 sed "s|@NODE@|$node_path|g" systemd/bakulanku-worker.service > /etc/systemd/system/bakulanku-worker.service
 install -m 644 systemd/*.timer systemd/bakulanku-backup.service systemd/bakulanku-check.service /etc/systemd/system/
 systemctl daemon-reload
-sed "s|@DOMAIN@|$DOMAIN|g" nginx/bakulanku.conf > /etc/nginx/sites-available/bakulanku
-ln -sf /etc/nginx/sites-available/bakulanku /etc/nginx/sites-enabled/bakulanku
-nginx -t || { rm /etc/nginx/sites-enabled/bakulanku; die "konfigurasi nginx ditolak; situs belum diaktifkan"; }
 systemctl reload nginx
 
 echo

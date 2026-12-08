@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/migrate';
-import { createTestDatabase, type TestDatabase } from './setup';
+import { createTestDatabase, waitForDisconnect, type TestDatabase } from './setup';
 
 let t: TestDatabase;
 // Makes sure the shared application role exists, as deploy/roles.sql does before the first migration.
@@ -24,6 +24,7 @@ describe('migrating as a plain owner', () => {
     try {
       await expect(runMigrations(url.href)).resolves.toBeUndefined();
     } finally {
+      await waitForDisconnect(admin, name);
       await admin.query(`drop database ${name} with (force)`);
       await admin.query(`drop role ${name}`);
       await admin.end();

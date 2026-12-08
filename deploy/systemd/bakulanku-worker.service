@@ -20,6 +20,5 @@ ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 
-
 [Install]
 WantedBy=multi-user.target

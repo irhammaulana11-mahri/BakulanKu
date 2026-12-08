@@ -11,14 +11,15 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 | Tempat | Isi |
 |---|---|
 | `/opt/bakulanku/src` | kode dari GitHub dan skrip deploy, milik root |
-| `/opt/bakulanku/app` | salinan yang di-build dan dijalankan, milik user `bakulanku` |
+| `/opt/bakulanku/releases` | hasil build tiap rilis (tiga terbaru disimpan), milik root |
+| `/opt/bakulanku/app` | penunjuk ke rilis yang sedang berjalan |
 | `/etc/bakulanku` | `app.env` dan `migrate.env` (secret, dibuat otomatis) |
 | `/srv/data/bakulanku/foto` | foto (disiapkan; fitur unggah foto belum ada) |
 | `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari |
 
 ## Sebelum mulai
 
-- Node 22 terpasang untuk seluruh sistem (`which node` bukan di dalam `/home`).
+- Node 22 terpasang untuk seluruh sistem (`which node` bukan di dalam `/home` atau `/root`).
 - `/srv/data` ter-mount dari drive kedua.
 - Di dashboard WAZAP: satu sesi WhatsApp berstatus `CONNECTED`, dan satu API key dengan scope `messages:send`.
 - Di GitHub: deploy key (hanya baca) untuk server, dipasang di akun `root`.
@@ -72,19 +73,23 @@ systemctl status 'bakulanku-*'
 journalctl -u bakulanku-api -u bakulanku-web -u bakulanku-worker -n 100
 ```
 
-Kembali ke rilis sebelumnya: `sudo git -C /opt/bakulanku/src checkout <commit>`, lalu `update.sh`. Migrasi database tidak
-ikut mundur.
+Kalau `update.sh` gagal saat build atau migrasi, rilis lama tetap berjalan.
+
+Kembali ke rilis sebelumnya: `sudo git -C /opt/bakulanku/src checkout <commit>`, lalu `update.sh`. Migrasi database
+tidak ikut mundur.
 
 Memulihkan database dari backup (**menimpa data sekarang**; data setelah waktu backup hilang):
 
 ```bash
-sudo systemctl stop bakulanku-api bakulanku-worker
-sudo /opt/bakulanku/src/deploy/backup.sh      # simpan keadaan sekarang dulu
-sudo -u postgres pg_restore --clean --if-exists --exit-on-error -d bakulanku < /srv/data/bakulanku/backup/db/NAMA.dump
-sudo systemctl start bakulanku-api bakulanku-worker
+sudo /opt/bakulanku/src/deploy/restore.sh          # menampilkan daftar backup
+sudo /opt/bakulanku/src/deploy/restore.sh NAMA.dump
 ```
 
-(Jalankan baris `pg_restore` dari shell root, `sudo -i`, karena folder backup hanya bisa dibaca root.)
+Kalau `/etc/bakulanku` ikut hilang, kembalikan dulu dari arsip terbaru, kalau tidak kunci admin tidak bisa dibuka:
+
+```bash
+sudo sh -c 'tar -xzf "$(ls /srv/data/bakulanku/backup/config/etc-*.tar.gz | tail -1)" -C /etc/bakulanku'
+```
 
 ## Batas yang perlu diketahui
 
@@ -92,3 +97,5 @@ sudo systemctl start bakulanku-api bakulanku-worker
   terbakar, atau diretas. Salin berkala ke tempat lain.
 - Folder foto ada di drive data dan **belum** ikut backup; atur saat fitur foto dibuat.
 - Jangan ganti `TOTP_ENCRYPTION_KEY` kecuali siap menjalankan `ganti-kunci` untuk semua admin.
+
+Satu pengecualian pada "tidak mengganggu aplikasi lain": `setup.sh` menambah satu situs nginx dan me-reload nginx.

@@ -14,7 +14,7 @@ const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres
  * `pool.end()` resolves before the server has closed the sockets. Dropping with force at that
  * moment terminates them, which surfaces as an unhandled error and fails an otherwise green run.
  */
-async function waitForDisconnect(admin: pg.Client, database: string) {
+export async function waitForDisconnect(admin: pg.Client, database: string) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const { rows } = await admin.query('select 1 from pg_stat_activity where datname = $1 limit 1', [database]);
     if (rows.length === 0) return;
