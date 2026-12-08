@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import { guardFor } from './guard';
 import { adminHandlers } from './routes/admin';
+import { adminStoresHandlers } from './routes/admin-stores';
 import { adminTotpHandlers } from './routes/admin-totp';
 import { platformSettingsHandlers } from './routes/platform-settings';
 import { authHandlers, type Handler, type Services } from './routes/auth';
@@ -146,6 +147,7 @@ export async function buildApp(options: AppOptions = {}) {
       db: services.db, now: services.now ?? (() => new Date()), webUrl: services.webUrl ?? 'http://localhost:3000',
       notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
     }),
+    ...adminStoresHandlers({ db: services.db }),
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

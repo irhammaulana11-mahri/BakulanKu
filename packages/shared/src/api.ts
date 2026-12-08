@@ -115,7 +115,9 @@ export const adminStoreList = list(z.object({
 export const adminStore = z.object({
   id, slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(),
   status: z.enum(STORE_STATUSES), plan: z.enum(PLANS), trialEndsAt: dateTime.nullable(),
-  acceptsOnlineOrders: z.boolean(), owner: adminStoreOwner.nullable(), memberCount: z.int(), productCount: z.int(),
+  acceptsOnlineOrders: z.boolean(), owner: adminStoreOwner.nullable(), memberCount: z.int(),
+  /** Only products the public catalogue shows (active, in an active store): row-level security hides the rest from an admin. */
+  productCount: z.int().describe('Jumlah produk yang tampil di katalog publik (aktif, di toko aktif)'),
   createdAt: dateTime,
 });
 export const adminUserQuery = z.object({ q: z.string().trim().min(2).max(80).optional(), ...page });
