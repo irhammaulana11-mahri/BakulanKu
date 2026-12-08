@@ -1,8 +1,9 @@
 import { formatRupiah, PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Fact } from '@/components/info/prose';
+import { InDevelopment } from '@/components/info/in-development';
 
-/** PRD section 7 ("Paket harga (usulan)"). Limits match `limitsFor` in packages/shared. */
+/** PRD section 7 ("Paket harga (usulan)"). Only what works today is listed; the rest is in IN_DEVELOPMENT. */
 export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: string[] }[] = [
   {
     plan: 'pemula', price: formatRupiah(0), period: 'selamanya',
@@ -10,15 +11,24 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
   },
   {
     plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
-    points: [
-      'Pesanan tanpa batas', 'QRIS tercatat otomatis', 'Laporan untung rugi', 'Bon pelanggan dan pengingat',
-      'Multi-satuan, harga grosir, kulakan, stok opname', 'Pemilik + 1 karyawan', `Uji coba ${TRIAL_DAYS} hari`,
-    ],
+    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', `Uji coba ${TRIAL_DAYS} hari`],
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
-    points: ['Semua fitur Pedagang', 'Hingga 5 karyawan', 'Lebih dari satu lapak', 'Ekspor laporan ke Excel', 'Bantuan prioritas'],
+    points: ['Semua fitur Pedagang', 'Bantuan prioritas'],
   },
+];
+
+/** Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). */
+export const IN_DEVELOPMENT: readonly string[] = [
+  'Pembayaran QRIS lewat BakulanKu (bayar di muka)',
+  'Laporan untung rugi',
+  'Bon pelanggan dan pengingat',
+  'Kulakan dan harga pokok (HPP)',
+  'Stok opname',
+  'Ekspor laporan ke Excel',
+  'Lebih dari satu lapak',
+  'Akun karyawan dan pengaturan izin',
 ];
 
 export function PlanCards() {
@@ -35,6 +45,7 @@ export function PlanCards() {
           </ul>
         </Card>
       ))}
+      <InDevelopment items={IN_DEVELOPMENT} />
       <p className="text-sm leading-6 text-muted-foreground">
         Bayar tahunan: gratis 2 bulan. <Fact name="planPrices" />
       </p>
