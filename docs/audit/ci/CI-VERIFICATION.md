@@ -28,3 +28,7 @@ Isi bagian "Hasil" dari halaman Actions repo `irhammaulana11-mahri/BakulanKu`. J
 | Tanggal | Nomor run / commit | Semgrep | check | e2e | e2e-full | Catatan |
 |---|---|---|---|---|---|---|
 | | | | | | | |
+
+## Keputusan PO 8 Desember 2026: tanpa CI GitHub
+
+Syarat "lulus di CI" diganti gerbang lokal `scripts/check-local.sh` (hanya memakai pnpm dan Playwright yang sudah ada). Laporan per commit ditulis dengan `--record` ke `docs/audit/ci/local-runs/`. Semgrep dijalankan manual dengan alat yang sudah ada di luar repo (`BakulanKu-tools/semgrep-venv`, Semgrep 1.188.0, konfigurasi sama dengan `ci.yml`); hasil terakhir pada `main`: 0 temuan setelah PR #18. Keputusan lanjutan PO (8 Des 2026): `.github/workflows/ci.yml` dihapus dan Semgrep dilepas dari gerbang pilot (alat dan hasil terakhir tetap bisa dijalankan manual bila diinginkan). Entri `github-actions` di `.github/dependabot.yml` ikut dihapus; PR Dependabot untuk Actions (#4 sampai #7) tidak lagi relevan.
