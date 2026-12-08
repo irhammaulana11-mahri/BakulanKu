@@ -69,6 +69,16 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/admin/merchant-registrations/:registrationId/reject', tag: 'Admin', summary: 'Tolak pendaftaran',
     auth: 'admin', params: s.params.registrationId, body: s.reasonBody, success: noContent },
 
+  /* admin: stores and users (W-07a). Read only; phone numbers masked; no finance data (rule 5). */
+  { method: 'GET', url: '/v1/admin/stores', tag: 'Admin', summary: 'Daftar toko, bisa dicari dan disaring', auth: 'admin',
+    query: s.adminStoreQuery, success: ok(s.adminStoreList) },
+  { method: 'GET', url: '/v1/admin/stores/:targetStoreId', tag: 'Admin', summary: 'Detail toko tanpa data keuangan', auth: 'admin',
+    params: s.params.adminStoreId, success: ok(s.adminStore) },
+  { method: 'GET', url: '/v1/admin/users', tag: 'Admin', summary: 'Daftar pengguna, bisa dicari', auth: 'admin',
+    query: s.adminUserQuery, success: ok(s.adminUserList) },
+  { method: 'GET', url: '/v1/admin/users/:userId', tag: 'Admin', summary: 'Detail pengguna dan toko tempatnya bekerja', auth: 'admin',
+    params: s.params.adminUserId, success: ok(s.adminUser) },
+
   /* platform settings */
   { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Nomor WhatsApp bantuan', auth: 'public',
     success: ok(s.supportContact) },

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
-  SUBSTITUTE_ANSWERS,
+  STORE_STATUSES, SUBSTITUTE_ANSWERS,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -39,6 +39,8 @@ export const params = {
   slug: z.object({ slug: slugSchema }),
   orderId: z.object({ orderId: id }),
   registrationId: z.object({ registrationId: id }),
+  adminStoreId: z.object({ targetStoreId: id }),
+  adminUserId: z.object({ userId: id }),
   storeId: z.object({ storeId: id }),
   storeOrder: z.object({ storeId: id, orderId: id }),
   storeProduct: z.object({ storeId: id, productId: id }),
@@ -95,6 +97,36 @@ export const adminRegistrationList = list(z.object({
   goodsCategory: z.enum(GOODS_CATEGORIES), referralCode: z.string().nullable(),
   status: z.enum(REGISTRATION_STATUSES), otpVerifiedAt: dateTime.nullable(), createdAt: dateTime,
 }));
+/* ---------- admin: stores and users (W-07a). Read only; no store finance data, ever (rule 5). ---------- */
+/** A phone number as the admin sees it: only the first four and last three digits, e.g. "0812*****890". */
+const maskedPhone = z.string();
+export const adminStoreQuery = z.object({
+  /** Part of the store name or slug, or a whole phone number of the owner. */
+  q: z.string().trim().min(2).max(80).optional(),
+  status: z.enum(STORE_STATUSES).optional(),
+  plan: z.enum(PLANS).optional(),
+  ...page,
+});
+const adminStoreOwner = z.object({ id, name: z.string(), phone: maskedPhone });
+export const adminStoreList = list(z.object({
+  id, slug: z.string(), name: z.string(), marketName: z.string().nullable(), status: z.enum(STORE_STATUSES),
+  plan: z.enum(PLANS), owner: adminStoreOwner.nullable(), createdAt: dateTime,
+}));
+export const adminStore = z.object({
+  id, slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(),
+  status: z.enum(STORE_STATUSES), plan: z.enum(PLANS), trialEndsAt: dateTime.nullable(),
+  acceptsOnlineOrders: z.boolean(), owner: adminStoreOwner.nullable(), memberCount: z.int(), productCount: z.int(),
+  createdAt: dateTime,
+});
+export const adminUserQuery = z.object({ q: z.string().trim().min(2).max(80).optional(), ...page });
+export const adminUserList = list(z.object({
+  id, name: z.string(), phone: maskedPhone, isPlatformAdmin: z.boolean(), storeCount: z.int(), createdAt: dateTime,
+}));
+export const adminUser = z.object({
+  id, name: z.string(), phone: maskedPhone, isPlatformAdmin: z.boolean(), createdAt: dateTime,
+  memberships: z.array(z.object({ storeId: id, slug: z.string(), storeName: z.string(), role: z.enum(STORE_ROLES) })),
+});
+
 export const approveBody = z.strictObject({ slug: slugSchema });
 export const approveResponse = z.object({ storeId: id });
 
