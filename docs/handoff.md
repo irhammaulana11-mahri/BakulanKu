@@ -50,7 +50,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 ✓ | **Antigravity** | selesai, di-merge |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | selesai, di-merge |
 | T28 🔒 | Pengerasan: CSP (Antigravity), Semgrep + tinjauan OWASP (Claude), TOTP admin (Claude) | T27 ✓ | dibagi dua | selesai, di-merge |
-| T29 🔒 | Deploy (skrip dan panduan; dijalankan product owner) | T28 | claude | direview, menunggu persetujuan merge (`feature/t29-deploy`) |
+| T29 🔒 | Deploy (skrip dan panduan; dijalankan product owner) | T28 | claude | berkas deploy di-merge; pemasangan di server oleh product owner |
 | T30 | Pentest | T29 | product owner | belum |
 
 Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pembeli (`apps/web/src/app/[slugToko]`, `(pembeli)`), Claude di sisi pedagang (`(pedagang)/pedagang`) dan API.
@@ -103,6 +103,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T28 CSP, Semgrep, dan tinjauan OWASP disetujui dan di-merge. Rancangan TOTP admin disetujui, termasuk migrasi `0008`. |
 | 2026-12-08 | Product owner | TOTP admin disetujui dan di-merge ke `main` (migrasi `0008`, env `TOTP_ENCRYPTION_KEY`). T28 selesai. |
 | 2026-12-08 | Product owner | Perbaikan temuan OWASP disetujui dan di-merge (migrasi `0009`, cookie `__Host-`, worker butuh `DATABASE_URL`). Deploy tanpa Docker di server sendiri, `bakulanku.zuhd.dev`, backup dan foto di `/srv/data`. |
+| 2026-12-08 | Product owner | Berkas deploy T29 (`deploy/`) disetujui dan di-merge. Pemasangan dan pemeriksaan di server belum dilakukan. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
