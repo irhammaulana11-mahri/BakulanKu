@@ -11,7 +11,8 @@ file="$DATA_DIR/backup/db/$(basename -- "$name")"
 read -r -p "Database $DB_NAME akan DITIMPA dengan $(basename "$file"). Ketik 'pulihkan' untuk lanjut: " answer
 [ "$answer" = pulihkan ] || die "dibatalkan"
 systemctl stop bakulanku-api bakulanku-worker
+# Whatever happens next, the application comes back up. A failed restore changes nothing (single transaction).
+trap 'systemctl start bakulanku-api bakulanku-worker' EXIT
 ./backup.sh
 as_postgres pg_restore --clean --if-exists --exit-on-error --single-transaction -d "$DB_NAME" < "$file"
-systemctl start bakulanku-api bakulanku-worker
 echo "Selesai dipulihkan."

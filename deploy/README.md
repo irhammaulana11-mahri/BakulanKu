@@ -88,6 +88,7 @@ sudo /opt/bakulanku/src/deploy/restore.sh NAMA.dump
 Kalau `/etc/bakulanku` ikut hilang, kembalikan dulu dari arsip terbaru, kalau tidak kunci admin tidak bisa dibuka:
 
 ```bash
+sudo install -d -m 700 /etc/bakulanku
 sudo sh -c 'tar -xzf "$(ls /srv/data/bakulanku/backup/config/etc-*.tar.gz | tail -1)" -C /etc/bakulanku'
 ```
 

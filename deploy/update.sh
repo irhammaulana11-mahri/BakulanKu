@@ -23,6 +23,8 @@ build() { as_build env -i PATH="$tools/node_modules/.bin:$PATH" HOME="$BUILD_HOM
 
 release="$RELEASES_DIR/$(date +%Y%m%d-%H%M%S)"
 install -d -m 755 -o "$BUILD_USER" -g "$BUILD_USER" "$release"
+# A release that never goes live is removed, so it cannot push a good one out of the three that are kept.
+trap 'rm -rf -- "$release"' EXIT
 build rsync -a --exclude=.git --exclude=node_modules --exclude=.next --exclude=dist --exclude=.turbo "$SRC_DIR/" "$release/"
 cd "$release"
 # Copies, not hard links: handing the release to root must not change the build user's package store.
@@ -40,6 +42,7 @@ install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$release/apps/web/.next/cache"
 
 ln -sfn "$release" "$APP_DIR.new"
 mv -T "$APP_DIR.new" "$APP_DIR"
+trap - EXIT
 systemctl enable --quiet bakulanku-api bakulanku-web bakulanku-worker
 systemctl restart bakulanku-api bakulanku-web bakulanku-worker
 systemctl enable --quiet --now bakulanku-backup.timer bakulanku-check.timer

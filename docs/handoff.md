@@ -50,7 +50,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 | T26 | Web pedagang: layar Kas dan catat pengeluaran | T25 ✓ | **Antigravity** | selesai, di-merge |
 | T27 | Tes end-to-end Playwright (termasuk alur kemasan & pengganti) | T10 ✓, T19 ✓, T23 ✓, T26 ✓ | dibagi dua | selesai, di-merge |
 | T28 🔒 | Pengerasan: CSP (Antigravity), Semgrep + tinjauan OWASP (Claude), TOTP admin (Claude) | T27 ✓ | dibagi dua | selesai, di-merge |
-| T29 🔒 | Deploy (skrip dan panduan; dijalankan product owner) | T28 | claude | dikerjakan (`feature/t29-deploy`) |
+| T29 🔒 | Deploy (skrip dan panduan; dijalankan product owner) | T28 | claude | direview, menunggu persetujuan merge (`feature/t29-deploy`) |
 | T30 | Pentest | T29 | product owner | belum |
 
 Pembagian di atas menjaga kedua agen di folder berbeda: Antigravity di sisi pembeli (`apps/web/src/app/[slugToko]`, `(pembeli)`), Claude di sisi pedagang (`(pedagang)/pedagang`) dan API.

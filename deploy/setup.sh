@@ -10,7 +10,7 @@ DOMAIN=${1:-}
 
 # --- Checks first: nothing is changed unless all of them pass ---------------------------------------
 [ "$(realpath ..)" = "$SRC_DIR" ] || die "letakkan kode di $SRC_DIR (sekarang di $(realpath ..))"
-for tool in rsync openssl nginx psql redis-cli curl npm git; do command -v $tool >/dev/null || die "$tool belum terpasang"; done
+for tool in rsync openssl nginx psql redis-cli curl npm git ss; do command -v $tool >/dev/null || die "$tool belum terpasang"; done
 node_path=$(command -v node) || die "node belum terpasang"
 [[ $node_path != /home/* && $node_path != /root/* ]] || die "node harus terpasang untuk seluruh sistem, bukan di $node_path"
 [ "$(node -p 'process.versions.node.split(".")[0]')" = 22 ] || die "butuh Node 22"
