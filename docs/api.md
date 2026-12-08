@@ -59,6 +59,10 @@
 | `GET /v1/admin/merchant-registrations` | Antrean verifikasi pedagang | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |
+| `GET /v1/admin/stores` | Daftar toko, bisa dicari dan disaring | admin |
+| `GET /v1/admin/stores/{targetStoreId}` | Detail toko tanpa data keuangan (pembukaan dicatat di audit) | admin |
+| `GET /v1/admin/users` | Daftar pengguna, bisa dicari | admin |
+| `GET /v1/admin/users/{userId}` | Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit) | admin |
 
 ## Pengaturan platform
 

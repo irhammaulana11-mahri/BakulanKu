@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { apiSchema as s } from '@bakulanku/shared';
 import { Writable } from 'node:stream';
 import { buildApp } from '../src/app';
 import { renderApiDoc, renderOpenApi } from '../src/openapi';
@@ -29,6 +31,16 @@ describe('API contract', () => {
       'POST /v1/merchant/stores/:storeId/expenses', 'GET /v1/merchant/stores/:storeId/cash/entries',
       'PUT /v1/merchant/stores/:storeId/daily-prices',
     ]) expect(routes).toContain(expected);
+  });
+
+  it('covers the admin store and user views (W-07a), read only and without finance data', () => {
+    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url));
+    expect(admin.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
+      'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
+    ]);
+    for (const route of admin) expect(route.auth).toBe('admin');
+    const shown = JSON.stringify([s.adminStoreList, s.adminStore, s.adminUserList, s.adminUser].map((schema) => z.toJSONSchema(schema)));
+    expect(shown).not.toMatch(/bank|rekening|cash|kas|balance|saldo|revenue|omzet|receivable|piutang/i);
   });
 
   it('covers the CR-01 phase 1 scope', () => {
