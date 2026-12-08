@@ -4791,7 +4791,7 @@
     },
     "/v1/admin/stores/{targetStoreId}": {
       "get": {
-        "summary": "Detail toko tanpa data keuangan",
+        "summary": "Detail toko tanpa data keuangan (pembukaan dicatat di audit)",
         "tags": [
           "Admin"
         ],
@@ -5504,7 +5504,7 @@
     },
     "/v1/admin/users/{userId}": {
       "get": {
-        "summary": "Detail pengguna dan toko tempatnya bekerja",
+        "summary": "Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit)",
         "tags": [
           "Admin"
         ],
