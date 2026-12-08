@@ -1,0 +1,29 @@
+# Shared by the deploy scripts. Paths and names can be overridden to rehearse away from the server.
+#
+# /opt/bakulanku/src       the git checkout, owned by root: the scripts root runs live here
+# /opt/bakulanku/releases  one folder per release: built by BUILD_USER, then handed to root
+# /opt/bakulanku/app       link to the release that is running
+# The application runs as APP_USER, which owns no code and cannot read the secret files.
+BASE_DIR=${BK_BASE_DIR:-/opt/bakulanku}
+SRC_DIR=$BASE_DIR/src
+RELEASES_DIR=$BASE_DIR/releases
+APP_DIR=$BASE_DIR/app
+BUILD_HOME=$BASE_DIR/build
+ETC_DIR=${BK_ETC_DIR:-/etc/bakulanku}
+DATA_DIR=${BK_DATA_DIR:-/srv/data/bakulanku}
+DB_NAME=${BK_DB_NAME:-bakulanku}
+APP_USER=bakulanku
+BUILD_USER=bakulanku-build
+DB_PORT=${BK_DB_PORT:-5432}
+API_PORT=4000
+WEB_PORT=3200
+# How to become the PostgreSQL superuser.
+PG_AS=${BK_PG_AS-runuser -u postgres --}
+
+die() { echo "GAGAL: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "jalankan dengan sudo"; }
+as_postgres() { $PG_AS "$@"; }
+as_build() { runuser -u "$BUILD_USER" -- "$@"; }
+# Reads KEY=value files into the environment, so secrets never appear in a command line.
+load_env() { local file; set -a; for file in "$@"; do . "$file"; done; set +a; }
+env_value() { sed -n "s/^$1=//p" "$2"; }

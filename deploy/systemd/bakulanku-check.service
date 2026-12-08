@@ -1,0 +1,6 @@
+[Unit]
+Description=BakulanKu health check
+
+[Service]
+Type=oneshot
+ExecStart=/opt/bakulanku/src/deploy/check.sh

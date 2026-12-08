@@ -1,8 +1,12 @@
 -- Roles, Row-Level Security, grants, immutability triggers and privileged functions.
 -- The application logs in as a member of `bakulanku_app`, which owns nothing.
 
+-- On a server the role is made beforehand (deploy/roles.sql) and the table owner may not create roles; PostgreSQL
+-- checks that right before noticing the role exists, so it is looked up first.
 DO $$ BEGIN
-  CREATE ROLE bakulanku_app NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bakulanku_app') THEN
+    CREATE ROLE bakulanku_app NOLOGIN;
+  END IF;
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
 
