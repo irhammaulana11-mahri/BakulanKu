@@ -21,3 +21,6 @@ next-env.d.ts
 apps/web/test-results/
 apps/web/playwright-report/
 apps/web/screenshots/
+
+# Written by `next dev`/`next build` (upgrade reminders); not ours to track
+apps/web/AGENTS.md
