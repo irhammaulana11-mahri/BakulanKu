@@ -43,8 +43,10 @@ step() {
 step "pnpm-check" pnpm check                      # agents copy, lint, typecheck, unit tests, build
 step "pnpm-audit" pnpm audit --prod --audit-level high
 if [ "$quick" -eq 0 ]; then
-  step "e2e-360px" pnpm --filter @bakulanku/web test:e2e
-  step "e2e-penuh" pnpm --filter @bakulanku/web test:e2e:full
+  # Visible browser when a screen is available (Product Owner request); headless otherwise, e.g. over SSH.
+  headed=(); [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && headed=(--headed)
+  step "e2e-360px" pnpm --filter @bakulanku/web test:e2e "${headed[@]}"
+  step "e2e-penuh" pnpm --filter @bakulanku/web test:e2e:full "${headed[@]}"
 fi
 
 summary="# Hasil gerbang lokal
