@@ -84,3 +84,17 @@ Masing-masing PR sendiri dan melewati review keamanan oleh pihak yang bukan pela
 
 - Idle 15 menit untuk kasir bisa mengganggu di pasar ramai; sebaiknya diuji dengan pedagang pilot dan jendela dapat dikonfigurasi lewat konstanta.
 - OTP WhatsApp bergantung pada pengiriman WA; kegagalan WA menghalangi aksi sensitif. Perlu pesan error jelas dan jalur cadangan (TOTP untuk pemilik) bila PO setuju.
+
+## 8. Hasil review keamanan Antigravity (8 Des 2026) dan perubahan rancangan
+
+Review baca-saja menilai klaim kondisi sekarang akurat, tetapi menyatakan rancangan **belum layak langsung ke W-17b** sampai poin berikut dimasukkan. Semuanya menjadi syarat W-17b.
+
+1. **Hak kolom dan RLS `sesi`.** Role `bakulanku_app` hanya boleh `UPDATE (dicabut_pada, kedaluwarsa_pada)` (`0001_security.sql`) dan `(totp_pada)` (`0008`). Migrasi W-17b-1 harus memberi `UPDATE` untuk `terakhir_aktif_pada` dan `reauth_pada` saja, tidak untuk `kebijakan`. Policy `ubah` mensyaratkan `user_id = app_user_id()`, sedangkan `findSession` membaca dengan konteks `{ sessionTokenHash }`; pembaruan aktivitas harus berjalan dalam konteks pengguna setelah sesi ditemukan. Perlu tes izin kolom dan isolasi RLS antar-pengguna.
+2. **Peran bertambah setelah login.** `kebijakan` yang diisi hanya saat login membuat sesi pembeli (30 hari, tanpa idle) tetap hidup saat pengguna menjadi karyawan, pemilik, atau admin. Aturan baru: bila keanggotaan atau status admin berubah, sesi lama pengguna itu dicabut; `findSession` juga menolak sesi yang kebijakannya lebih longgar daripada kebijakan terketat pengguna saat ini. `kebijakan` hanya mengatur umur dan idle, bukan otorisasi (tetap `isPlatformAdmin` dan `anggota_toko`).
+3. **OTP reauth terpisah.** `OtpPurpose` sekarang hanya `login | pendaftaran`, dan `/v1/auth/otp/verify` membuat sesi baru. Reauth butuh `OtpPurpose` `reauth` dan endpoint sendiri (`auth: 'session'`) yang hanya memperbarui `reauth_pada` pada sesi aktif (tidak dicabut, belum kedaluwarsa, belum melewati idle). Kode OTP login tidak boleh berlaku untuk reauth dan sebaliknya.
+4. **Urutan guard.** Pemeriksaan `reauth_required` ditempatkan **setelah** paket, bukan sebelum: urutan menjadi 401, admin/TOTP 403, membership 404, izin 403, paket 403, reauth 403. Pemilik paket Pemula tidak boleh diminta OTP untuk aksi yang tetap ditolak karena paket.
+5. **Audit.** `reauth_required` yang normal (aksi, dialog OTP, ulang aksi) jangan menulis baris `ditolak` setiap kali; catat sebagai kode `reauth_required` yang dapat dibedakan dari `tidak_diizinkan`, atau catat hanya percobaan tanpa penyelesaian.
+6. **Cakupan reauth.** Konfirmasi apakah seluruh `stock-adjustments` (termasuk barang masuk/rusak harian) memang memicu reauth setiap 5 menit, karena izinnya `stok.opname`. Pengetatan TOTP admin ke 8 jam juga mengubah ringkasan route di kontrak.
+7. **Jam palsu dan logout.** `findSession` dan `createSession` memakai `Date.now()`; W-17b harus menerima `now` dari `services.now` agar tes waktu deterministik. `POST /v1/auth/logout` pada sesi yang sudah idle harus tetap mengirim `Max-Age=0` (sekarang akan menjawab 401 tanpa membersihkan cookie).
+8. **Ganti rekening.** Putuskan: cabut semua sesi lain kecuali yang sedang aktif (usulan), agar pemilik tidak langsung keluar. Ganti nomor HP: cabut semua.
+9. **Tes tambahan:** izin kolom `bakulanku_app`, perubahan peran pasca-login, reauth pada sesi dicabut/idle/kedaluwarsa, OTP `login` vs `reauth`, urutan guard lengkap, batas TOTP 8 jam.
