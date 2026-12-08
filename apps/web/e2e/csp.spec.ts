@@ -55,6 +55,8 @@ test('serves strict CSP and existing security headers without violations on the 
   // Existing security headers from next.config.ts must remain intact.
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['x-frame-options']).toBe('DENY');
+  // Browsers ignore it over plain HTTP, so it is safe to send everywhere.
+  expect(headers['strict-transport-security']).toBe('max-age=31536000');
   expect(headers['referrer-policy']).toBe('no-referrer');
 
   // Hydration + mocked API call complete cleanly without CSP violations.

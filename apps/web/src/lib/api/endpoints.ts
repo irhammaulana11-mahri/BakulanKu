@@ -28,6 +28,7 @@ export const endpoints = {
   requestOtp: { method: 'POST', path: '/v1/auth/otp/request', body: s.otpRequestBody, response: s.otpSent },
   verifyOtp: { method: 'POST', path: '/v1/auth/otp/verify', body: s.otpVerifyBody, response: s.sessionResponse },
   logout: { method: 'POST', path: '/v1/auth/logout' },
+  logoutAll: { method: 'POST', path: '/v1/auth/logout-all' },
   getMe: { method: 'GET', path: '/v1/me', response: s.meResponse },
 
   /* merchant registration */

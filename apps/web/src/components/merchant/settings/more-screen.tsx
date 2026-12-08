@@ -6,6 +6,7 @@ import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
+import { SignOut } from './sign-out';
 
 const LINKS = [
   { href: '/pedagang/mulai', label: 'Panduan mulai' },
@@ -38,6 +39,7 @@ export function MoreScreen() {
             </li>
           ))}
         </ul>
+        <SignOut />
       </div>
     </main>
   );
