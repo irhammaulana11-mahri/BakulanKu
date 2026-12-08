@@ -101,6 +101,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T27 di-merge. T28 disetujui: CSP, Semgrep, tinjauan OWASP; TOTP admin menunggu persetujuan rancangan. |
 | 2026-12-08 | Product owner | T28 CSP, Semgrep, dan tinjauan OWASP disetujui dan di-merge. Rancangan TOTP admin disetujui, termasuk migrasi `0008`. |
 | 2026-12-08 | Product owner | TOTP admin disetujui dan di-merge ke `main` (migrasi `0008`, env `TOTP_ENCRYPTION_KEY`). T28 selesai. |
+| 2026-12-08 | Product owner | Perbaikan temuan OWASP disetujui dan di-merge (migrasi `0009`, cookie `__Host-`, worker butuh `DATABASE_URL`). Deploy tanpa Docker di server sendiri, `bakulanku.zuhd.dev`, backup dan foto di `/srv/data`. |
 
 ## 6. Pertanyaan terbuka untuk product owner
 
