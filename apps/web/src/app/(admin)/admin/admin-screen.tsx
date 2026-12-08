@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
-import { FormError } from '@/components/form-error';
+import { AdminShell } from '@/components/admin/admin-shell';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
@@ -87,21 +87,20 @@ export function AdminScreen({ section }: { section: Section }) {
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
   else content = <RegistrationQueue onAccessLost={accessLost} />;
 
+  const isQueue = gate.state === 'admin' && section === 'registrations';
   return (
-    <main className="mx-auto max-w-md px-4 py-6">
-      {gate.state === 'admin' && (
-        <nav aria-label="Menu admin" className="mb-4 grid grid-cols-2 gap-2">
-          {Object.entries(SECTIONS).map(([key, { href, menu }]) => (
-            <Button key={key} asChild variant={key === section ? 'default' : 'outline'} className="px-2 text-center">
-              <Link href={href} aria-current={key === section ? 'page' : undefined}>{menu}</Link>
-            </Button>
-          ))}
-        </nav>
-      )}
-      <h1 className="mb-4 text-2xl font-extrabold">{SECTIONS[section].menu}</h1>
-      {content}
-      {(gate.state === 'admin' || gate.state === 'needs-code') && <Button variant="ghost" className="mt-6 w-full" onClick={logout} loading={leaving}>Keluar</Button>}
-      <div className="mt-3"><FormError message={logoutError} /></div>
-    </main>
+    <AdminShell
+      sections={SECTIONS}
+      current={section}
+      title={SECTIONS[section].menu}
+      showMenu={gate.state === 'admin'}
+      canLogout={gate.state === 'admin' || gate.state === 'needs-code'}
+      leaving={leaving}
+      logoutError={logoutError}
+      onLogout={logout}
+    >
+      {/* A table may use the whole width; forms and messages stay readable. */}
+      {isQueue ? content : <div className="max-w-xl">{content}</div>}
+    </AdminShell>
   );
 }
