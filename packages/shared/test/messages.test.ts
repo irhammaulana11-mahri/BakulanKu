@@ -92,3 +92,18 @@ describe('order messages', () => {
     expect(text.length).toBeLessThan(400);
   });
 });
+
+// Product Owner decision, 8 December 2026: every channel says "Anda", never "kamu".
+describe('address form', () => {
+  it('uses "Anda" in every message, never "kamu"', () => {
+    const texts = [
+      otpMessage('123456', 5),
+      registrationOtpMessage('123456', 5),
+      merchantApprovedMessage({ storeName: 'Sembako Bu Yati', link: 'https://bakulanku.id/pedagang' }),
+      registrationRejectedMessage({ storeName: 'Sembako Bu Yati', reason: 'Data belum lengkap', link: 'https://bakulanku.id/daftar' }),
+    ];
+    for (const text of texts) expect(text).not.toMatch(/\b(kamu|kau|engkau)\b/i);
+    expect(texts[2]).toContain('Anda dapat uji coba');
+    expect(texts[3]).toContain('Anda bisa daftar');
+  });
+});
