@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T27 (pembeli) | `feature/t27-e2e-pembeli` | Antigravity | Claude | menunggu review |
 
 ### Rekap task fase 1 dan status berdasarkan catatan handoff
 
