@@ -50,7 +50,9 @@ Jangan merge cabangnya apa adanya. Integrasikan per bagian, berurutan:
 - Komponen Admin (W-06) dibuat di `components/admin/` dan tidak menyentuh `components/ui/**` atau `globals.css`.
 - Teks sekunder di permukaan kartu tetap `#5A4632` (token `muted-foreground`); jangan memakai `muted-foreground/50` untuk teks.
 
-## 6. Untuk persetujuan PO
+## 6. Keputusan PO (8 Desember 2026): disetujui
 
 1. Setuju integrasi bertahap seperti §4 (bukan merge utuh)?
 2. Setuju perubahan Card (bayangan, sudut lebih besar) sebagai PR desain tersendiri?
+
+Disetujui: (1) integrasi bertahap seperti §4, (2) perubahan Card sebagai PR desain tersendiri. Urutan tetap: W-01 dan W-05 di-merge lebih dulu, baru PR polish.
