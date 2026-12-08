@@ -14,6 +14,7 @@ DATA_DIR=${BK_DATA_DIR:-/srv/data/bakulanku}
 DB_NAME=${BK_DB_NAME:-bakulanku}
 APP_USER=bakulanku
 BUILD_USER=bakulanku-build
+DB_PORT=${BK_DB_PORT:-5432}
 API_PORT=4000
 WEB_PORT=3200
 # How to become the PostgreSQL superuser.

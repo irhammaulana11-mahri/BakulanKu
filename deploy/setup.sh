@@ -58,7 +58,7 @@ owner_pw=$(secret); api_pw=$(secret)
 umask 077
 cat > "$ETC_DIR/app.env" <<ENV
 NODE_ENV=production
-DATABASE_URL=postgres://bakulanku_api:$api_pw@127.0.0.1:5432/$DB_NAME
+DATABASE_URL=postgres://bakulanku_api:$api_pw@127.0.0.1:$DB_PORT/$DB_NAME
 REDIS_URL=redis://127.0.0.1:6379/$redis_db
 OTP_SECRET=$(secret)
 ORDER_SECRET=$(secret)
@@ -74,7 +74,7 @@ WA_WAZAP_SESSION_ID=
 # Nomor yang diberi tahu lewat WhatsApp kalau ada gangguan (62..., tanpa +). Boleh kosong.
 ALERT_PHONE=
 ENV
-echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:5432/$DB_NAME" > "$ETC_DIR/migrate.env"
+echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:$DB_PORT/$DB_NAME" > "$ETC_DIR/migrate.env"
 umask 022
 
 # --- Services ------------------------------------------------------------------------
