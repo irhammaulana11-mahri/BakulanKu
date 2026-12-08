@@ -190,3 +190,5 @@ Penyimpangan: delegasi W-01 ke `agy` gagal dua kali (izin perintah ditolak otoma
 **Temuan CI (8 Desember 2026):** keenam PR (#8 sampai #13) gagal di job `check` dan `semgrep` dalam 2 sampai 3 detik dengan pesan *"The job was not started because your account is locked due to a billing issue."* Job tidak pernah berjalan, jadi W-16 belum lulus dan PR belum punya bukti CI. Perlu tindakan PO di pengaturan penagihan GitHub, lalu jalankan ulang job.
 
 Catatan teknis: dari mesin ini koneksi IPv6 ke GitHub sering direset; `git push --ipv4` dan `curl -4` bekerja. Gelombang 2 dimulai atas persetujuan PO setelah laporan Gelombang 0/1 ("kerjakan semua kecuali CI GitHub").
+
+**Keputusan PO 8 Desember 2026 (sesudah laporan Gelombang 0/1):** (1) `ui-styling-polish` diintegrasikan bertahap sesuai UIR-01 §4, perubahan Card sebagai PR desain tersendiri, dimulai setelah W-01 dan W-05 di-merge; (2) W-07a: nomor HP tetap disamarkan di halaman detail, pembukaan detail toko/pengguna dicatat di `audit_log` tanpa data pribadi; (3) sapaan "Anda" di semua kanal (W-20).
