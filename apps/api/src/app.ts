@@ -1,5 +1,6 @@
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { loggableError } from '@bakulanku/db';
 import swagger from '@fastify/swagger';
 import { sql } from 'drizzle-orm';
 import { apiSchema } from '@bakulanku/shared';
@@ -22,7 +23,6 @@ import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
 import { buyerOrderHandlers } from './routes/buyer-orders';
-import { loggableError } from './log-safe';
 import { merchantOrderHandlers } from './routes/merchant-orders';
 import { pickupHandlers } from './routes/pickups';
 import { contract, type RouteContract } from './routes/contract';

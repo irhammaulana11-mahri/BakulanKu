@@ -3,7 +3,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { loadConfig } from './config';
 import { createNotificationWorker } from './jobs/notification';
-import { SCHEDULED_QUEUE, scheduledTasks } from './jobs/scheduled';
+import { describeFailure, SCHEDULED_QUEUE, scheduledTasks } from './jobs/scheduled';
 import { buildSender } from './sender';
 
 const config = loadConfig();
@@ -19,7 +19,7 @@ for (const [name, task] of Object.entries(tasks)) {
 }
 
 const scheduledWorker = new Worker(SCHEDULED_QUEUE, async (job) => tasks[job.name]?.run(), { connection });
-scheduledWorker.on('failed', (job, error) => console.error(`[${SCHEDULED_QUEUE}] job ${job?.id} failed: ${error.message}`));
+scheduledWorker.on('failed', (job, error) => console.error(describeFailure(job?.id, error)));
 const workers = [createNotificationWorker({ connection, sender }), scheduledWorker];
 console.log(`Worker ready (WhatsApp: ${sender.provider})`);
 

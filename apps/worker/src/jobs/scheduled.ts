@@ -1,7 +1,11 @@
-import type { Database } from '@bakulanku/db';
+import { loggableError, type Database } from '@bakulanku/db';
 import { sql } from 'drizzle-orm';
 
 export const SCHEDULED_QUEUE = 'scheduled';
+
+/** The log line for a failed task. Database errors carry query values, so they are stripped first (CLAUDE.md rule 10). */
+export const describeFailure = (jobId: string | undefined, error: unknown): string =>
+  `[${SCHEDULED_QUEUE}] job ${jobId} failed: ${JSON.stringify(loggableError(error), ['type', 'name', 'message', 'code', 'table', 'constraint', 'query', 'stack'])}`;
 
 export interface ScheduledTask {
   /** Cron pattern, evaluated in Asia/Jakarta. */
