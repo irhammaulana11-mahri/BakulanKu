@@ -18,6 +18,8 @@ for arg in "$@"; do
 done
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
+[ -d node_modules ] || { echo "node_modules is missing: run pnpm install first." >&2; exit 2; }
+[ -n "${TEST_DATABASE_URL:-}" ] || { echo "TEST_DATABASE_URL is not set: copy .env.example to .env and start PostgreSQL and Redis." >&2; exit 2; }
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "Uncommitted changes: the result would not describe a commit. Commit or stash first." >&2
   exit 2
