@@ -1,13 +1,11 @@
-import { ClipboardList, House, NotebookPen, User } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { BottomNav } from '@/components/bottom-nav';
+import { BottomNav, type NavItem } from '@/components/bottom-nav';
 
-const items = [
-  { href: '/beranda', label: 'Beranda', icon: House },
-  { href: '/pesanan', label: 'Pesanan', icon: ClipboardList },
-  { href: '/bon', label: 'Bon', icon: NotebookPen },
-  { href: '/akun', label: 'Akun', icon: User },
-];
+/**
+ * Beranda, Pesanan, Bon, and Akun are not built yet, so the buyer has no tab to show (decision of the Product Owner,
+ * 8 December 2026). Add a tab here only when its page works. The pages stay reachable by link.
+ */
+const items: NavItem[] = [];
 
 export default function BuyerLayout({ children }: { children: ReactNode }) {
   return (<>{children}<BottomNav items={items} /></>);
