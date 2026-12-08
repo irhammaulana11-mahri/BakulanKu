@@ -178,9 +178,15 @@ Persetujuan PO: hanya Gelombang 0, Gelombang 1, dan audit/integrasi tiga cabang 
 | W-21 review/cabang-antigravity | – | Tidak perlu di-merge | selisih non-dokumen terhadap `main` identik dengan t27 + ui-styling-polish; dua commit "tmp" tanpa isi unik |
 | W-21 ui-styling-polish | – | Menunggu W-01, W-05, UIR-01 | tumpang tindih `page.tsx` dengan W-01 |
 | W-20 sapaan "Anda" | `chore/w20-anda-wording` (PR #11) | Siap review | pesan WA dan error izin tidak lagi memakai "kamu"; tes pesan 13 lulus, lint lulus |
+| W-05 menu belum berfungsi | `feature/w05-hide-unfinished-nav` (PR #15) | Siap review | unit web 213, e2e web 140 (headed), lint/typecheck/build lulus |
+| UIR-01 design system | `docs/uir01-design-review` (PR #16) | Siap review PO | rekomendasi integrasi `ui-styling-polish` bertahap, bukan merge utuh |
+| W-07a kontrak admin toko/pengguna | `feature/w07a-admin-stores-contract` (PR #17) | Siap review | 4 endpoint baca-saja; tes API 430 lulus; handler dan web menunggu kontrak beku |
+| Abaikan `apps/web/AGENTS.md` | `chore/ignore-next-agents-md` (PR #14) | Siap review | berkas dibuat ulang oleh `next build` |
 | W-02 staging | – | PO; daftar periksa di `docs/audit/staging/CHECKLIST.md` | – |
 | W-16 CI/Semgrep | – | PO; lembar hasil di `docs/audit/ci/CI-VERIFICATION.md` | – |
 
 Penyimpangan: delegasi W-01 ke `agy` gagal dua kali (izin perintah ditolak otomatis), jadi W-01 dikerjakan Claude Code dan Antigravity hanya mereview. Pengujian web berikutnya memakai browser terlihat (`--headed`) atas permintaan PO. Screenshot sebelum/sesudah W-01 ada di `~/BakulanKu-archive/pr-assets/W-01/` (di luar Git).
 
 **Temuan CI (8 Desember 2026):** keenam PR (#8 sampai #13) gagal di job `check` dan `semgrep` dalam 2 sampai 3 detik dengan pesan *"The job was not started because your account is locked due to a billing issue."* Job tidak pernah berjalan, jadi W-16 belum lulus dan PR belum punya bukti CI. Perlu tindakan PO di pengaturan penagihan GitHub, lalu jalankan ulang job.
+
+Catatan teknis: dari mesin ini koneksi IPv6 ke GitHub sering direset; `git push --ipv4` dan `curl -4` bekerja. Gelombang 2 dimulai atas persetujuan PO setelah laporan Gelombang 0/1 ("kerjakan semua kecuali CI GitHub").
