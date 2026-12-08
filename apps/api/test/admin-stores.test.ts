@@ -57,6 +57,12 @@ beforeAll(async () => {
   await t.owner.db.insert(s.memberships).values({ userId: staff.id, storeId: stores['sayur-bu-sri']!.storeId, role: 'karyawan' });
   const buyer = await createUser(t.owner.db, 'Pembeli Sri');
   await t.owner.db.insert(s.memberships).values({ userId: buyer.id, storeId: stores['sayur-bu-sri']!.storeId, role: 'pembeli' });
+  // Sri also has a hidden product and a tobacco product: the admin must not see them counted.
+  const [shown] = await t.owner.db.select().from(s.products).where(eq(s.products.storeId, stores['sayur-bu-sri']!.storeId));
+  await t.owner.db.insert(s.products).values([
+    { storeId: shown!.storeId, name: 'Bawang disembunyikan', kind: 'timbang', categoryId: shown!.categoryId, unit: 'kg', isActive: false },
+    { storeId: shown!.storeId, name: 'Rokok', kind: 'kemasan', categoryId: shown!.categoryId, unit: 'bungkus', tobacco: true, tracksStock: true },
+  ]);
   cookies.owner = await cookieFor(stores['sayur-bu-sri']!.owner.id);
   cookies.staff = await cookieFor(staff.id);
   cookies.buyer = await cookieFor(buyer.id);
@@ -178,6 +184,10 @@ describe('GET /v1/admin/stores/:targetStoreId', () => {
     expect(res.json()).toMatchObject({ status: 'nonaktif', productCount: 0 });
   });
 
+  it('does not count a hidden or tobacco product of an active store', async () => {
+    expect((await asAdmin(`/v1/admin/stores/${stores['sayur-bu-sri']!.storeId}`)).json().productCount).toBe(1);
+  });
+
   it('answers 404 for a store that does not exist', async () => {
     const res = await asAdmin('/v1/admin/stores/00000000-0000-4000-8000-000000000000');
     expect(res.statusCode).toBe(404);
@@ -222,6 +232,27 @@ describe('GET /v1/admin/users', () => {
     expect(byPhone.map((i: { id: string }) => i.id)).toEqual([stores['buah-segar']!.owner.id]);
   });
 
+  it('treats % and _ in the search as plain characters, and refuses a bad cursor or a short search', async () => {
+    expect((await asAdmin('/v1/admin/users?q=%25%25')).json().items).toEqual([]);
+    expect((await asAdmin('/v1/admin/users?q=Owner_sayur')).json().items).toEqual([]);
+    expect((await asAdmin('/v1/admin/users?cursor=bukan-id')).statusCode).toBe(400);
+    expect((await asAdmin('/v1/admin/users?q=a')).statusCode).toBe(400);
+  });
+
+  it('ends with a null cursor on the last page', async () => {
+    const all = (await asAdmin('/v1/admin/users?limit=100')).json();
+    expect(all.nextCursor).toBeNull();
+    const first = (await asAdmin('/v1/admin/users?limit=1')).json();
+    let cursor: string | null = first.nextCursor;
+    let seen = first.items.length;
+    while (cursor) {
+      const page = (await asAdmin(`/v1/admin/users?limit=1&cursor=${cursor}`)).json();
+      seen += page.items.length;
+      cursor = page.nextCursor;
+    }
+    expect(seen).toBe(all.items.length);
+  });
+
   it('pages with a cursor', async () => {
     const first = (await asAdmin('/v1/admin/users?limit=3')).json();
     expect(first.items).toHaveLength(3);
@@ -247,6 +278,11 @@ describe('GET /v1/admin/users/:userId', () => {
     const res = await asAdmin('/v1/admin/users/00000000-0000-4000-8000-000000000000');
     expect(res.statusCode).toBe(404);
     expect(res.json().error.code).toBe('pengguna_tidak_ditemukan');
+  });
+
+  it('refuses an id that is not an id, and writes no audit entry for a user that is not there', async () => {
+    expect((await asAdmin('/v1/admin/users/bukan-id')).statusCode).toBe(400);
+    expect(await auditOf('pengguna', '00000000-0000-4000-8000-000000000000')).toEqual([]);
   });
 
   it('writes the opening to the audit log without personal data', async () => {

@@ -156,7 +156,9 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
 
     'GET /v1/admin/users/:userId': (request, reply) => asAdmin(deps, request, reply, async (tx, adminId) => {
       const { userId } = request.params as z.infer<typeof apiSchema.params.adminUserId>;
-      const [user] = await tx.select().from(us).where(eq(us.id, userId));
+      const [user] = await tx.select({
+        id: us.id, name: us.name, phone: us.phone, isPlatformAdmin: us.isPlatformAdmin, createdAt: us.createdAt,
+      }).from(us).where(eq(us.id, userId));
       if (!user) throw new Refused(404, 'pengguna_tidak_ditemukan', 'Pengguna tidak ditemukan.');
       const memberships = await tx.select({ storeId: st.id, slug: st.slug, storeName: st.name, role: ms.role })
         .from(ms).innerJoin(st, eq(st.id, ms.storeId)).where(eq(ms.userId, user.id)).orderBy(ms.createdAt);
