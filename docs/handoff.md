@@ -177,7 +177,10 @@ Persetujuan PO: hanya Gelombang 0, Gelombang 1, dan audit/integrasi tiga cabang 
 | W-21 t27-e2e-pembeli | `integ/t27-e2e-pembeli` | Siap PR | satu konflik `docs/handoff.md` diselesaikan manual; e2e `alur-pembeli` 3/3 lulus (headed), lint, typecheck lulus |
 | W-21 review/cabang-antigravity | – | Tidak perlu di-merge | selisih non-dokumen terhadap `main` identik dengan t27 + ui-styling-polish; dua commit "tmp" tanpa isi unik |
 | W-21 ui-styling-polish | – | Menunggu W-01, W-05, UIR-01 | tumpang tindih `page.tsx` dengan W-01 |
+| W-20 sapaan "Anda" | `chore/w20-anda-wording` (PR #11) | Siap review | pesan WA dan error izin tidak lagi memakai "kamu"; tes pesan 13 lulus, lint lulus |
 | W-02 staging | – | PO; daftar periksa di `docs/audit/staging/CHECKLIST.md` | – |
 | W-16 CI/Semgrep | – | PO; lembar hasil di `docs/audit/ci/CI-VERIFICATION.md` | – |
 
 Penyimpangan: delegasi W-01 ke `agy` gagal dua kali (izin perintah ditolak otomatis), jadi W-01 dikerjakan Claude Code dan Antigravity hanya mereview. Pengujian web berikutnya memakai browser terlihat (`--headed`) atas permintaan PO. Screenshot sebelum/sesudah W-01 ada di `~/BakulanKu-archive/pr-assets/W-01/` (di luar Git).
+
+**Temuan CI (8 Desember 2026):** keenam PR (#8 sampai #13) gagal di job `check` dan `semgrep` dalam 2 sampai 3 detik dengan pesan *"The job was not started because your account is locked due to a billing issue."* Job tidak pernah berjalan, jadi W-16 belum lulus dan PR belum punya bukti CI. Perlu tindakan PO di pengaturan penagihan GitHub, lalu jalankan ulang job.

@@ -28,3 +28,7 @@ Isi bagian "Hasil" dari halaman Actions repo `irhammaulana11-mahri/BakulanKu`. J
 | Tanggal | Nomor run / commit | Semgrep | check | e2e | e2e-full | Catatan |
 |---|---|---|---|---|---|---|
 | | | | | | | |
+
+## Temuan 8 Desember 2026
+
+Run di PR #8 sampai #13 gagal tanpa menjalankan langkah apa pun. Anotasi GitHub: *"The job was not started because your account is locked due to a billing issue."* (`check` dan `semgrep`, 2 sampai 3 detik). Status W-16: **belum terverifikasi**. Tindakan PO: perbaiki penagihan di GitHub, lalu jalankan ulang job; hasilnya dicatat di sini.
