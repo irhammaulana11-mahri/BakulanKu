@@ -1,0 +1,25 @@
+[Unit]
+Description=BakulanKu worker
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+User=bakulanku
+WorkingDirectory=/opt/bakulanku/app/apps/worker
+ExecStart=@NODE@ dist/main.js
+EnvironmentFile=/etc/bakulanku/app.env
+Restart=always
+RestartSec=3
+# The application can read its code but not change it.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+
+[Install]
+WantedBy=multi-user.target

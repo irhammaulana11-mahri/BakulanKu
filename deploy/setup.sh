@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Run ONCE on the server: sudo /opt/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
+# Creates the system user, folders, database, secrets, services and the nginx site. Starts nothing.
+set -euo pipefail
+cd "$(dirname "$0")"
+. ./lib.sh
+need_root
+DOMAIN=${1:-}
+[[ $DOMAIN =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || die "pakai: sudo $SRC_DIR/deploy/setup.sh nama.domain"
+
+# --- Checks first: nothing is changed unless all of them pass ---------------------------------------
+[ "$(realpath ..)" = "$SRC_DIR" ] || die "letakkan kode di $SRC_DIR (sekarang di $(realpath ..))"
+for tool in rsync openssl nginx psql redis-cli curl; do command -v $tool >/dev/null || die "$tool belum terpasang"; done
+node_path=$(command -v node) || die "node belum terpasang"
+[[ $node_path != /home/* && $node_path != /root/* ]] || die "node harus terpasang untuk seluruh sistem, bukan di $node_path"
+[ "$(node -p 'process.versions.node.split(".")[0]')" = 22 ] || die "butuh Node 22"
+mountpoint -q /srv/data || die "/srv/data tidak ter-mount; backup tidak boleh jatuh ke disk utama"
+[ ! -e "$ETC_DIR/app.env" ] || die "$ETC_DIR/app.env sudah ada: setup sudah pernah dijalankan"
+for port in $API_PORT $WEB_PORT; do
+  ! ss -ltn | awk '{print $4}' | grep -q ":$port$" || die "port $port sudah dipakai"
+done
+for name in bakulanku_app bakulanku_owner bakulanku_api; do
+  [ -z "$(as_postgres psql -tAc "select 1 from pg_roles where rolname='$name'")" ] || die "role PostgreSQL $name sudah ada"
+done
+[ -z "$(as_postgres psql -tAc "select 1 from pg_database where datname='$DB_NAME'")" ] || die "database $DB_NAME sudah ada"
+redis_db=${BK_REDIS_DB:-3}
+[ "$(redis-cli -n "$redis_db" dbsize | awk '{print $NF}')" = 0 ] \
+  || die "database Redis nomor $redis_db tidak kosong; pilih nomor lain: sudo BK_REDIS_DB=4 deploy/setup.sh $DOMAIN"
+policy=$(redis-cli config get maxmemory-policy | tail -1)
+[ "$policy" = noeviction ] || echo "PERINGATAN: maxmemory-policy Redis '$policy'. Antrean pesan butuh 'noeviction'."
+
+# --- User and folders -------------------------------------------------------------------------------
+id "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
+install -d -m 755 -o "$APP_USER" -g "$APP_USER" "$APP_DIR"
+install -d -m 755 "$DATA_DIR"
+install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
+install -d -m 700 "$DATA_DIR/backup" "$DATA_DIR/backup/db" "$DATA_DIR/backup/config"
+install -d -m 750 -g "$APP_USER" "$ETC_DIR"
+
+# --- Database ---------------------------------------------------------------------------------------
+secret() { openssl rand -hex 32; }
+owner_pw=$(secret); api_pw=$(secret)
+# Through stdin so the passwords are not visible in the process list.
+{ printf '\\set db %s\n\\set owner_pw %s\n\\set api_pw %s\n' "$DB_NAME" "$owner_pw" "$api_pw"; cat roles.sql; } \
+  | as_postgres psql -q
+
+# --- Secrets ----------------------------------------------------------------------------------------
+umask 077
+cat > "$ETC_DIR/app.env" <<ENV
+NODE_ENV=production
+DATABASE_URL=postgres://bakulanku_api:$api_pw@127.0.0.1:5432/$DB_NAME
+REDIS_URL=redis://127.0.0.1:6379/$redis_db
+OTP_SECRET=$(secret)
+ORDER_SECRET=$(secret)
+TOTP_ENCRYPTION_KEY=$(secret)
+API_PORT=$API_PORT
+TRUSTED_PROXY_HOPS=1
+PUBLIC_WEB_URL=https://$DOMAIN
+WA_PROVIDER=wazap
+WA_WAZAP_URL=https://api-wazap.bolinggo.org/api/v1
+# Isi dua baris ini dari dashboard WAZAP sebelum layanan dinyalakan.
+WA_WAZAP_TOKEN=
+WA_WAZAP_SESSION_ID=
+# Nomor yang diberi tahu lewat WhatsApp kalau ada gangguan (62..., tanpa +). Boleh kosong.
+ALERT_PHONE=
+ENV
+echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:5432/$DB_NAME" > "$ETC_DIR/migrate.env"
+chgrp "$APP_USER" "$ETC_DIR/app.env"; chmod 640 "$ETC_DIR/app.env"
+umask 022
+
+# --- Services and web server ------------------------------------------------------------------------
+sed "s|@NODE@|$node_path|g" systemd/bakulanku-api.service > /etc/systemd/system/bakulanku-api.service
+sed "s|@NODE@|$node_path|g" systemd/bakulanku-web.service > /etc/systemd/system/bakulanku-web.service
+sed "s|@NODE@|$node_path|g" systemd/bakulanku-worker.service > /etc/systemd/system/bakulanku-worker.service
+install -m 644 systemd/*.timer systemd/bakulanku-backup.service systemd/bakulanku-check.service /etc/systemd/system/
+systemctl daemon-reload
+sed "s|@DOMAIN@|$DOMAIN|g" nginx/bakulanku.conf > /etc/nginx/sites-available/bakulanku
+ln -sf /etc/nginx/sites-available/bakulanku /etc/nginx/sites-enabled/bakulanku
+nginx -t || { rm /etc/nginx/sites-enabled/bakulanku; die "konfigurasi nginx ditolak; situs belum diaktifkan"; }
+systemctl reload nginx
+
+echo
+echo "Selesai. Lanjutkan:"
+echo "  1. sudo nano $ETC_DIR/app.env   (isi WA_WAZAP_TOKEN dan WA_WAZAP_SESSION_ID)"
+echo "  2. sudo $SRC_DIR/deploy/update.sh"

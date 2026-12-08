@@ -1,0 +1,25 @@
+[Unit]
+Description=BakulanKu web
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+User=bakulanku
+WorkingDirectory=/opt/bakulanku/app/apps/web
+ExecStart=@NODE@ node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3200
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=3
+# The application can read its code but not change it.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=-/opt/bakulanku/app/apps/web/.next/cache
+
+[Install]
+WantedBy=multi-user.target

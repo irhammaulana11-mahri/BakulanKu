@@ -1,0 +1,7 @@
+[Unit]
+Description=BakulanKu daily backup
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+ExecStart=/opt/bakulanku/src/deploy/backup.sh
