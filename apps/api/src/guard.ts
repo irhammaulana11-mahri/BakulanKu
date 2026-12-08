@@ -87,7 +87,7 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
           detail: { method: route.method, route: route.url },
         });
       }
-      return fail(reply, 403, 'tidak_diizinkan', 'Kamu belum diberi izin untuk ini. Minta ke pemilik toko.');
+      return fail(reply, 403, 'tidak_diizinkan', 'Anda belum diberi izin untuk ini. Minta ke pemilik toko.');
     }
     if (route.feature && !canUse(route.feature, access)) return planRefusal(reply, route.feature);
   };

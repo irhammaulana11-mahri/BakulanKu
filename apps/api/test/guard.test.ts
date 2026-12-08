@@ -99,7 +99,10 @@ describe('permissions', () => {
     const allowed = hasPermission({ role: 'karyawan', grants: {} }, route.permission!);
     const asStaff = await call(route, { cookie: cookies.staffA! });
     if (allowed) expect(passed(asStaff), `${asStaff.statusCode}`).toBe(true);
-    else expect(asStaff.json().error.code).toBe('tidak_diizinkan');
+    else {
+      expect(asStaff.json().error.code).toBe('tidak_diizinkan');
+      expect(asStaff.json().error.message).toMatch(/^Anda belum diberi izin/);
+    }
     if (route !== PAID) expect(passed(await call(route, { cookie: cookies.ownerA! }))).toBe(true);
   });
 
