@@ -1,7 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 
-export function BottomNav({ items }: { items: { href: string; label: string; icon: LucideIcon }[] }) {
+export interface NavItem { href: string; label: string; icon: LucideIcon }
+
+/** Only tabs that lead to a working page belong here. With none, the bar is not shown at all. */
+export function BottomNav({ items }: { items: NavItem[] }) {
+  if (items.length === 0) return null;
   return (
     <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 border-t bg-card">
       <ul className="mx-auto flex max-w-md">

@@ -32,7 +32,7 @@ export const FACTS = {
   xenditArrangement: { label: 'skema akun Xendit per pedagang, perlu dikonfirmasi ke Xendit dan penasihat hukum', value: null, kind: 'confirm' },
   controllerRole: { label: 'peran BakulanKu dan pedagang atas data pembeli (pengendali atau prosesor data)', value: null, kind: 'review' },
   crossBorderTransfer: { label: 'apakah data terkirim ke luar negeri lewat WhatsApp atau Cloudflare, dan dasar hukumnya', value: null, kind: 'review' },
-  retentionOrders: { label: 'masa simpan pesanan, buku kas, dan bon', value: null },
+  retentionOrders: { label: 'masa simpan pesanan dan buku kas', value: null },
   retentionAccount: { label: 'masa simpan data akun dan toko setelah ditutup', value: null },
   retentionRegistration: { label: 'masa simpan pendaftaran pedagang yang ditolak', value: null },
   retentionBackup: { label: 'masa simpan cadangan harian', value: null },
@@ -41,7 +41,7 @@ export const FACTS = {
   priceTax: { label: 'harga paket sudah atau belum termasuk pajak', value: null },
   subscriptionPayment: { label: 'cara membayar langganan', value: null },
   subscriptionRefund: { label: 'aturan berhenti langganan dan pengembalian biaya', value: null },
-  qrisRefund: { label: 'cara pengembalian uang pembayaran QRIS', value: null },
+  // `qrisRefund` returns with online QRIS (W-08); until then no page promises it.
   liabilityCap: { label: 'batas nilai tanggung jawab BakulanKu', value: null, kind: 'review' },
   disputeVenue: { label: 'tempat penyelesaian sengketa (pengadilan atau lembaga lain)', value: null },
 } satisfies Record<string, Fact>;

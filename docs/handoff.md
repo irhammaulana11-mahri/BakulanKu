@@ -35,7 +35,7 @@ T01 (CI ada, `main` lokal belum di-push), T02, T03, T04, T05, T06, T07, T08, T09
 
 | ID | Branch | Pembuat | Reviewer | Status |
 |---|---|---|---|---|
-| – | – | – | – | tidak ada |
+| T27 (pembeli) | `feature/t27-e2e-pembeli` | Antigravity | Claude | menunggu review |
 
 ### Rekap task fase 1 dan status berdasarkan catatan handoff
 
@@ -192,3 +192,5 @@ Penyimpangan: delegasi W-01 ke `agy` gagal dua kali (izin perintah ditolak otoma
 Catatan teknis: dari mesin ini koneksi IPv6 ke GitHub sering direset; `git push --ipv4` dan `curl -4` bekerja. Gelombang 2 dimulai atas persetujuan PO setelah laporan Gelombang 0/1 ("kerjakan semua kecuali CI GitHub").
 
 **Keputusan PO 8 Desember 2026 (sesudah laporan Gelombang 0/1):** (1) `ui-styling-polish` diintegrasikan bertahap sesuai UIR-01 §4, perubahan Card sebagai PR desain tersendiri, dimulai setelah W-01 dan W-05 di-merge; (2) W-07a: nomor HP tetap disamarkan di halaman detail, pembukaan detail toko/pengguna dicatat di `audit_log` tanpa data pribadi; (3) sapaan "Anda" di semua kanal (W-20).
+
+**Pembaruan akhir (8 Desember 2026):** PR #8, #9, #10, #11, #12, #14, #15, #16, #17, #18, #19, dan #20 sudah di-merge. CI GitHub dihapus atas keputusan PO (PR #19): gerbang lokal `scripts/check-local.sh` menggantikannya, dan Semgrep dilepas dari gerbang pilot. #17 meninggalkan satu tes web merah di `main` sampai #20 (entri endpoint web) masuk. Tabel di atas menyebut status per task saat dibuat; status terkini ada di GitHub.

@@ -58,11 +58,11 @@ export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderM
 export const merchantApprovedMessage = ({ storeName, link }: { storeName: string; link: string }) =>
   `Selamat, pendaftaran ${inline(storeName)} di BakulanKu sudah disetujui!\n\n` +
   `Buka link ini, lalu masuk dengan nomor WhatsApp ini untuk mulai mengisi barang dagangan:\n${link}\n\n` +
-  `Kamu dapat uji coba paket Pedagang gratis ${TRIAL_DAYS} hari.`;
+  `Anda dapat uji coba paket Pedagang gratis ${TRIAL_DAYS} hari.`;
 
 export const registrationRejectedMessage = ({ storeName, reason, link }: { storeName: string; reason: string; link: string }) =>
   `Maaf, pendaftaran ${inline(storeName)} di BakulanKu belum bisa kami setujui.\nAlasan: ${inline(reason, 200)}\n\n` +
-  `Kalau datanya sudah dibetulkan, kamu bisa daftar lagi di sini:\n${link}`;
+  `Kalau datanya sudah dibetulkan, Anda bisa daftar lagi di sini:\n${link}`;
 
 /** Sent to the merchant once the buyer has answered every substitute. `total` is null when nothing is left. */
 export const substituteAnsweredMessage = ({ orderNumber, buyerName, total }: {

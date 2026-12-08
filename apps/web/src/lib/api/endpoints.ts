@@ -60,6 +60,12 @@ export const endpoints = {
     body: s.reasonBody,
   },
 
+  /* admin: stores and users (W-07a) */
+  listAdminStores: { method: 'GET', path: '/v1/admin/stores', query: s.adminStoreQuery, response: s.adminStoreList },
+  getAdminStore: { method: 'GET', path: '/v1/admin/stores/:targetStoreId', params: s.params.adminStoreId, response: s.adminStore },
+  listAdminUsers: { method: 'GET', path: '/v1/admin/users', query: s.adminUserQuery, response: s.adminUserList },
+  getAdminUser: { method: 'GET', path: '/v1/admin/users/:userId', params: s.params.adminUserId, response: s.adminUser },
+
   /* admin second factor */
   getAdminTotp: { method: 'GET', path: '/v1/admin/totp', response: s.totpState },
   verifyAdminTotp: { method: 'POST', path: '/v1/admin/totp/verify', body: s.totpVerifyBody },
