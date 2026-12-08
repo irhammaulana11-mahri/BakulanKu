@@ -41,7 +41,7 @@ async function signedIn(options: { admin?: boolean; withKey?: boolean } = {}) {
   const user = await createUser(t.owner.db, 'Orang', admin);
   const key = withKey ? await setTotpKey(t.owner.db, SECRET, user.id) : undefined;
   const { token } = await createSession(t.app.db, user.id);
-  return { id: user.id, key: key!, cookie: `bk_session=${token}`, tokenHash: hashSessionToken(token) };
+  return { id: user.id, key: key!, cookie: `__Host-bk_session=${token}`, tokenHash: hashSessionToken(token) };
 }
 const get = (url: string, cookie: string) => app.inject({ url, headers: { cookie } });
 // A new address each time: the per-address limit is another test's business, this file is about the per-admin one.
@@ -119,7 +119,7 @@ describe('admin routes', () => {
   it('are opened only for the session that proved it', async () => {
     const admin = await signedIn();
     await verify(admin.cookie, codeNow(admin.key));
-    const other = `bk_session=${(await createSession(t.app.db, admin.id)).token}`;
+    const other = `__Host-bk_session=${(await createSession(t.app.db, admin.id)).token}`;
     expect((await get(SETTINGS, other)).json().error.code).toBe('perlu_totp');
   });
 });
@@ -138,7 +138,7 @@ describe('entering the code', () => {
     const admin = await signedIn();
     const code = codeNow(admin.key);
     await verify(admin.cookie, code);
-    const other = `bk_session=${(await createSession(t.app.db, admin.id)).token}`;
+    const other = `__Host-bk_session=${(await createSession(t.app.db, admin.id)).token}`;
     expect((await verify(other, code)).statusCode).toBe(400);
     expect((await get(SETTINGS, other)).statusCode).toBe(403);
   });

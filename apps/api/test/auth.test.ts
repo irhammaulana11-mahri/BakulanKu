@@ -45,13 +45,13 @@ const post = (url: string, payload?: object, headers: Record<string, string> = {
 const codeFor = (phone: string) => outbox.filter((m) => m.to === e164(phone)).at(-1)!.text.match(/\b\d{6}\b/)![0];
 type Cookie = { name: string; value: string; maxAge?: number; httpOnly?: boolean; secure?: boolean; sameSite?: string; path?: string };
 const sessionCookie = (response: { cookies: object[] }) =>
-  (response.cookies as Cookie[]).find((c) => c.name === 'bk_session');
+  (response.cookies as Cookie[]).find((c) => c.name === '__Host-bk_session');
 
 async function login(phone = newPhone()) {
   await post('/v1/auth/otp/request', { phone });
   const response = await post('/v1/auth/otp/verify', { phone, code: codeFor(phone) });
   expect(response.statusCode).toBe(200);
-  return { phone, response, cookie: `bk_session=${sessionCookie(response)!.value}` };
+  return { phone, response, cookie: `__Host-bk_session=${sessionCookie(response)!.value}` };
 }
 const me = (cookie: string) => app.inject({ method: 'GET', url: '/v1/me', headers: { cookie } });
 
@@ -128,8 +128,8 @@ describe('using a session', () => {
 
   it.each([
     ['no cookie', ''],
-    ['a made-up token', 'bk_session=bukan-token-asli'],
-    ['an empty token', 'bk_session='],
+    ['a made-up token', '__Host-bk_session=bukan-token-asli'],
+    ['an empty token', '__Host-bk_session='],
   ])('refuses %s', async (_label, cookie) => {
     const response = await me(cookie);
     expect(response.statusCode).toBe(401);
@@ -149,6 +149,32 @@ describe('using a session', () => {
 
   it('logging out without a session is harmless', async () => {
     expect((await post('/v1/auth/logout')).statusCode).toBe(401);
+  });
+});
+
+describe('signing out everywhere', () => {
+  it('ends every session of that person and nobody else', async () => {
+    const phone = newPhone();
+    const first = await login(phone);
+    const second = await login(phone);
+    const other = await login();
+    const response = await post('/v1/auth/logout-all', undefined, { cookie: second.cookie });
+    expect(response.statusCode).toBe(204);
+    expect(sessionCookie(response)).toMatchObject({ value: '', maxAge: 0 });
+    for (const cookie of [first.cookie, second.cookie]) expect((await me(cookie)).statusCode).toBe(401);
+    expect((await me(other.cookie)).statusCode).toBe(200);
+  });
+
+  it('needs a session', async () => {
+    expect((await post('/v1/auth/logout-all')).statusCode).toBe(401);
+  });
+});
+
+describe('the session cookie', () => {
+  it('is bound to this host, so another application on the same domain cannot plant one', async () => {
+    const { response } = await login();
+    expect(sessionCookie(response)).toMatchObject({ name: '__Host-bk_session', secure: true, httpOnly: true, path: '/' });
+    expect(sessionCookie(response)).not.toHaveProperty('domain');
   });
 });
 

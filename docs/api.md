@@ -10,7 +10,7 @@
 - Prefix `/v1`. Web memanggil lewat `/api/*` (proxy satu origin).
 - Uang: rupiah utuh (integer). Jumlah/berat: string desimal, mis. `"0.25"`. Waktu: ISO 8601.
 - Galat selalu `{ "error": { "code": "...", "message": "..." } }`; `message` berbahasa Indonesia.
-- Sesi: cookie `bk_session` (httpOnly, Secure, SameSite=Lax). Pembeli tanpa akun memakai header `X-Order-Token` dari respons pembuatan pesanan.
+- Sesi: cookie `__Host-bk_session` (httpOnly, Secure, SameSite=Lax). Pembeli tanpa akun memakai header `X-Order-Token` dari respons pembuatan pesanan.
 - `Idempotency-Key` wajib untuk membuat pesanan, pengeluaran, dan perubahan stok, agar kirim ulang saat sinyal buruk tidak membuat data ganda.
 - Harga tidak pernah diterima dari pembeli. Satuan dasar barang timbang dan satuan memakai `harga_harian`; satuan lain dan semua barang kemasan memakai harga di produk. Harga grosir berlaku per baris, hanya bila lebih murah.
 - Stok selalu dalam satuan dasar. Publik hanya mendapat `available` ya/tidak, tanpa angka stok atau modal.
@@ -37,6 +37,7 @@
 | `POST /v1/auth/otp/request` | Kirim kode OTP lewat WhatsApp | publik |
 | `POST /v1/auth/otp/verify` | Verifikasi OTP dan buat sesi (cookie) | publik |
 | `POST /v1/auth/logout` | Akhiri sesi | login |
+| `POST /v1/auth/logout-all` | Akhiri sesi di semua perangkat | login |
 | `GET /v1/me` | Profil, toko, dan izin pengguna | login |
 
 ## Pendaftaran

@@ -64,3 +64,17 @@ Verdict: **siap merge**, tanpa temuan wajib; klaim tinjauan dicocokkan dengan ko
 | Job Semgrep dengan `--error` belum pernah dijalankan pada repo ini | saran | Sudah dijalankan lokal dengan versi dan perintah yang sama: 0 temuan. |
 | Jeda rilis dan `trustPolicy` bisa menggagalkan pemasangan beku | saran | `pnpm install --frozen-lockfile` lulus; resolusi ulang gagal sampai `ioredis@6.1.1` berumur 7 hari (9 Desember). |
 | `loggableError` hanya menyaring error database | kecil | Diingat saat klien pembayaran ditambahkan. |
+
+## Status perbaikan — 8 Desember 2026 (`fix/t28-temuan-owasp`)
+
+| ID | Status |
+|---|---|
+| O-1 | Sebagian: API menolak start di produksi tanpa `TRUSTED_PROXY_HOPS`. Konfigurasi web server yang menimpa `X-Forwarded-For` dikerjakan di T29. |
+| O-2 | Selesai (TOTP admin, sudah di `main`). |
+| O-3 | Tidak diubah: keputusan produk. |
+| O-4 | Selesai: tugas tiap malam menghapus sesi mati > 30 hari dan pendaftaran tanpa OTP > 7 hari (migrasi `0009`). Teks kebijakan privasi perlu menyebut masa simpan ini. Pendaftaran yang ditolak masih disimpan. |
+| O-5 | Selesai: `Strict-Transport-Security` satu tahun, tanpa `includeSubDomains`. |
+| O-6 | Sebagian: `/health/ready` memeriksa database dan Redis. Peringatan dan pemeriksaan berkala dikerjakan di T29. |
+| O-7 | Diterima. |
+| O-8 | Selesai: cookie `__Host-bk_session`, dan "Keluar dari semua HP". |
+| O-9 | Selesai. |

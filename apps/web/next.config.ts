@@ -14,6 +14,8 @@ const config: NextConfig = {
     {
       source: '/:path*',
       headers: [
+        // HTTPS only from now on, for a year. No includeSubDomains: other applications share the parent domain.
+        { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'X-Frame-Options', value: 'DENY' },
         // Order tracking links carry a secret; never leak the URL to other sites.

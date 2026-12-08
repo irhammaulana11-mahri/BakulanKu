@@ -41,6 +41,8 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/auth/otp/verify', tag: 'Auth', summary: 'Verifikasi OTP dan buat sesi (cookie)', auth: 'public',
     body: s.otpVerifyBody, success: ok(s.sessionResponse), rateLimit: verifyLimit },
   { method: 'POST', url: '/v1/auth/logout', tag: 'Auth', summary: 'Akhiri sesi', auth: 'session', success: noContent },
+  { method: 'POST', url: '/v1/auth/logout-all', tag: 'Auth', summary: 'Akhiri sesi di semua perangkat', auth: 'session',
+    success: noContent },
   { method: 'GET', url: '/v1/me', tag: 'Auth', summary: 'Profil, toko, dan izin pengguna', auth: 'session', success: ok(s.meResponse) },
 
   /* merchant registration */

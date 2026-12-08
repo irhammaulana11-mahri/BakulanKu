@@ -84,3 +84,24 @@ test('the board keeps quiet once five items are in, or when the count cannot be 
   await expect(page.getByRole('button', { name: /Baru/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Siapkan lapak Anda/ })).toHaveCount(0);
 });
+
+test('signs out of this phone', async ({ page }) => {
+  const calls = await mockApi(page, routes({ 'POST /v1/auth/logout': () => ({ status: 204 }) }));
+  await page.goto('/pedagang/lainnya');
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await expect(page).toHaveURL(/\/masuk\?next=\/pedagang\/pesanan$/);
+  expect(calls.some((c) => c.path === 'POST /v1/auth/logout')).toBe(true);
+});
+
+test('signs out of every phone only after a second tap', async ({ page }) => {
+  const calls = await mockApi(page, routes({ 'POST /v1/auth/logout-all': () => ({ status: 204 }) }));
+  const all = () => calls.filter((c) => c.path === 'POST /v1/auth/logout-all');
+  await page.goto('/pedagang/lainnya');
+  await page.getByRole('button', { name: 'Keluar dari semua HP' }).click();
+  await expect(page.getByText('Semua HP dan komputer yang masuk dengan nomor ini akan keluar.')).toBeVisible();
+  expect(all()).toHaveLength(0);
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Ya, keluar semua' }).click();
+  await expect(page).toHaveURL(/\/masuk/);
+  expect(all()).toHaveLength(1);
+});

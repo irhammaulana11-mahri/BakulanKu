@@ -4,6 +4,8 @@ const configSchema = z
   .object({
     NODE_ENV: z.string().default('development'),
     REDIS_URL: z.url().default('redis://localhost:6379'),
+    // The same restricted role as the API.
+    DATABASE_URL: z.url(),
     // outbox: dev only, writes messages to a local file. wazap: wazap.bolinggo.org. cloud_api: later, official API.
     WA_PROVIDER: z.enum(['outbox', 'wazap', 'cloud_api']).default('outbox'),
     WA_OUTBOX_PATH: z.string().min(1).default('.outbox/wa.log'),

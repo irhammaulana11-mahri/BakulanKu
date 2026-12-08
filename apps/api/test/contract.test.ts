@@ -109,7 +109,7 @@ describe('API contract', () => {
     const logged = await buildApp({ logger: true, logStream });
     await logged.inject({
       method: 'POST', url: '/v1/auth/otp/verify', payload: { phone: '081234562210', code: '483920' },
-      headers: { cookie: 'bk_session=rahasia-sesi', 'x-order-token': 'rahasia-token' },
+      headers: { cookie: '__Host-bk_session=rahasia-sesi', 'x-order-token': 'rahasia-token' },
     });
     await logged.close();
     expect(log).not.toBe('');

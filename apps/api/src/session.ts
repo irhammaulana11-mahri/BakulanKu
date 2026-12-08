@@ -4,7 +4,8 @@ import { withContext, type Database } from '@bakulanku/db';
 import { schema as s } from '@bakulanku/db';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 
-export const SESSION_COOKIE = 'bk_session';
+/** `__Host-`: the browser only accepts it from this exact host, so another app on the same domain cannot set it. */
+export const SESSION_COOKIE = '__Host-bk_session';
 export const SESSION_DAYS = 30;
 
 export const newSessionToken = () => randomBytes(32).toString('base64url');
@@ -56,4 +57,10 @@ export async function findSession(db: Database, token: string): Promise<Session 
 export async function revokeSession(db: Database, session: Session): Promise<void> {
   await withContext(db, { userId: session.user.id }, (tx) => tx.update(s.sessions).set({ revokedAt: new Date() })
     .where(and(eq(s.sessions.tokenHash, session.tokenHash), isNull(s.sessions.revokedAt))));
+}
+
+/** For a lost phone or a shared computer: every session of this person ends, this one included. */
+export async function revokeAllSessions(db: Database, userId: string): Promise<void> {
+  await withContext(db, { userId }, (tx) => tx.update(s.sessions).set({ revokedAt: new Date() })
+    .where(and(eq(s.sessions.userId, userId), isNull(s.sessions.revokedAt))));
 }
