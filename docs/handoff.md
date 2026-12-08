@@ -163,3 +163,34 @@ Peringatan pembagian kerja: `feature/ui-styling-polish` menyentuh `app/page.tsx`
 5. Web memakai "Anda", pesan WA memakai "kamu": diseragamkan ke yang mana? (belum diputuskan)
 6. T11: teks kebijakan privasi/syarat masih draf; teks QRIS di bantuan/syarat perlu disetujui bersamaan dengan W-01.
 
+
+## 10. Status Gelombang 0 dan 1 (8 Desember 2026)
+
+Persetujuan PO: hanya Gelombang 0, Gelombang 1, dan audit/integrasi tiga cabang lama. Gelombang 2 menunggu review PO.
+
+| Task | Branch | Status | Bukti |
+|---|---|---|---|
+| Gelombang 0 (tiga PR dokumen) | – | Sudah di `main` lewat commit `f3aabd8`; tiga PR terpisah tidak diperlukan lagi | `git ls-tree main docs/audit`; CLAUDE.md/AGENTS.md sama dengan `docs/ops-rules` |
+| W-01 klaim fitur dan QRIS | `feature/w01-landing-claims` (2f0e643) | Siap review | unit web 218, e2e landing+info 30, lint, typecheck, build lulus; review baca-saja Antigravity: 2 temuan wajib + 3 saran diperbaiki |
+| W-04 Turbo deterministik | `chore/w04-turbo-deterministic` (5976f1f) | Siap review | `build` bergantung pada `typecheck`; `pnpm check` lulus 3 kali berturut-turut (17/17 task) |
+| W-17a rancangan session | `docs/w17a-session-policy` (86b3b3a) | Siap review PO | `docs/audit/SESSION-POLICY.md`, tanpa kode; 4 pertanyaan untuk PO |
+| W-21 t27-e2e-pembeli | `integ/t27-e2e-pembeli` | Siap PR | satu konflik `docs/handoff.md` diselesaikan manual; e2e `alur-pembeli` 3/3 lulus (headed), lint, typecheck lulus |
+| W-21 review/cabang-antigravity | – | Tidak perlu di-merge | selisih non-dokumen terhadap `main` identik dengan t27 + ui-styling-polish; dua commit "tmp" tanpa isi unik |
+| W-21 ui-styling-polish | – | Menunggu W-01, W-05, UIR-01 | tumpang tindih `page.tsx` dengan W-01 |
+| W-20 sapaan "Anda" | `chore/w20-anda-wording` (PR #11) | Siap review | pesan WA dan error izin tidak lagi memakai "kamu"; tes pesan 13 lulus, lint lulus |
+| W-05 menu belum berfungsi | `feature/w05-hide-unfinished-nav` (PR #15) | Siap review | unit web 213, e2e web 140 (headed), lint/typecheck/build lulus |
+| UIR-01 design system | `docs/uir01-design-review` (PR #16) | Siap review PO | rekomendasi integrasi `ui-styling-polish` bertahap, bukan merge utuh |
+| W-07a kontrak admin toko/pengguna | `feature/w07a-admin-stores-contract` (PR #17) | Siap review | 4 endpoint baca-saja; tes API 430 lulus; handler dan web menunggu kontrak beku |
+| Abaikan `apps/web/AGENTS.md` | `chore/ignore-next-agents-md` (PR #14) | Siap review | berkas dibuat ulang oleh `next build` |
+| W-02 staging | – | PO; daftar periksa di `docs/audit/staging/CHECKLIST.md` | – |
+| W-16 CI/Semgrep | – | PO; lembar hasil di `docs/audit/ci/CI-VERIFICATION.md` | – |
+
+Penyimpangan: delegasi W-01 ke `agy` gagal dua kali (izin perintah ditolak otomatis), jadi W-01 dikerjakan Claude Code dan Antigravity hanya mereview. Pengujian web berikutnya memakai browser terlihat (`--headed`) atas permintaan PO. Screenshot sebelum/sesudah W-01 ada di `~/BakulanKu-archive/pr-assets/W-01/` (di luar Git).
+
+**Temuan CI (8 Desember 2026):** keenam PR (#8 sampai #13) gagal di job `check` dan `semgrep` dalam 2 sampai 3 detik dengan pesan *"The job was not started because your account is locked due to a billing issue."* Job tidak pernah berjalan, jadi W-16 belum lulus dan PR belum punya bukti CI. Perlu tindakan PO di pengaturan penagihan GitHub, lalu jalankan ulang job.
+
+Catatan teknis: dari mesin ini koneksi IPv6 ke GitHub sering direset; `git push --ipv4` dan `curl -4` bekerja. Gelombang 2 dimulai atas persetujuan PO setelah laporan Gelombang 0/1 ("kerjakan semua kecuali CI GitHub").
+
+**Keputusan PO 8 Desember 2026 (sesudah laporan Gelombang 0/1):** (1) `ui-styling-polish` diintegrasikan bertahap sesuai UIR-01 §4, perubahan Card sebagai PR desain tersendiri, dimulai setelah W-01 dan W-05 di-merge; (2) W-07a: nomor HP tetap disamarkan di halaman detail, pembukaan detail toko/pengguna dicatat di `audit_log` tanpa data pribadi; (3) sapaan "Anda" di semua kanal (W-20).
+
+**Pembaruan akhir (8 Desember 2026):** PR #8, #9, #10, #11, #12, #14, #15, #16, #17, #18, #19, dan #20 sudah di-merge. CI GitHub dihapus atas keputusan PO (PR #19): gerbang lokal `scripts/check-local.sh` menggantikannya, dan Semgrep dilepas dari gerbang pilot. #17 meninggalkan satu tes web merah di `main` sampai #20 (entri endpoint web) masuk. Tabel di atas menyebut status per task saat dibuat; status terkini ada di GitHub.
