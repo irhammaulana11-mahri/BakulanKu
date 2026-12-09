@@ -1,3 +1,4 @@
+import { parsePublicKey } from '@bakulanku/db';
 import { z } from 'zod';
 
 const configSchema = z.object({
@@ -11,6 +12,13 @@ const configSchema = z.object({
   OTP_SECRET: z.string().min(32, 'OTP_SECRET must be at least 32 characters'),
   ORDER_SECRET: z.string().min(32, 'ORDER_SECRET must be at least 32 characters'),
   TOTP_ENCRYPTION_KEY: z.string().min(32, 'TOTP_ENCRYPTION_KEY must be at least 32 characters'),
+  // Sealing of a store's own WhatsApp key (W-07d 3c). Public half only: the private half is the worker's. Empty means the
+  // feature is off and the routes refuse with 503.
+  WA_SEAL_PUBLIC_KEY: z.string().default('').refine((value) => {
+    if (!value) return true;
+    try { parsePublicKey(value); return true; } catch { return false; }
+  }, 'WA_SEAL_PUBLIC_KEY must be an RSA public key of at least 2048 bits in PEM form'),
+  WA_SEAL_KEY_VERSION: z.coerce.number().int().min(1).default(1),
 }).refine((config) => config.NODE_ENV !== 'production' || config.TRUSTED_PROXY_HOPS > 0, {
   // With none, every visitor looks like the web server itself and they all share one rate limit.
   path: ['TRUSTED_PROXY_HOPS'], message: 'TRUSTED_PROXY_HOPS must say how many proxies are in front of the API in production',

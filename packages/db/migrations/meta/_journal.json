@@ -113,6 +113,13 @@
       "when": 1796849597181,
       "tag": "0015_pengingat_tagihan",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796856741928,
+      "tag": "0016_pengaturan_wa_toko",
+      "breakpoints": true
     }
   ]
 }

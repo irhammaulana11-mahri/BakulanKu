@@ -1,0 +1,182 @@
+/** W-07d stage 3c-2: the store's own WhatsApp session. Owner only, the key is sealed and never comes back, changes are sensitive (rule 4). */
+import { generateKeyPairSync } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openSecret } from '../../../packages/db/src/sealed-key';
+import { createSession, hashSessionToken } from '../src/session';
+import { contract } from '../src/routes/contract';
+import { createHarness, WEB, type Harness } from './harness';
+
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+const KEY = 'wz_live_rahasia-sekali-0123456789';
+const body = { sessionId: 'lapak_bu-sri', apiKey: KEY };
+
+let h: Harness;
+let bare: Harness;
+let A: Awaited<ReturnType<Harness['store']>>;
+let B: typeof A;
+let n = 0;
+const U = (storeId: string) => `/v1/merchant/stores/${storeId}/wa-settings`;
+
+beforeAll(async () => {
+  // The per-IP limit on these routes is not what this suite is about (the contract test checks it is there), and one
+  // test client would trip it.
+  h = await createHarness({ waSeal: { publicKey: keys.publicKey, version: 1 }, routes: contract.map(({ rateLimit: _limit, ...route }) => route) });
+  bare = await createHarness();
+  A = await h.store('wa-a');
+  B = await h.store('wa-b');
+});
+afterAll(async () => { await h?.close(); await bare?.close(); });
+
+const put = (payload: object, store = A, target = A) => h.request('PUT', U(target.storeId), store.cookie, payload);
+const get = (store = A, target = A) => h.request('GET', U(target.storeId), store.cookie);
+const del = (store = A, target = A) => h.request('DELETE', U(target.storeId), store.cookie);
+const row = async (store = A) => (await h.t.owner.db.select().from(h.s.storeWaSettings).where(eq(h.s.storeWaSettings.storeId, store.storeId)))[0];
+const audits = (store = A) => h.t.owner.db.select().from(h.s.auditLogs)
+  .where(and(eq(h.s.auditLogs.storeId, store.storeId), eq(h.s.auditLogs.category, 'pengaturan')));
+
+describe('GET', () => {
+  it('says nothing is set for a store that has not set a session', async () => {
+    const res = await get();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ configured: false, sessionId: null, status: null, testedAt: null });
+  });
+
+  it('is refused to an employee and to the owner of another store', async () => {
+    const staff = await h.member(A.storeId, 'karyawan', { 'produk.ubah': true });
+    expect((await get(staff as never)).statusCode).toBe(403);
+    expect((await get(B, A)).statusCode).toBe(404);
+  });
+});
+
+describe('PUT', () => {
+  it('stores the key sealed, answers without it, and the store starts untested', async () => {
+    const res = await put(body);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ configured: true, sessionId: 'lapak_bu-sri', status: 'belum_diuji', testedAt: null });
+    expect(res.body).not.toContain(KEY);
+    const stored = (await row())!;
+    expect(stored.sealedKey.includes(Buffer.from(KEY))).toBe(false);
+    expect(stored.keyVersion).toBe(1);
+    // Only the private key, which the API never has, opens it, and only for this store.
+    expect(openSecret(stored.sealedKey, keys.privateKey, { storeId: A.storeId, version: 1 })).toBe(KEY);
+    expect(() => openSecret(stored.sealedKey, keys.privateKey, { storeId: B.storeId, version: 1 })).toThrow();
+    expect((await get()).body).not.toContain(KEY);
+  });
+
+  it('starts over at untested when the session is changed, even if it had been tested', async () => {
+    const C = await h.store('wa-c');
+    await put(body, C, C);
+    const stamp = (await row(C))!.updatedAt;
+    await h.t.worker.pool.query("select wa_toko_tandai($1, 'terhubung', $2)", [C.storeId, stamp]);
+    expect((await get(C, C)).json().status).toBe('terhubung');
+    const res = await put({ ...body, sessionId: 'sesi-lain' }, C, C);
+    expect(res.json()).toMatchObject({ sessionId: 'sesi-lain', status: 'belum_diuji', testedAt: null });
+  });
+
+  it('is refused with 503 on a server that has no sealing key, and stores nothing', async () => {
+    const C = await bare.store('wa-d');
+    const res = await bare.request('PUT', U(C.storeId), C.cookie, body);
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('wa_lapak_belum_aktif');
+    expect(await bare.t.owner.db.select().from(bare.s.storeWaSettings)).toHaveLength(0);
+  });
+
+  it.each<[string, object]>([
+    ['a session id with a slash', { ...body, sessionId: 'a/b' }],
+    ['a session id with a query', { ...body, sessionId: 'a?x=1' }],
+    ['a session id that is too long', { ...body, sessionId: 'x'.repeat(65) }],
+    ['a key with a space', { ...body, apiKey: 'kunci dengan spasi' }],
+    ['a key that is too short', { ...body, apiKey: 'pendek' }],
+    ['a server address', { ...body, baseUrl: 'https://evil.example' }],
+    ['no key', { sessionId: 'abc' }],
+  ])('refuses %s and changes nothing', async (_name, payload) => {
+    const C = await h.store(`wa-bad-${++n}`);
+    const res = await put(payload, C, C);
+    expect(res.statusCode).toBe(400);
+    expect(await row(C)).toBeUndefined();
+  });
+
+  it('keeps one row when two changes arrive together, and the audit says which was the first time', async () => {
+    for (let round = 0; round < 3; round++) {
+      const C = await h.store(`wa-race-${round}`);
+      const results = await Promise.all([put({ ...body, sessionId: 'sesi-1' }, C, C), put({ ...body, sessionId: 'sesi-2' }, C, C)]);
+      expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+      expect(await h.t.owner.db.select().from(h.s.storeWaSettings).where(eq(h.s.storeWaSettings.storeId, C.storeId))).toHaveLength(1);
+      const entries = (await audits(C)).filter((a) => a.action === 'wa.dipasang').sort((a, b) => a.id - b.id);
+      expect(entries.map((e) => (e.detail as { firstTime: boolean }).firstTime)).toEqual([true, false]);
+    }
+  });
+});
+
+describe('a change is a sensitive action (rule 4)', () => {
+  it('is audited without the key, a session id or an earlier value', async () => {
+    const C = await h.store('wa-e');
+    await put({ sessionId: 'rahasia-sesi-xyz', apiKey: KEY }, C, C);
+    const entry = (await audits(C)).find((a) => a.action === 'wa.dipasang')!;
+    expect(entry).toMatchObject({ category: 'pengaturan', result: 'berhasil', objectType: 'wa_toko', actorUserId: C.owner.id, actorRole: 'pemilik' });
+    expect(entry.detail).toEqual({ firstTime: true, keyVersion: 1 });
+    expect(JSON.stringify(entry)).not.toContain(KEY);
+    expect(JSON.stringify(entry)).not.toContain('rahasia-sesi-xyz');
+  });
+
+  it('asks for the WhatsApp code first: without it nothing changes and there is no success row', async () => {
+    const C = await h.store('wa-f');
+    const unconfirmed = `__Host-bk_session=${(await createSession(h.t.app.db, C.owner.id, h.clock.now)).token}`;
+    for (const method of ['PUT', 'DELETE'] as const) {
+      const res = await h.app.inject({ method, url: U(C.storeId), payload: method === 'PUT' ? body : undefined, headers: { cookie: unconfirmed, origin: WEB } });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe('reauth_required');
+    }
+    expect(await row(C)).toBeUndefined();
+    expect(await audits(C)).toEqual([]);
+  });
+
+  it('refuses an employee, even with a forged grant, and records the attempt as refused under pengaturan', async () => {
+    const C = await h.store('wa-g');
+    await put(body, C, C);
+    const staff = await h.member(C.storeId, 'karyawan', { 'wa.ubah': true, 'toko.pengaturan': true });
+    const before = await row(C);
+    expect((await h.request('PUT', U(C.storeId), staff.cookie, { ...body, sessionId: 'dibajak' })).statusCode).toBe(403);
+    expect((await h.request('DELETE', U(C.storeId), staff.cookie)).statusCode).toBe(403);
+    expect(await row(C)).toEqual(before);
+    const refused = (await audits(C)).filter((a) => a.result === 'ditolak');
+    expect(refused.map((a) => a.action)).toEqual(['wa.ubah', 'wa.ubah']);
+    expect(refused[0]).toMatchObject({ actorRole: 'karyawan' });
+  });
+
+  it('cannot change or release another store\'s session', async () => {
+    await put(body, B, B);
+    const before = await row(B);
+    expect((await put({ ...body, sessionId: 'dibajak' }, A, B)).statusCode).toBe(404);
+    expect((await del(A, B)).statusCode).toBe(404);
+    expect(await row(B)).toEqual(before);
+  });
+
+  it('does not end the owner\'s other sessions', async () => {
+    const C = await h.store('wa-h');
+    const other = (await createSession(h.t.app.db, C.owner.id, h.clock.now)).token;
+    await put(body, C, C);
+    await del(C, C);
+    const [stored] = await h.t.owner.db.select().from(h.s.sessions).where(eq(h.s.sessions.tokenHash, hashSessionToken(other)));
+    expect(stored!.revokedAt).toBeNull();
+  });
+});
+
+describe('DELETE', () => {
+  it('releases the session, audits it, and answers as if none were set', async () => {
+    const C = await h.store('wa-i');
+    await put(body, C, C);
+    const res = await del(C, C);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ configured: false, sessionId: null, status: null, testedAt: null });
+    expect(await row(C)).toBeUndefined();
+    expect((await audits(C)).find((a) => a.action === 'wa.dilepas')).toMatchObject({ result: 'berhasil', category: 'pengaturan' });
+  });
+
+  it('answers the same when nothing is set, and writes no audit row', async () => {
+    const C = await h.store('wa-j');
+    expect((await del(C, C)).statusCode).toBe(200);
+    expect(await audits(C)).toEqual([]);
+  });
+});

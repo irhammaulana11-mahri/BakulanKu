@@ -13,7 +13,7 @@ import {
 import { sql } from 'drizzle-orm';
 import {
   bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgSequence, pgTable,
-  primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+  customType, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 export const storeRole = pgEnum('peran_toko', STORE_ROLES);
@@ -121,6 +121,28 @@ export const storeBankAccounts = pgTable('rekening_toko', {
   gatewayAccountId: text('akun_gateway_id'),
   updatedAt: at('diubah_pada').notNull().defaultNow(),
 });
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/**
+ * W-07d 3c: the store's own WhatsApp session on the platform's WAZAP server. The API key is sealed (see `sealed-key.ts`):
+ * the API holds only the public key and cannot open it. Column grants keep the key and the status out of the API's reach
+ * to read; only the worker's functions read the key and set the status.
+ */
+export const storeWaSettings = pgTable('pengaturan_wa_toko', {
+  storeId: uuid('toko_id').primaryKey().references(() => stores.id),
+  sessionId: text('session_id').notNull(),
+  sealedKey: bytea('kunci_tersegel').notNull(),
+  keyVersion: integer('versi_kunci').notNull(),
+  status: text('status').notNull().default('belum_diuji'),
+  testedAt: timestamp('diuji_pada', { withTimezone: true }),
+  updatedAt: timestamp('diubah_pada', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('diubah_oleh').references(() => users.id),
+}, (t) => [
+  check('pengaturan_wa_toko_sesi', sql`${t.sessionId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+  check('pengaturan_wa_toko_versi', sql`${t.keyVersion} > 0`),
+  check('pengaturan_wa_toko_status', sql`${t.status} IN ('belum_diuji', 'terhubung', 'gagal')`),
+]);
 
 export const memberships = pgTable('anggota_toko', {
   userId: uuid('user_id').notNull().references(() => users.id),

@@ -21,6 +21,7 @@ const app = await buildApp({
     db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
     orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
     webUrl: config.PUBLIC_WEB_URL,
+    waSeal: config.WA_SEAL_PUBLIC_KEY ? { publicKey: config.WA_SEAL_PUBLIC_KEY, version: config.WA_SEAL_KEY_VERSION } : undefined,
   },
   allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],
 });

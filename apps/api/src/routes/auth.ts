@@ -26,6 +26,8 @@ export interface Services {
   notify?: (message: OtpDelivery) => Promise<void>;
   /** PUBLIC_WEB_URL: the base of links in messages. */
   webUrl?: string;
+  /** The public key and version the store WhatsApp keys are sealed with; without it they cannot be set. */
+  waSeal?: { publicKey: string; version: number };
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
