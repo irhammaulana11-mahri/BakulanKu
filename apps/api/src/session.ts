@@ -123,11 +123,13 @@ export async function revokeAllSessions(db: Database, userId: string): Promise<v
 /**
  * After a sensitive change (bank account, WhatsApp key): every other live session of this person ends, the one in use stays.
  * Runs in the caller's transaction, so the sessions end only if the change itself is saved. Returns how many it ended.
- * Sessions are marked revoked, never deleted. Row-level security limits it to the sessions of the user in the context.
+ * Takes the session in use (not two loose strings that are easy to swap). Sessions are marked revoked, never deleted;
+ * ones that already expired are left alone and not counted. Row-level security limits it to the sessions of the user in the context.
  */
-export async function revokeOtherSessions(tx: Transaction, userId: string, keepTokenHash: string): Promise<number> {
-  const ended = await tx.update(s.sessions).set({ revokedAt: new Date() })
-    .where(and(eq(s.sessions.userId, userId), ne(s.sessions.tokenHash, keepTokenHash), isNull(s.sessions.revokedAt)))
+export async function revokeOtherSessions(tx: Transaction, inUse: Pick<Session, 'user' | 'tokenHash'>, now: Date = new Date()): Promise<number> {
+  const ended = await tx.update(s.sessions).set({ revokedAt: now })
+    .where(and(eq(s.sessions.userId, inUse.user.id), ne(s.sessions.tokenHash, inUse.tokenHash),
+      isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, now)))
     .returning({ id: s.sessions.id });
   return ended.length;
 }

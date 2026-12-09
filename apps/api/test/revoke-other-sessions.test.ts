@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../../../packages/db/src/schema';
 import { createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
-import { createSession, findSession, hashSessionToken, revokeOtherSessions } from '../src/session';
+import { createSession, findSession, hashSessionToken, revokeOtherSessions, type Session } from '../src/session';
 
 const NOW = new Date('2026-12-09T05:00:00Z');
 let t: TestDatabase;
@@ -20,11 +20,14 @@ beforeAll(async () => {
 afterAll(async () => t?.drop());
 
 const live = async (token: string) => (await findSession(t.app.db, token, NOW)) !== null;
-const revoke = (userId: string, keepToken: string, fail = false) => withContext(t.app.db, { userId }, async (tx) => {
-  const count = await revokeOtherSessions(tx, userId, hashSessionToken(keepToken));
-  if (fail) throw new Error('rolled back');
-  return count;
-});
+const inUse = (userId: string, token: string): Pick<Session, 'user' | 'tokenHash'> =>
+  ({ user: { id: userId } as Session['user'], tokenHash: hashSessionToken(token) });
+const revoke = (userId: string, keepToken: string, fail = false, context: { userId?: string } = { userId }) =>
+  withContext(t.app.db, context, async (tx) => {
+    const count = await revokeOtherSessions(tx, inUse(userId, keepToken), NOW);
+    if (fail) throw new Error('rolled back');
+    return count;
+  });
 
 describe('revokeOtherSessions', () => {
   it('ends the other sessions of the user, keeps the one in use, and says how many it ended', async () => {
@@ -66,11 +69,35 @@ describe('revokeOtherSessions', () => {
     expect(row!.revokedAt).not.toBeNull();
   });
 
-  it('cannot reach a session of another user even if asked for it', async () => {
+  it('cannot reach a session of another user even if asked for it: nothing is ended and it says 0', async () => {
     const hers = (await createSession(t.app.db, bob, NOW)).token;
     const mine = (await createSession(t.app.db, alice, NOW)).token;
-    // Row-level security hides Bob's sessions from Alice's context: nothing of his is revoked.
-    await withContext(t.app.db, { userId: alice }, (tx) => revokeOtherSessions(tx, bob, hashSessionToken(mine)));
+    // Row-level security hides Bob's sessions from Alice's context.
+    expect(await revoke(bob, mine, false, { userId: alice })).toBe(0);
     expect(await live(hers)).toBe(true);
+  });
+
+  it('fails closed without a user in the context: nothing is ended', async () => {
+    const other = (await createSession(t.app.db, alice, NOW)).token;
+    const keep = (await createSession(t.app.db, alice, NOW)).token;
+    expect(await revoke(alice, keep, false, {})).toBe(0);
+    expect(await live(other)).toBe(true);
+  });
+
+  it('ends every live session when the one "in use" is not one of the user\'s (the caller must pass the real one)', async () => {
+    const a = (await createSession(t.app.db, alice, NOW)).token;
+    const b = (await createSession(t.app.db, alice, NOW)).token;
+    await revoke(alice, 'not-a-session');
+    expect(await live(a)).toBe(false);
+    expect(await live(b)).toBe(false);
+  });
+
+  it('leaves expired sessions alone and does not count them', async () => {
+    const keep = (await createSession(t.app.db, alice, NOW)).token;
+    const old = (await createSession(t.app.db, alice, NOW)).token;
+    await t.owner.db.update(s.sessions).set({ expiresAt: new Date(NOW.getTime() - 1000) }).where(eq(s.sessions.tokenHash, hashSessionToken(old)));
+    expect(await revoke(alice, keep)).toBe(0);
+    const [row] = await t.owner.db.select().from(s.sessions).where(eq(s.sessions.tokenHash, hashSessionToken(old)));
+    expect(row!.revokedAt).toBeNull();
   });
 });
