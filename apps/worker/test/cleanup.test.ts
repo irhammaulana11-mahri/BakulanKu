@@ -13,7 +13,7 @@ afterAll(async () => t?.drop());
 describe('the nightly cleanup', () => {
   it('runs every night and reports how much it removed, without any personal data', async () => {
     const user = await createUser(t.owner.db, 'Orang');
-    await t.owner.db.insert(s.sessions).values({ userId: user.id, tokenHash: 'lama', expiresAt: new Date('2026-01-01') });
+    await t.owner.db.insert(s.sessions).values({ userId: user.id, tokenHash: 'lama', expiresAt: new Date('2026-01-01'), policy: 'pembeli' });
     const lines: string[] = [];
     const task = scheduledTasks(t.app.db, (line) => lines.push(line)).bersihkan_data!;
     expect(task.pattern).toMatch(/^\d+ \d+ \* \* \*$/);

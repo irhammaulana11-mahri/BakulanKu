@@ -18,7 +18,7 @@ afterAll(async () => t?.drop());
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 const session = (tokenHash: string, expiresAt: Date, revokedAt: Date | null = null) =>
-  ({ userId, tokenHash, expiresAt, revokedAt });
+  ({ userId, tokenHash, expiresAt, revokedAt, policy: 'pembeli' as const });
 const registration = (name: string, status: 'menunggu_otp' | 'menunggu_verifikasi' | 'ditolak', age: number) => ({
   name, phone: `+62813${String(Math.floor(age * 1000) + name.length).padStart(8, '0')}`, storeName: name, marketId,
   goodsCategory: 'sayur_buah' as const, status, createdAt: daysAgo(age),

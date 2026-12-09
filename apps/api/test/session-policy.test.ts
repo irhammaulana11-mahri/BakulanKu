@@ -129,21 +129,6 @@ describe('maximum age of the longer policies', () => {
   });
 });
 
-describe('a session made before the policy existed (no policy)', () => {
-  const legacy = async (userId: string) => {
-    const token = `legacy-${userId}`;
-    await t.owner.db.insert(s.sessions).values({ userId, tokenHash: hashSessionToken(token), expiresAt: at(60 * 24), lastActiveAt: at(0) });
-    return token;
-  };
-  it('keeps working for a buyer until it expires, with no idle limit', async () => {
-    const token = await legacy(who.pembeli!);
-    expect(await findSession(t.app.db, token, at(3 * 60))).not.toBeNull();
-  });
-  it.each(['admin', 'pemilik', 'karyawan'])('is refused for a %s: sign in again to get the right policy', async (name) => {
-    expect(await findSession(t.app.db, await legacy(who[name]!), at(1))).toBeNull();
-  });
-});
-
 describe('a role that became stricter after sign-in', () => {
   it('ends the session of a buyer who became an employee, and a new one gets the new policy', async () => {
     const user = await createUser(t.owner.db, 'Calon Karyawan');

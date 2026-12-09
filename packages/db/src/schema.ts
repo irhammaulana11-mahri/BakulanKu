@@ -66,11 +66,10 @@ export const sessions = pgTable('sesi', {
   /** When this session passed the admin's second factor (TOTP). */
   totpAt: at('totp_pada'),
   /**
-   * The strictest policy of the user when the session was made (W-17, `docs/audit/SESSION-POLICY.md`). Null for a session made
-   * before the policy existed: it lives until its own expiry and is never idle-limited. Fixed for the life of the session;
-   * the app role cannot change it.
+   * The strictest policy of the user when the session was made (W-17, `docs/audit/SESSION-POLICY.md`). Required since
+   * migration 0013. Fixed for the life of the session; the app role cannot change it.
    */
-  policy: sessionPolicy('kebijakan'),
+  policy: sessionPolicy('kebijakan').notNull(),
   /** Last time the session was seen, for the idle limit. The API moves it at most once a minute. */
   lastActiveAt: at('terakhir_aktif_pada').notNull().defaultNow(),
   /** When the user last proved themselves again for a sensitive action (W-17d). */

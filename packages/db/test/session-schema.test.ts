@@ -22,16 +22,21 @@ const causeOf = (promise: Promise<unknown>) =>
 let n = 0;
 const make = async (userId: string, extra: Partial<typeof s.sessions.$inferInsert> = {}) => {
   const [row] = await t.owner.db.insert(s.sessions)
-    .values({ userId, tokenHash: `hash-${++n}`, expiresAt: new Date(Date.now() + 3_600_000), ...extra }).returning();
+    .values({ userId, tokenHash: `hash-${++n}`, expiresAt: new Date(Date.now() + 3_600_000), policy: 'pembeli', ...extra }).returning();
   return row!;
 };
 const as = (userId: string, work: (tx: Parameters<Parameters<typeof withContext>[2]>[0]) => Promise<unknown>) =>
   withContext(t.app.db, { userId }, work);
 
 describe('sesi: new columns', () => {
-  it('a session made the old way still works: no policy yet, activity starts now, no re-authentication', async () => {
-    const row = await make(alice);
-    expect(row.policy).toBeNull();
+  it('refuses a session without a policy: every session carries the policy it was made under', async () => {
+    const cause = await causeOf(t.owner.db.execute(sql`insert into sesi (user_id, token_hash, kedaluwarsa_pada)
+      values (${alice}, 'hash-none', now() + interval '1 hour')`));
+    expect(cause).toMatch(/null value in column "kebijakan"/);
+  });
+
+  it('starts activity now and without re-authentication', async () => {
+    const row = await make(alice, { policy: 'pembeli' });
     expect(row.reauthAt).toBeNull();
     expect(Math.abs(row.lastActiveAt.getTime() - Date.now())).toBeLessThan(60_000);
   });
