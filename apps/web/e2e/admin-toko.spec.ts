@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
 import { SCREENSHOTS, checkA11y, pageWidth, targetSizes } from './checks';
-import { mockApi, ok, uuid, type Responder } from './mock-api';
+import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -82,3 +82,85 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     });
   });
 }
+
+test.describe('lists in other states', () => {
+  const base = {
+    'GET /v1/me': routes['GET /v1/me'],
+    'GET /v1/admin/totp': routes['GET /v1/admin/totp'],
+  };
+
+  test('pages with "Muat lagi", and a filter starts the list over', async ({ page }) => {
+    const calls: string[] = [];
+    await mockApi(page, {
+      ...base,
+      'GET /v1/admin/stores': ((_r, url) => {
+        calls.push(url.search);
+        if (url.searchParams.get('cursor')) return ok(apiSchema.adminStoreList, { items: [stores[1]!], nextCursor: null });
+        if (url.searchParams.get('status') === 'nonaktif') return ok(apiSchema.adminStoreList, { items: [stores[1]!], nextCursor: null });
+        return ok(apiSchema.adminStoreList, { items: [stores[0]!], nextCursor: stores[0]!.id });
+      }) as Responder,
+    });
+    await page.goto('/admin/toko');
+    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeHidden();
+    await page.getByRole('button', { name: 'Muat lagi' }).click();
+    await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Muat lagi' })).toBeHidden();
+
+    await page.getByLabel('Status').selectOption('nonaktif');
+    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeHidden();
+    await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeVisible();
+    const last = calls.at(-1)!;
+    expect(last).toContain('status=nonaktif');
+    expect(last).not.toContain('cursor=');
+
+    await page.getByLabel('Paket').selectOption('juragan');
+    await expect.poll(() => calls.at(-1)).toContain('plan=juragan');
+  });
+
+  test('says so when nothing matches, in both lists', async ({ page }) => {
+    await mockApi(page, {
+      ...base,
+      'GET /v1/admin/stores': (() => ok(apiSchema.adminStoreList, { items: [], nextCursor: null })) as Responder,
+      'GET /v1/admin/users': (() => ok(apiSchema.adminUserList, { items: [], nextCursor: null })) as Responder,
+    });
+    await page.goto('/admin/toko');
+    await expect(page.getByText('Tidak ada toko yang cocok.')).toBeVisible();
+    await page.goto('/admin/pengguna');
+    await expect(page.getByText('Tidak ada pengguna yang cocok.')).toBeVisible();
+  });
+
+  test('shows an empty state for a user without stores', async ({ page }) => {
+    await mockApi(page, {
+      ...base,
+      [`GET /v1/admin/users/${user.id}`]: (() => ok(apiSchema.adminUser, {
+        id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: false, createdAt: user.createdAt, memberships: [],
+      })) as Responder,
+    });
+    await page.goto(`/admin/pengguna/${user.id}`);
+    await expect(page.getByText('Belum terhubung ke toko mana pun.')).toBeVisible();
+  });
+
+  test('offers a retry after an error', async ({ page }) => {
+    let calls = 0;
+    await mockApi(page, {
+      ...base,
+      'GET /v1/admin/stores': (() => (++calls === 1
+        ? refused(500, 'kesalahan_server', 'Terjadi kesalahan.')
+        : ok(apiSchema.adminStoreList, { items: stores, nextCursor: null }))) as Responder,
+    });
+    await page.goto('/admin/toko');
+    await page.getByRole('button', { name: 'Coba lagi' }).click();
+    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
+  });
+
+  test('asks to sign in again when the session has ended, and returns to the same detail', async ({ page }) => {
+    await mockApi(page, {
+      ...base,
+      [`GET /v1/admin/stores/${stores[0]!.id}`]: (() => refused(401, 'perlu_masuk', 'Silakan masuk dulu.')) as Responder,
+    });
+    await page.goto(`/admin/toko/${stores[0]!.id}`);
+    await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', `/masuk?next=/admin/toko/${stores[0]!.id}`);
+  });
+});

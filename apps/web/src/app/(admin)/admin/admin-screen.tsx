@@ -26,7 +26,7 @@ type Gate = { state: 'checking' } | { state: 'signed-out' } | { state: 'not-admi
 
 /** The API enforces who may decide; this only shows the right screen. */
 export function AdminScreen({ section, detailId }: { section: Section; detailId?: string }) {
-  const login = `/masuk?next=${SECTIONS[section].href}`;
+  const login = `/masuk?next=${SECTIONS[section].href}${detailId ? `/${detailId}` : ''}`;
   const router = useRouter();
   const [gate, setGate] = useState<Gate>({ state: 'checking' });
   const [leaving, setLeaving] = useState(false);

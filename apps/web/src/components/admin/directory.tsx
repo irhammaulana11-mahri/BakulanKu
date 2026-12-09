@@ -69,7 +69,8 @@ function usePagedList<T extends { id: string }>(
 
   // `filterKey` stands for the filters: a change restarts the list.
   useEffect(() => void load(), [load, filterKey]);
-  return { items, cursor, loading, error, more: () => load(cursor ?? undefined), retry: () => load() };
+  // A failed "Muat lagi" retries that page; a failed first load retries the first page.
+  return { items, cursor, loading, error, more: () => load(cursor ?? undefined), retry: () => load(cursor ?? undefined) };
 }
 
 function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedList<{ id: string }>>; empty: string; noun: string }) {
@@ -78,7 +79,7 @@ function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedLis
     <>
       {loading && items.length === 0 && <StatusBlock kind="loading" title={`Memuat ${noun}…`} />}
       {!loading && error === undefined && items.length === 0 && <StatusBlock kind="empty" title={empty} />}
-      {error !== undefined && <ErrorBlock error={error} onRetry={list.retry} />}
+      {error !== undefined && <ErrorBlock error={error} onRetry={list.retry} retrying={loading} />}
       {cursor && error === undefined && items.length > 0 && (
         <Button variant="outline" className="mt-3 w-full lg:w-auto" loading={loading} onClick={list.more}>Muat lagi</Button>
       )}
@@ -87,7 +88,7 @@ function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedLis
 }
 
 const head = 'px-4 py-3 text-sm font-semibold text-muted-foreground';
-const link = 'inline-flex min-h-12 items-center rounded-md font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+const link = 'inline-flex min-h-12 min-w-12 items-center rounded-md font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function StoreDirectory({ onAccessLost }: Props) {
   const wide = useWide();
