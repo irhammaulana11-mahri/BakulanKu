@@ -307,3 +307,21 @@ describe('plan and billing settings of one store (W-07d, stage 1)', () => {
     expect([...BILLING_CYCLES]).toEqual(['bulanan', 'tahunan']);
   });
 });
+
+describe('/me tells the end of the paid period (W-07d, stage 2)', () => {
+  const store = {
+    storeId: '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a10', slug: 'toko', name: 'Toko', role: 'pemilik', permissions: [],
+    plan: 'pedagang', trialEndsAt: null,
+  };
+  const user = { id: '6d1f0a2e-4b7c-4f6e-8a1d-2c3b4a5d6e7f', name: 'Bu Sri', phone: '+6281234567890', isPlatformAdmin: false };
+
+  it('carries periodEndsAt, which the app needs to apply the same rule as the API', () => {
+    expect(accepts(api.meResponse, { user, stores: [{ ...store, periodEndsAt: '2027-01-31T00:00:00.000Z' }] })).toBe(true);
+    expect(accepts(api.meResponse, { user, stores: [{ ...store, periodEndsAt: null }] })).toBe(true);
+    expect(accepts(api.meResponse, { user, stores: [{ ...store, periodEndsAt: 'nanti' }] })).toBe(false);
+  });
+
+  it('still accepts an answer without it, so an older client and older fixtures keep working', () => {
+    expect(accepts(api.meResponse, { user, stores: [store] })).toBe(true);
+  });
+});

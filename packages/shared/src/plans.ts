@@ -45,16 +45,29 @@ export const ORDER_LIMITS: Record<Plan, number | null> = {
 };
 
 export interface StorePlan {
-  /** The plan being paid for. Billing downgrades it to `pemula` after 10 unpaid days. */
+  /** The plan being paid for. */
   plan: Plan;
   trialEndsAt?: Date | null;
+  /** End of the paid period. Empty means no end (a plan given by hand). */
+  periodEndsAt?: Date | null;
 }
 
 export const TRIAL_DAYS = 30;
+/** After the paid period ends, a paid plan still works this many days; then the store is lowered to Pemula (PRD). */
+export const PLAN_GRACE_DAYS = 10;
 
+/** The moment a paid plan stops counting after its period ended. */
+export const graceEndsAt = (periodEndsAt: Date): Date => new Date(periodEndsAt.getTime() + PLAN_GRACE_DAYS * 86_400_000);
+
+/**
+ * The plan that really applies now. Computed when it is used, so no scheduled job has to lower a store.
+ * The database has a copy of this rule in `toko_bisa_terima_pesanan` (migration 0012); a test keeps the two equal.
+ */
 export function effectivePlan(store: StorePlan, now: Date = new Date()): Plan {
+  const lapsed = store.plan !== 'pemula' && store.periodEndsAt != null && now >= graceEndsAt(store.periodEndsAt);
+  const paidFor: Plan = lapsed ? 'pemula' : store.plan;
   const trialing = store.trialEndsAt != null && store.trialEndsAt > now;
-  return trialing && store.plan === 'pemula' ? 'pedagang' : store.plan;
+  return trialing && paidFor === 'pemula' ? 'pedagang' : paidFor;
 }
 
 export function canUse(feature: Feature, store: StorePlan, now?: Date): boolean {

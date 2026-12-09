@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES, canUse, effectivePlan, limitsFor, lowestPlanWith, type Feature, type Plan } from '../src/plans';
+import { FEATURES, PLAN_GRACE_DAYS, canUse, effectivePlan, graceEndsAt, limitsFor, lowestPlanWith, type Feature, type Plan } from '../src/plans';
 
 // Mirrors the "Fitur per paket" table in the PRD.
 const TABLE: Record<Feature, Record<Plan, boolean>> = {
@@ -45,6 +45,56 @@ describe('plans', () => {
     expect(effectivePlan(trialing, now)).toBe('pedagang');
     expect(effectivePlan(expired, now)).toBe('pemula');
     expect(effectivePlan({ plan: 'juragan', trialEndsAt: trialing.trialEndsAt }, now)).toBe('juragan');
+  });
+});
+
+describe('a paid plan that has run out (W-07d, stage 2)', () => {
+  const end = new Date('2026-12-01T00:00:00Z');
+  const day = 86_400_000;
+  const at = (days: number) => new Date(end.getTime() + days * day);
+
+  it('has ten days of grace, as the PRD says', () => {
+    expect(PLAN_GRACE_DAYS).toBe(10);
+    expect(graceEndsAt(end).toISOString()).toBe('2026-12-11T00:00:00.000Z');
+  });
+
+  it.each<[Plan, string]>([['pedagang', 'pedagang'], ['juragan', 'juragan']])('keeps %s until the grace is over', (plan) => {
+    for (const offset of [-5, 0, 1, 9, 9.99]) expect(effectivePlan({ plan, periodEndsAt: end }, at(offset))).toBe(plan);
+  });
+
+  it.each<Plan>(['pedagang', 'juragan'])('lowers %s to Pemula at the moment the grace is over, not a second before', (plan) => {
+    expect(effectivePlan({ plan, periodEndsAt: end }, new Date(graceEndsAt(end).getTime() - 1))).toBe(plan);
+    expect(effectivePlan({ plan, periodEndsAt: end }, graceEndsAt(end))).toBe('pemula');
+    expect(effectivePlan({ plan, periodEndsAt: end }, at(400))).toBe('pemula');
+  });
+
+  it('has no end when there is no date: a plan given by hand stays', () => {
+    for (const plan of ['pedagang', 'juragan'] as const) {
+      expect(effectivePlan({ plan, periodEndsAt: null }, at(1000))).toBe(plan);
+      expect(effectivePlan({ plan }, at(1000))).toBe(plan);
+    }
+  });
+
+  it('does not touch Pemula, which is free', () => {
+    expect(effectivePlan({ plan: 'pemula', periodEndsAt: end }, at(100))).toBe('pemula');
+  });
+
+  it('applies to every rule that reads the plan: features and limits follow', () => {
+    const lapsed = { plan: 'juragan', periodEndsAt: end } as const;
+    expect(canUse('excel_export', lapsed, at(5))).toBe(true);
+    expect(canUse('excel_export', lapsed, at(11))).toBe(false);
+    expect(canUse('purchasing', lapsed, at(11))).toBe(false);
+    expect(limitsFor(lapsed, at(11))).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100 });
+  });
+
+  it('lets a trial that is still running lift a lapsed store, the same way it lifts any Pemula store', () => {
+    const lapsed = { plan: 'pedagang', periodEndsAt: end, trialEndsAt: at(30) } as const;
+    expect(effectivePlan(lapsed, at(11))).toBe('pedagang');
+    expect(effectivePlan(lapsed, at(31))).toBe('pemula');
+    // Juragan is lowered to Pemula first, so a running trial lifts it only to Pedagang, never back to Juragan.
+    const big = { plan: 'juragan', periodEndsAt: end, trialEndsAt: at(30) } as const;
+    expect(effectivePlan(big, at(11))).toBe('pedagang');
+    expect(effectivePlan(big, at(31))).toBe('pemula');
   });
 });
 
