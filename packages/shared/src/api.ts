@@ -230,7 +230,7 @@ export const adminSubscription = z.object({
 /**
  * A manual change by an admin. A reason and a ticket number are required, like support access. Fields left out stay as they
  * are; `null` clears a date. Nothing else about a store can be changed through this body. The handler answers 404
- * `toko_tidak_ditemukan` for an unknown store and 400 `tidak_ada_perubahan` when nothing would change; refusals are audited.
+ * `toko_tidak_terdaftar` for an unknown store and 400 `tidak_ada_perubahan` when nothing would change; refusals are audited.
  */
 export const subscriptionChangeBody = z.strictObject({
   plan: z.enum(PLANS),

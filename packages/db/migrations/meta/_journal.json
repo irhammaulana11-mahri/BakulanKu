@@ -78,6 +78,13 @@
       "when": 1796800661497,
       "tag": "0010_sesi_kebijakan",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796808110860,
+      "tag": "0011_langganan_ubah_admin",
+      "breakpoints": true
     }
   ]
 }

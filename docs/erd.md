@@ -400,7 +400,7 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 | piutang | bon miliknya | baca, tulis | = | akses_support | - |
 | rekening_toko | - | - | baca, ubah | akses_support | - |
 | anggota_toko | keanggotaan sendiri | baca | + kelola | baca | - |
-| langganan / tagihan | - | baca langganan | + tagihan | baca | - |
+| langganan / tagihan | - | baca langganan | + tagihan | baca; ubah `langganan` (paket, siklus, uji coba, akhir periode) dengan tiket dan alasan, tercatat di audit_log (W-07d, migrasi 0011); `tagihan` hanya baca | - |
 | audit_log | - | - | baca milik tokonya | baca | - |
 | pengaturan_platform | baca | baca | baca | + ubah (tercatat di audit_log) | seperti publik |
 
