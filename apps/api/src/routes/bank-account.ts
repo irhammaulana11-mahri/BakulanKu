@@ -39,7 +39,7 @@ export function bankAccountHandlers(deps: StoreDeps): Record<string, Handler> {
       await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
       // The guard checked the session before this transaction; check again now that we hold the lock.
       if (!(await sessionIsLive(tx, request.session!, now))) {
-        throw new Refused(401, 'sesi_berakhir', 'Sesi Anda sudah berakhir. Silakan masuk lagi.');
+        throw new Refused(401, 'perlu_masuk', 'Sesi Anda sudah berakhir. Silakan masuk lagi.');
       }
       // The "before" in the audit row is now the account this change really replaces.
       const [before] = await tx.select().from(s.storeBankAccounts).where(eq(s.storeBankAccounts.storeId, store.storeId)).for('update');

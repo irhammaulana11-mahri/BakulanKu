@@ -149,6 +149,20 @@ describe('a change is a sensitive action (rule 4)', () => {
     expect((await audits(C)).filter((a) => a.action === 'rekening.diubah')).toEqual([]);
   });
 
+  it('lets only one of two sessions of the same owner change it at once: the other was ended by the first', async () => {
+    for (let round = 0; round < 3; round++) {
+      const C = await h.store(`rekening-dua-sesi-${round}`);
+      const second = `__Host-bk_session=${(await createSession(h.t.app.db, C.owner.id, h.clock.now)).token}`;
+      const results = await Promise.all([
+        h.request('PUT', M(C.storeId), C.cookie, { ...body, bankName: 'BCA' }),
+        h.request('PUT', M(C.storeId), second, { ...body, bankName: 'BNI' }),
+      ]);
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 401]);
+      expect(results.find((r) => r.statusCode === 401)!.json().error.code).toBe('perlu_masuk');
+      expect((await audits(C)).filter((a) => a.action === 'rekening.diubah')).toHaveLength(1);
+    }
+  });
+
   it('asks again once the five minutes are over', async () => {
     const C = await h.store('rekening-k');
     const token = (await createSession(h.t.app.db, C.owner.id, h.clock.now)).token;
