@@ -174,6 +174,10 @@ test('the cash book shows the three sales, and an expense can be recorded and vo
   await merchant.getByRole('button', { name: 'Batalkan' }).click();
   await sheet.getByLabel('Alasan pembatalan').fill('Salah catat');
   await sheet.getByRole('button', { name: 'Ya, batalkan pengeluaran' }).click();
+  // Voiding is a sensitive action (rule 4): the owner confirms with a real code sent through the worker (W-17d).
+  const confirm = merchant.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+  await confirm.getByLabel('Kode 6 angka').fill(await whatsApp(MERCHANT, /Kode konfirmasi aksi di BakulanKu: (\d{6})/));
+  await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
   await expect(merchant.getByText('Dibatalkan')).toBeVisible();
   // Money out is back to nothing, so what is left over equals the sales again.
   await expect(merchant.getByText('Rp36.500')).toHaveCount(0);
