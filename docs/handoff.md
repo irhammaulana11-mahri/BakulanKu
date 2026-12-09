@@ -194,3 +194,28 @@ Catatan teknis: dari mesin ini koneksi IPv6 ke GitHub sering direset; `git push 
 **Keputusan PO 8 Desember 2026 (sesudah laporan Gelombang 0/1):** (1) `ui-styling-polish` diintegrasikan bertahap sesuai UIR-01 §4, perubahan Card sebagai PR desain tersendiri, dimulai setelah W-01 dan W-05 di-merge; (2) W-07a: nomor HP tetap disamarkan di halaman detail, pembukaan detail toko/pengguna dicatat di `audit_log` tanpa data pribadi; (3) sapaan "Anda" di semua kanal (W-20).
 
 **Pembaruan akhir (8 Desember 2026):** PR #8, #9, #10, #11, #12, #14, #15, #16, #17, #18, #19, dan #20 sudah di-merge. CI GitHub dihapus atas keputusan PO (PR #19): gerbang lokal `scripts/check-local.sh` menggantikannya, dan Semgrep dilepas dari gerbang pilot. #17 meninggalkan satu tes web merah di `main` sampai #20 (entri endpoint web) masuk. Tabel di atas menyebut status per task saat dibuat; status terkini ada di GitHub.
+
+## 11. Status Gelombang 2 dan sesudahnya (9 Desember 2026)
+
+Semua PR di bawah sudah di-merge ke `main`, masing-masing setelah review baca-saja Antigravity dan perbaikan temuannya. Lihat [plan.md](plan.md) bagian H untuk status per task.
+
+| PR | Isi | Bukti |
+|---|---|---|
+| #21 | W-07a handler: `GET /v1/admin/stores`, `/v1/admin/stores/:targetStoreId`, `/v1/admin/users`, `/v1/admin/users/:userId` (baca-saja; nomor HP disamarkan; pembukaan detail dicatat di `audit_log` tanpa data pribadi) | tes API 458 lulus; `productCount` hanya produk yang tampil di katalog publik (RLS `produk` tidak memberi admin akses lain); kode 404 toko `toko_tidak_terdaftar` |
+| #22 | W-06: sidebar dan tabel antrean admin dari 1024px | e2e `admin-layar` 15 tes (360/390/768/1024/1365), axe 0, target 48px |
+| #23 | W-07a UI: `/admin/toko`, `/admin/pengguna` beserta detail | e2e admin 37 lulus; tinjauan ulang Antigravity: aman |
+| #24 | tes LCP landing memakai browser headless sendiri (jendela tertutup dilaporkan `NaN`) | LCP 1,5 detik pada 3G cepat |
+| #25 | catatan gerbang lokal untuk `268bc38` | satu berkas docs |
+| #26, #27 | integrasi `ui-styling-polish` tahap 1 (toko pembeli, kartu produk, status pesanan, papan pesanan) dan tahap 2 (tab aktif menu bawah) | e2e web 169 dan 170 lulus (headed) |
+| #28 | tahap 3: desain ulang halaman awal dari commit lokal PO `0e05b41`, blok "Dalam Pengembangan" dikembalikan | e2e web 173 lulus, LCP 1,9 detik di bawah beban penuh; review: satu temuan wajib (target 48px header) diperbaiki |
+
+**Yang belum:**
+- `components/ui/card.tsx` (bayangan dan sudut Card): PR desain tersendiri, butuh persetujuan PO.
+- Bagian W-07a lain (b audit log, c dashboard, d paket dan tagihan 🔒), W-09 (ditahan), W-17b sampai e (PR tersendiri, skema, review keamanan), W-08 (ditahan).
+- Pilot nyata: staging (W-02) dan `restore-test`, hasil `scripts/check-local.sh` pada `main` terbaru, pentest independen (W-03/T30), persetujuan PO.
+- Kelas `bg-surface` tidak punya pemetaan warna di `globals.css` (tidak berefek di beberapa tempat); perapian token lewat PR desain.
+- UI admin diuji dengan API tiruan; belum ada e2e penuh untuk halaman toko dan pengguna.
+
+**Git lokal PO:** commit lokal `0e05b41 "landing page"` disimpan di branch `backup/landing-page-0e05b41`, dan `main` lokal disamakan dengan `origin/main` atas persetujuan PO. Tidak ada branch atau worktree yang dihapus; pembersihan menunggu persetujuan PO (W-15).
+
+Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali tes LCP; PR dibuat lewat `curl -4` karena `gh pr create` gagal lewat IPv6.
