@@ -8,6 +8,7 @@ import { AdminShell } from '@/components/admin/admin-shell';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
+import { AuditLog } from '@/components/admin/audit-log';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
@@ -17,6 +18,7 @@ const SECTIONS = {
   registrations: { href: '/admin', menu: 'Verifikasi pedagang' },
   stores: { href: '/admin/toko', menu: 'Toko' },
   users: { href: '/admin/pengguna', menu: 'Pengguna' },
+  audit: { href: '/admin/audit', menu: 'Catatan audit' },
   settings: { href: '/admin/pengaturan', menu: 'Pengaturan' },
 } as const;
 type Section = keyof typeof SECTIONS;
@@ -25,8 +27,8 @@ type Gate = { state: 'checking' } | { state: 'signed-out' } | { state: 'not-admi
   | { state: 'failed'; error: unknown };
 
 /** The API enforces who may decide; this only shows the right screen. */
-export function AdminScreen({ section, detailId }: { section: Section; detailId?: string }) {
-  const login = `/masuk?next=${SECTIONS[section].href}${detailId ? `/${detailId}` : ''}`;
+export function AdminScreen({ section, detailId, storeId }: { section: Section; detailId?: string; storeId?: string }) {
+  const login = `/masuk?next=${SECTIONS[section].href}${detailId ? `/${detailId}` : ''}${storeId ? `?storeId=${storeId}` : ''}`;
   const router = useRouter();
   const [gate, setGate] = useState<Gate>({ state: 'checking' });
   const [leaving, setLeaving] = useState(false);
@@ -90,6 +92,8 @@ export function AdminScreen({ section, detailId }: { section: Section; detailId?
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
   else if (section === 'stores') {
     content = detailId ? <StoreDetail storeId={detailId} onAccessLost={accessLost} /> : <StoreDirectory onAccessLost={accessLost} />;
+  } else if (section === 'audit') {
+    content = <AuditLog storeId={storeId} onAccessLost={accessLost} />;
   } else if (section === 'users') {
     content = detailId ? <UserDetail userId={detailId} onAccessLost={accessLost} /> : <UserDirectory onAccessLost={accessLost} />;
   }
