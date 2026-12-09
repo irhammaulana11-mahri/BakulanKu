@@ -226,8 +226,12 @@ Semua PR di bawah sudah di-merge ke `main`, masing-masing setelah review baca-sa
 - **Gerbang lokal pada `8057cae` (9 Des 2026): semua langkah lulus** (`docs/audit/ci/local-runs/8057cae3b91c.md`). Dua percobaan sebelumnya gagal dan diperbaiki: tes CLI admin melewati 20 detik saat paket diuji paralel (#51), dan e2e penuh membatalkan pengeluaran tanpa konfirmasi, regresi nyata dari #47 yang tidak tertangkap karena e2e penuh tidak saya jalankan di #47/#48 (#52, kini memakai kode WhatsApp asli lewat worker).
 - Tindak lanjut tes: e2e untuk dialog konfirmasi pada kasus serentak, 429, dan galat jaringan.
 
+**W-07d tahap 1 (9 Des 2026, rancangan dan migrasi tahap 1 disetujui PO; `docs/audit/W-07D-DESIGN.md`):** #55 kontrak, #56 handler dan migrasi 0011 (grant UPDATE empat kolom `langganan` dan policy khusus admin), #57 UI. Admin melihat paket, paket yang berlaku, dan 24 tagihan terbaru di detail toko, dan mengubah paket manual dengan tiket dan alasan (diaudit dalam satu transaksi, penolakan juga dicatat). Tagihan tetap hanya baca. Temuan review yang dipakai: tanggal uji coba/masa berlaku dari jenis paket lain dibersihkan otomatis saat ganti paket (uji coba lama bisa hidup lagi setelah penurunan). Baris audit memuat `toko_id`, jadi pemilik toko ikut melihat alasan dan tiket (UI sudah memperingatkan admin).
+- **Menunggu PO untuk tahap 2:** `effectivePlan()` menghormati `periode_berakhir` + masa tenggang 10 hari, dengan salinan di SQL (`toko_bisa_terima_pesanan`) diubah serentak dan tes silang. Ini **migrasi baru** (mengganti fungsi), jadi butuh persetujuan terpisah dari migrasi tahap 1. Tanpa tahap 2, paket berbayar tidak pernah kedaluwarsa sendiri.
+- Tahap 3 (tagihan manual dan pengingat WA) menunggu keputusan PO soal rekening penampung dan jalur WhatsApp resmi.
+
 **Yang belum:**
-- W-07d (paket dan tagihan 🔒, butuh persetujuan skema), W-09 (ditahan), W-08 (ditahan).
+- W-09 (ditahan), W-08 (ditahan).
 - Indeks opsional (migrasi, butuh persetujuan PO): `audit_log (hasil, waktu)` untuk ringkasan dan penyaringan audit, dan `pesanan (toko_id, dibuat_pada, status)` untuk hitungan pesanan hari ini.
 - Pilot nyata: staging (W-02) dan `restore-test`, hasil `scripts/check-local.sh` pada `main` terbaru, pentest independen (W-03/T30), persetujuan PO.
 - Kelas `bg-surface` sudah dipetakan lewat token (#31).
