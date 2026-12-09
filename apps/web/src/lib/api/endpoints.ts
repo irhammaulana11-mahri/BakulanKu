@@ -76,6 +76,13 @@ export const endpoints = {
   getSupportAccess: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/support-access', params: s.params.adminStoreId, response: s.supportAccessState },
   getAdminSubscription: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/subscription', params: s.params.adminStoreId, response: s.adminSubscription },
   changeSubscription: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/subscription/change', params: s.params.adminStoreId, body: s.subscriptionChangeBody, response: s.adminSubscription },
+  getPlanPrices: { method: 'GET', path: '/v1/admin/platform/prices', response: s.planPriceList },
+  changePlanPrices: { method: 'PUT', path: '/v1/admin/platform/prices', body: s.planPriceChangeBody, response: s.planPriceList },
+  getPlatformBankAccount: { method: 'GET', path: '/v1/admin/platform/bank-account', response: s.platformBankAccount },
+  changePlatformBankAccount: { method: 'PUT', path: '/v1/admin/platform/bank-account', body: s.platformBankAccountBody, response: s.platformBankAccount },
+  createInvoice: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/invoices', params: s.params.adminStoreId, body: s.invoiceCreateBody, response: s.adminSubscription },
+  markInvoicePaid: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/invoices/:invoiceId/mark-paid', params: s.params.adminInvoice, body: s.invoiceMarkPaidBody, response: s.adminSubscription },
+  cancelInvoice: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/invoices/:invoiceId/cancel', params: s.params.adminInvoice, body: s.invoiceCancelBody, response: s.adminSubscription },
   getAdminStoreOrdersToday: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/orders-today', params: s.params.adminStoreId, response: s.adminStoreOrdersToday },
 
   /* admin: summary (W-07c) */
@@ -155,6 +162,7 @@ export const endpoints = {
     method: 'POST', path: `${M}/stock-adjustments`, params: s.params.storeId, body: s.stockAdjustmentBody,
     response: s.stockAdjustmentResult, idempotent: true,
   },
+  getMerchantBilling: { method: 'GET', path: `${M}/billing`, params: s.params.storeId, response: s.merchantBilling },
   getBankAccount: { method: 'GET', path: `${M}/bank-account`, params: s.params.storeId, response: s.bankAccount },
   changeBankAccount: { method: 'PUT', path: `${M}/bank-account`, params: s.params.storeId, body: s.bankAccountBody, response: s.bankAccount },
   getSettings: { method: 'GET', path: `${M}/settings`, params: s.params.storeId, response: s.storeSettings },

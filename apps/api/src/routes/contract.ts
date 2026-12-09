@@ -102,6 +102,25 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/admin/stores/:targetStoreId/subscription/change', tag: 'Admin', summary: 'Ubah paket toko secara manual (tiket dan alasan wajib, diaudit)', auth: 'admin',
     params: s.params.adminStoreId, body: s.subscriptionChangeBody, success: ok(s.adminSubscription), rateLimit: { max: 20, timeWindow: '10 minutes' } },
 
+  /* admin: prices, the platform bank account and manual invoices (W-07d, stage 3b). Every change needs a ticket and a reason, runs in
+     one transaction with its audit row, and refusals are audited too. No payment is taken in the app: a transfer is confirmed by
+     an admin (rule 16). */
+  { method: 'GET', url: '/v1/admin/platform/prices', tag: 'Admin', summary: 'Harga paket per siklus (kosong = belum diatur, 0 = gratis)', auth: 'admin',
+    success: ok(s.planPriceList) },
+  { method: 'PUT', url: '/v1/admin/platform/prices', tag: 'Admin', summary: 'Atur harga paket per siklus (tiket dan alasan wajib, diaudit)', auth: 'admin',
+    body: s.planPriceChangeBody, success: ok(s.planPriceList), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'GET', url: '/v1/admin/platform/bank-account', tag: 'Admin', summary: 'Rekening penerima langganan (nomor hanya empat angka terakhir)', auth: 'admin',
+    success: ok(s.platformBankAccount) },
+  { method: 'PUT', url: '/v1/admin/platform/bank-account', tag: 'Admin', summary: 'Ganti rekening penerima langganan (tiket dan alasan wajib, diaudit)', auth: 'admin',
+    body: s.platformBankAccountBody, success: ok(s.platformBankAccount), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/stores/:targetStoreId/invoices', tag: 'Admin', summary: 'Terbitkan tagihan langganan (jumlah dari tabel harga)', auth: 'admin',
+    params: s.params.adminStoreId, body: s.invoiceCreateBody, success: created(s.adminSubscription), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/stores/:targetStoreId/invoices/:invoiceId/mark-paid', tag: 'Admin',
+    summary: 'Tandai tagihan lunas: paket dan masa berlaku toko ikut berubah dalam satu transaksi', auth: 'admin',
+    params: s.params.adminInvoice, body: s.invoiceMarkPaidBody, success: ok(s.adminSubscription), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/stores/:targetStoreId/invoices/:invoiceId/cancel', tag: 'Admin', summary: 'Batalkan tagihan yang belum dibayar', auth: 'admin',
+    params: s.params.adminInvoice, body: s.invoiceCancelBody, success: ok(s.adminSubscription), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+
   /* admin: audit log (W-07b). Read only; no `detail`, no phone numbers, no reasons of finance entries (rule 5). */
   { method: 'GET', url: '/v1/admin/audit', tag: 'Admin', summary: 'Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal', auth: 'admin',
     query: s.adminAuditQuery, success: ok(s.adminAuditList) },
@@ -187,6 +206,8 @@ export const contract: RouteContract[] = [
   { method: 'PUT', url: `${M}/bank-account`, tag: 'Pengaturan toko',
     summary: 'Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir', auth: 'session',
     permission: 'rekening.ubah', params: s.params.storeId, body: s.bankAccountBody, success: ok(s.bankAccount) },
+  { method: 'GET', url: `${M}/billing`, tag: 'Pengaturan toko', summary: 'Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar)', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.merchantBilling) },
   { method: 'GET', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Harga hari ini dan kemarin', auth: 'session',
     permission: 'produk.lihat', params: s.params.storeId, query: s.dateQuery, success: ok(s.dailyPriceList) },
   { method: 'PUT', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Simpan harga hari ini (banyak sekaligus)', auth: 'session',
