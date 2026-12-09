@@ -1,0 +1,67 @@
+# W-07d: rancangan pengaturan paket dan tagihan (admin)
+
+Status: **usulan, menunggu persetujuan PO.** Belum ada kode, migrasi, atau kontrak. Dibuat 9 Des 2026.
+Terkait: `docs/audit/WORK-BREAKDOWN.md` (W-07d), PRD "Paket & tagihan langganan", `docs/erd.md`, aturan 4, 5, 9, 14, 16 di `AGENTS.md`.
+
+## 1. Keadaan sekarang (diperiksa di kode)
+
+- `langganan` (satu baris per toko): `paket`, `siklus`, `uji_coba_sampai`, `periode_berakhir`. `tagihan`: jumlah BIGINT, status `belum_dibayar | lunas | batal`, unik per `(toko_id, periode_mulai)`.
+- RLS: admin boleh **membaca** `langganan` dan `tagihan` tanpa `akses_support` (urusan toko dan platform). **Tidak ada policy atau grant tulis** untuk `bakulanku_app` pada kedua tabel, dan tidak ada kode yang menulis `tagihan`. Toko baru mendapat `langganan` dengan uji coba 30 hari lewat fungsi pendaftaran.
+- `canUse()` / `effectivePlan()` (shared) hanya mengenal `paket` dan `uji_coba_sampai`. **`periode_berakhir` tidak dipakai di mana pun.** Artinya paket berbayar tidak pernah kedaluwarsa, dan aturan PRD "hari ke-10 turun ke Pemula" belum berjalan.
+- Salinan aturan di SQL: `toko_bisa_terima_pesanan` meniru `effectivePlan()` (uji coba mengangkat Pemula ke Pedagang). Setiap perubahan aturan paket harus mengubah **dua tempat**.
+- Pembayaran langganan belum ada jalurnya: QRIS/gateway belum aktif (aturan 16) dan badan usaha serta rekening penampung masih terbuka di PRD ("hal yang perlu dipersiapkan"). Tidak ada pengingat WA tagihan.
+- Admin summary (W-07c) sudah membaca jumlah toko per paket.
+
+## 2. Batasan yang harus dijaga
+
+1. `canUse()` tetap satu-satunya penentu fitur (aturan 9); API menegakkan, UI hanya menyembunyikan.
+2. Admin mengubah data toko lewat API yang diaudit; alasan wajib. Tidak ada klaim fitur pembayaran yang belum ada (aturan 16).
+3. Penurunan paket tidak menghapus data (PRD): produk berlebih tetap ada tetapi tidak bisa menambah; fitur di luar paket menjawab `fitur_paket`.
+4. Uang BIGINT rupiah lewat `money` di shared. Waktu `timestamptz`.
+5. Perubahan skema dan RLS **hanya setelah PO menyetujui** (CLAUDE.md).
+
+## 3. Usulan bertahap
+
+### Tahap 1 (W-07d-1): admin melihat dan mengubah paket toko secara manual
+Cukup untuk operasional pilot (pemberian paket, perpanjangan uji coba, koreksi) tanpa menyentuh uang.
+
+- **Baca:** `GET /v1/admin/stores/:storeId/subscription` → paket, siklus, `trialEndsAt`, `periodEndsAt`, `effectivePlan` (hasil `canUse()`/`effectivePlan`), dan daftar tagihan toko (read only, uang rupiah utuh). Detail toko di web ikut menampilkannya.
+- **Ubah:** `POST /v1/admin/stores/:storeId/subscription/change` body `{ plan, cycle?, trialEndsAt?, periodEndsAt?, reason, ticketNumber }`. Alasan dan nomor tiket wajib (pola sama dengan `akses_support`). Satu transaksi: ubah `langganan` + tulis `audit_log` (`admin.paket_diubah`, sebelum dan sesudah tanpa data pribadi). Penolakan juga dicatat. Admin perlu TOTP seperti rute admin lain.
+- **Skema (butuh persetujuan):** migrasi berisi `GRANT UPDATE (paket, siklus, uji_coba_sampai, periode_berakhir) ON langganan TO bakulanku_app` dan policy `UPDATE` hanya untuk `app_is_admin()` dengan `WITH CHECK` yang sama. Tidak ada tabel atau kolom baru. Tes isolasi: pemilik, karyawan, dan koordinator tidak bisa menulis.
+- **Tes:** kontrak dan guard (admin saja, TOTP), RLS (non-admin ditolak), audit atomik (tanpa baris audit tidak ada perubahan), validasi (alasan, tiket, tanggal masuk akal), dan **tes penurunan paket**: toko Pedagang dengan 150 produk turun ke Pemula (produk tetap, tambah produk ditolak, `multi_unit`/`stock_opname` menjawab `fitur_paket`), kuota pesanan 100/bulan berlaku, pesanan yang sedang berjalan tetap bisa diselesaikan.
+- **Web:** panel "Paket dan tagihan" di detail toko (`directory.tsx`), dialog ubah paket dengan alasan dan tiket, ringkasan sebelum/sesudah, teks Anda.
+
+### Tahap 2 (W-07d-2): masa berlaku ditegakkan di satu tempat
+Tanpa ini paket berbayar tidak pernah turun.
+
+- `effectivePlan()` menghormati `periode_berakhir` + masa tenggang 10 hari (keputusan PRD): bila paket bukan Pemula dan `periode_berakhir` + 10 hari sudah lewat, hasilnya Pemula. `periode_berakhir` kosong berarti tanpa batas (pemberian manual oleh admin).
+- Salinan di `toko_bisa_terima_pesanan` diubah serentak, dan satu **tes silang** memastikan TypeScript dan SQL memberi jawaban sama pada tabel kasus (pola yang sama dengan tes batas pesanan yang sudah ada).
+- Guard dan `/me` perlu menyertakan `periodEndsAt` ke `StorePlan`. Perubahan kecil pada `guard.ts` (PR tersendiri, bukan campur dengan tahap 1).
+- Tidak butuh cron: turun otomatis karena dihitung saat dipakai. Pengingat WA hari 1 dan 5 butuh worker terjadwal dan masuk tahap 3.
+
+### Tahap 3 (W-07d-3): tagihan manual, dibahas setelah keputusan PO
+Admin membuat tagihan dan menandai lunas (transfer manual), pengingat WA hari 1 dan 5. Butuh: policy `INSERT`/`UPDATE` pada `tagihan`, aturan transisi status, tugas terjadwal di worker, templat pesan, dan **rekening penampung yang sah** untuk ditulis di tagihan. Tidak dimulai sebelum PO memutuskan nomor 3 dan 4 di bawah. Gateway (Xendit) tetap di luar W-07d.
+
+## 4. Yang sengaja tidak dilakukan
+- Tidak ada pembayaran langganan otomatis, QRIS, atau klaim "bayar di aplikasi" di UI, bantuan, atau WA.
+- Tidak mengubah `canUse()` sebagai penentu; tidak ada cabang paket di luarnya.
+- Tidak menggabungkan tagihan multi-lapak (fase 4, `pertanyaan.md` no. 8).
+
+## 5. Risiko
+| Risiko | Penanganan |
+|---|---|
+| Aturan paket menyimpang antara TypeScript dan SQL | tes silang pada tahap 2; komentar "mirrors" di kedua sisi |
+| Admin memberi paket gratis tanpa jejak | alasan + tiket wajib, audit, dan jumlah per paket sudah di ringkasan admin |
+| Penurunan paket mengejutkan pedagang | tes penurunan; teks di UI jujur tentang apa yang tetap ada |
+| Karyawan yang melebihi batas paket setelah turun | lihat pertanyaan 2 |
+
+## 6. Pertanyaan untuk PO (dengan usulan jawaban)
+1. **Mulai dari tahap 1 saja** (tanpa uang), lalu tahap 2? Usulan: ya.
+2. Toko turun ke Pemula (batas karyawan 0) tetapi punya karyawan: karyawan **tidak dihapus**, akses mereka ke fitur karyawan mati (`fitur_paket`) dan mereka tetap bisa masuk untuk fitur yang dibolehkan paket Pemula? Atau tidak bisa masuk sama sekali? Usulan: data tetap, izin efektif mengikuti paket.
+3. Tagihan tahap 3: ada rekening penampung dan badan usaha yang sah untuk ditulis di tagihan? Tanpa itu tahap 3 ditunda.
+4. Pengingat WA hari 1 dan 5: boleh berjalan otomatis lewat WhatsApp resmi, atau menunggu Cloud API (adapter produksi masih stub)?
+5. Admin yang mengubah paket: cukup TOTP 8 jam yang sudah ada, atau perlu konfirmasi ulang per perubahan (seperti aksi sensitif pemilik)? Usulan: cukup TOTP, karena setiap perubahan sudah berwajib alasan, tiket, dan audit.
+6. Menyetujui migrasi tahap 1 (hanya grant dan policy UPDATE pada `langganan`, tanpa tabel atau kolom baru).
+
+## 7. Urutan PR setelah disetujui
+kontrak tahap 1 → handler + migrasi (review keamanan) → UI → tahap 2 (shared + SQL + tes silang, PR tersendiri) → tahap 3 sesudah keputusan 3 dan 4.
