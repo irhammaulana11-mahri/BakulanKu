@@ -39,8 +39,14 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
 
     test('says so when a paid plan has run out and the store applies Pemula (W-07d, stage 2)', async ({ page }) => {
       const lapsed = { ...subscription, plan: 'pedagang', trialEndsAt: null, periodEndsAt: '2026-11-20T16:59:59.000Z', effectivePlan: 'pemula' };
-      await mockApi(page, { ...common, [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, lapsed)) as Responder });
+      const lapsedStore = { ...store, plan: 'pedagang', trialEndsAt: null, periodEndsAt: lapsed.periodEndsAt, effectivePlan: 'pemula' };
+      await mockApi(page, {
+        ...common, [`GET ${base}`]: (() => ok(apiSchema.adminStore, lapsedStore)) as Responder,
+        [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, lapsed)) as Responder,
+      });
       await page.goto(`/admin/toko/${store.id}`);
+      // The summary row above the panel says it too, instead of the stored plan.
+      await expect(page.getByText('Pemula (masa berlaku habis)', { exact: true })).toHaveCount(2);
       const panel = page.getByRole('region', { name: 'Paket dan tagihan' });
       await expect(panel.getByText('Pedagang (Bulanan)', { exact: true })).toBeVisible();
       await expect(panel.getByText('Pemula (masa berlaku habis)')).toBeVisible();
