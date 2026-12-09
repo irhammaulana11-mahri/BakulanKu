@@ -1,7 +1,7 @@
 import { assertRestrictedRole, createDb } from '@bakulanku/db';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import { loadConfig } from './config';
+import { databaseUrl, loadConfig } from './config';
 import { createNotificationWorker } from './jobs/notification';
 import { describeFailure, SCHEDULED_QUEUE, scheduledTasks } from './jobs/scheduled';
 import { buildSender } from './sender';
@@ -9,7 +9,7 @@ import { buildSender } from './sender';
 const config = loadConfig();
 const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const sender = buildSender(config);
-const { pool, db } = createDb(config.DATABASE_URL);
+const { pool, db } = createDb(databaseUrl(config));
 await assertRestrictedRole(pool);
 const tasks = scheduledTasks(db);
 

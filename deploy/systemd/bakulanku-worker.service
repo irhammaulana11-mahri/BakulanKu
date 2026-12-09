@@ -4,10 +4,12 @@ After=network-online.target postgresql.service redis-server.service
 Wants=network-online.target
 
 [Service]
-User=bakulanku
+# Its own user, not the API's: the API cannot read this process' environment (the worker's database password).
+User=bakulanku-worker
 WorkingDirectory=/opt/bakulanku/app/apps/worker
 ExecStart=@NODE@ dist/main.js
 EnvironmentFile=/etc/bakulanku/app.env
+EnvironmentFile=/etc/bakulanku/worker.env
 Restart=always
 RestartSec=3
 # The application can read its code but not change it.

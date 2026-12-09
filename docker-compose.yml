@@ -6,6 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: bakulanku
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_dev_password}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:-worker_dev_password}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

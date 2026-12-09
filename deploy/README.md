@@ -13,7 +13,7 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 | `/opt/bakulanku/src` | kode dari GitHub dan skrip deploy, milik root |
 | `/opt/bakulanku/releases` | hasil build tiap rilis (tiga terbaru disimpan), milik root |
 | `/opt/bakulanku/app` | penunjuk ke rilis yang sedang berjalan |
-| `/etc/bakulanku` | `app.env` dan `migrate.env` (secret, dibuat otomatis) |
+| `/etc/bakulanku` | `app.env`, `worker.env` (login database worker, hanya dibaca layanan worker) dan `migrate.env` (secret, dibuat otomatis) |
 | `/srv/data/bakulanku/foto` | foto (disiapkan; fitur unggah foto belum ada) |
 | `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari |
 

@@ -4,8 +4,11 @@ const configSchema = z
   .object({
     NODE_ENV: z.string().default('development'),
     REDIS_URL: z.url().default('redis://localhost:6379'),
-    // The same restricted role as the API.
+    // A restricted role, member of bakulanku_app, like the API.
     DATABASE_URL: z.url(),
+    // The worker's own login role (W-07d stage 3x-0), the only one that may run the functions made for the worker.
+    // Empty means the worker uses DATABASE_URL, as in development with one role.
+    WORKER_DATABASE_URL: z.union([z.literal(''), z.url()]).default(''),
     // outbox: dev only, writes messages to a local file. wazap: wazap.bolinggo.org. cloud_api: later, official API.
     WA_PROVIDER: z.enum(['outbox', 'wazap', 'cloud_api']).default('outbox'),
     WA_OUTBOX_PATH: z.string().min(1).default('.outbox/wa.log'),
@@ -29,5 +32,8 @@ const configSchema = z
     }
   });
 export type Config = z.infer<typeof configSchema>;
+
+/** The address the worker connects to the database with. */
+export const databaseUrl = (config: Config): string => config.WORKER_DATABASE_URL || config.DATABASE_URL;
 
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => configSchema.parse(env);
