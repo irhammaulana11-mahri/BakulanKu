@@ -80,6 +80,15 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/admin/users/:userId', tag: 'Admin', summary: 'Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit)', auth: 'admin',
     params: s.params.adminUserId, success: ok(s.adminUser) },
 
+  /* admin: support access (rule 5). Opening one needs a ticket and a reason, lasts at most 8 hours, and is audit-logged,
+     refused attempts too. While it lasts the admin may read the order counts of that one store, and nothing else of its finance. */
+  { method: 'POST', url: '/v1/admin/stores/:targetStoreId/support-access', tag: 'Admin', summary: 'Buka akses bantuan ke satu toko (tiket dan alasan wajib, maksimal 8 jam, tercatat di audit)', auth: 'admin',
+    params: s.params.adminStoreId, body: s.supportAccessBody, success: created(s.supportAccess), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  { method: 'GET', url: '/v1/admin/stores/:targetStoreId/support-access', tag: 'Admin', summary: 'Akses bantuan yang sedang berlaku untuk toko ini', auth: 'admin',
+    params: s.params.adminStoreId, success: ok(s.supportAccessState) },
+  { method: 'GET', url: '/v1/admin/stores/:targetStoreId/orders-today', tag: 'Admin', summary: 'Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit)', auth: 'admin',
+    params: s.params.adminStoreId, success: ok(s.adminStoreOrdersToday) },
+
   /* admin: audit log (W-07b). Read only; no `detail`, no phone numbers, no reasons of finance entries (rule 5). */
   { method: 'GET', url: '/v1/admin/audit', tag: 'Admin', summary: 'Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal', auth: 'admin',
     query: s.adminAuditQuery, success: ok(s.adminAuditList) },
