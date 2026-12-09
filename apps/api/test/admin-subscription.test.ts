@@ -98,7 +98,10 @@ describe('reading the plan and the invoices', () => {
   });
 
   it('does not show the identity of the invoice at the payment provider', async () => {
+    // An unpaid invoice may only become paid or cancelled (migration 0014), so the provider's reference is put there by the owner of the table with the rule switched off.
+    await t.owner.pool.query('alter table tagihan disable trigger tagihan_maju');
     await t.owner.db.update(s.invoices).set({ providerReference: 'xnd-secret-ref' }).where(eq(s.invoices.storeId, stores.a!));
+    await t.owner.pool.query('alter table tagihan enable trigger tagihan_maju');
     expect(JSON.stringify((await read(stores.a!)).json())).not.toContain('xnd-secret-ref');
   });
 

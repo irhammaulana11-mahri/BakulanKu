@@ -14,26 +14,27 @@ import type { Handler } from './auth';
 import { fail } from './errors';
 
 type Params = { targetStoreId: string };
-type Outcome<T> = { ok: T } | { refused: { status: number; code: string; message: string } };
+export type Outcome<T> = { ok: T } | { refused: { status: number; code: string; message: string } };
 
-const NO_STORE = { status: 404, code: 'toko_tidak_terdaftar', message: 'Toko tidak ditemukan.' };
+export const NO_STORE = { status: 404, code: 'toko_tidak_terdaftar', message: 'Toko tidak ditemukan.' };
 const NO_CHANGE = { status: 400, code: 'tidak_ada_perubahan', message: 'Tidak ada yang berubah dari pengaturan paket sekarang.' };
 const INVOICES_SHOWN = 24;
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 const same = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 
-async function viewOf(tx: Transaction, row: typeof s.subscriptions.$inferSelect, now: Date) {
+export async function viewOf(tx: Transaction, row: typeof s.subscriptions.$inferSelect, now: Date) {
   const invoices = await tx.select().from(s.invoices).where(eq(s.invoices.storeId, row.storeId))
     .orderBy(desc(s.invoices.periodStart)).limit(INVOICES_SHOWN);
   return {
     storeId: row.storeId, plan: row.plan, cycle: row.cycle,
     trialEndsAt: iso(row.trialEndsAt), periodEndsAt: iso(row.currentPeriodEndsAt),
     effectivePlan: effectivePlan({ plan: row.plan, trialEndsAt: row.trialEndsAt, periodEndsAt: row.currentPeriodEndsAt }, now),
-    // Left out on purpose: the identity of the invoice at the payment provider.
+    // Left out on purpose: the identity of the invoice at the payment provider. The manual reference is ours (a transfer note).
     invoices: invoices.map((i) => ({
       id: i.id, plan: i.plan, amount: i.amount, status: i.status,
       periodStart: i.periodStart, periodEnd: i.periodEnd, dueDate: i.dueDate, paidAt: iso(i.paidAt),
+      cycle: i.cycle, reference: i.manualReference,
     })),
   };
 }

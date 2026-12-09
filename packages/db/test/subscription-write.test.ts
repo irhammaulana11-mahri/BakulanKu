@@ -85,10 +85,9 @@ describe('langganan: what the app role may touch', () => {
       .toMatch(/permission denied/);
   });
 
-  it('still cannot write an invoice: invoices stay read only in stage 1', async () => {
-    expect(await causeOf(as(adminId, (tx) => tx.insert(s.invoices).values({
-      storeId, plan: 'pedagang', amount: 1, periodStart: '2027-02-01', periodEnd: '2027-02-28', dueDate: '2027-02-01',
-    })))).toMatch(/permission denied|row-level/);
-    expect(await causeOf(as(adminId, (tx) => tx.execute(sql`update tagihan set status = 'lunas'`)))).toMatch(/permission denied/);
+  it('an invoice is no longer read only, but only an admin writes one (migration 0014, see invoice-write.test.ts)', async () => {
+    expect(await causeOf(as(ownerId, (tx) => tx.execute(sql`update tagihan set status = 'lunas', dibayar_pada = now()`)))).toMatch(/permission denied|row-level|allowed/);
+    const [paid] = await t.owner.db.select().from(s.invoices).where(eq(s.invoices.storeId, storeId));
+    expect(paid!.status).toBe('belum_dibayar');
   });
 });
