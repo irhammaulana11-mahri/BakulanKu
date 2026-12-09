@@ -26,7 +26,7 @@ test('shows the sections in the order of PRD section 6, ending with the footer',
   await expect(page.getByRole('navigation', { name: 'Informasi' })).toBeVisible();
 
   // Product Owner decision (8 Dec 2026): what is not built yet is shown as "Dalam Pengembangan", never as active.
-  const pricing = page.getByRole('heading', { level: 2, name: 'Harga', exact: true }).locator('xpath=..');
+  const pricing = page.locator('#harga');
   await expect(pricing.getByRole('heading', { level: 3 })).toHaveText(['Pemula', 'Pedagang', 'Juragan', 'Dalam Pengembangan']);
   await expect(pricing).toContainText('Laporan untung rugi');
   await expect(page.getByText('QRIS tercatat otomatis')).toHaveCount(0);
