@@ -4,7 +4,7 @@
  * personal data. The guard lets only platform admins in; row-level security checks again.
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
-import { normalizePhone, type apiSchema } from '@bakulanku/shared';
+import { effectivePlan, normalizePhone, type apiSchema } from '@bakulanku/shared';
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
@@ -19,7 +19,7 @@ const st = s.stores;
 const us = s.users;
 const ms = s.memberships;
 
-export type AdminStoresDeps = AdminDeps;
+export type AdminStoresDeps = AdminDeps & { now: () => Date };
 
 /** "+6281200000012" becomes "0812*****012": the first four and the last three digits are all an admin sees. */
 export function maskPhone(phone: string): string {
@@ -92,8 +92,8 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
       const { targetStoreId } = request.params as z.infer<typeof apiSchema.params.adminStoreId>;
       const [store] = await tx.select({
         id: st.id, slug: st.slug, name: st.name, stall: st.stall, marketName: s.markets.name, status: st.status,
-        plan: s.subscriptions.plan, trialEndsAt: s.subscriptions.trialEndsAt, acceptsOnlineOrders: st.acceptsOnlineOrders,
-        createdAt: st.createdAt,
+        plan: s.subscriptions.plan, trialEndsAt: s.subscriptions.trialEndsAt, periodEndsAt: s.subscriptions.currentPeriodEndsAt,
+        acceptsOnlineOrders: st.acceptsOnlineOrders, createdAt: st.createdAt,
       }).from(st)
         .leftJoin(s.markets, eq(s.markets.id, st.marketId))
         .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, st.id))
@@ -108,6 +108,8 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
       return {
         id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
         status: store.status, plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt?.toISOString() ?? null,
+        effectivePlan: effectivePlan({ plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt, periodEndsAt: store.periodEndsAt }, deps.now()),
+        periodEndsAt: store.periodEndsAt?.toISOString() ?? null,
         acceptsOnlineOrders: store.acceptsOnlineOrders, owner, memberCount: members!.n, productCount: products!.n,
         createdAt: store.createdAt.toISOString(),
       };
