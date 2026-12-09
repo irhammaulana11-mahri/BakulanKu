@@ -6,6 +6,8 @@
 // tickets and chat. To rotate: make a new pair, add its private key to the worker FIRST under the next version number,
 // then set the new public key and WA_SEAL_KEY_VERSION on the API; remove an old private key only when no store uses it.
 import { generateKeyPairSync } from 'node:crypto';
+import process from 'node:process';
+import { console } from 'node:console';
 
 const version = Number(process.argv[2] ?? 1);
 if (!Number.isInteger(version) || version < 1) {
