@@ -4,6 +4,7 @@ import { PLAN_LABELS, STORE_ROLES, STORE_STATUSES, type Plan } from '@bakulanku/
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { SupportAccessPanel } from './support-access';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select-field';
@@ -260,6 +261,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
         ]} />
         <Button asChild variant="outline" className="mt-4"><Link href={`/admin/audit?storeId=${data.id}`}>Lihat catatan audit toko ini</Link></Button>
         <p className="mt-3 text-sm text-muted-foreground">Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</p>
+        <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
       </>
     );
   }

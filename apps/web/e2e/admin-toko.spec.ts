@@ -27,6 +27,7 @@ const routes = {
     return ok(apiSchema.adminStoreList, { items: q ? [stores[0]!] : stores, nextCursor: null });
   }) as Responder,
   [`GET /v1/admin/stores/${stores[0]!.id}`]: (() => ok(apiSchema.adminStore, detail)) as Responder,
+  [`GET /v1/admin/stores/${stores[0]!.id}/support-access`]: (() => ok(apiSchema.supportAccessState, { active: null })) as Responder,
   'GET /v1/admin/users': (() => ok(apiSchema.adminUserList, { items: [user], nextCursor: null })) as Responder,
   [`GET /v1/admin/users/${user.id}`]: (() => ok(apiSchema.adminUser, {
     id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: false, createdAt: user.createdAt,
