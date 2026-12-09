@@ -20,8 +20,13 @@ const CATEGORY_LABEL: Record<Category, string> = {
 };
 const RESULT_LABEL: Record<Result, string> = { berhasil: 'Berhasil', ditolak: 'Ditolak' };
 
+const ROLE_LABEL: Record<string, string> = {
+  admin_platform: 'admin', koordinator_pasar: 'koordinator', pemilik: 'pemilik', karyawan: 'karyawan', pembeli: 'pembeli',
+};
+
 function Actor({ entry }: { entry: Entry }) {
-  return entry.actor ? <>{entry.actor.name} <span className="text-sm text-muted-foreground">({entry.actor.role})</span></> : <>Sistem</>;
+  if (!entry.actor) return <>Sistem</>;
+  return <>{entry.actor.name} <span className="text-sm text-muted-foreground">({ROLE_LABEL[entry.actor.role] ?? entry.actor.role})</span></>;
 }
 
 function Where({ entry }: { entry: Entry }) {
@@ -100,7 +105,8 @@ export function AuditLog({ storeId, onAccessLost }: { storeId?: string; onAccess
                   <td className="px-4 py-3"><ResultBadge result={entry.result} /></td>
                   <td className="px-4 py-1"><Where entry={entry} /></td>
                   <td className="px-4 py-3 text-sm break-words">
-                    {entry.reason ?? ''}{entry.ticketNumber ? <span className="block text-muted-foreground">Tiket {entry.ticketNumber}</span> : null}
+                    {entry.reason ?? (entry.ticketNumber ? '' : '-')}
+                    {entry.ticketNumber ? <span className="block text-muted-foreground">Tiket {entry.ticketNumber}</span> : null}
                   </td>
                 </tr>
               ))}
@@ -125,7 +131,8 @@ export function AuditLog({ storeId, onAccessLost }: { storeId?: string; onAccess
           ))}
         </ul>
       )}
-      <ListFooter list={list} empty="Belum ada catatan yang cocok." noun="catatan" />
+      {/* With a range the wrong way round the fields already say what is wrong. */}
+      {!rangeError && <ListFooter list={list} empty="Belum ada catatan yang cocok." noun="catatan" />}
     </>
   );
 }

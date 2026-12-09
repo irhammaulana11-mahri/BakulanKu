@@ -98,6 +98,7 @@ test('a range the wrong way round is explained and not sent', async ({ page }) =
   await page.getByLabel('Sampai tanggal').fill('2026-12-01');
   await expect(page.getByText('Tanggal awal harus sebelum tanggal akhir.')).toBeVisible();
   await expect(page.getByText('akses.dibuka')).toBeHidden();
+  await expect(page.getByText('Belum ada catatan yang cocok.')).toHaveCount(0);
   expect(seen.slice(before).some((s) => s.includes('from=2026-12-08') && s.includes('to=2026-12-01'))).toBe(false);
 });
 
@@ -143,4 +144,29 @@ test('the store page links to the audit log of that store', async ({ page }) => 
   await mockApi(page, { ...base, [`GET /v1/admin/stores/${store.id}`]: (() => ok(apiSchema.adminStore, detail)) as Responder });
   await page.goto(`/admin/toko/${store.id}`);
   await expect(page.getByRole('link', { name: 'Lihat catatan audit toko ini' })).toHaveAttribute('href', `/admin/audit?storeId=${store.id}`);
+});
+
+test('asks for the authenticator code again when it has run out', async ({ page }) => {
+  let proven = true;
+  await mockApi(page, {
+    'GET /v1/me': base['GET /v1/me'],
+    'GET /v1/admin/totp': (() => ok(apiSchema.totpState, { verified: proven })) as Responder,
+    'GET /v1/admin/audit': (() => {
+      proven = false;
+      return refused(403, 'perlu_totp', 'Masukkan kode authenticator.');
+    }) as Responder,
+  });
+  await page.goto('/admin/audit');
+  await expect(page.getByLabel(/kode/i).first()).toBeVisible();
+  await expect(page.getByText('akses.dibuka')).toHaveCount(0);
+});
+
+test.describe('360px', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+  test('the one-store notice keeps 48px targets on a phone', async ({ page }) => {
+    await mockApi(page, { ...base, 'GET /v1/admin/audit': audit() });
+    await page.goto(`/admin/audit?storeId=${store.id}`);
+    await expect(page.getByText('Hanya satu toko.')).toBeVisible();
+    await layout(page, 360);
+  });
 });
