@@ -4,6 +4,7 @@ import { PLAN_LABELS, STORE_ROLES, STORE_STATUSES, type Plan } from '@bakulanku/
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { SubscriptionPanel } from './subscription-panel';
 import { SupportAccessPanel } from './support-access';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -240,7 +241,7 @@ function useDetail<T>(load: () => Promise<T>, key: string, onAccessLost: (error:
 }
 
 export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string }) {
-  const { data, error, loading, reload, lost } = useDetail(
+  const { data, error, loading, reload, lost, setData } = useDetail(
     () => api.request('getAdminStore', { params: { targetStoreId: storeId } }), `store-${storeId}`, onAccessLost);
   if (data) {
     return (
@@ -261,6 +262,8 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
         ]} />
         <Button asChild variant="outline" className="mt-4"><Link href={`/admin/audit?storeId=${data.id}`}>Lihat catatan audit toko ini</Link></Button>
         <p className="mt-3 text-sm text-muted-foreground">Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</p>
+        <SubscriptionPanel storeId={data.id} onAccessLost={onAccessLost}
+          onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt })} />
         <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
       </>
     );
