@@ -61,6 +61,14 @@ describe('API contract', () => {
     expect(hours?.[1]).toBe(String(SUPPORT_ACCESS_MAX_HOURS));
   });
 
+  it('covers re-authentication (W-17d): for a signed-in user, a code to their own phone, no phone in the body', () => {
+    const routes = contract.filter((r) => r.url.startsWith('/v1/auth/reauth'));
+    expect(routes.map((r) => `${r.method} ${r.url}`).sort()).toEqual(['POST /v1/auth/reauth/request', 'POST /v1/auth/reauth/verify']);
+    for (const route of routes) expect(route.auth).toBe('session');
+    expect(JSON.stringify(z.toJSONSchema(s.reauthBody))).not.toMatch(/phone/i);
+    for (const route of routes) expect(route.rateLimit).toBeDefined();
+  });
+
   it('covers the CR-01 phase 1 scope', () => {
     const permissions = Object.fromEntries(contract.map((r) => [`${r.method} ${r.url.replace('/v1/merchant/stores/:storeId', 'M')}`,
       r.permission ?? r.auth]));

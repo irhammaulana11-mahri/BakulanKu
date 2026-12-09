@@ -66,3 +66,6 @@ export const SESSION_CLOCK_SKEW_SECONDS = 120;
 
 /** Position in `SESSION_POLICIES`: lower is stricter. */
 export const policyRank = (policy: SessionPolicy) => SESSION_POLICIES.indexOf(policy);
+
+/** After a fresh WhatsApp code, a sensitive action (rule 4) is allowed for this many minutes (`sesi.reauth_pada`). */
+export const REAUTH_WINDOW_MINUTES = 5;

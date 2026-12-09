@@ -40,6 +40,11 @@ export const contract: RouteContract[] = [
     body: s.otpRequestBody, success: ok(s.otpSent), rateLimit: otpLimit },
   { method: 'POST', url: '/v1/auth/otp/verify', tag: 'Auth', summary: 'Verifikasi OTP dan buat sesi (cookie)', auth: 'public',
     body: s.otpVerifyBody, success: ok(s.sessionResponse), rateLimit: verifyLimit },
+  /* re-authentication for sensitive actions (rule 4, W-17d): a WhatsApp code to the signed-in user's own phone */
+  { method: 'POST', url: '/v1/auth/reauth/request', tag: 'Auth', summary: 'Kirim kode OTP untuk konfirmasi aksi sensitif ke nomor Anda sendiri', auth: 'session',
+    success: ok(s.otpSent), rateLimit: otpLimit },
+  { method: 'POST', url: '/v1/auth/reauth/verify', tag: 'Auth', summary: 'Konfirmasi kode: aksi sensitif dibuka beberapa menit untuk sesi ini', auth: 'session',
+    body: s.reauthBody, success: ok(s.reauthDone), rateLimit: verifyLimit },
   { method: 'POST', url: '/v1/auth/logout', tag: 'Auth', summary: 'Akhiri sesi', auth: 'session', success: noContent },
   { method: 'POST', url: '/v1/auth/logout-all', tag: 'Auth', summary: 'Akhiri sesi di semua perangkat', auth: 'session',
     success: noContent },
