@@ -160,33 +160,33 @@ Bagian ini ditambahkan setelah review dokumen snapshot 8 Desember 2026. Semua ta
 
 ## H. Rencana pasca-audit (keputusan Product Owner, 8 Desember 2026)
 
-Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas yang disentuh, dependensi, kriteria selesai, matriks konflik, daftar PR): [audit/WORK-BREAKDOWN.md](audit/WORK-BREAKDOWN.md). **Belum ada implementasi dimulai; menunggu persetujuan implementasi PO.** 🔒 = persetujuan per PR.
+Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas yang disentuh, dependensi, kriteria selesai, matriks konflik, daftar PR): [audit/WORK-BREAKDOWN.md](audit/WORK-BREAKDOWN.md). **Status per 9 Desember 2026:** Gelombang 0, 1, dan 2 sudah dikerjakan dan di-merge (lihat kolom Status dan [handoff.md](handoff.md) §10–§11). 🔒 = persetujuan per PR.
 
 | ID | Prioritas | Tugas | Pemilik | Bergantung | Status |
 |---|---|---|---|---|---|
-| W-01 | P0 | Koreksi klaim landing/bantuan/syarat; fitur belum ada ke "Dalam Pengembangan", tanpa tanggal | FE | keputusan nasib `ui-styling-polish` | menunggu persetujuan implementasi |
+| W-01 | P0 | Koreksi klaim landing/bantuan/syarat; fitur belum ada ke "Dalam Pengembangan", tanpa tanggal | FE | keputusan nasib `ui-styling-polish` | selesai, PR #8 |
 | W-02 🔒 | P0 | Pasang `deploy/` di staging; `check.sh` + `restore-test.sh`; bukti tertulis | PO + ORCH | – | belum |
 | W-03 | P0 | Pentest independen sebelum pilot | PO + SEC | W-02, W-16 | belum |
-| W-04 🔒 | P1 | `pnpm check` deterministik (`turbo.json`) | BE | – | menunggu |
-| W-05 | P1 | Sembunyikan menu placeholder dari navigasi; deep link tetap hidup | FE | W-01 | menunggu |
-| UIR-01 | P1 | Tinjau design system + putuskan `ui-styling-polish` | FE (dokumen) | W-01 | menunggu |
-| W-06 | P1 | Responsive + sidebar/tabel Admin (`#5A4632`, mockup) | FE | W-05, UIR-01 | menunggu |
-| W-07a–d | P1 | Admin lanjutan: (a) toko & pengguna, (b) audit log, (c) dashboard, (d) 🔒 paket & tagihan; kontrak dulu | BE → FE | W-06; kontrak berurutan | menunggu |
-| W-10 | P1 | Sinkronisasi dokumentasi dan Git; PR dokumen kecil terpisah | ORCH | – | dokumen diperbarui di working tree (belum commit) |
+| W-04 🔒 | P1 | `pnpm check` deterministik (`turbo.json`) | BE | – | selesai, PR #9 |
+| W-05 | P1 | Sembunyikan menu placeholder dari navigasi; deep link tetap hidup | FE | W-01 | selesai, PR #15 |
+| UIR-01 | P1 | Tinjau design system + putuskan `ui-styling-polish` | FE (dokumen) | W-01 | selesai, PR #16; integrasi `ui-styling-polish` tahap 1–3 di-merge (#26, #27, #28), `card.tsx` menunggu PR desain dan persetujuan PO |
+| W-06 | P1 | Responsive + sidebar/tabel Admin (`#5A4632`, mockup) | FE | W-05, UIR-01 | selesai, PR #22 (sidebar dari 1024px, tabel antrean, tes 5 lebar layar) |
+| W-07a–d | P1 | Admin lanjutan: (a) toko & pengguna, (b) audit log, (c) dashboard, (d) 🔒 paket & tagihan; kontrak dulu | BE → FE | W-06; kontrak berurutan | (a) selesai: kontrak #17 dan #20, handler #21, UI #23; (b), (c), (d) menunggu |
+| W-10 | P1 | Sinkronisasi dokumentasi dan Git; PR dokumen kecil terpisah | ORCH | – | berjalan; dokumen status diperbarui lewat PR kecil terpisah |
 | W-11a | P1 | Uji offline fallback dan koneksi PWA di perangkat nyata | QA + PO | W-02, W-19 | menunggu |
-| W-16 | P1 | Verifikasi CI GitHub + Semgrep | PO + ORCH | akses status CI | belum |
-| W-17a | P1 | Rancangan kebijakan session (idle/maks per peran, autentikasi ulang aksi sensitif) | BE (dok) + SEC | – | menunggu |
+| W-16 | P1 | Verifikasi CI GitHub + Semgrep | PO + ORCH | akses status CI | diganti: CI GitHub dihapus atas keputusan PO (PR #19); gerbang lokal `scripts/check-local.sh`, hasil dicatat di `docs/audit/ci/local-runs/`; Semgrep dilepas dari gerbang pilot |
+| W-17a | P1 | Rancangan kebijakan session (idle/maks per peran, autentikasi ulang aksi sensitif) | BE (dok) + SEC | – | dokumen di `main`, PR #10 (`docs/audit/SESSION-POLICY.md`); implementasi lewat W-17b |
 | W-17b–e 🔒 | P1 | Migrasi session, penegakan idle/maks, autentikasi ulang, UX; PR tersendiri + review keamanan | BE → FE | W-17a disetujui | menunggu |
 | W-19 | P1 | Uji PWA di Android murah | QA + PO | W-02 | menunggu |
 | W-11b | P2/ditunda | Transaksi offline + antrean sinkronisasi | – | idempotensi + sinkronisasi teruji | ditunda |
 | W-12, W-13, W-14, W-18 | P2 | Tes loading/error; visual minor; timeout tes CLI; rate limit lanjutan | lihat WORK-BREAKDOWN | – | menunggu |
 | W-15 | P2 | Pembersihan branch/worktree — hanya atas persetujuan PO, **setelah** hasil merge W-21 terverifikasi; inventaris di [audit/GIT-INVENTORY.md](audit/GIT-INVENTORY.md) | PO | W-21 | ditunda |
-| W-20 | P1 | Standarisasi sapaan "Anda" di web, landing, pembeli, pedagang, admin, pesan WhatsApp, notifikasi sistem (keputusan PO 8 Des 2026) | FE (web) + BE (templat WA/error API) | W-01 | disetujui sebagai keputusan; implementasi belum disetujui (di luar Gelombang 1) |
-| W-21 | P1 | Integrasi tiga cabang lama lewat PR terpisah: `feature/t27-e2e-pembeli`, `review/cabang-antigravity` (sisa commit), lalu `feature/ui-styling-polish` setelah W-01, W-05, UIR-01; audit diff, tes, konflik manual, tanpa force merge | ORCH (audit/integrasi), Antigravity (tinjau FE) | W-01, W-05, UIR-01 (khusus `ui-styling-polish`) | audit dan PR disiapkan (lihat handoff §10) |
+| W-20 | P1 | Standarisasi sapaan "Anda" di web, landing, pembeli, pedagang, admin, pesan WhatsApp, notifikasi sistem (keputusan PO 8 Des 2026) | FE (web) + BE (templat WA/error API) | W-01 | selesai, PR #11 |
+| W-21 | P1 | Integrasi tiga cabang lama lewat PR terpisah: `feature/t27-e2e-pembeli`, `review/cabang-antigravity` (sisa commit), lalu `feature/ui-styling-polish` setelah W-01, W-05, UIR-01; audit diff, tes, konflik manual, tanpa force merge | ORCH (audit/integrasi), Antigravity (tinjau FE) | W-01, W-05, UIR-01 (khusus `ui-styling-polish`) | selesai: `t27-e2e-pembeli` #12; `review/cabang-antigravity` tidak perlu di-merge; `ui-styling-polish` terintegrasi bertahap (#26, #27, #28), kecuali `card.tsx` |
 | W-08 🔒 | tidak diprioritaskan | QRIS/webhook — tetap di roadmap | BE | W-02/W-03, kebijakan session; persyaratan keamanan di WORK-BREAKDOWN §7 | ditahan |
 | W-09 | tidak diprioritaskan | Koordinator pasar — tetap di roadmap | BE | W-07; tes penolakan keuangan dulu | ditahan |
 
-**Gerbang pilot pedagang nyata:** W-01, W-02, W-16, W-03 (temuan kritis/tinggi selesai), W-05, W-17c dan persetujuan eksplisit PO. T29 baru ditandai selesai setelah W-02.
+**Gerbang pilot pedagang nyata:** W-01 (selesai), W-02, gerbang lokal tercatat (pengganti W-16), W-03 (temuan kritis/tinggi selesai), W-05, W-17c dan persetujuan eksplisit PO. T29 baru ditandai selesai setelah W-02.
 
 **Aturan konflik:** satu PR kontrak OpenAPI pada satu waktu; FE web berurutan W-01 → W-05 → UIR-01 → W-06; PR session/auth dan migrasi tersendiri; `plan.md`/`handoff.md` hanya ORCH. Lihat WORK-BREAKDOWN §4–§6.
 
