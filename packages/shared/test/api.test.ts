@@ -156,3 +156,27 @@ describe('admin audit list (W-07b)', () => {
     expect(Object.keys(api.adminAuditEntry.shape.actor.unwrap().shape)).toEqual(['id', 'name', 'role']);
   });
 });
+
+describe('admin summary (W-07c)', () => {
+  const summary = {
+    generatedAt: '2026-12-09T03:00:00.000Z', timezone: 'Asia/Jakarta',
+    stores: { total: 3, active: 2, inactive: 1, byPlan: { pemula: 1, pedagang: 1, juragan: 1 }, trialsEndingIn7Days: 1 },
+    registrations: { waiting: 2, waitingForCode: 1, oldestWaitingAt: null, decidedToday: { approved: 1, rejected: 0 }, receivedToday: 3 },
+    users: { total: 9 }, audit: { refusedToday: 0 },
+  };
+
+  it('accepts a summary of plain counts', () => {
+    expect(accepts(api.adminSummary, summary)).toBe(true);
+  });
+
+  it('only speaks WIB, and refuses a count that is not a whole number', () => {
+    expect(accepts(api.adminSummary, { ...summary, timezone: 'UTC' })).toBe(false);
+    expect(accepts(api.adminSummary, { ...summary, users: { total: 1.5 } })).toBe(false);
+  });
+
+  it('has no money and no order count: the shape cannot carry them', () => {
+    const text = JSON.stringify(Object.keys(api.adminSummary.shape)) + JSON.stringify(Object.keys(api.adminSummary.shape.stores.shape))
+      + JSON.stringify(Object.keys(api.adminSummary.shape.registrations.shape));
+    expect(text).not.toMatch(/order|pesanan|revenue|omzet|kas|amount|rupiah|price/i);
+  });
+});

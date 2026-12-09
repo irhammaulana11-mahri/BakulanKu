@@ -69,6 +69,9 @@ export const endpoints = {
   /* admin: audit log (W-07b) */
   listAdminAudit: { method: 'GET', path: '/v1/admin/audit', query: s.adminAuditQuery, response: s.adminAuditList },
 
+  /* admin: summary (W-07c) */
+  getAdminSummary: { method: 'GET', path: '/v1/admin/summary', response: s.adminSummary },
+
   /* admin second factor */
   getAdminTotp: { method: 'GET', path: '/v1/admin/totp', response: s.totpState },
   verifyAdminTotp: { method: 'POST', path: '/v1/admin/totp/verify', body: s.totpVerifyBody },

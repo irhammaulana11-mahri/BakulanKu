@@ -158,6 +158,31 @@ export const adminAuditEntry = z.object({
 });
 export const adminAuditList = list(adminAuditEntry);
 
+/* ---------- admin: summary (W-07c). Counts only; no money of any store, no order counts (see the note). ---------- */
+/**
+ * Numbers for the admin's first page. "Hari ini" is the day in WIB (Asia/Jakarta) at `generatedAt`.
+ * Left out on purpose: orders (row-level security lets an admin read a store's orders only through `akses_support`,
+ * so a platform-wide count needs a database change that the Product Owner has not approved) and anything about money.
+ */
+export const adminSummary = z.object({
+  generatedAt: dateTime,
+  timezone: z.literal('Asia/Jakarta'),
+  stores: z.object({
+    total: z.int(), active: z.int(), inactive: z.int(),
+    byPlan: z.object({ pemula: z.int(), pedagang: z.int(), juragan: z.int() }),
+    trialsEndingIn7Days: z.int().describe('Toko dengan masa coba yang berakhir dalam 7 hari ke depan'),
+  }),
+  registrations: z.object({
+    waiting: z.int().describe('Menunggu pemeriksaan admin'),
+    waitingForCode: z.int().describe('Belum mengisi kode WhatsApp'),
+    oldestWaitingAt: dateTime.nullable().describe('Pendaftaran tertua yang menunggu pemeriksaan'),
+    decidedToday: z.object({ approved: z.int(), rejected: z.int() }),
+    receivedToday: z.int(),
+  }),
+  users: z.object({ total: z.int() }),
+  audit: z.object({ refusedToday: z.int().describe('Percobaan yang ditolak dan tercatat hari ini') }),
+});
+
 export const approveBody = z.strictObject({ slug: slugSchema });
 export const approveResponse = z.object({ storeId: id });
 

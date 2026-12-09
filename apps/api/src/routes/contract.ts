@@ -84,6 +84,10 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/admin/audit', tag: 'Admin', summary: 'Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal', auth: 'admin',
     query: s.adminAuditQuery, success: ok(s.adminAuditList) },
 
+  /* admin: summary (W-07c). Counts only: no finance, and no order counts (RLS: orders open to an admin only via akses_support). */
+  { method: 'GET', url: '/v1/admin/summary', tag: 'Admin', summary: 'Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB)', auth: 'admin',
+    success: ok(s.adminSummary) },
+
   /* platform settings */
   { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Nomor WhatsApp bantuan', auth: 'public',
     success: ok(s.supportContact) },
