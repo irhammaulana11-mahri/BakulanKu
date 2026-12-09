@@ -352,8 +352,10 @@ describe('what the owner sees', () => {
     expect(res.body).not.toContain('referensi');
   });
 
-  it('gives the account to transfer to only while there is an unpaid invoice', async () => {
-    const withUnpaid = (await billing(stores.a!)).json();
+  it('gives the account to transfer to only while there is an unpaid invoice, and tells every cache not to keep it', async () => {
+    const first = await billing(stores.a!);
+    expect(first.headers['cache-control']).toBe('no-store');
+    const withUnpaid = first.json();
     expect(withUnpaid.invoices.some((i: { status: string }) => i.status === 'belum_dibayar')).toBe(true);
     expect(withUnpaid.payTo).toEqual({ bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh' });
     const only = (await invoicesOf(stores.a!))[0]!;
