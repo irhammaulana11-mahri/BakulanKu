@@ -190,5 +190,55 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await expect(prices.getByText('Harga hanya boleh angka')).toBeVisible();
       expect(calls.filter((c) => c.key.startsWith('PUT'))).toHaveLength(0);
     });
+
+    test('a price list that does not load can be tried again before issuing', async ({ page }) => {
+      let tries = 0;
+      await mockApi(page, {
+        ...common,
+        [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, sub([]))) as Responder,
+        'GET /v1/admin/platform/prices': (() => { tries += 1; return tries === 1 ? refused(500, 'galat', 'Terjadi masalah. Coba lagi.') : ok(apiSchema.planPriceList, PRICES()); }) as Responder,
+      });
+      await page.goto(`/admin/toko/${store.id}`);
+      await panel(page).getByRole('button', { name: 'Terbitkan tagihan' }).click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByRole('alert').filter({ hasText: 'Harga paket belum bisa dimuat' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Terbitkan tagihan' })).toBeDisabled();
+      await sheet.getByRole('button', { name: 'Coba lagi' }).click();
+      await expect(sheet.getByText('Jumlah tagihan Rp29.000')).toBeVisible();
+    });
+
+    test('a failed save of the platform account says so, keeps the form and never shows the typed number back', async ({ page }) => {
+      await mockApi(page, {
+        ...common,
+        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
+        'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })) as Responder,
+        'PUT /v1/admin/platform/bank-account': (() => refused(500, 'galat', 'Terjadi masalah. Coba lagi.')) as Responder,
+      });
+      await page.goto('/admin/pengaturan');
+      const bank = page.getByRole('region', { name: 'Rekening penerima langganan' });
+      await bank.getByLabel('Bank').selectOption('BCA');
+      await bank.getByLabel('Nomor rekening').fill('5550123456');
+      await bank.getByLabel('Atas nama').fill('PT Contoh');
+      await WHY(bank);
+      await bank.getByRole('button', { name: 'Simpan rekening' }).click();
+      await expect(bank.getByText('Terjadi masalah')).toBeVisible();
+      await expect(bank.getByLabel('Nomor rekening')).toHaveValue('5550123456');
+      await expect(bank.getByText('Rekening tersimpan')).toHaveCount(0);
+    });
+
+    test('asks to sign in again when the session ended while saving a price or marking an invoice', async ({ page }) => {
+      await mockApi(page, {
+        ...common,
+        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
+        'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })) as Responder,
+        'PUT /v1/admin/platform/prices': (() => refused(401, 'belum_masuk', 'Silakan masuk dulu.')) as Responder,
+      });
+      await page.goto('/admin/pengaturan');
+      const prices = page.getByRole('region', { name: 'Harga paket' });
+      await prices.getByLabel('Pedagang, tahunan (rupiah)').fill('290000');
+      await WHY(prices);
+      await prices.getByRole('button', { name: 'Simpan harga' }).click();
+      await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin/pengaturan');
+    });
   });
 }

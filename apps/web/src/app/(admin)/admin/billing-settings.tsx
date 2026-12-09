@@ -31,6 +31,7 @@ function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPri
     event.preventDefault();
     if (saving) return;
     setSaved(false);
+    setError(undefined);
     const found = whyErrors(why);
     setErrors(found);
     const result = priceBody(form, current, why);
@@ -84,6 +85,8 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
   async function save(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
+    setSaved(false);
+    setError(undefined);
     const found = whyErrors(why);
     setErrors(found);
     const result = platformAccountBody(form, why);

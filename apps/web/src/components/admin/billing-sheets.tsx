@@ -21,13 +21,16 @@ type Invoice = Subscription['invoices'][number];
 export function WhyFields({ why, errors, disabled, onChange }: {
   why: Why; errors: { ticket?: string; reason?: string }; disabled: boolean; onChange: (patch: Partial<Why>) => void;
 }) {
+  // An error is about what was typed before: once the field is changed it no longer applies, until the next send.
+  const [touched, setTouched] = useState({ ticket: false, reason: false });
+  useEffect(() => setTouched({ ticket: false, reason: false }), [errors]);
   return (
     <>
-      <TextField label="Nomor tiket" value={why.ticket} error={errors.ticket} disabled={disabled} autoComplete="off" maxLength={60}
-        onChange={(event) => onChange({ ticket: event.target.value })} />
-      <TextField label="Alasan" value={why.reason} error={errors.reason} disabled={disabled} autoComplete="off" maxLength={300}
+      <TextField label="Nomor tiket" value={why.ticket} error={touched.ticket ? undefined : errors.ticket} disabled={disabled} autoComplete="off" maxLength={60}
+        onChange={(event) => { setTouched((t) => ({ ...t, ticket: true })); onChange({ ticket: event.target.value }); }} />
+      <TextField label="Alasan" value={why.reason} error={touched.reason ? undefined : errors.reason} disabled={disabled} autoComplete="off" maxLength={300}
         hint="Pemilik toko bisa membaca alasan ini di catatan audit mereka. Jangan tulis catatan internal atau data orang lain."
-        onChange={(event) => onChange({ reason: event.target.value })} />
+        onChange={(event) => { setTouched((t) => ({ ...t, reason: true })); onChange({ reason: event.target.value }); }} />
     </>
   );
 }
@@ -60,17 +63,20 @@ function IssueForm({ storeId, onClose, onDone, onAccessLost }: {
   const [why, setWhy] = useState<Why>({ ticket: '', reason: '' });
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [prices, setPrices] = useState<PriceList>();
+  const [priceError, setPriceError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   const { saving, error, setError, run } = useSubmit(onAccessLost, onDone, onClose);
 
   useEffect(() => {
     let live = true;
+    setPriceError(undefined);
     api.request('getPlanPrices').then((list) => live && setPrices(list), (failure) => {
       if (!live) return;
       if (isAccessLost(failure)) onAccessLost(failure);
-      else setError(errorMessage(failure));
+      else setPriceError(errorMessage(failure));
     });
     return () => { live = false; };
-  }, [onAccessLost, setError]);
+  }, [onAccessLost, attempt]);
 
   const price = priceFor(prices, form.plan, form.cycle);
   const set = (patch: Partial<InvoiceForm>) => { setForm((f) => ({ ...f, ...patch })); setError(undefined); };
@@ -93,7 +99,12 @@ function IssueForm({ storeId, onClose, onDone, onAccessLost }: {
       <SelectField label="Siklus" value={form.cycle} disabled={saving} onChange={(event) => set({ cycle: event.target.value as InvoiceForm['cycle'] })}>
         {INVOICE_CYCLES.map((cycle) => <option key={cycle} value={cycle}>{CYCLE_LABELS[cycle]}</option>)}
       </SelectField>
-      <p className="rounded-lg bg-muted p-3 font-semibold" role="status">{price.text}</p>
+      {priceError ? (
+        <div role="alert" className="flex flex-col gap-2 rounded-lg bg-muted p-3">
+          <p className="font-semibold">Harga paket belum bisa dimuat. {priceError}</p>
+          <Button type="button" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Coba lagi</Button>
+        </div>
+      ) : <p className="rounded-lg bg-muted p-3 font-semibold" role="status">{price.text}</p>}
       <TextField label="Periode mulai" type="date" value={form.periodStart} disabled={saving} onChange={(event) => set({ periodStart: event.target.value })} />
       <TextField label="Jatuh tempo" type="date" value={form.dueDate} disabled={saving} optional
         hint="Kosongkan bila sama dengan tanggal mulai." onChange={(event) => set({ dueDate: event.target.value })} />
@@ -140,7 +151,7 @@ function SettleForm({ storeId, invoice, mode, onClose, onDone, onAccessLost }: {
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {mode === 'pay' ? (
         <>
-          <p className="rounded-lg bg-muted p-3 font-semibold" role="status">
+          <p className="rounded-lg bg-muted p-3 font-semibold">
             Menandai lunas mengubah paket toko menjadi {PLAN_LABELS[invoice.plan]} ({CYCLE_LABELS[invoice.cycle ?? 'bulanan']}) dan memperpanjang masa berlakunya.
             Lakukan hanya setelah transfer benar-benar masuk.
           </p>
@@ -148,7 +159,7 @@ function SettleForm({ storeId, invoice, mode, onClose, onDone, onAccessLost }: {
             hint="Mis. nomor bukti atau nama pengirim. Disimpan di tagihan." onChange={(event) => { setReference(event.target.value); setError(undefined); }} />
         </>
       ) : (
-        <p className="rounded-lg bg-muted p-3 font-semibold" role="status">Tagihan yang dibatalkan tidak bisa dibuka lagi. Anda bisa menerbitkan tagihan baru untuk periode yang sama.</p>
+        <p className="rounded-lg bg-muted p-3 font-semibold">Tagihan yang dibatalkan tidak bisa dibuka lagi. Anda bisa menerbitkan tagihan baru untuk periode yang sama.</p>
       )}
       <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
       <FormError message={error} />
