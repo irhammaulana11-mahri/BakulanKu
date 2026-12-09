@@ -7,7 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
   PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
-  STORE_STATUSES, SUBSTITUTE_ANSWERS,
+  SESSION_POLICIES, STORE_STATUSES, SUBSTITUTE_ANSWERS,
   type Permission,
 } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
@@ -39,6 +39,7 @@ export const invoiceStatus = pgEnum('status_tagihan', INVOICE_STATUSES);
 export const registrationStatus = pgEnum('status_pendaftaran', REGISTRATION_STATUSES);
 export const auditCategory = pgEnum('kategori_audit', ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan']);
 export const auditResult = pgEnum('hasil_audit', ['berhasil', 'ditolak']);
+export const sessionPolicy = pgEnum('kebijakan_sesi', SESSION_POLICIES);
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const money = (name: string) => bigint(name, { mode: 'number' });
@@ -64,6 +65,16 @@ export const sessions = pgTable('sesi', {
   revokedAt: at('dicabut_pada'),
   /** When this session passed the admin's second factor (TOTP). */
   totpAt: at('totp_pada'),
+  /**
+   * The strictest policy of the user when the session was made (W-17, `docs/audit/SESSION-POLICY.md`). Null for a session made
+   * before the policy existed: it lives until its own expiry and is never idle-limited. Fixed for the life of the session;
+   * the app role cannot change it.
+   */
+  policy: sessionPolicy('kebijakan'),
+  /** Last time the session was seen, for the idle limit. The API moves it at most once a minute. */
+  lastActiveAt: at('terakhir_aktif_pada').notNull().defaultNow(),
+  /** When the user last proved themselves again for a sensitive action (W-17d). */
+  reauthAt: at('reauth_pada'),
   createdAt: createdAt(),
 }, (t) => [index('sesi_user_idx').on(t.userId)]);
 

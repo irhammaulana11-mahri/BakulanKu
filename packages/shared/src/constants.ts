@@ -44,3 +44,7 @@ export const DEFAULT_TIMEZONE = 'Asia/Jakarta';
 
 /** Longest `akses_support` window; the database check `akses_maks_8_jam` says the same (a test keeps them equal). */
 export const SUPPORT_ACCESS_MAX_HOURS = 8;
+
+/** Session policies, strictest first (W-17): the policy of a session is the strictest one its user has when signing in. */
+export const SESSION_POLICIES = ['admin', 'karyawan', 'pemilik', 'pembeli'] as const;
+export type SessionPolicy = (typeof SESSION_POLICIES)[number];

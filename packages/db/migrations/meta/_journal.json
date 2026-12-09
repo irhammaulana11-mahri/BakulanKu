@@ -71,6 +71,13 @@
       "when": 1796687651197,
       "tag": "0009_pembersihan_data",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796800661497,
+      "tag": "0010_sesi_kebijakan",
+      "breakpoints": true
     }
   ]
 }
