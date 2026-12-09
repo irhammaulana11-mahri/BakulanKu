@@ -155,6 +155,8 @@ export const endpoints = {
     method: 'POST', path: `${M}/stock-adjustments`, params: s.params.storeId, body: s.stockAdjustmentBody,
     response: s.stockAdjustmentResult, idempotent: true,
   },
+  getBankAccount: { method: 'GET', path: `${M}/bank-account`, params: s.params.storeId, response: s.bankAccount },
+  changeBankAccount: { method: 'PUT', path: `${M}/bank-account`, params: s.params.storeId, body: s.bankAccountBody, response: s.bankAccount },
   getSettings: { method: 'GET', path: `${M}/settings`, params: s.params.storeId, response: s.storeSettings },
   updateSettings: {
     method: 'PATCH', path: `${M}/settings`, params: s.params.storeId, body: s.storeSettingsBody, response: s.storeSettings,

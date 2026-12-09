@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
-  AUDIT_CATEGORIES, AUDIT_RESULTS, BILLING_CYCLES, INVOICE_STATUSES, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
+  AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -473,6 +473,23 @@ export const storeSettings = z.object({
 export const storeSettingsBody = z.strictObject({
   acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), openingHours: openingHoursInput.nullable(),
 }).partial();
+
+/**
+ * The store's own bank account (W-07d, stage 3a). The number is never sent back whole: the owner sees the last four digits
+ * and types the whole number again to change it. The gateway account id is not set from here.
+ */
+export const bankAccount = z.object({
+  configured: z.boolean(),
+  bankName: z.enum(BANK_NAMES).nullable(),
+  accountNumberMasked: z.string().regex(/^••••[0-9]{4}$/).nullable().describe('Empat angka terakhir saja, mis. ••••7890'),
+  accountHolder: z.string().nullable(),
+  updatedAt: dateTime.nullable(),
+});
+export const bankAccountBody = z.strictObject({
+  bankName: z.enum(BANK_NAMES),
+  accountNumber: z.string().regex(/^[0-9]{6,20}$/, 'Nomor rekening 6 sampai 20 angka, tanpa spasi atau tanda hubung'),
+  accountHolder: z.string().trim().min(2).max(100),
+});
 
 /** Weighed and counted goods only; packaged goods keep their price on the product. */
 export const dailyPriceList = z.object({

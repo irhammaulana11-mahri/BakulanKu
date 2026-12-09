@@ -16,6 +16,10 @@ export const AUDIT_RESULTS = ['berhasil', 'ditolak'] as const;
 export const REGISTRATION_STATUSES = ['menunggu_otp', 'menunggu_verifikasi', 'disetujui', 'ditolak'] as const;
 export const GOODS_CATEGORIES = ['sayur_buah', 'daging_ikan', 'sembako', 'bumbu_rempah', 'lainnya'] as const;
 export const BILLING_CYCLES = ['bulanan', 'tahunan'] as const;
+/** Banks a store can name for its bank account (W-07d, stage 3a). A fixed list, so the name is never free text. */
+export const BANK_NAMES = [
+  'BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'BTN', 'Danamon', 'Jago', 'SeaBank', 'Bank Lainnya',
+] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
 export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
 export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] as const;
