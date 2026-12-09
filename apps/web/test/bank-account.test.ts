@@ -26,6 +26,19 @@ describe('bankBody', () => {
   });
 });
 
+describe('the limits', () => {
+  const form = { bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'Sri' };
+  it('accepts 6 and 20 digits and a holder of 2 letters, and refuses 21 digits', () => {
+    expect('body' in bankBody({ ...form, accountNumber: '123456' })).toBe(true);
+    expect('body' in bankBody({ ...form, accountNumber: '1'.repeat(20) })).toBe(true);
+    expect('body' in bankBody({ ...form, accountHolder: 'Si' })).toBe(true);
+    expect(bankBody({ ...form, accountNumber: '1'.repeat(21) })).toEqual({ error: 'Nomor rekening 6 sampai 20 angka' });
+  });
+  it('does not let a holder name over 100 characters through to the server', () => {
+    expect('error' in bankBody({ ...form, accountHolder: 'S'.repeat(101) })).toBe(true);
+  });
+});
+
 describe('the form the person starts from', () => {
   it('is empty for a store without an account, and never holds the old number: it has to be typed again', () => {
     expect(emptyBankForm).toEqual({ bankName: '', accountNumber: '', accountHolder: '' });

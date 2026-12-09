@@ -1,7 +1,7 @@
 'use client';
 
 import { BANK_NAMES } from '@bakulanku/shared';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,9 @@ function Editor({ account, onSaved, onCancel }: { account: BankAccount; onSaved:
   const [form, setForm] = useState<BankForm>(() => (account.configured ? formOf(account) : emptyBankForm));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  // The button that opened the form is gone: keyboard and screen reader users land on the first field.
+  useEffect(() => { formRef.current?.querySelector('select')?.focus(); }, []);
 
   const change = (values: Partial<BankForm>) => { setForm((now) => ({ ...now, ...values })); setError(''); };
 
@@ -28,27 +31,29 @@ function Editor({ account, onSaved, onCancel }: { account: BankAccount; onSaved:
     if ('error' in result) return setError(result.error);
     setSending(true);
     setError('');
+    let next: BankAccount | undefined;
     try {
       // If a code is needed, the api client asks for it and sends this same request again.
-      onSaved(await api.request('changeBankAccount', { params: { storeId: store.storeId }, body: result.body }));
+      next = await api.request('changeBankAccount', { params: { storeId: store.storeId }, body: result.body });
     } catch (failure) {
       setError(errorMessage(failure));
     }
     setSending(false);
+    if (next) onSaved(next);
   }
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+    <form ref={formRef} onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       <SelectField label="Bank" value={form.bankName} onChange={(bankName) => change({ bankName })} options={BANK_OPTIONS} />
       <FieldShell label="Nomor rekening" hint={account.configured ? 'Ketik ulang nomor lengkapnya. Nomor lama tidak ditampilkan demi keamanan.' : undefined}>
         {({ id, describedBy }) => (
-          <input id={id} aria-describedby={describedBy} inputMode="numeric" autoComplete="off" value={form.accountNumber}
+          <input id={id} type="text" aria-describedby={describedBy} inputMode="numeric" autoComplete="off" value={form.accountNumber}
             onChange={(event) => change({ accountNumber: event.target.value })} className={inputClass} />
         )}
       </FieldShell>
       <FieldShell label="Nama pemilik rekening">
         {({ id, describedBy }) => (
-          <input id={id} aria-describedby={describedBy} autoComplete="off" value={form.accountHolder}
+          <input id={id} type="text" aria-describedby={describedBy} autoComplete="off" value={form.accountHolder}
             onChange={(event) => change({ accountHolder: event.target.value })} className={inputClass} />
         )}
       </FieldShell>
@@ -68,12 +73,17 @@ function Summary({ account, canChange }: { account: BankAccount; canChange: bool
   const [editing, setEditing] = useState(false);
   const [data, setData] = useState(account);
   const [saved, setSaved] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const leftEditor = useRef(false);
+  // Back from the form: put focus on the summary, so it does not fall to the top of the page.
+  useEffect(() => { if (!editing && leftEditor.current) top.current?.focus(); }, [editing]);
 
   if (editing && canChange) {
-    return <Editor account={data} onCancel={() => setEditing(false)} onSaved={(next) => { setData(next); setSaved(true); setEditing(false); }} />;
+    const close = () => { leftEditor.current = true; setEditing(false); };
+    return <Editor account={data} onCancel={close} onSaved={(next) => { setData(next); setSaved(true); close(); }} />;
   }
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
       {data.configured ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border bg-card p-3">
           <dt className="text-sm font-semibold text-muted-foreground">Bank</dt><dd className="font-semibold">{data.bankName}</dd>

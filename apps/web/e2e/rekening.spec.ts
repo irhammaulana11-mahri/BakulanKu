@@ -80,12 +80,11 @@ test('does not send an account with a short number or no holder, and says what i
 test('a change asks for the WhatsApp code, then goes through on its own, once', async ({ page }) => {
   let confirmed = false;
   let codeRequests = 0;
-  const keys: string[] = [];
   const calls = await mockApi(page, routes({
     [`GET ${storePath('/bank-account')}`]: () => BRI,
     'POST /v1/auth/reauth/request': () => { codeRequests += 1; return OTP; },
     'POST /v1/auth/reauth/verify': () => { confirmed = true; return { reauthUntil: '2026-12-07T05:05:00.000Z' }; },
-    [`PUT ${storePath('/bank-account')}`]: (request) => { keys.push(request.headers()['idempotency-key'] ?? ''); return confirmed ? BRI : NEEDS_CODE(); },
+    [`PUT ${storePath('/bank-account')}`]: () => (confirmed ? BRI : NEEDS_CODE()),
   }));
   await page.goto('/pedagang/lainnya');
   await section(page).getByRole('button', { name: 'Ubah rekening' }).click();
@@ -99,8 +98,9 @@ test('a change asks for the WhatsApp code, then goes through on its own, once', 
 
   await expect(page.getByRole('status').filter({ hasText: 'Rekening disimpan' })).toBeVisible();
   expect(codeRequests).toBe(1);
+  // The same request goes out again once the code is accepted.
   expect(puts(calls)).toHaveLength(2);
-  expect(keys).toHaveLength(2);
+  expect(puts(calls)[1]!.body).toEqual(puts(calls)[0]!.body);
 });
 
 test('closing the confirmation leaves the account as it was, and says so', async ({ page }) => {
@@ -146,4 +146,24 @@ test('a failed load can be tried again', async ({ page }) => {
   await page.goto('/pedagang/lainnya');
   await page.getByRole('button', { name: /Coba lagi/ }).click();
   await expect(section(page).getByText('••••7890')).toBeVisible();
+});
+
+test('a failed save says so and keeps what was typed, and Batal leaves the account as it was', async ({ page }) => {
+  let fails = true;
+  const calls = await mockApi(page, routes({
+    [`GET ${storePath('/bank-account')}`]: () => BRI,
+    [`PUT ${storePath('/bank-account')}`]: () => (fails ? fail(500, 'galat', 'Terjadi masalah. Coba lagi.') : BRI),
+  }));
+  await page.goto('/pedagang/lainnya');
+  await section(page).getByRole('button', { name: 'Ubah rekening' }).click();
+  await expect(section(page).getByLabel('Bank')).toBeFocused();
+  await section(page).getByLabel('Nomor rekening').fill('9876543210');
+  await section(page).getByRole('button', { name: 'Simpan rekening' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Terjadi masalah' })).toBeVisible();
+  await expect(section(page).getByLabel('Nomor rekening')).toHaveValue('9876543210');
+  fails = false;
+  await section(page).getByRole('button', { name: 'Batal' }).click();
+  await expect(section(page).getByText('••••7890')).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Simpan rekening' })).toHaveCount(0);
+  expect(puts(calls)).toHaveLength(1);
 });
