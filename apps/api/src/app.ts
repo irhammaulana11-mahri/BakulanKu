@@ -15,6 +15,7 @@ import { guardFor } from './guard';
 import { adminHandlers } from './routes/admin';
 import { adminAuditHandlers } from './routes/admin-audit';
 import { adminStoresHandlers } from './routes/admin-stores';
+import { adminSubscriptionHandlers } from './routes/admin-subscription';
 import { adminSummaryHandlers } from './routes/admin-summary';
 import { adminSupportHandlers } from './routes/admin-support';
 import { adminTotpHandlers } from './routes/admin-totp';
@@ -158,6 +159,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...adminStoresHandlers({ db: services.db }),
     ...adminAuditHandlers({ db: services.db }),
     ...adminSupportHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...adminSubscriptionHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSummaryHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
