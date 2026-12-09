@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, TRIAL_DAYS } from '@bakulanku/shared';
+import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, SESSION_RULES, TRIAL_DAYS } from '@bakulanku/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { helpPage } from '@/content/help';
@@ -71,10 +71,14 @@ describe('privacy policy', () => {
     for (const right of ['melihat', 'memperbaiki', 'menghapus', 'menarik persetujuan']) expect(body.toLowerCase()).toContain(right);
   });
 
-  it('states the session length the API really uses', () => {
-    const session = readFileSync(path.resolve(import.meta.dirname, '../../api/src/session.ts'), 'utf8');
-    const days = /SESSION_DAYS = (\d+)/.exec(session)![1];
-    expect(body).toContain(`${days} hari`);
+  it('states, for every role, the session length and idle limit the API enforces', () => {
+    const duration = (hours: number) => (hours % 24 === 0 ? `${hours / 24} hari` : `${hours} jam`);
+    for (const { idleMinutes, maxHours } of Object.values(SESSION_RULES)) {
+      expect(body).toContain(duration(maxHours));
+      if (idleMinutes !== null) expect(body).toContain(`${idleMinutes} menit tidak ada aktivitas`);
+    }
+    // The old single "30 hari for everyone" claim is gone: only the buyer keeps 30 days.
+    expect(body).not.toContain('Cookie ini berlaku 30 hari');
   });
 
   it('states the order limit per phone number the API really uses', () => {
