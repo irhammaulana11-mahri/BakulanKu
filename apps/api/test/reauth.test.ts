@@ -1,5 +1,5 @@
 /** W-17d: a fresh WhatsApp code to the signed-in user's own phone opens a five minute window for sensitive actions. */
-import { REAUTH_WINDOW_MINUTES, apiSchema } from '@bakulanku/shared';
+import { REAUTH_WINDOW_MINUTES, apiSchema, isSensitive } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../../../packages/db/src/schema';
@@ -192,5 +192,30 @@ describe('a sensitive action', () => {
     const session = (await createSession(t.app.db, who.owner!.id, T0)).token;
     const res = await call('GET', `/v1/merchant/stores/${store.storeId}/orders`, session);
     expect(res.statusCode).toBe(200);
+  });
+});
+
+describe('coverage of the guard', () => {
+  it('every route behind a sensitive permission sits under a store, where the guard looks for the permission', () => {
+    // guardFor only checks permission, plan and confirmation on routes with :storeId. A sensitive route elsewhere would slip by.
+    const sensitive = contract.filter((r) => r.permission && isSensitive(r.permission));
+    expect(sensitive.length).toBeGreaterThan(0);
+    for (const route of sensitive) expect(route.url, `${route.method} ${route.url}`).toContain(':storeId');
+  });
+});
+
+describe('a code is used once', () => {
+  it('the same code does not open a second session window', async () => {
+    const session = (await createSession(t.app.db, who.owner!.id, T0)).token;
+    clock.now = at(40);
+    await t.owner.db.update(s.sessions).set({ lastActiveAt: clock.now });
+    try {
+      await request(session);
+      const code = codeSentTo(who.owner!.phone)!;
+      expect((await verify(session, code)).statusCode).toBe(200);
+      const again = await verify(session, code);
+      expect(again.statusCode).toBe(400);
+      expect(again.json().error.code).toBe('kode_tidak_berlaku');
+    } finally { clock.now = T0; }
   });
 });
