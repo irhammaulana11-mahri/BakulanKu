@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { chromium, expect, test, type Page, type TestInfo } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
 import { SCREENSHOTS, checkScreen, headingLevels } from './checks';
 import { mockApi, ok } from './mock-api';
@@ -56,7 +56,18 @@ test('is readable without JavaScript and does not submit the form by itself', as
 });
 
 // Acceptance of T08. Chrome DevTools "Fast 3G" network values plus a 4x slower CPU, empty cache.
-test('largest contentful paint stays under 2.5 s on fast 3G', async ({ page }, testInfo) => {
+// It runs in its own headless browser: a visible window that another window covers (the project runs the e2e headed)
+// is a background tab, and Chrome reports no LCP for it ("NaN"), or a late one under load.
+test('largest contentful paint stays under 2.5 s on fast 3G', async ({ baseURL }, testInfo) => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    await measureLcp(await browser.newPage({ baseURL, viewport: { width: 360, height: 740 } }), testInfo);
+  } finally {
+    await browser.close();
+  }
+});
+
+async function measureLcp(page: Page, testInfo: TestInfo) {
   await mockApi(page, markets);
   const session = await page.context().newCDPSession(page);
   await session.send('Network.enable');
@@ -76,4 +87,4 @@ test('largest contentful paint stays under 2.5 s on fast 3G', async ({ page }, t
   console.log(`Landing LCP on fast 3G: ${Math.round(lcp)} ms`);
   expect(lcp).toBeGreaterThan(0);
   expect(lcp).toBeLessThan(2500);
-});
+}
