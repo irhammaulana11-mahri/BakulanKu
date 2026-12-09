@@ -118,5 +118,7 @@ describe('creating a platform admin', () => {
     const reset = await run(['--reset-totp', '--', '--phone', '081234567004']);
     expect(reset.stdout).toContain(base32((await storedKey(user!.id))!));
     expect(reset.stdout).not.toMatch(/81234567004/);
-  });
+    // Three separate tsx processes in a row: well under the limit alone (about 9 s), but over the 20 s default when the
+    // whole workspace is tested in parallel, which made the local gate fail by chance.
+  }, 90_000);
 });
