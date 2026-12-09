@@ -75,6 +75,29 @@ describe('SQL and TypeScript agree on which plan applies', () => {
   });
 });
 
+describe('exactness', () => {
+  it('does not depend on the time zone of the session: ten days is 240 hours even across a clock change', async () => {
+    // 1 November 2026 is the end of daylight saving time in New York: a day interval would make these ten days 241 hours.
+    const end = new Date('2026-10-30T12:00:00Z');
+    const id = await store('pedagang', end, null);
+    const edge = graceEndsAt(end);
+    for (const zone of ['UTC', 'America/New_York', 'Asia/Jakarta', 'Europe/London']) {
+      await t.owner.db.execute(sql.raw(`set time zone '${zone}'`));
+      expect(await planInDatabase(id, new Date(edge.getTime() - 1)), zone).toBe('pedagang');
+      expect(await planInDatabase(id, edge), zone).toBe('pemula');
+    }
+    await t.owner.db.execute(sql`reset time zone`);
+  });
+
+  it('a trial that ends exactly now no longer counts, in both', async () => {
+    const now = at(30);
+    const id = await store('pemula', null, now);
+    expect(await planInDatabase(id, now)).toBe(effectivePlan({ plan: 'pemula', trialEndsAt: now }, now));
+    expect(await planInDatabase(id, now)).toBe('pemula');
+    expect(await planInDatabase(id, new Date(now.getTime() - 1))).toBe('pedagang');
+  });
+});
+
 describe('what a buyer sees of it: only whether the store can take one more order', () => {
   const can = (storeId: string, now: Date) => withContext(t.app.db, {}, (tx) => storeCanTakeOrder(tx, storeId, now));
   const orders = (storeId: string, count: number, createdAt: Date) => t.owner.db.insert(s.orders).values(

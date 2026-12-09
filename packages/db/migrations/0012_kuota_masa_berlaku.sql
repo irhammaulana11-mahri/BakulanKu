@@ -20,11 +20,12 @@ BEGIN
    WHERE t.id = p_toko AND t.status = 'aktif';
   IF NOT FOUND THEN RETURN false; END IF;
 
-  -- Mirrors effectivePlan(): first the paid period (with ten days of grace), then the trial.
-  IF v_paket <> 'pemula' AND v_berakhir IS NOT NULL AND p_sekarang >= v_berakhir + interval '10 days' THEN
+  -- Mirrors effectivePlan(): first the paid period (with ten days of grace), then the trial. The grace is 240 hours, not
+  -- '10 days': a day interval would follow the session time zone across a clock change, and the TypeScript side adds exactly 240 hours.
+  IF v_paket <> 'pemula' AND v_berakhir IS NOT NULL AND p_sekarang >= v_berakhir + interval '240 hours' THEN
     v_paket := 'pemula';
   END IF;
-  IF v_paket = 'pemula' AND v_uji_coba > p_sekarang THEN
+  IF v_paket = 'pemula' AND v_uji_coba IS NOT NULL AND v_uji_coba > p_sekarang THEN
     v_paket := 'pedagang';
   END IF;
 
