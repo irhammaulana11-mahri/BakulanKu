@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { ResponseOf } from '@/lib/api';
 import { todayIsoDate } from '@/lib/merchant/cash';
 import { checkScreen, SCREENSHOTS } from './checks';
-import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
+import { mockApi, ok, OTP_SENT, refused, uuid, type Responder } from './mock-api';
 
 const STORE_ID = uuid(1);
 const TODAY = todayIsoDate();
@@ -243,6 +243,72 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Salah catat nominal')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Koreksi' })).toHaveCount(0);
+  });
+
+  const NEEDS_CODE = () => refused(403, 'reauth_required', 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.');
+
+  test('a sensitive action asks for a WhatsApp code, then goes through on its own, once', async ({ page }) => {
+    const reverseKeys: string[] = [];
+    const codeRequests: string[] = [];
+    let confirmed = false;
+    const reversal = {
+      id: ENTRY_REVERSAL_ID, direction: 'keluar' as const, amount: 145_000, source: 'koreksi' as const, channel: 'tunai' as const,
+      orderId: uuid(701), expenseId: null, reversesId: ENTRY_ORDER_ID, description: 'Salah catat nominal', date: TODAY,
+      createdAt: `${TODAY}T04:00:00.000Z`,
+    };
+    await mockApi(page, cashRoutes({
+      'POST /v1/auth/reauth/request': () => { codeRequests.push('x'); return ok(apiSchema.otpSent, OTP_SENT); },
+      'POST /v1/auth/reauth/verify': (request) => {
+        if (apiSchema.reauthBody.parse(request.postDataJSON()).code !== '123456') return refused(400, 'kode_salah', 'Kode salah. Masih bisa coba 4 kali lagi.');
+        confirmed = true;
+        return ok(apiSchema.reauthDone, { reauthUntil: `${TODAY}T04:05:00.000Z` });
+      },
+      [`POST /v1/merchant/stores/${STORE_ID}/cash/entries/${ENTRY_ORDER_ID}/reverse`]: (request) => {
+        reverseKeys.push(request.headers()['idempotency-key'] ?? '');
+        return confirmed ? ok(apiSchema.cashEntry, reversal, 201) : NEEDS_CODE();
+      },
+    }));
+
+    await page.goto('/pedagang/kas');
+    await page.getByRole('button', { name: 'Koreksi' }).click();
+    const form = page.locator('dialog[open]');
+    await form.getByLabel('Alasan koreksi').fill('Salah catat nominal');
+    await form.getByRole('button', { name: 'Buat transaksi pembalik' }).click();
+
+    const confirm = page.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+    await expect(confirm.getByLabel('Kode 6 angka')).toBeVisible();
+    await checkScreen(page, 'dialog[open]:has-text("Konfirmasi dulu")');
+    await confirm.getByLabel('Kode 6 angka').fill('000000');
+    await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
+    await expect(confirm.getByText('Kode salah. Masih bisa coba 4 kali lagi.')).toBeVisible();
+    await confirm.getByLabel('Kode 6 angka').fill('123456');
+    await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Konfirmasi dulu' })).toBeHidden();
+    await expect(form).toBeHidden();
+    expect(codeRequests).toHaveLength(1);
+    expect(reverseKeys).toHaveLength(2);
+    expect(reverseKeys[0]).toBe(reverseKeys[1]); // the same try, so it can only happen once
+  });
+
+  test('closing the confirmation leaves the action undone and says why', async ({ page }) => {
+    let tries = 0;
+    await mockApi(page, cashRoutes({
+      'POST /v1/auth/reauth/request': () => ok(apiSchema.otpSent, OTP_SENT),
+      [`POST /v1/merchant/stores/${STORE_ID}/cash/entries/${ENTRY_ORDER_ID}/reverse`]: () => { tries += 1; return NEEDS_CODE(); },
+    }));
+
+    await page.goto('/pedagang/kas');
+    await page.getByRole('button', { name: 'Koreksi' }).click();
+    const form = page.locator('dialog[open]');
+    await form.getByLabel('Alasan koreksi').fill('Salah catat nominal');
+    await form.getByRole('button', { name: 'Buat transaksi pembalik' }).click();
+
+    const confirm = page.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+    await confirm.getByRole('button', { name: 'Batal' }).click();
+    await expect(page.getByRole('heading', { name: 'Konfirmasi dulu' })).toBeHidden();
+    await expect(form).toContainText('Konfirmasi dulu dengan kode WhatsApp');
+    expect(tries).toBe(1);
   });
 
   test('staff with pengeluaran.catat only never calls cash report endpoints and sees no cash report', async ({ page }) => {

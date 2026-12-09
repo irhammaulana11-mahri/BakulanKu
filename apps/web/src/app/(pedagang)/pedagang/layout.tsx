@@ -1,6 +1,7 @@
 import { ClipboardList, Menu, Package, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BottomNav } from '@/components/bottom-nav';
+import { ReauthProvider } from '@/components/merchant/reauth-provider';
 
 /** Kasir is not built yet, so it has no tab. Add it when the page works. */
 const items = [
@@ -11,5 +12,5 @@ const items = [
 ];
 
 export default function MerchantLayout({ children }: { children: ReactNode }) {
-  return (<>{children}<BottomNav items={items} /></>);
+  return (<ReauthProvider>{children}<BottomNav items={items} /></ReauthProvider>);
 }

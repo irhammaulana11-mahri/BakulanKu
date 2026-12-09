@@ -167,3 +167,58 @@ describe('api client: errors', () => {
     expect(errorMessage(new Error('boom'))).toBe('Terjadi kesalahan. Coba lagi.');
   });
 });
+
+describe('api client: confirmation of a sensitive action (W-17d)', () => {
+  const needed = () => json(403, { error: { code: 'reauth_required', message: 'Konfirmasi dulu dengan kode WhatsApp.' } });
+  const cancelInput = { params: { storeId: STORE_ID, orderId: PRODUCT_ID }, body: { reason: 'Pembeli tidak jadi' } } as const;
+
+  it('asks for the code, then repeats the very same request once', async () => {
+    const ask = vi.fn(async () => true);
+    const retry = fakeFetch(needed(), json(200, markets));
+    const client = createApiClient({ fetch: retry, onReauthRequired: ask });
+    await expect(client.request('listMarkets')).resolves.toEqual(markets);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(2);
+    expect(lastCall(retry).url).toBe('/api/v1/markets');
+  });
+
+  it('sends the same idempotency key on the repeat, so the action cannot happen twice', async () => {
+    const fetch = fakeFetch(needed(), json(200, {}));
+    const api = createApiClient({ fetch, onReauthRequired: async () => true });
+    await api.request('adjustStock', {
+      params: { storeId: STORE_ID },
+      body: { productId: PRODUCT_ID, kind: 'masuk', quantity: '1' },
+      idempotencyKey: 'key-1',
+    } as never).catch(() => undefined);
+    const keys = fetch.mock.calls.map(([, init]) => new Headers(init!.headers).get('idempotency-key'));
+    expect(keys).toEqual(['key-1', 'key-1']);
+  });
+
+  it('gives the original error when the person closes the dialog, and does not repeat', async () => {
+    const fetch = fakeFetch(needed());
+    const api = createApiClient({ fetch, onReauthRequired: async () => false });
+    await expect(api.request('cancelOrder', cancelInput as never)).rejects.toMatchObject({ status: 403, code: 'reauth_required' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not loop: a second refusal after confirming is shown as it is', async () => {
+    const fetch = fakeFetch(needed(), needed());
+    const ask = vi.fn(async () => true);
+    const api = createApiClient({ fetch, onReauthRequired: ask });
+    await expect(api.request('cancelOrder', cancelInput as never)).rejects.toMatchObject({ code: 'reauth_required' });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('without a handler the refusal is thrown at once', async () => {
+    const api = createApiClient({ fetch: fakeFetch(needed()) });
+    await expect(api.request('cancelOrder', cancelInput as never)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('does not ask for a code while the confirmation itself is being sent', async () => {
+    const ask = vi.fn(async () => true);
+    const api = createApiClient({ fetch: fakeFetch(needed()), onReauthRequired: ask });
+    await expect(api.request('verifyReauth', { body: { code: '123456' } })).rejects.toBeInstanceOf(ApiError);
+    expect(ask).not.toHaveBeenCalled();
+  });
+});

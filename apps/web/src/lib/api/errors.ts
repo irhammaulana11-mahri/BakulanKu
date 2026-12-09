@@ -11,11 +11,11 @@ export const MESSAGES = {
 /**
  * Codes the API is known to send (see docs/api.md). Other codes may appear; always show `message`.
  * 400 input_tidak_valid, kode_salah, kode_tidak_berlaku · 401 perlu_masuk · 403 tidak_diizinkan,
- * fitur_paket, asal_tidak_diizinkan · 404 toko_tidak_ditemukan · 429 terlalu_sering · 501 belum_tersedia
+ * fitur_paket, asal_tidak_diizinkan, reauth_required · 404 toko_tidak_ditemukan · 429 terlalu_sering · 501 belum_tersedia
  */
 export type ApiErrorCode =
   | 'input_tidak_valid' | 'kode_salah' | 'kode_tidak_berlaku' | 'perlu_masuk' | 'tidak_diizinkan' | 'fitur_paket'
-  | 'asal_tidak_diizinkan' | 'toko_tidak_ditemukan' | 'terlalu_sering' | 'belum_tersedia'
+  | 'asal_tidak_diizinkan' | 'reauth_required' | 'toko_tidak_ditemukan' | 'terlalu_sering' | 'belum_tersedia'
   // Made by the client itself when the answer has no usable error.
   | 'server_bermasalah' | 'galat_tidak_dikenal' | 'respons_tidak_valid'
   | (string & {});
@@ -53,6 +53,11 @@ export function isRetryable(error: unknown): boolean {
   if (error instanceof ConnectionError) return true;
   if (error instanceof ApiError) return error.status === 429 || error.status >= 500;
   return false;
+}
+
+/** A sensitive action needs a fresh WhatsApp code first (rule 4): confirm, then repeat the action. */
+export function isReauthRequired(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.code === 'reauth_required';
 }
 
 /** The session is missing or expired: send the user to the login screen. */
