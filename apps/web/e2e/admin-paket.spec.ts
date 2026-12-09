@@ -80,10 +80,33 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await expect(sheet).toBeHidden();
       await expect(page.getByText('Paket toko sudah diubah dan tercatat di audit.')).toBeVisible();
       await expect(page.getByText('Pedagang (Bulanan)').first()).toBeVisible();
+      // The line at the top of the page follows the change without reading the store again (that would be audited again).
+      await expect(page.getByText('Pedagang', { exact: true }).first()).toBeVisible();
+      expect(calls.filter((c) => c.key === `GET ${base}`)).toHaveLength(1);
       const sent = calls.find((c) => c.key === `POST ${base}/subscription/change`)?.body;
       expect(sent).toEqual({
         plan: 'pedagang', cycle: 'bulanan', periodEndsAt: '2027-01-31T16:59:59.000Z',
         ticketNumber: 'TKT-2001', reason: 'Pedagang sudah transfer, belum ada tagihan',
+      });
+    });
+
+    test('sets the end of a trial for Pemula, and no paid period goes with it', async ({ page }) => {
+      const calls = await mockApi(page, {
+        ...common,
+        [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, subscription)) as Responder,
+        [`POST ${base}/subscription/change`]: (() => ok(apiSchema.adminSubscription, { ...subscription, trialEndsAt: '2027-02-10T16:59:59.000Z' })) as Responder,
+      });
+      await page.goto(`/admin/toko/${store.id}`);
+      await page.getByRole('button', { name: 'Ubah paket' }).click();
+      const sheet = page.locator('dialog[open]');
+      await expect(sheet.getByLabel('Masa coba sampai tanggal')).toHaveValue('2026-12-31');
+      await sheet.getByLabel('Masa coba sampai tanggal').fill('2027-02-10');
+      await sheet.getByLabel('Nomor tiket').fill('TKT-2003');
+      await sheet.getByLabel('Alasan').fill('Perpanjang masa coba sebulan');
+      await sheet.getByRole('button', { name: 'Simpan perubahan paket' }).click();
+      await expect(sheet).toBeHidden();
+      expect(calls.find((c) => c.key === `POST ${base}/subscription/change`)?.body).toEqual({
+        plan: 'pemula', cycle: 'bulanan', trialEndsAt: '2027-02-10T16:59:59.000Z', ticketNumber: 'TKT-2003', reason: 'Perpanjang masa coba sebulan',
       });
     });
 

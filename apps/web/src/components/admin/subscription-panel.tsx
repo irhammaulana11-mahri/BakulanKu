@@ -25,19 +25,17 @@ const INVOICE_LABELS: Record<(typeof INVOICE_STATUSES)[number], string> = {
 const dateOnly = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
 const day = (isoDate: string) => dateOnly.format(new Date(`${isoDate}T00:00:00+07:00`));
 
-function ChangeSheet({ storeId, current, open, onClose, onSaved, onAccessLost }: {
-  storeId: string; current: Data; open: boolean; onClose: () => void; onSaved: (data: Data) => void; onAccessLost: (error: unknown) => void;
+function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
+  storeId: string; current: Data; onClose: () => void; onSaved: (data: Data) => void; onAccessLost: (error: unknown) => void;
 }) {
-  const start = (): PlanForm => ({
+  // Made when the sheet opens, from what the store has now; it is not rebuilt while the admin types.
+  const [form, setForm] = useState<PlanForm>(() => ({
     plan: current.plan, cycle: current.cycle, trialDate: dateInputOf(current.trialEndsAt), periodDate: dateInputOf(current.periodEndsAt),
     ticket: '', reason: '',
-  });
-  const [form, setForm] = useState<PlanForm>(start);
+  }));
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [formError, setFormError] = useState<string>();
   const [saving, setSaving] = useState(false);
-  // A fresh form each time the sheet opens, from what the store has now.
-  useEffect(() => { if (open) { setForm(start()); setErrors({}); setFormError(undefined); } }, [open]);
   const set = (patch: Partial<PlanForm>) => setForm((f) => ({ ...f, ...patch }));
   const paid = form.plan !== 'pemula';
 
@@ -64,39 +62,38 @@ function ChangeSheet({ storeId, current, open, onClose, onSaved, onAccessLost }:
   }
 
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && !saving && onClose()} title="Ubah paket toko"
-      description="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan.">
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <SelectField label="Paket" value={form.plan} disabled={saving} onChange={(event) => set({ plan: event.target.value as Plan })}>
-          {PLANS.map((plan) => <option key={plan} value={plan}>{PLAN_LABELS[plan]}</option>)}
-        </SelectField>
-        <SelectField label="Siklus tagihan" value={form.cycle} disabled={saving}
-          onChange={(event) => set({ cycle: event.target.value as PlanForm['cycle'] })}>
-          {(Object.keys(CYCLE_LABELS) as PlanForm['cycle'][]).map((cycle) => <option key={cycle} value={cycle}>{CYCLE_LABELS[cycle]}</option>)}
-        </SelectField>
-        {paid ? (
-          <TextField label="Berlaku sampai tanggal" type="date" value={form.periodDate} disabled={saving} optional
-            hint="Tanggal terakhir paket berlaku (WIB). Kosongkan bila tanpa batas." onChange={(event) => set({ periodDate: event.target.value })} />
-        ) : (
-          <TextField label="Masa coba sampai tanggal" type="date" value={form.trialDate} disabled={saving} optional
-            hint="Selama masa coba, toko Pemula memakai fitur paket Pedagang." onChange={(event) => set({ trialDate: event.target.value })} />
-        )}
-        <TextField label="Nomor tiket" value={form.ticket} error={errors.ticket} disabled={saving} autoComplete="off" maxLength={60}
-          onChange={(event) => set({ ticket: event.target.value })} />
-        <TextField label="Alasan" value={form.reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
-          hint="Pemilik toko bisa membaca alasan ini di catatan audit mereka. Jangan tulis catatan internal atau data orang lain."
-          onChange={(event) => set({ reason: event.target.value })} />
-        <p className="rounded-lg bg-muted p-3 font-semibold" role="status">{summaryOfChange(form, current as CurrentPlan)}</p>
-        <FormError message={formError} />
-        <Button type="submit" loading={saving}>Simpan perubahan paket</Button>
-        <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Batal</Button>
-      </form>
-    </Sheet>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <SelectField label="Paket" value={form.plan} disabled={saving} onChange={(event) => set({ plan: event.target.value as Plan })}>
+        {PLANS.map((plan) => <option key={plan} value={plan}>{PLAN_LABELS[plan]}</option>)}
+      </SelectField>
+      <SelectField label="Siklus tagihan" value={form.cycle} disabled={saving}
+        onChange={(event) => set({ cycle: event.target.value as PlanForm['cycle'] })}>
+        {(Object.keys(CYCLE_LABELS) as PlanForm['cycle'][]).map((cycle) => <option key={cycle} value={cycle}>{CYCLE_LABELS[cycle]}</option>)}
+      </SelectField>
+      {paid ? (
+        <TextField label="Berlaku sampai tanggal" type="date" value={form.periodDate} disabled={saving} optional
+          hint="Tanggal terakhir paket berlaku (WIB). Kosongkan bila tanpa batas." onChange={(event) => set({ periodDate: event.target.value })} />
+      ) : (
+        <TextField label="Masa coba sampai tanggal" type="date" value={form.trialDate} disabled={saving} optional
+          hint="Selama masa coba, toko Pemula memakai fitur paket Pedagang." onChange={(event) => set({ trialDate: event.target.value })} />
+      )}
+      <TextField label="Nomor tiket" value={form.ticket} error={errors.ticket} disabled={saving} autoComplete="off" maxLength={60}
+        onChange={(event) => set({ ticket: event.target.value })} />
+      <TextField label="Alasan" value={form.reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
+        hint="Pemilik toko bisa membaca alasan ini di catatan audit mereka. Jangan tulis catatan internal atau data orang lain."
+        onChange={(event) => set({ reason: event.target.value })} />
+      <p className="rounded-lg bg-muted p-3 font-semibold" role="status">{summaryOfChange(form, current as CurrentPlan)}</p>
+      <FormError message={formError} />
+      <Button type="submit" loading={saving}>Simpan perubahan paket</Button>
+      <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Batal</Button>
+    </form>
   );
 }
 
 /** W-07d: plan and invoices of one store. Invoices are read only; a plan change is manual and audited. */
-export function SubscriptionPanel({ storeId, onAccessLost }: { storeId: string; onAccessLost: (error: unknown) => void }) {
+export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
+  storeId: string; onAccessLost: (error: unknown) => void; onChanged?: (data: Data) => void;
+}) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
@@ -160,8 +157,13 @@ export function SubscriptionPanel({ storeId, onAccessLost }: { storeId: string; 
             </ul>
           )}
           {error !== undefined && <ErrorBlock error={error} onRetry={load} retrying={loading} />}
-          <ChangeSheet storeId={storeId} current={data} open={editing} onClose={() => setEditing(false)}
-            onSaved={(next) => { setData(next); setSaved(true); }} onAccessLost={onAccessLost} />
+          <Sheet open={editing} onOpenChange={(next) => !next && setEditing(false)} title="Ubah paket toko"
+            description="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan.">
+            {editing && (
+              <ChangeForm storeId={storeId} current={data} onClose={() => setEditing(false)} onAccessLost={onAccessLost}
+                onSaved={(next) => { setData(next); setSaved(true); onChanged?.(next); }} />
+            )}
+          </Sheet>
         </>
       )}
     </section>
