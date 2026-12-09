@@ -74,6 +74,8 @@ export const endpoints = {
   /* admin: support access and today's order counts of one store */
   openSupportAccess: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/support-access', params: s.params.adminStoreId, body: s.supportAccessBody, response: s.supportAccess },
   getSupportAccess: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/support-access', params: s.params.adminStoreId, response: s.supportAccessState },
+  getAdminSubscription: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/subscription', params: s.params.adminStoreId, response: s.adminSubscription },
+  changeSubscription: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/subscription/change', params: s.params.adminStoreId, body: s.subscriptionChangeBody, response: s.adminSubscription },
   getAdminStoreOrdersToday: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/orders-today', params: s.params.adminStoreId, response: s.adminStoreOrdersToday },
 
   /* admin: summary (W-07c) */

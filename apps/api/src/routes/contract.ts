@@ -94,6 +94,14 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/admin/stores/:targetStoreId/orders-today', tag: 'Admin', summary: 'Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit)', auth: 'admin',
     params: s.params.adminStoreId, success: ok(s.adminStoreOrdersToday) },
 
+  /* admin: plan and billing of one store (W-07d, stage 1). Billing is between the store and the platform, so reading needs no
+     support grant. A manual change needs a ticket and a reason, runs in one transaction with its audit row (refusals are
+     audited too), and changes nothing but the four subscription fields. No payment is taken here (rule 16). */
+  { method: 'GET', url: '/v1/admin/stores/:targetStoreId/subscription', tag: 'Admin', summary: 'Paket, masa berlaku, dan tagihan toko (hanya baca)', auth: 'admin',
+    params: s.params.adminStoreId, success: ok(s.adminSubscription) },
+  { method: 'POST', url: '/v1/admin/stores/:targetStoreId/subscription/change', tag: 'Admin', summary: 'Ubah paket toko secara manual (tiket dan alasan wajib, diaudit)', auth: 'admin',
+    params: s.params.adminStoreId, body: s.subscriptionChangeBody, success: ok(s.adminSubscription), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+
   /* admin: audit log (W-07b). Read only; no `detail`, no phone numbers, no reasons of finance entries (rule 5). */
   { method: 'GET', url: '/v1/admin/audit', tag: 'Admin', summary: 'Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal', auth: 'admin',
     query: s.adminAuditQuery, success: ok(s.adminAuditList) },

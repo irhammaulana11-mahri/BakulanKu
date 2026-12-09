@@ -1,6 +1,6 @@
 # W-07d: rancangan pengaturan paket dan tagihan (admin)
 
-Status: **usulan, menunggu persetujuan PO.** Belum ada kode, migrasi, atau kontrak. Dibuat 9 Des 2026.
+Status: **disetujui PO pada 9 Des 2026** ("setuju semua usulan"): tahap 1 dan 2 (jawaban nomor 1, 2, 5, 6 sesuai usulan; migrasi tahap 1 disetujui). Tahap 3 tetap menunggu keputusan nomor 3 dan 4. Kemajuan: kontrak tahap 1 di PR kontrak W-07d; handler, migrasi, UI, dan tahap 2 menyusul sebagai PR tersendiri.
 Terkait: `docs/audit/WORK-BREAKDOWN.md` (W-07d), PRD "Paket & tagihan langganan", `docs/erd.md`, aturan 4, 5, 9, 14, 16 di `AGENTS.md`.
 
 ## 1. Keadaan sekarang (diperiksa di kode)

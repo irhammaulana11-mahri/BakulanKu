@@ -1,7 +1,7 @@
 /** The request and response shapes carry rules of their own: what a client may send, what it may see. */
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
-import { REAUTH_WINDOW_MINUTES, SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
+import { BILLING_CYCLES, REAUTH_WINDOW_MINUTES, SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
 
 const id = () => crypto.randomUUID();
 const accepts = (schema: { safeParse(value: unknown): { success: boolean } }, value: unknown) =>
@@ -244,5 +244,66 @@ describe('re-authentication (W-17d)', () => {
 
   it('keeps the window at five minutes, as the session policy says', () => {
     expect(REAUTH_WINDOW_MINUTES).toBe(5);
+  });
+});
+
+describe('plan and billing settings of one store (W-07d, stage 1)', () => {
+  const ok = { plan: 'pedagang', reason: 'Perpanjangan uji coba atas permintaan pedagang', ticketNumber: 'BK-1042' };
+
+  it('needs a plan, a reason and a ticket number', () => {
+    expect(accepts(api.subscriptionChangeBody, ok)).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, reason: 'ok' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, ticketNumber: '' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { reason: ok.reason, ticketNumber: ok.ticketNumber })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'gratis' })).toBe(false);
+  });
+
+  it('takes the cycle and the two dates only when they change; null clears a date', () => {
+    expect(accepts(api.subscriptionChangeBody, { ...ok, cycle: 'tahunan', trialEndsAt: null, periodEndsAt: '2027-01-31T00:00:00.000Z' })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, cycle: 'mingguan' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, periodEndsAt: 'besok' })).toBe(false);
+  });
+
+  it('refuses fields it does not know, so nothing else about a store can ride along', () => {
+    expect(accepts(api.subscriptionChangeBody, { ...ok, status: 'aktif' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, amount: 1 })).toBe(false);
+  });
+
+  it('shows the plan being paid for next to the plan that really applies, and the invoices as whole rupiah', () => {
+    const view = {
+      storeId: '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a10', plan: 'pemula', cycle: 'bulanan',
+      trialEndsAt: '2026-12-31T00:00:00.000Z', periodEndsAt: null, effectivePlan: 'pedagang',
+      invoices: [{ id: '6d1f0a2e-4b7c-4f6e-8a1d-2c3b4a5d6e7f', plan: 'pedagang', amount: 29000, status: 'lunas',
+        periodStart: '2026-12-01', periodEnd: '2026-12-31', dueDate: '2026-12-01', paidAt: '2026-12-02T03:00:00.000Z' }],
+    };
+    expect(accepts(api.adminSubscription, view)).toBe(true);
+    expect(accepts(api.adminSubscription, { ...view, effectivePlan: 'platinum' })).toBe(false);
+    expect(accepts(api.adminSubscription, { ...view, invoices: [{ ...view.invoices[0], amount: 29000.5 }] })).toBe(false);
+  });
+
+  it('keeps a trial for Pemula and a paid period for the paid plans, and lets a past date end either at once', () => {
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', trialEndsAt: '2026-12-31T00:00:00.000Z' })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, trialEndsAt: '2026-12-31T00:00:00.000Z' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', periodEndsAt: '2027-01-31T00:00:00.000Z' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', periodEndsAt: null })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, periodEndsAt: '2020-01-01T00:00:00.000Z' })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', trialEndsAt: '2020-01-01T00:00:00.000Z' })).toBe(true);
+  });
+
+  it('holds the limits of the reason, the ticket and the list', () => {
+    expect(accepts(api.subscriptionChangeBody, { ...ok, reason: '        ' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, reason: 'a'.repeat(301) })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, ticketNumber: 'a'.repeat(61) })).toBe(false);
+    const invoice = { id: '6d1f0a2e-4b7c-4f6e-8a1d-2c3b4a5d6e7f', plan: 'pedagang', amount: 29000, status: 'belum_dibayar',
+      periodStart: '2026-12-01', periodEnd: '2026-12-31', dueDate: '2026-12-01', paidAt: null };
+    const base = { storeId: '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a10', plan: 'pedagang', cycle: 'bulanan', trialEndsAt: null, periodEndsAt: null, effectivePlan: 'pedagang' };
+    expect(accepts(api.adminSubscription, { ...base, invoices: Array(24).fill(invoice) })).toBe(true);
+    expect(accepts(api.adminSubscription, { ...base, invoices: Array(25).fill(invoice) })).toBe(false);
+    expect(accepts(api.adminSubscription, { ...base, invoices: [{ ...invoice, amount: 0 }] })).toBe(false);
+    expect(accepts(api.adminSubscription, { ...base, invoices: [{ ...invoice, amount: -1 }] })).toBe(false);
+  });
+
+  it('knows the two billing cycles the database has', () => {
+    expect([...BILLING_CYCLES]).toEqual(['bulanan', 'tahunan']);
   });
 });

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
-  AUDIT_CATEGORIES, AUDIT_RESULTS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
+  AUDIT_CATEGORIES, AUDIT_RESULTS, BILLING_CYCLES, INVOICE_STATUSES, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -212,6 +212,44 @@ export const supportAccessState = z.object({ active: supportAccess.nullable().de
  * Answers 403 `akses_support_diperlukan` unless the admin has an access to this store that has not ended.
  * Each read is audit-logged (`akses_support`, `berhasil`), and so is each refusal (`ditolak`), as rule 4 asks.
  */
+/**
+ * Plan and billing of one store, for the admin (W-07d, stage 1). Billing is between the store and the platform, so an admin
+ * reads it without a support grant (RLS). `plan` is the plan being paid for; `effectivePlan` is what `canUse()` really applies
+ * now (a running trial lifts Pemula to Pedagang). Invoices are read only here: the newest 24, by period.
+ */
+export const adminInvoice = z.object({
+  id, plan: z.enum(PLANS), amount: rupiahSchema.min(1), status: z.enum(INVOICE_STATUSES),
+  periodStart: date, periodEnd: date, dueDate: date, paidAt: dateTime.nullable(),
+});
+export const adminSubscription = z.object({
+  storeId: id, plan: z.enum(PLANS), cycle: z.enum(BILLING_CYCLES),
+  trialEndsAt: dateTime.nullable(), periodEndsAt: dateTime.nullable(),
+  effectivePlan: z.enum(PLANS),
+  invoices: z.array(adminInvoice).max(24),
+});
+/**
+ * A manual change by an admin. A reason and a ticket number are required, like support access. Fields left out stay as they
+ * are; `null` clears a date. Nothing else about a store can be changed through this body. The handler answers 404
+ * `toko_tidak_ditemukan` for an unknown store and 400 `tidak_ada_perubahan` when nothing would change; refusals are audited.
+ */
+export const subscriptionChangeBody = z.strictObject({
+  plan: z.enum(PLANS),
+  cycle: z.enum(BILLING_CYCLES).optional(),
+  trialEndsAt: dateTime.nullable().optional(),
+  periodEndsAt: dateTime.nullable().optional(),
+  ticketNumber: z.string().trim().min(1).max(60),
+  reason: z.string().trim().min(5).max(300),
+}).superRefine((body, ctx) => {
+  // A trial only lifts Pemula (`effectivePlan`), and Pemula is free, so it has no paid period. A date in the past is fine:
+  // it is how an admin ends a trial or a period now.
+  if (body.plan !== 'pemula' && body.trialEndsAt != null) {
+    ctx.addIssue({ code: 'custom', path: ['trialEndsAt'], message: 'Uji coba hanya untuk paket Pemula.' });
+  }
+  if (body.plan === 'pemula' && body.periodEndsAt != null) {
+    ctx.addIssue({ code: 'custom', path: ['periodEndsAt'], message: 'Paket Pemula gratis, tidak punya masa berlaku berbayar.' });
+  }
+});
+
 export const adminStoreOrdersToday = z.object({
   storeId: id,
   generatedAt: dateTime,
