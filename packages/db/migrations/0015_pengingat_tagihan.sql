@@ -15,14 +15,15 @@ REVOKE ALL ON pengingat_tagihan FROM PUBLIC, bakulanku_app;
 --> statement-breakpoint
 -- Invoices still unpaid that are due a reminder: h1 from the 1st to the 4th day after the due date, h5 from the 5th to the 9th.
 -- The window is a range, so a day the worker was down does not lose the reminder; the 10th day belongs to the suspension step.
+-- The day is counted in the store's own time zone. The due date comes back as text so no driver turns it into a Date.
 -- Only what a message needs comes back, and one owner per store.
 CREATE FUNCTION tagihan_perlu_diingatkan(p_sekarang timestamptz)
-  RETURNS TABLE (tagihan_id uuid, jenis text, no_wa text, nama_toko text, jumlah bigint, jatuh_tempo date)
+  RETURNS TABLE (tagihan_id uuid, jenis text, no_wa text, nama_toko text, jumlah bigint, jatuh_tempo text)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT t.id, d.jenis, o.no_wa, k.nama, t.jumlah, t.jatuh_tempo
+  SELECT t.id, d.jenis, o.no_wa, k.nama, t.jumlah, t.jatuh_tempo::text
     FROM tagihan t
     JOIN toko k ON k.id = t.toko_id
-    CROSS JOIN LATERAL (SELECT (p_sekarang AT TIME ZONE 'Asia/Jakarta')::date - t.jatuh_tempo AS hari) h
+    CROSS JOIN LATERAL (SELECT (p_sekarang AT TIME ZONE k.zona_waktu)::date - t.jatuh_tempo AS hari) h
     CROSS JOIN LATERAL (SELECT CASE WHEN h.hari BETWEEN 1 AND 4 THEN 'h1' WHEN h.hari BETWEEN 5 AND 9 THEN 'h5' END AS jenis) d
     CROSS JOIN LATERAL (
       SELECT p.no_wa FROM anggota_toko a JOIN pengguna p ON p.id = a.user_id

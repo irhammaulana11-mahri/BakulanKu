@@ -63,6 +63,8 @@ describe('the nightly reminder', () => {
     const first = await run('2027-03-11', sender);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: ownerPhone, idempotencyKey: `tagihan-${id}-h1` });
+    // The date in the text is the due date as stored, whatever time zone this process runs in.
+    expect(sent[0]!.text).toContain('10 Mar 2027');
     expect(first).toEqual(['Pengingat tagihan: 1 terkirim, 0 gagal']);
     expect(await run('2027-03-11', sender)).toEqual(['Pengingat tagihan: 0 terkirim, 0 gagal']);
     expect(sent).toHaveLength(1);
@@ -87,11 +89,23 @@ describe('the nightly reminder', () => {
     await invoice('2027-05-10');
     const failing = recorder(true);
     const lines = await run('2027-05-11', failing.sender);
-    expect(lines).toEqual(['Pengingat tagihan: 0 terkirim, 1 gagal']);
+    expect(lines).toEqual(['Pengingat tagihan: 0 terkirim, 1 gagal (Error)']);
     expect(lines.join()).not.toContain(ownerPhone);
     const ok = recorder();
     await run('2027-05-12', ok.sender);
     expect(ok.sent).toHaveLength(1);
+  });
+
+  it('keeps going when one message fails, and logs only the kind of error', async () => {
+    await invoice('2027-07-10');
+    await invoice('2027-07-10');
+    let calls = 0;
+    const sent: string[] = [];
+    const sender = { provider: 'outbox', sendText: async (m: { to: string }) => { if (++calls === 1) throw new TypeError(`boom ${m.to}`); sent.push(m.to); return { messageId: 'x' }; } } as unknown as WhatsAppSender;
+    const lines = await run('2027-07-11', sender);
+    expect(sent).toHaveLength(1);
+    expect(lines).toEqual(['Pengingat tagihan: 1 terkirim, 1 gagal (TypeError)']);
+    expect(lines.join()).not.toContain(ownerPhone);
   });
 
   it('skips an invoice that was paid', async () => {

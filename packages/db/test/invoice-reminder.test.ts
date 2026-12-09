@@ -58,11 +58,22 @@ describe('who is due a reminder', () => {
     expect((await due('2027-04-10T16:30:00Z')).some((r) => r.tagihan_id === id)).toBe(false);
   });
 
+  it('counts the day in the store\'s own time zone', async () => {
+    await t.owner.pool.query("update toko set zona_waktu = 'Asia/Makassar' where id = $1", [storeId]);
+    try {
+      const id = await invoice('2027-09-10');
+      // 16:30 UTC on the 10th is 23:30 in Jakarta but already 00:30 on the 11th in Makassar.
+      expect((await due('2027-09-10T16:30:00Z')).some((r) => r.tagihan_id === id)).toBe(true);
+    } finally {
+      await t.owner.pool.query("update toko set zona_waktu = 'Asia/Jakarta' where id = $1", [storeId]);
+    }
+  });
+
   it('returns only what a message needs, with the owner number and the store name', async () => {
     const id = await invoice('2027-05-10');
     const [row] = (await t.worker.pool.query('select * from tagihan_perlu_diingatkan($1)', [at('2027-05-11')])).rows.filter((r) => r.tagihan_id === id);
     expect(Object.keys(row).sort()).toEqual(['jatuh_tempo', 'jenis', 'jumlah', 'nama_toko', 'no_wa', 'tagihan_id']);
-    expect(row).toMatchObject({ no_wa: ownerPhone, nama_toko: 'toko-a', jumlah: '29000', jenis: 'h1' });
+    expect(row).toMatchObject({ no_wa: ownerPhone, nama_toko: 'toko-a', jumlah: '29000', jenis: 'h1', jatuh_tempo: '2027-05-10' });
   });
 
   it.each(['lunas', 'batal'] as const)('skips an invoice that is %s', async (status) => {
