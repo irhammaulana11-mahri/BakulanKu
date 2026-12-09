@@ -2,7 +2,7 @@
 import { apiSchema } from '@bakulanku/shared';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
@@ -22,6 +22,7 @@ const cookies: Record<string, string> = {};
 const stores: Record<string, { id: string }> = {};
 let adminId: string;
 let otherAdminId: string;
+let marketId: string;
 
 const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
 let ipSeq = 0;
@@ -32,12 +33,18 @@ const open = (storeId: string, body: object = { ticketNumber: 'TKT-1042', reason
 const today = (storeId: string, cookie = cookies.admin) => call('GET', `/v1/admin/stores/${storeId}/orders-today`, cookie);
 const audit = async (action: string) => t.owner.db.select().from(s.auditLogs).where(eq(s.auditLogs.action, action)).orderBy(desc(s.auditLogs.id));
 
+/** An access that has ended: rows are never changed, so one is made already over (an hour ago, for a few seconds). */
+const endedAccess = (storeId: string, adminUserId: string) => t.owner.db.insert(s.supportAccessGrants).values({
+  adminUserId, storeId, ticketNumber: 'T-OLD', reason: 'Akses lama sudah berakhir',
+  createdAt: new Date(Date.now() - 3_600_000), expiresAt: new Date(Date.now() - 1000),
+});
+
 beforeAll(async () => {
   t = await createTestDatabase();
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: r.prefix, deliver: async () => {} });
   app = await buildApp({ services: { db: t.app.db, otp, now: () => clock.now, webUrl: WEB, notify: async () => {} }, allowedOrigins: [WEB] });
   await app.ready();
-  const marketId = (await t.owner.db.insert(s.markets).values({ name: 'Pasar Wage', city: 'Purwokerto' }).returning())[0]!.id;
+  marketId = (await t.owner.db.insert(s.markets).values({ name: 'Pasar Wage', city: 'Purwokerto' }).returning())[0]!.id;
   adminId = (await createUser(t.owner.db, 'Admin', true)).id;
   otherAdminId = (await createUser(t.owner.db, 'Admin Dua', true)).id;
   cookies.admin = await proveAdmin(t, await cookieFor(adminId), clock.now);
@@ -94,9 +101,11 @@ describe('POST support-access', () => {
     const grant = apiSchema.supportAccess.parse(res.json());
     expect(grant.storeId).toBe(stores.a!.id);
     expect(new Date(grant.expiresAt).getTime() - new Date(grant.createdAt).getTime()).toBe(2 * 3_600_000);
-    const [row] = await audit('admin.akses_support_dibuka');
-    expect(row).toMatchObject({ category: 'akses_support', result: 'berhasil', storeId: stores.a!.id, actorUserId: adminId,
+    const rows = (await audit('keuangan.dibuka_support')).filter((row) => row.objectId === grant.id);
+    expect(rows).toHaveLength(1); // written by the database trigger, once
+    expect(rows[0]).toMatchObject({ category: 'akses_support', result: 'berhasil', storeId: stores.a!.id, actorUserId: adminId,
       reason: 'Pedagang tidak bisa masuk', ticketNumber: 'TKT-1042' });
+    expect(await audit('admin.akses_support_dibuka')).toHaveLength(0); // no second row from the handler
   });
 
   it.each([
@@ -144,14 +153,9 @@ describe('GET support-access', () => {
   });
 
   it('does not show an access that has ended', async () => {
-    const [grant] = await t.owner.db.select().from(s.supportAccessGrants).where(eq(s.supportAccessGrants.storeId, stores.b!.id));
-    expect(grant).toBeDefined();
-    // Rows are never changed; an ended access is one made for a short time in the past.
-    await t.owner.db.execute(sql`alter table akses_support disable trigger akses_support_tetap`);
-    await t.owner.db.update(s.supportAccessGrants).set({ expiresAt: new Date(Date.now() - 1000), createdAt: new Date(Date.now() - 3_600_000) })
-      .where(eq(s.supportAccessGrants.id, grant!.id));
-    await t.owner.db.execute(sql`alter table akses_support enable trigger akses_support_tetap`);
-    const res = await call('GET', `/v1/admin/stores/${stores.b!.id}/support-access`, cookies.other);
+    const c = await createStoreWithData(t.owner.db, 'toko-c', marketId);
+    await endedAccess(c.storeId, otherAdminId);
+    const res = await call('GET', `/v1/admin/stores/${c.storeId}/support-access`, cookies.other);
     expect(apiSchema.supportAccessState.parse(res.json()).active).toBeNull();
   });
 
@@ -191,12 +195,20 @@ describe('GET orders-today', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('refuses once the access has ended', async () => {
-    await t.owner.db.execute(sql`alter table akses_support disable trigger akses_support_tetap`);
-    await t.owner.db.update(s.supportAccessGrants).set({ expiresAt: new Date(Date.now() - 1000), createdAt: new Date(Date.now() - 3_600_000) })
-      .where(and(eq(s.supportAccessGrants.storeId, stores.a!.id), eq(s.supportAccessGrants.adminUserId, adminId)));
-    await t.owner.db.execute(sql`alter table akses_support enable trigger akses_support_tetap`);
-    expect((await today(stores.a!.id)).statusCode).toBe(403);
+  it('refuses once the access has ended, records it, and answers zeros for a store without orders today once opened again', async () => {
+    const d = await createStoreWithData(t.owner.db, 'toko-d', marketId);
+    await t.owner.db.update(s.orders).set({ createdAt: new Date('2026-01-01T00:00:00Z') }).where(eq(s.orders.storeId, d.storeId));
+    await endedAccess(d.storeId, adminId);
+    const refused = await today(d.storeId);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error.code).toBe('akses_support_diperlukan');
+    const [row] = await audit('admin.pesanan_hari_ini_dibaca');
+    expect(row).toMatchObject({ result: 'ditolak', storeId: d.storeId, actorUserId: adminId });
+    await open(d.storeId, { ticketNumber: 'T-8', reason: 'Akses dibuka lagi', hours: 1 });
+    const data = apiSchema.adminStoreOrdersToday.parse((await today(d.storeId)).json());
+    expect(data.total).toBe(0);
+    expect(Object.values(data.byStatus).every((n) => n === 0)).toBe(true);
+    expect(Object.keys(data.byStatus)).toHaveLength(8);
   });
 
   it('answers 404 for a store that does not exist, recorded without a store id', async () => {

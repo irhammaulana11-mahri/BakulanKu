@@ -2,11 +2,12 @@
  * W-18: support access (rule 5). An admin opens a time-boxed access to one store with a ticket and a reason; only while it
  * lasts may the admin read that store's order counts of today. Counts only: no buyer, item or amount.
  * Everything is audit-logged in the same transaction as the work (category `akses_support`), refusals included.
+ * Opening an access is recorded by a database trigger; the handler records the refusals and the reads.
  * Expiry is computed by the database clock, the same clock row-level security uses (`app_support_access`).
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { ORDER_STATUSES, apiSchema, type OrderStatus } from '@bakulanku/shared';
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { asAdmin, type AdminDeps } from './admin-common';
 import type { Handler } from './auth';
@@ -63,10 +64,8 @@ export function adminSupportHandlers(deps: AdminDeps & { now: () => Date }): Rec
         adminUserId: adminId, storeId: targetStoreId, ticketNumber: body.ticketNumber, reason: body.reason,
         expiresAt: sql`now() + make_interval(hours => ${body.hours})`,
       }).returning();
-      await record(tx, adminId, {
-        action: 'admin.akses_support_dibuka', result: 'berhasil', objectId: targetStoreId, storeId: targetStoreId,
-        reason: body.reason, ticketNumber: body.ticketNumber,
-      });
+      // The success is recorded by the database itself: trigger `akses_support_tercatat` writes the audit row (ticket and
+      // reason included) in the same statement, so nothing is added here.
       return { ok: view(grant!) };
     }, 201),
 
@@ -92,11 +91,12 @@ export function adminSupportHandlers(deps: AdminDeps & { now: () => Date }): Rec
       }
       const now = deps.now();
       // The store's day in its own zone: [local midnight, local midnight + one day).
-      const local = (column: typeof s.orders.createdAt) => sql`(${column} at time zone ${store.timezone})`;
-      const dayStart = sql`date_trunc('day', ${now.toISOString()}::timestamptz at time zone ${store.timezone})`;
+      // Both bounds are instants, so the filter is a plain range on `dibuat_pada`: local midnight, and local midnight + one day.
+      const localDay = sql`date_trunc('day', ${now.toISOString()}::timestamptz at time zone ${store.timezone})`;
+      const dayStart = sql`(${localDay} at time zone ${store.timezone})`;
+      const dayEnd = sql`((${localDay} + interval '1 day') at time zone ${store.timezone})`;
       const rows = await tx.select({ status: s.orders.status, total: count() }).from(s.orders)
-        .where(and(eq(s.orders.storeId, targetStoreId), sql`${local(s.orders.createdAt)} >= ${dayStart}`,
-          sql`${local(s.orders.createdAt)} < ${dayStart} + interval '1 day'`))
+        .where(and(eq(s.orders.storeId, targetStoreId), gte(s.orders.createdAt, dayStart), lt(s.orders.createdAt, dayEnd)))
         .groupBy(s.orders.status);
       const byStatus = Object.fromEntries(ORDER_STATUSES.map((status) => [status, 0])) as Record<OrderStatus, number>;
       for (const row of rows) byStatus[row.status] = row.total;
