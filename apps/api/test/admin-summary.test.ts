@@ -1,0 +1,204 @@
+/** W-07c: the admin's first page. Counts only; admins only; "today" is the day in WIB; nothing about money or orders. */
+import { apiSchema } from '@bakulanku/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import * as s from '../../../packages/db/src/schema';
+import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
+import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
+import { buildApp } from '../src/app';
+import { createOtpService } from '../src/otp';
+import { createSession } from '../src/session';
+import { proveAdmin } from './proven-admin';
+import { createTestRedis } from './redis';
+import { startOfDayWib } from '../src/routes/admin-summary';
+
+const WEB = 'https://bakulanku.test';
+let t: TestDatabase;
+const r = createTestRedis();
+let app: Awaited<ReturnType<typeof buildApp>>;
+// 12:00 WIB on 9 December. Today in WIB runs from 2026-12-08T17:00Z up to 2026-12-09T17:00Z.
+const clock = { now: new Date('2026-12-09T05:00:00Z') };
+const DAY_START = new Date('2026-12-08T17:00:00Z');
+const DAY_END = new Date('2026-12-09T17:00:00Z');
+const cookies: Record<string, string> = {};
+let adminId: string;
+let marketId: string;
+
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+let ipSeq = 0;
+const get = (cookie?: string) =>
+  app.inject({ method: 'GET', url: '/v1/admin/summary', headers: { origin: WEB, ...(cookie ? { cookie } : {}) }, remoteAddress: `10.7.0.${(++ipSeq % 200) + 1}` });
+const summary = async () => {
+  const res = await get(cookies.admin);
+  expect(res.statusCode).toBe(200);
+  return apiSchema.adminSummary.parse(res.json());
+};
+let phoneSeq = 0;
+const phone = () => `+62819${String(++phoneSeq).padStart(8, '0')}`;
+const registration = (status: 'menunggu_otp' | 'menunggu_verifikasi' | 'disetujui' | 'ditolak', createdAt: string, processedAt?: string) =>
+  ({
+    name: 'Pendaftar', phone: phone(), storeName: 'Toko Baru', marketId, goodsCategory: 'sayur_buah' as const, status,
+    createdAt: new Date(createdAt), processedAt: processedAt ? new Date(processedAt) : null,
+    otpVerifiedAt: status === 'menunggu_otp' ? null : new Date(createdAt),
+  });
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  const otp = createOtpService({
+    redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: r.prefix, deliver: async () => {},
+  });
+  app = await buildApp({
+    services: { db: t.app.db, otp, now: () => clock.now, webUrl: WEB, notify: async () => {} },
+    allowedOrigins: [WEB],
+  });
+  await app.ready();
+  marketId = (await t.owner.db.insert(s.markets).values({ name: 'Pasar Wage', city: 'Purwokerto' }).returning())[0]!.id;
+  const admin = await createUser(t.owner.db, 'Admin', true);
+  adminId = admin.id;
+  cookies.admin = await proveAdmin(t, await cookieFor(admin.id), clock.now);
+
+  // Five stores: pemula (aktif), three on pedagang with a trial ending in 3 days, already ended, and in 10 days, juragan (nonaktif).
+  const made: { storeId: string; owner: { id: string } }[] = [];
+  for (const slug of ['toko-a', 'toko-b', 'toko-c', 'toko-d', 'toko-e']) made.push(await createStoreWithData(t.owner.db, slug, marketId));
+  const plan = (i: number, values: Partial<typeof s.subscriptions.$inferInsert>) =>
+    t.owner.db.update(s.subscriptions).set(values).where(eq(s.subscriptions.storeId, made[i]!.storeId));
+  await plan(1, { plan: 'pedagang', trialEndsAt: new Date('2026-12-12T05:00:00Z') });
+  await plan(2, { plan: 'pedagang', trialEndsAt: new Date('2026-12-01T05:00:00Z') });
+  await plan(3, { plan: 'juragan' });
+  await plan(4, { plan: 'pedagang', trialEndsAt: new Date('2026-12-19T05:00:00Z') });
+  await t.owner.db.update(s.stores).set({ status: 'nonaktif' }).where(eq(s.stores.id, made[3]!.storeId));
+
+  await t.owner.db.insert(s.merchantRegistrations).values([
+    registration('menunggu_verifikasi', '2026-12-07T01:00:00Z'),                        // the oldest waiting
+    registration('menunggu_verifikasi', '2026-12-09T01:00:00Z'),                        // waiting, received today
+    registration('menunggu_otp', '2026-12-09T02:00:00Z'),                               // no code yet, received today
+    registration('menunggu_otp', '2026-12-08T02:00:00Z'),                               // no code yet, yesterday
+    registration('disetujui', '2026-12-06T01:00:00Z', '2026-12-09T03:00:00Z'),          // approved today
+    registration('disetujui', '2026-12-06T01:00:00Z', '2026-12-08T16:59:00Z'),          // approved 16:59Z = yesterday in WIB
+    registration('ditolak', '2026-12-06T01:00:00Z', '2026-12-09T04:00:00Z'),            // rejected today
+    registration('ditolak', '2026-12-06T01:00:00Z', '2026-12-09T17:00:00Z'),            // 17:00Z = tomorrow in WIB
+  ]);
+
+  const entry = (at: string, result: 'berhasil' | 'ditolak') =>
+    ({ at: new Date(at), actorUserId: adminId, actorRole: 'admin_platform', action: 'tes.aksi', category: 'akun' as const, result });
+  await t.owner.db.insert(s.auditLogs).values([
+    entry('2026-12-09T01:00:00Z', 'ditolak'), entry('2026-12-09T04:00:00Z', 'ditolak'), entry('2026-12-09T04:00:00Z', 'berhasil'),
+    entry('2026-12-08T16:59:00Z', 'ditolak'), entry('2026-12-09T17:00:00Z', 'ditolak'),
+  ]);
+
+  const staff = await createUser(t.owner.db, 'Karyawan A');
+  await t.owner.db.insert(s.memberships).values({ userId: staff.id, storeId: made[0]!.storeId, role: 'karyawan' });
+  const buyer = await createUser(t.owner.db, 'Pembeli A');
+  await t.owner.db.insert(s.memberships).values({ userId: buyer.id, storeId: made[0]!.storeId, role: 'pembeli' });
+  cookies.owner = await cookieFor(made[0]!.owner.id);
+  cookies.staff = await cookieFor(staff.id);
+  cookies.buyer = await cookieFor(buyer.id);
+});
+afterAll(async () => {
+  await app?.close();
+  await t?.drop();
+  await r.close();
+});
+
+describe('who may look', () => {
+  it.each(['owner', 'staff', 'buyer'])('refuses a %s', async (who) => {
+    const res = await get(cookies[who]);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('tidak_diizinkan');
+  });
+
+  it('refuses a request without a session', async () => {
+    expect((await get()).statusCode).toBe(401);
+  });
+
+  it('refuses an admin who has not entered the authenticator code', async () => {
+    expect((await get(await cookieFor(adminId))).statusCode).toBe(403);
+  });
+});
+
+describe('GET /v1/admin/summary', () => {
+  it('says when it was made and that the day is the day in WIB', async () => {
+    const data = await summary();
+    expect(data.generatedAt).toBe(clock.now.toISOString());
+    expect(data.timezone).toBe('Asia/Jakarta');
+  });
+
+  it('counts stores by status and plan, and trials that end within seven days', async () => {
+    const { stores } = await summary();
+    expect(stores).toEqual({
+      total: 5, active: 4, inactive: 1,
+      byPlan: { pemula: 1, pedagang: 3, juragan: 1 },
+      trialsEndingIn7Days: 1, // not the one that already ended, nor the one that ends in ten days
+    });
+  });
+
+  it('counts registrations that wait, wait for the code, and were decided or received today', async () => {
+    const { registrations } = await summary();
+    expect(registrations).toEqual({
+      waiting: 2, waitingForCode: 2, oldestWaitingAt: '2026-12-07T01:00:00.000Z',
+      decidedToday: { approved: 1, rejected: 1 },
+      receivedToday: 2,
+    });
+  });
+
+  it('counts every user', async () => {
+    const all = await t.owner.db.select().from(s.users);
+    expect((await summary()).users.total).toBe(all.length);
+  });
+
+  it('counts the attempts that were refused today in WIB, and only those', async () => {
+    const rows = await t.owner.db.select().from(s.auditLogs);
+    const expected = rows.filter((row) => row.result === 'ditolak' && row.at >= DAY_START && row.at < DAY_END).length;
+    expect(expected).toBeGreaterThanOrEqual(2);
+    expect((await summary()).audit.refusedToday).toBe(expected);
+  });
+
+  it('follows the clock: a day later, today starts over', async () => {
+    const before = clock.now;
+    clock.now = new Date('2026-12-10T05:00:00Z');
+    try {
+      // A day has passed: the old session has run out, so this is a new sign-in with a new code.
+      const cookie = await proveAdmin(t, await cookieFor(adminId), clock.now);
+      const res = await get(cookie);
+      expect(res.statusCode).toBe(200);
+      const { registrations } = apiSchema.adminSummary.parse(res.json());
+      expect(registrations.decidedToday).toEqual({ approved: 0, rejected: 1 }); // the one at 17:00Z on the 9th is the 10th in WIB
+      expect(registrations.receivedToday).toBe(0);
+    } finally {
+      clock.now = before;
+    }
+  });
+
+  it('answers zero and null for an empty platform part: no waiting registration, no oldest date', async () => {
+    await t.owner.db.update(s.merchantRegistrations).set({ status: 'ditolak', processedAt: new Date('2026-12-05T00:00:00Z') })
+      .where(eq(s.merchantRegistrations.status, 'menunggu_verifikasi'));
+    const { registrations } = await summary();
+    expect(registrations.waiting).toBe(0);
+    expect(registrations.oldestWaitingAt).toBeNull();
+  });
+
+  it('carries no money, no order count, and no store name, slug or phone number', async () => {
+    const raw = (await get(cookies.admin)).body;
+    expect(raw).not.toMatch(/order|pesanan|revenue|omzet|kas|amount|rupiah|price/i);
+    expect(raw).not.toMatch(/toko-[a-e]|slug|phone|\+62|"name"/i);
+  });
+
+  it('does not write to the audit log by being read', async () => {
+    const before = (await t.owner.db.select().from(s.auditLogs)).length;
+    await summary();
+    expect((await t.owner.db.select().from(s.auditLogs)).length).toBe(before);
+  });
+});
+
+describe('startOfDayWib', () => {
+  it('is midnight in WIB: 17:00 UTC is the start of the next day there', () => {
+    expect(startOfDayWib(new Date('2026-12-09T05:00:00Z')).toISOString()).toBe('2026-12-08T17:00:00.000Z');
+    expect(startOfDayWib(new Date('2026-12-08T17:00:00Z')).toISOString()).toBe('2026-12-08T17:00:00.000Z');
+    expect(startOfDayWib(new Date('2026-12-08T16:59:59Z')).toISOString()).toBe('2026-12-07T17:00:00.000Z');
+  });
+
+  it('crosses the month and the year', () => {
+    expect(startOfDayWib(new Date('2026-12-31T20:00:00Z')).toISOString()).toBe('2026-12-31T17:00:00.000Z');
+    expect(startOfDayWib(new Date('2027-01-01T01:00:00Z')).toISOString()).toBe('2026-12-31T17:00:00.000Z');
+  });
+});
