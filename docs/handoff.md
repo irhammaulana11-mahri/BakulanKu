@@ -223,6 +223,7 @@ Semua PR di bawah sudah di-merge ke `main`, masing-masing setelah review baca-sa
 - Sesi lama admin/pemilik/karyawan tidak berlaku lagi sejak #44 (harus masuk ulang); disebut di PR #44.
 - **Syarat untuk rute yang belum ada:** saat rute ganti rekening dan ganti nomor HP dibuat, rute itu harus (a) memakai izin sensitif agar kena `reauth_required`, dan (b) mencabut sesi lain (rekening: semua kecuali yang aktif; nomor HP: semua). Rute itu belum ada di kontrak, jadi belum ada yang dicabut.
 - Menunggu PO: apakah semua `stock-adjustments` memang meminta kode (sekarang ya, izin `stok.opname`); kebijakan sesi `koordinator_pasar` (tidak ada di tabel PO, diperlakukan seperti pembeli); migrasi `sesi.kebijakan` NOT NULL setelah sesi lama habis.
+- **Gerbang lokal pada `8057cae` (9 Des 2026): semua langkah lulus** (`docs/audit/ci/local-runs/8057cae3b91c.md`). Dua percobaan sebelumnya gagal dan diperbaiki: tes CLI admin melewati 20 detik saat paket diuji paralel (#51), dan e2e penuh membatalkan pengeluaran tanpa konfirmasi, regresi nyata dari #47 yang tidak tertangkap karena e2e penuh tidak saya jalankan di #47/#48 (#52, kini memakai kode WhatsApp asli lewat worker).
 - Tindak lanjut tes: e2e untuk dialog konfirmasi pada kasus serentak, 429, dan galat jaringan.
 
 **Yang belum:**
