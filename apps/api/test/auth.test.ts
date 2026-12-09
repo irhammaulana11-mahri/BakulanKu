@@ -188,7 +188,10 @@ describe('/me', () => {
       userId: staffId, storeId: store.storeId, role: 'karyawan', grants: { 'produk.ubah': true, 'kas.koreksi': true },
     });
 
-    const [entry] = (await me(staff.cookie)).json().stores;
+    // The role came after sign-in, so the old session is no longer enough (W-17b-2): sign in again.
+    expect((await me(staff.cookie)).statusCode).toBe(401);
+    const again = await login(staff.phone);
+    const [entry] = (await me(again.cookie)).json().stores;
     expect(entry).toMatchObject({ storeId: store.storeId, slug: 'toko-me', role: 'karyawan', plan: 'pemula', trialEndsAt: null });
     expect(entry.permissions).toContain('produk.ubah');
     expect(entry.permissions).not.toContain('kas.koreksi');

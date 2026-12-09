@@ -27,7 +27,7 @@ let market: { id: string };
 let adminId: string;
 const cookies: Record<string, string> = {};
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 
 beforeAll(async () => {
   t = await createTestDatabase();

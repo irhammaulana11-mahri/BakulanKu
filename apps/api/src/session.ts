@@ -1,12 +1,14 @@
 /** Cookie sessions. The browser holds a random token; the database holds only its SHA-256. */
 import { createHash, randomBytes } from 'node:crypto';
-import { withContext, type Database } from '@bakulanku/db';
+import { withContext, type Database, type Transaction } from '@bakulanku/db';
 import { schema as s } from '@bakulanku/db';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import {
+  SESSION_CLOCK_SKEW_SECONDS, SESSION_RULES, SESSION_TOUCH_SECONDS, policyRank, type SessionPolicy,
+} from '@bakulanku/shared';
+import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 
 /** `__Host-`: the browser only accepts it from this exact host, so another app on the same domain cannot set it. */
 export const SESSION_COOKIE = '__Host-bk_session';
-export const SESSION_DAYS = 30;
 
 export const newSessionToken = () => randomBytes(32).toString('base64url');
 export const hashSessionToken = (token: string) => createHash('sha256').update(token).digest('base64url');
@@ -30,28 +32,69 @@ export interface Session {
   user: SessionUser;
   /** When this session passed the admin's second factor; null when it never did. */
   totpAt: Date | null;
+  /** Null only for a session made before the policy existed, and only a buyer may keep one (see `findSession`). */
+  policy: SessionPolicy | null;
+  /** For W-17d: when the user last proved themselves again for a sensitive action. */
+  reauthAt: Date | null;
 }
 
-export async function createSession(db: Database, userId: string): Promise<{ token: string; user: SessionUser }> {
+/** The strictest policy the user has right now: admin, then employee, then owner, then buyer (`docs/audit/SESSION-POLICY.md`). */
+async function currentPolicy(tx: Transaction, user: SessionUser): Promise<SessionPolicy> {
+  if (user.isPlatformAdmin) return 'admin';
+  const roles = await tx.select({ role: s.memberships.role }).from(s.memberships).where(eq(s.memberships.userId, user.id));
+  if (roles.some((row) => row.role === 'karyawan')) return 'karyawan';
+  if (roles.some((row) => row.role === 'pemilik')) return 'pemilik';
+  return 'pembeli';
+}
+
+/**
+ * `now` comes from the caller (the API's clock, a fake one in tests). The policy is the user's strictest role at this moment;
+ * it is written once and never changed, and the session ends at the maximum age of that policy.
+ */
+export async function createSession(db: Database, userId: string, now: Date = new Date()):
+  Promise<{ token: string; user: SessionUser; policy: SessionPolicy; maxAgeSeconds: number }> {
   const token = newSessionToken();
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  const user = await withContext(db, { userId }, async (tx) => {
-    await tx.insert(s.sessions).values({ userId, tokenHash: hashSessionToken(token), expiresAt });
-    const [row] = await tx.select().from(s.users).where(eq(s.users.id, userId));
-    return row!;
+  return withContext(db, { userId }, async (tx) => {
+    const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
+    const policy = await currentPolicy(tx, user!);
+    const maxAgeSeconds = SESSION_RULES[policy].maxHours * 3600;
+    await tx.insert(s.sessions).values({
+      userId, tokenHash: hashSessionToken(token), policy, lastActiveAt: now,
+      expiresAt: new Date(now.getTime() + maxAgeSeconds * 1000),
+    });
+    return { token, user: user!, policy, maxAgeSeconds };
   });
-  return { token, user };
 }
 
-/** Null for a missing, unknown, expired or revoked session. */
-export async function findSession(db: Database, token: string): Promise<Session | null> {
+/**
+ * Null for a missing, unknown, revoked, expired or idle session. Also null when:
+ * - the user has become stricter than the session (a buyer who was made an employee, anyone made an admin): sign in again;
+ * - the session has no policy (made before W-17) and the user is more than a buyer;
+ * - the recorded activity is further ahead than clock skew explains (it must not stretch the idle limit).
+ * Activity is written at most once per `SESSION_TOUCH_SECONDS`.
+ */
+export async function findSession(db: Database, token: string, now: Date = new Date()): Promise<Session | null> {
   const tokenHash = hashSessionToken(token);
   const [session] = await withContext(db, { sessionTokenHash: tokenHash }, (tx) => tx.select().from(s.sessions)
-    .where(and(eq(s.sessions.tokenHash, tokenHash), isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, new Date()))));
+    .where(and(eq(s.sessions.tokenHash, tokenHash), isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, now))));
   if (!session) return null;
-  const [user] = await withContext(db, { userId: session.userId }, (tx) =>
-    tx.select().from(s.users).where(eq(s.users.id, session.userId)));
-  return user ? { tokenHash, user, totpAt: session.totpAt } : null;
+  return withContext(db, { userId: session.userId }, async (tx) => {
+    const [user] = await tx.select().from(s.users).where(eq(s.users.id, session.userId));
+    if (!user) return null;
+    const now_ = await currentPolicy(tx, user);
+    if (session.policy === null ? now_ !== 'pembeli' : policyRank(now_) < policyRank(session.policy)) return null;
+    const idle = session.policy ? SESSION_RULES[session.policy].idleMinutes : null;
+    if (idle !== null) {
+      const sinceActive = now.getTime() - session.lastActiveAt.getTime();
+      if (sinceActive < -SESSION_CLOCK_SKEW_SECONDS * 1000) return null;
+      if (sinceActive > idle * 60_000) return null;
+      if (sinceActive >= SESSION_TOUCH_SECONDS * 1000) {
+        await tx.update(s.sessions).set({ lastActiveAt: now })
+          .where(and(eq(s.sessions.tokenHash, tokenHash), lte(s.sessions.lastActiveAt, new Date(now.getTime() - SESSION_TOUCH_SECONDS * 1000))));
+      }
+    }
+    return { tokenHash, user, totpAt: session.totpAt, policy: session.policy, reauthAt: session.reauthAt };
+  });
 }
 
 export async function revokeSession(db: Database, session: Session): Promise<void> {

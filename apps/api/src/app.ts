@@ -32,7 +32,7 @@ import { pickupHandlers } from './routes/pickups';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { registrationHandlers } from './routes/registration';
-import { SESSION_COOKIE, findSession, readCookie, type Session } from './session';
+import { SESSION_COOKIE, findSession, readCookie, sessionCookieHeader, type Session } from './session';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -138,9 +138,13 @@ export async function buildApp(options: AppOptions = {}) {
   app.decorateRequest('store', null);
   // onRequest, so the guard (preValidation) already knows who is asking.
   if (services) {
-    app.addHook('onRequest', async (request) => {
+    app.addHook('onRequest', async (request, reply) => {
       const token = readCookie(request.headers.cookie, SESSION_COOKIE);
-      if (token) request.session = await findSession(services.db, token);
+      if (!token) return;
+      request.session = await findSession(services.db, token, (services.now ?? (() => new Date()))());
+      // A cookie that no longer opens a session (idle, expired, revoked) is cleared, so the browser stops sending it.
+      // A sign-in on this same request adds its own cookie after this one, which wins.
+      if (!request.session) reply.header('set-cookie', sessionCookieHeader('', 0));
     });
   }
   const handlers: Record<string, Handler> = services ? {

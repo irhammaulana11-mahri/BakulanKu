@@ -21,7 +21,7 @@ export async function createHarness() {
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 
-  const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+  const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 
   return {
     t, app, clock, s, sent,
@@ -35,8 +35,13 @@ export async function createHarness() {
       await t.owner.db.insert(s.memberships).values({ userId: user.id, storeId, role, grants });
       return { user, cookie: await cookieFor(user.id) };
     },
-    request(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, cookie: string, payload?: object,
+    /**
+     * These suites are about stores, not about how long a session lasts (that is `session-policy.test.ts`), and several of
+     * them move the clock by hours or days. So every session is kept alive at the clock of the moment before each request.
+     */
+    async request(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, cookie: string, payload?: object,
       headers: Record<string, string> = {}) {
+      await t.owner.db.update(s.sessions).set({ lastActiveAt: clock.now, expiresAt: new Date(clock.now.getTime() + 400 * 86_400_000) });
       return app.inject({
         method, url, payload, headers: { cookie, origin: WEB, 'idempotency-key': crypto.randomUUID(), ...headers },
       });

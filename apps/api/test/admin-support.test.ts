@@ -24,7 +24,7 @@ let adminId: string;
 let otherAdminId: string;
 let marketId: string;
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 let ipSeq = 0;
 const call = (method: 'GET' | 'POST', url: string, cookie?: string, payload?: object) =>
   app.inject({ method, url, payload, headers: { origin: WEB, ...(cookie ? { cookie } : {}) }, remoteAddress: `10.9.0.${(++ipSeq % 200) + 1}` });

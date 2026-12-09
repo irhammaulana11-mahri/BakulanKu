@@ -24,7 +24,7 @@ const cookies: Record<string, string> = {};
 let adminId: string;
 let marketId: string;
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 let ipSeq = 0;
 const get = (cookie?: string) =>
   app.inject({ method: 'GET', url: '/v1/admin/summary', headers: { origin: WEB, ...(cookie ? { cookie } : {}) }, remoteAddress: `10.7.0.${(++ipSeq % 200) + 1}` });

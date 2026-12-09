@@ -7,7 +7,7 @@ import { createTestDatabase, type TestDatabase } from '../../../packages/db/test
 import { buildApp } from '../src/app';
 import { createOtpService } from '../src/otp';
 import { createSession, hashSessionToken } from '../src/session';
-import { base32, createTotpGate, matchingStep, openKey, sealKey, setTotpKey, totpCode } from '../src/totp';
+import { base32, createTotpGate, matchingStep, openKey, sealKey, setTotpKey, totpCode, totpIsFresh } from '../src/totp';
 import { createTestRedis } from './redis';
 
 const WEB = 'https://bakulanku.test';
@@ -40,7 +40,7 @@ async function signedIn(options: { admin?: boolean; withKey?: boolean } = {}) {
   const { admin = true, withKey = true } = options;
   const user = await createUser(t.owner.db, 'Orang', admin);
   const key = withKey ? await setTotpKey(t.owner.db, SECRET, user.id) : undefined;
-  const { token } = await createSession(t.app.db, user.id);
+  const { token } = await createSession(t.app.db, user.id, clock.now);
   return { id: user.id, key: key!, cookie: `__Host-bk_session=${token}`, tokenHash: hashSessionToken(token) };
 }
 const get = (url: string, cookie: string) => app.inject({ url, headers: { cookie } });
@@ -107,19 +107,30 @@ describe('admin routes', () => {
     expect(await auditOf(admin.id)).toContainEqual({ action: 'admin.totp', result: 'berhasil' });
   });
 
-  it('ask again after twelve hours', async () => {
+  it('a proven code lasts as long as the admin session and no longer: the session ends at eight hours', async () => {
     const admin = await signedIn();
     await verify(admin.cookie, codeNow(admin.key));
-    clock.now = new Date(clock.now.getTime() + 12 * 3600_000 - 1000);
-    expect((await get(SETTINGS, admin.cookie)).statusCode).toBe(200);
-    clock.now = new Date(clock.now.getTime() + 2000);
-    expect((await get(SETTINGS, admin.cookie)).json().error.code).toBe('perlu_totp');
+    const start = clock.now;
+    // Used every ten minutes the session stays open, so only the maximum age ends it.
+    for (let minutes = 10; minutes < 8 * 60; minutes += 10) {
+      clock.now = new Date(start.getTime() + minutes * 60_000);
+      expect((await get(SETTINGS, admin.cookie)).statusCode).toBe(200);
+    }
+    clock.now = new Date(start.getTime() + 8 * 3600_000 + 1000);
+    expect((await get(SETTINGS, admin.cookie)).statusCode).toBe(401);
+  });
+
+  it('knows a proof is stale after the admin policy age, whatever the session says', () => {
+    const proven = new Date('2026-12-08T03:00:00Z');
+    expect(totpIsFresh(proven, new Date(proven.getTime() + 8 * 3600_000 - 1000))).toBe(true);
+    expect(totpIsFresh(proven, new Date(proven.getTime() + 8 * 3600_000))).toBe(false);
+    expect(totpIsFresh(null, proven)).toBe(false);
   });
 
   it('are opened only for the session that proved it', async () => {
     const admin = await signedIn();
     await verify(admin.cookie, codeNow(admin.key));
-    const other = `__Host-bk_session=${(await createSession(t.app.db, admin.id)).token}`;
+    const other = `__Host-bk_session=${(await createSession(t.app.db, admin.id, clock.now)).token}`;
     expect((await get(SETTINGS, other)).json().error.code).toBe('perlu_totp');
   });
 });
@@ -138,7 +149,7 @@ describe('entering the code', () => {
     const admin = await signedIn();
     const code = codeNow(admin.key);
     await verify(admin.cookie, code);
-    const other = `__Host-bk_session=${(await createSession(t.app.db, admin.id)).token}`;
+    const other = `__Host-bk_session=${(await createSession(t.app.db, admin.id, clock.now)).token}`;
     expect((await verify(other, code)).statusCode).toBe(400);
     expect((await get(SETTINGS, other)).statusCode).toBe(403);
   });
