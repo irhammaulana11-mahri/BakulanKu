@@ -69,6 +69,31 @@ test('copies the account number and says so', async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('5550123456');
 });
 
+test('says so when the number cannot be copied, and shows the end of the period and a cancelled invoice without an account', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no')) } }));
+  await mockApi(page, routes({
+    [`GET ${storePath('/billing')}`]: () => billing({ invoices: [invoice(1, 'belum_dibayar'), invoice(3, 'batal', { periodStart: '2026-10-01', periodEnd: '2026-11-01' })], payTo: PAY_TO }),
+  }));
+  await page.goto('/pedagang/lainnya');
+  await expect(section(page).getByText('31 Des 2026')).toBeVisible();
+  await expect(section(page).getByText('Dibatalkan', { exact: true })).toBeVisible();
+  await section(page).getByRole('button', { name: 'Salin nomor rekening' }).click();
+  await expect(section(page).getByText('Nomor belum bisa disalin otomatis')).toBeVisible();
+});
+
+test('the account is gone from the page once nothing is owed any more', async ({ page }) => {
+  let owed = true;
+  await mockApi(page, routes({
+    [`GET ${storePath('/billing')}`]: () => (owed ? billing({ invoices: [invoice(1, 'belum_dibayar')], payTo: PAY_TO }) : billing({ invoices: [invoice(1, 'lunas')] })),
+  }));
+  await page.goto('/pedagang/lainnya');
+  await expect(section(page).getByText('5550123456')).toBeVisible();
+  owed = false;
+  await page.reload();
+  await expect(section(page).getByText('Lunas', { exact: true })).toBeVisible();
+  await expect(page.getByText('5550123456')).toHaveCount(0);
+});
+
 test('staff do not see the subscription at all, and the app does not ask for it', async ({ page }) => {
   const calls = await mockApi(page, routes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'produk.lihat']) }));
   await page.goto('/pedagang/lainnya');

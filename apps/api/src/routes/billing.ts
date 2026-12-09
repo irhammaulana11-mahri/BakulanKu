@@ -15,7 +15,10 @@ const SHOWN = 24;
 
 export function billingHandlers(deps: StoreDeps): Record<string, Handler> {
   return {
-    [`GET ${M}/billing`]: (request, reply) => inStore(deps, request, reply, async (tx): Promise<Billing> => {
+    [`GET ${M}/billing`]: (request, reply) => {
+      // The answer can carry the platform's bank account: no browser or proxy may keep a copy of it.
+      void reply.header('Cache-Control', 'no-store');
+      return inStore(deps, request, reply, async (tx): Promise<Billing> => {
       const { store } = context(request);
       const [sub] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, store.storeId));
       const invoices = await tx.select().from(s.invoices).where(eq(s.invoices.storeId, store.storeId))
@@ -32,6 +35,7 @@ export function billingHandlers(deps: StoreDeps): Record<string, Handler> {
         })),
         payTo: account ? { bankName: account.bank as NonNullable<Billing['payTo']>['bankName'], accountNumber: account.nomor_rekening, accountHolder: account.nama_pemilik } : null,
       };
-    }),
+    });
+    },
   };
 }
