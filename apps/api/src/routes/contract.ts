@@ -86,7 +86,7 @@ export const contract: RouteContract[] = [
     params: s.params.adminStoreId, body: s.supportAccessBody, success: created(s.supportAccess), rateLimit: { max: 10, timeWindow: '10 minutes' } },
   { method: 'GET', url: '/v1/admin/stores/:targetStoreId/support-access', tag: 'Admin', summary: 'Akses bantuan yang sedang berlaku untuk toko ini', auth: 'admin',
     params: s.params.adminStoreId, success: ok(s.supportAccessState) },
-  { method: 'GET', url: '/v1/admin/stores/:targetStoreId/orders-today', tag: 'Admin', summary: 'Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dicatat di audit)', auth: 'admin',
+  { method: 'GET', url: '/v1/admin/stores/:targetStoreId/orders-today', tag: 'Admin', summary: 'Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit)', auth: 'admin',
     params: s.params.adminStoreId, success: ok(s.adminStoreOrdersToday) },
 
   /* admin: audit log (W-07b). Read only; no `detail`, no phone numbers, no reasons of finance entries (rule 5). */

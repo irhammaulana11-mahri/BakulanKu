@@ -1,6 +1,7 @@
 /** The request and response shapes carry rules of their own: what a client may send, what it may see. */
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
+import { SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
 
 const id = () => crypto.randomUUID();
 const accepts = (schema: { safeParse(value: unknown): { success: boolean } }, value: unknown) =>
@@ -204,7 +205,7 @@ describe('support access and order counts (rule 5)', () => {
   });
 
   it('the longest access in the contract is the longest the database allows', () => {
-    expect(api.SUPPORT_ACCESS_MAX_HOURS).toBe(8);
+    expect(SUPPORT_ACCESS_MAX_HOURS).toBe(8);
   });
 
   const counts = { baru: 1, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 };

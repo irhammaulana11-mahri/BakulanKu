@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { apiSchema as s } from '@bakulanku/shared';
+import { apiSchema as s, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
 import { Writable } from 'node:stream';
 import { buildApp } from '../src/app';
 import { renderApiDoc, renderOpenApi } from '../src/openapi';
@@ -34,13 +34,31 @@ describe('API contract', () => {
   });
 
   it('covers the admin store and user views (W-07a), read only and without finance data', () => {
-    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url));
+    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today/.test(r.url));
     expect(admin.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
       'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
     ]);
     for (const route of admin) expect(route.auth).toBe('admin');
     const shown = JSON.stringify([s.adminStoreList, s.adminStore, s.adminUserList, s.adminUser].map((schema) => z.toJSONSchema(schema)));
     expect(shown).not.toMatch(/bank|rekening|cash|kas|balance|saldo|revenue|omzet|receivable|piutang/i);
+  });
+
+  it('covers support access (W-18): a ticket and a reason to open it, then counts only', () => {
+    const routes = contract.filter((r) => /support-access|orders-today/.test(r.url));
+    expect(routes.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
+      'GET /v1/admin/stores/:targetStoreId/orders-today', 'GET /v1/admin/stores/:targetStoreId/support-access',
+      'POST /v1/admin/stores/:targetStoreId/support-access',
+    ]);
+    for (const route of routes) expect(route.auth).toBe('admin');
+    const shown = JSON.stringify([s.supportAccess, s.supportAccessState, s.adminStoreOrdersToday].map((schema) => z.toJSONSchema(schema)));
+    expect(shown).not.toMatch(/bank|rekening|cash|kas|balance|saldo|revenue|omzet|receivable|piutang|buyer|pembeli|amount|price/i);
+  });
+
+  it('keeps the longest support access equal to the database check', () => {
+    const migrations = readdirSync(path.resolve(__dirname, '../../../packages/db/migrations')).filter((f) => f.endsWith('.sql'));
+    const sql = migrations.map((f) => readFileSync(path.resolve(__dirname, '../../../packages/db/migrations', f), 'utf8')).join('\n');
+    const hours = /akses_maks_8_jam[^;]*interval '(\d+) hours'/.exec(sql);
+    expect(hours?.[1]).toBe(String(SUPPORT_ACCESS_MAX_HOURS));
   });
 
   it('covers the CR-01 phase 1 scope', () => {

@@ -65,7 +65,7 @@
 | `GET /v1/admin/users/{userId}` | Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/support-access` | Buka akses bantuan ke satu toko (tiket dan alasan wajib, maksimal 8 jam, tercatat di audit) | admin |
 | `GET /v1/admin/stores/{targetStoreId}/support-access` | Akses bantuan yang sedang berlaku untuk toko ini | admin |
-| `GET /v1/admin/stores/{targetStoreId}/orders-today` | Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dicatat di audit) | admin |
+| `GET /v1/admin/stores/{targetStoreId}/orders-today` | Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit) | admin |
 | `GET /v1/admin/audit` | Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal | admin |
 | `GET /v1/admin/summary` | Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB) | admin |
 

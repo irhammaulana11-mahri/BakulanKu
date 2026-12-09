@@ -6477,7 +6477,7 @@
     },
     "/v1/admin/stores/{targetStoreId}/orders-today": {
       "get": {
-        "summary": "Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dicatat di audit)",
+        "summary": "Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit)",
         "tags": [
           "Admin"
         ],

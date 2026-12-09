@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
-  AUDIT_CATEGORIES, AUDIT_RESULTS, STORE_STATUSES, SUBSTITUTE_ANSWERS,
+  AUDIT_CATEGORIES, AUDIT_RESULTS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -185,8 +185,11 @@ export const adminSummary = z.object({
 });
 
 /* ---------- admin: support access to one store (rule 5) and today's order counts under it ---------- */
-/** Opening an access is audit-logged (category `akses_support`), refused attempts too. It lasts at most 8 hours (database check). */
-export const SUPPORT_ACCESS_MAX_HOURS = 8;
+/**
+ * Opening an access is audit-logged (category `akses_support`), refused attempts too. It lasts at most 8 hours (database check).
+ * Opening one while another still lasts is allowed and adds a row (rows are never changed); `GET` shows the one that lasts longest.
+ * An unknown store answers 404 `toko_tidak_terdaftar`, and nothing is written to the audit log with that store id.
+ */
 export const supportAccessBody = z.strictObject({
   ticketNumber: z.string().trim().min(1).max(60),
   reason: z.string().trim().min(5).max(300),
@@ -199,14 +202,15 @@ export const supportAccessState = z.object({ active: supportAccess.nullable().de
 
 /**
  * Counts of the orders created today in the store's own time zone, per status. Only counts: no buyer, no item and no amount.
- * Answers 403 `akses_support_diperlukan` unless the admin has an access to this store that has not ended. Each read is audit-logged.
+ * Answers 403 `akses_support_diperlukan` unless the admin has an access to this store that has not ended.
+ * Each read is audit-logged (`akses_support`, `berhasil`), and so is each refusal (`ditolak`), as rule 4 asks.
  */
 export const adminStoreOrdersToday = z.object({
   storeId: id,
   generatedAt: dateTime,
   timezone: z.string().describe('Zona waktu toko; "hari ini" menurut zona ini'),
-  total: z.int().min(0),
-  byStatus: z.object(Object.fromEntries(ORDER_STATUSES.map((status) => [status, z.int().min(0)])) as Record<(typeof ORDER_STATUSES)[number], z.ZodInt>),
+  total: count,
+  byStatus: z.object(Object.fromEntries(ORDER_STATUSES.map((status) => [status, count])) as Record<(typeof ORDER_STATUSES)[number], z.ZodInt>),
 });
 
 export const approveBody = z.strictObject({ slug: slugSchema });

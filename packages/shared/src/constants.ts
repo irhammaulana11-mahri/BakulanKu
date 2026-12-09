@@ -41,3 +41,6 @@ export const OTP_MAX_REQUESTS_PER_HOUR = 5;
 export const PICKUP_CODE_LENGTH = 4;
 export const PICKUP_MAX_ATTEMPTS = 5;
 export const DEFAULT_TIMEZONE = 'Asia/Jakarta';
+
+/** Longest `akses_support` window; the database check `akses_maks_8_jam` says the same (a test keeps them equal). */
+export const SUPPORT_ACCESS_MAX_HOURS = 8;
