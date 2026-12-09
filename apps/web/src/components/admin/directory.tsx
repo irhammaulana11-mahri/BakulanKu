@@ -24,7 +24,7 @@ const ROLE_LABEL: Record<(typeof STORE_ROLES)[number], string> = { pemilik: 'Pem
 const PLAN_TONE = { pemula: 'neutral', pedagang: 'warning', juragan: 'success' } as const;
 
 /** Search box; the value is applied after the typing pauses, and a one-letter search is not sent (the API wants 2). */
-function useSearch() {
+export function useSearch() {
   const [text, setText] = useState('');
   const [q, setQ] = useState<string>();
   useEffect(() => {
@@ -35,7 +35,7 @@ function useSearch() {
 }
 
 /** A page-by-page list that restarts when the filters change. */
-function usePagedList<T extends { id: string }>(
+export function usePagedList<T extends { id: string | number }>(
   fetchPage: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null }>,
   filterKey: string,
   onAccessLost: (error: unknown) => void,
@@ -73,7 +73,7 @@ function usePagedList<T extends { id: string }>(
   return { items, cursor, loading, error, more: () => load(cursor ?? undefined), retry: () => load(cursor ?? undefined) };
 }
 
-function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedList<{ id: string }>>; empty: string; noun: string }) {
+export function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedList<{ id: string | number }>>; empty: string; noun: string }) {
   const { items, cursor, loading, error } = list;
   return (
     <>
@@ -87,8 +87,8 @@ function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedLis
   );
 }
 
-const head = 'px-4 py-3 text-sm font-semibold text-muted-foreground';
-const link = 'inline-flex min-h-12 min-w-12 items-center rounded-md font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+export const head = 'px-4 py-3 text-sm font-semibold text-muted-foreground';
+export const link = 'inline-flex min-h-12 min-w-12 items-center rounded-md font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function StoreDirectory({ onAccessLost }: Props) {
   const wide = useWide();
@@ -258,6 +258,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
           ['Produk di katalog', `${data.productCount} produk`],
           ['Terdaftar', formatTime(data.createdAt)],
         ]} />
+        <Button asChild variant="outline" className="mt-4"><Link href={`/admin/audit?storeId=${data.id}`}>Lihat catatan audit toko ini</Link></Button>
         <p className="mt-3 text-sm text-muted-foreground">Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</p>
       </>
     );
