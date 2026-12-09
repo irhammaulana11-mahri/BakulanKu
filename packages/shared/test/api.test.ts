@@ -1,7 +1,7 @@
 /** The request and response shapes carry rules of their own: what a client may send, what it may see. */
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
-import { SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
+import { REAUTH_WINDOW_MINUTES, SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
 
 const id = () => crypto.randomUUID();
 const accepts = (schema: { safeParse(value: unknown): { success: boolean } }, value: unknown) =>
@@ -225,5 +225,24 @@ describe('support access and order counts (rule 5)', () => {
       return [`${prefix}${key}`, ...(inner ? keys(inner, `${prefix}${key}.`) : [])];
     });
     expect(keys(api.adminStoreOrdersToday.shape).join(' ')).not.toMatch(/buyer|pembeli|item|amount|total_?rp|price|rupiah|phone|name/i);
+  });
+});
+
+describe('re-authentication (W-17d)', () => {
+  it('takes only a six digit code: the phone is the one of the signed-in user, never sent', () => {
+    expect(accepts(api.reauthBody, { code: '123456' })).toBe(true);
+    expect(accepts(api.reauthBody, { code: '12345' })).toBe(false);
+    expect(accepts(api.reauthBody, { code: 'abcdef' })).toBe(false);
+    expect(accepts(api.reauthBody, { code: '123456', phone: '+6281234567890' })).toBe(false);
+    expect(accepts(api.reauthBody, {})).toBe(false);
+  });
+
+  it('answers with the time the window ends, nothing else', () => {
+    expect(accepts(api.reauthDone, { reauthUntil: '2026-12-09T05:05:00.000Z' })).toBe(true);
+    expect(accepts(api.reauthDone, { reauthUntil: 'soon' })).toBe(false);
+  });
+
+  it('keeps the window at five minutes, as the session policy says', () => {
+    expect(REAUTH_WINDOW_MINUTES).toBe(5);
   });
 });

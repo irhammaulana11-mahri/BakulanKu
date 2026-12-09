@@ -16,7 +16,7 @@
 - Stok selalu dalam satuan dasar. Publik hanya mendapat `available` ya/tidak, tanpa angka stok atau modal.
 - Rokok/tembakau tidak tampil di katalog publik dan ditolak di pesanan online; satuannya hanya `bungkus`, `slop`, `dus`.
 - Multi-satuan dan harga grosir mulai paket Pedagang; paket Pemula maksimal 100 produk.
-- Akses diperiksa sebelum isi request dibaca, berurutan: tanpa sesi `401 perlu_masuk`; bukan admin `403 tidak_diizinkan`; toko yang bukan tempat pengguna bekerja `404 toko_tidak_ditemukan`; tanpa izin `403 tidak_diizinkan` (percobaan aksi sensitif dicatat di audit log); fitur di luar paket `403 fitur_paket`.
+- Akses diperiksa sebelum isi request dibaca, berurutan: tanpa sesi `401 perlu_masuk`; bukan admin `403 tidak_diizinkan`; toko yang bukan tempat pengguna bekerja `404 toko_tidak_ditemukan`; tanpa izin `403 tidak_diizinkan` (percobaan aksi sensitif dicatat di audit log); fitur di luar paket `403 fitur_paket`; aksi sensitif (pembatalan atau koreksi transaksi, stok opname, ubah rekening, kelola karyawan) tanpa konfirmasi kode WhatsApp yang masih segar `403 reauth_required`. Untuk melanjutkan: `POST /auth/reauth/request`, lalu `POST /auth/reauth/verify`, lalu ulangi aksinya (berlaku beberapa menit untuk sesi itu saja; permintaan yang hanya meminta konfirmasi tidak dicatat sebagai penolakan di audit log).
 - Request yang mengubah data dari situs lain ditolak `403 asal_tidak_diizinkan`.
 
 ## Alur pesanan
@@ -36,6 +36,8 @@
 |---|---|---|
 | `POST /v1/auth/otp/request` | Kirim kode OTP lewat WhatsApp | publik |
 | `POST /v1/auth/otp/verify` | Verifikasi OTP dan buat sesi (cookie) | publik |
+| `POST /v1/auth/reauth/request` | Kirim kode OTP untuk konfirmasi aksi sensitif ke nomor Anda sendiri | login |
+| `POST /v1/auth/reauth/verify` | Konfirmasi kode: aksi sensitif dibuka beberapa menit untuk sesi ini | login |
 | `POST /v1/auth/logout` | Akhiri sesi | login |
 | `POST /v1/auth/logout-all` | Akhiri sesi di semua perangkat | login |
 | `GET /v1/me` | Profil, toko, dan izin pengguna | login |
@@ -55,7 +57,7 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `GET /v1/admin/totp` | Apakah kode authenticator sudah dimasukkan | admin |
-| `POST /v1/admin/totp/verify` | Masukkan kode authenticator (berlaku 12 jam) | admin |
+| `POST /v1/admin/totp/verify` | Masukkan kode authenticator (berlaku selama sesi admin: paling lama 8 jam) | admin |
 | `GET /v1/admin/merchant-registrations` | Antrean verifikasi pedagang | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |

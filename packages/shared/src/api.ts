@@ -60,6 +60,13 @@ export const reasonBody = z.strictObject({ reason });
 export const otpRequestBody = z.strictObject({ phone: phoneSchema });
 export const otpSent = z.object({ resendAfterSeconds: z.int(), expiresInSeconds: z.int() });
 export const otpVerifyBody = z.strictObject({ phone: phoneSchema, code: otpCode });
+/**
+ * Re-authentication for sensitive actions (rule 4, W-17d). The code goes to the phone of the signed-in user, so the body of
+ * the request has no phone. Proving it opens a window of `REAUTH_WINDOW_MINUTES` for this session only. A sensitive route
+ * called without a fresh proof answers 403 `reauth_required`: ask for a code, verify it, then repeat the action.
+ */
+export const reauthBody = z.strictObject({ code: otpCode });
+export const reauthDone = z.object({ reauthUntil: dateTime });
 export const userSchema = z.object({ id, name: z.string(), phone: z.string(), isPlatformAdmin: z.boolean() });
 export const sessionResponse = z.object({ user: userSchema });
 export const meResponse = z.object({
