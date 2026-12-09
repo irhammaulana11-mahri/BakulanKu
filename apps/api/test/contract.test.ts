@@ -137,7 +137,20 @@ describe('API contract', () => {
       // Reading the masked account needs no code (owner only); changing it is a sensitive action that does (rule 4).
       'GET M/bank-account': 'toko.pengaturan',
       'PUT M/bank-account': 'rekening.ubah',
+      // The store's own WhatsApp session: reading and testing is the owner's; setting or releasing it is sensitive (rule 4).
+      'GET M/wa-settings': 'toko.pengaturan',
+      'PUT M/wa-settings': 'wa.ubah',
+      'DELETE M/wa-settings': 'wa.ubah',
+      'POST M/wa-settings/test': 'toko.pengaturan',
     });
+  });
+
+  it('limits the WhatsApp session routes, answers 202 for the test, and has no key in the answer', () => {
+    const wa = contract.filter((r) => r.url.includes('/wa-settings'));
+    expect(wa.map((r) => `${r.method} ${r.url.split('/wa-settings')[1]}`).sort()).toEqual(['DELETE ', 'GET ', 'POST /test', 'PUT ']);
+    for (const r of wa.filter((x) => x.method !== 'GET')) expect(r.rateLimit, `${r.method} ${r.url}`).toBeDefined();
+    expect(wa.find((r) => r.url.endsWith('/test'))!.success.status).toBe(202);
+    expect(JSON.stringify(z.toJSONSchema(s.waSettings)).toLowerCase()).not.toMatch(/apikey|secret|sealed|kunci/);
   });
 
   it('checks the plan for stock and names the features that depend on the fields sent', () => {

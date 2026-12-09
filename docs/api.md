@@ -16,7 +16,7 @@
 - Stok selalu dalam satuan dasar. Publik hanya mendapat `available` ya/tidak, tanpa angka stok atau modal.
 - Rokok/tembakau tidak tampil di katalog publik dan ditolak di pesanan online; satuannya hanya `bungkus`, `slop`, `dus`.
 - Multi-satuan dan harga grosir mulai paket Pedagang; paket Pemula maksimal 100 produk.
-- Akses diperiksa sebelum isi request dibaca, berurutan: tanpa sesi `401 perlu_masuk`; bukan admin `403 tidak_diizinkan`; toko yang bukan tempat pengguna bekerja `404 toko_tidak_ditemukan`; tanpa izin `403 tidak_diizinkan` (percobaan aksi sensitif dicatat di audit log); fitur di luar paket `403 fitur_paket`; aksi sensitif (pembatalan atau koreksi transaksi, stok opname, ubah rekening, kelola karyawan) tanpa konfirmasi kode WhatsApp yang masih segar `403 reauth_required`. Untuk melanjutkan: `POST /auth/reauth/request`, lalu `POST /auth/reauth/verify`, lalu ulangi aksinya (berlaku beberapa menit untuk sesi itu saja; permintaan yang hanya meminta konfirmasi tidak dicatat sebagai penolakan di audit log).
+- Akses diperiksa sebelum isi request dibaca, berurutan: tanpa sesi `401 perlu_masuk`; bukan admin `403 tidak_diizinkan`; toko yang bukan tempat pengguna bekerja `404 toko_tidak_ditemukan`; tanpa izin `403 tidak_diizinkan` (percobaan aksi sensitif dicatat di audit log); fitur di luar paket `403 fitur_paket`; aksi sensitif (pembatalan atau koreksi transaksi, stok opname, ubah rekening, pasang atau lepas WhatsApp lapak, kelola karyawan) tanpa konfirmasi kode WhatsApp yang masih segar `403 reauth_required`. Untuk melanjutkan: `POST /auth/reauth/request`, lalu `POST /auth/reauth/verify`, lalu ulangi aksinya (berlaku beberapa menit untuk sesi itu saja; permintaan yang hanya meminta konfirmasi tidak dicatat sebagai penolakan di audit log).
 - Request yang mengubah data dari situs lain ditolak `403 asal_tidak_diizinkan`.
 
 ## Alur pesanan
@@ -148,6 +148,10 @@
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
+| `GET /v1/merchant/stores/{storeId}/wa-settings` | WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan) | `toko.pengaturan` |
+| `PUT /v1/merchant/stores/{storeId}/wa-settings` | Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji | `wa.ubah` |
+| `DELETE /v1/merchant/stores/{storeId}/wa-settings` | Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit | `wa.ubah` |
+| `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
 
 ## Harga harian

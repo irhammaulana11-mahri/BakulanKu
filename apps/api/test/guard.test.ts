@@ -120,6 +120,14 @@ describe('permissions', () => {
     expect(logs.at(-1)).toMatchObject({ action: 'pesanan.batalkan', category: 'keuangan', actorRole: 'karyawan' });
     expect(logs.at(-1)!.detail).toMatchObject({ method: 'POST', route: cancel.url });
   });
+
+  it('records a refused attempt at the store WhatsApp settings under the category pengaturan', async () => {
+    const change = routes.find((r) => r.permission === 'wa.ubah' && r.method === 'PUT')!;
+    const refused = () => t.owner.db.select().from(s.auditLogs)
+      .where(and(eq(s.auditLogs.storeId, A.storeId), eq(s.auditLogs.action, 'wa.ubah'), eq(s.auditLogs.result, 'ditolak')));
+    expect((await call(change, { cookie: cookies.staffA! })).statusCode).toBe(403);
+    expect((await refused()).at(-1)).toMatchObject({ category: 'pengaturan', actorRole: 'karyawan' });
+  });
 });
 
 describe('plans', () => {

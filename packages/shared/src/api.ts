@@ -7,6 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
+  WA_SESSION_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -493,6 +494,26 @@ export const bankAccountBody = z.strictObject({
   accountNumber: z.string().regex(/^[0-9]{6,20}$/, 'Nomor rekening 6 sampai 20 angka, tanpa spasi atau tanda hubung'),
   accountHolder: z.string().trim().min(2).max(100),
 });
+
+/**
+ * The store's own WhatsApp sender (W-07d, stage 3c): a session on the platform's WAZAP server that belongs to the store.
+ * The API key is never sent back: the owner sees whether a session is set, its id and whether the last test worked.
+ * `status` is `null` until a session is set; setting or changing one starts at `belum_diuji`, and only a test run by the
+ * worker (the only part that can open the sealed key) moves it to `terhubung` or `gagal`. Without a working own session the
+ * platform's session sends the store's messages.
+ */
+export const waSettings = z.object({
+  configured: z.boolean(),
+  sessionId: z.string().nullable(),
+  status: z.enum(WA_SESSION_STATUSES).nullable(),
+  testedAt: dateTime.nullable(),
+});
+export const waSettingsBody = z.strictObject({
+  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
+  apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi'),
+});
+/** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
+export const waTestQueued = z.object({ queued: z.literal(true) });
 
 /* ---------- plan prices, platform bank account and manual invoices (W-07d, stage 3b) ---------- */
 /**
