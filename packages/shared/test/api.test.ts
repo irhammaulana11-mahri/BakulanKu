@@ -189,3 +189,40 @@ describe('admin summary (W-07c)', () => {
     expect(accepts(api.adminSummary, { ...summary, users: { total: -1 } })).toBe(false);
   });
 });
+
+describe('support access and order counts (rule 5)', () => {
+  const body = { ticketNumber: 'TKT-1042', reason: 'Pedagang tidak bisa masuk', hours: 2 };
+
+  it('wants a ticket, a reason of at least five characters, and one to eight hours', () => {
+    expect(accepts(api.supportAccessBody, body)).toBe(true);
+    expect(accepts(api.supportAccessBody, { ...body, ticketNumber: '  ' })).toBe(false);
+    expect(accepts(api.supportAccessBody, { ...body, reason: 'oke' })).toBe(false);
+    expect(accepts(api.supportAccessBody, { ...body, hours: 0 })).toBe(false);
+    expect(accepts(api.supportAccessBody, { ...body, hours: 9 })).toBe(false);
+    expect(accepts(api.supportAccessBody, { ...body, hours: 1.5 })).toBe(false);
+    expect(accepts(api.supportAccessBody, { ...body, extra: 1 })).toBe(false);
+  });
+
+  it('the longest access in the contract is the longest the database allows', () => {
+    expect(api.SUPPORT_ACCESS_MAX_HOURS).toBe(8);
+  });
+
+  const counts = { baru: 1, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 };
+  const orders = { storeId: '00000000-0000-4000-8000-000000000001', generatedAt: '2026-12-09T05:00:00.000Z', timezone: 'Asia/Jakarta', total: 6, byStatus: counts };
+
+  it('carries a count for every order status, and nothing else', () => {
+    expect(accepts(api.adminStoreOrdersToday, orders)).toBe(true);
+    const missing: Record<string, number> = { ...counts };
+    delete missing.selesai;
+    expect(accepts(api.adminStoreOrdersToday, { ...orders, byStatus: missing })).toBe(false);
+    expect(accepts(api.adminStoreOrdersToday, { ...orders, byStatus: { ...counts, selesai: -1 } })).toBe(false);
+  });
+
+  it('has no buyer, item or amount: no key at any depth can carry them', () => {
+    const keys = (shape: Record<string, unknown>, prefix = ''): string[] => Object.entries(shape).flatMap(([key, value]) => {
+      const inner = (value as { shape?: Record<string, unknown> }).shape;
+      return [`${prefix}${key}`, ...(inner ? keys(inner, `${prefix}${key}.`) : [])];
+    });
+    expect(keys(api.adminStoreOrdersToday.shape).join(' ')).not.toMatch(/buyer|pembeli|item|amount|total_?rp|price|rupiah|phone|name/i);
+  });
+});

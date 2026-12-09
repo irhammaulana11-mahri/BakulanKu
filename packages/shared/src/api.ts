@@ -184,6 +184,31 @@ export const adminSummary = z.object({
   audit: z.object({ refusedToday: count.describe('Percobaan yang ditolak dan tercatat hari ini') }),
 });
 
+/* ---------- admin: support access to one store (rule 5) and today's order counts under it ---------- */
+/** Opening an access is audit-logged (category `akses_support`), refused attempts too. It lasts at most 8 hours (database check). */
+export const SUPPORT_ACCESS_MAX_HOURS = 8;
+export const supportAccessBody = z.strictObject({
+  ticketNumber: z.string().trim().min(1).max(60),
+  reason: z.string().trim().min(5).max(300),
+  hours: z.int().min(1).max(SUPPORT_ACCESS_MAX_HOURS),
+});
+export const supportAccess = z.object({
+  id, storeId: id, ticketNumber: z.string(), reason: z.string(), createdAt: dateTime, expiresAt: dateTime,
+});
+export const supportAccessState = z.object({ active: supportAccess.nullable().describe('Akses milik admin ini yang belum berakhir, yang paling lama berlaku') });
+
+/**
+ * Counts of the orders created today in the store's own time zone, per status. Only counts: no buyer, no item and no amount.
+ * Answers 403 `akses_support_diperlukan` unless the admin has an access to this store that has not ended. Each read is audit-logged.
+ */
+export const adminStoreOrdersToday = z.object({
+  storeId: id,
+  generatedAt: dateTime,
+  timezone: z.string().describe('Zona waktu toko; "hari ini" menurut zona ini'),
+  total: z.int().min(0),
+  byStatus: z.object(Object.fromEntries(ORDER_STATUSES.map((status) => [status, z.int().min(0)])) as Record<(typeof ORDER_STATUSES)[number], z.ZodInt>),
+});
+
 export const approveBody = z.strictObject({ slug: slugSchema });
 export const approveResponse = z.object({ storeId: id });
 

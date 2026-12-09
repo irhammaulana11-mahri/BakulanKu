@@ -69,6 +69,11 @@ export const endpoints = {
   /* admin: audit log (W-07b) */
   listAdminAudit: { method: 'GET', path: '/v1/admin/audit', query: s.adminAuditQuery, response: s.adminAuditList },
 
+  /* admin: support access and today's order counts of one store */
+  openSupportAccess: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/support-access', params: s.params.adminStoreId, body: s.supportAccessBody, response: s.supportAccess },
+  getSupportAccess: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/support-access', params: s.params.adminStoreId, response: s.supportAccessState },
+  getAdminStoreOrdersToday: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/orders-today', params: s.params.adminStoreId, response: s.adminStoreOrdersToday },
+
   /* admin: summary (W-07c) */
   getAdminSummary: { method: 'GET', path: '/v1/admin/summary', response: s.adminSummary },
 
