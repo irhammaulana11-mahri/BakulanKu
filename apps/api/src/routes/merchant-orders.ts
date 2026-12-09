@@ -261,7 +261,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
     work: (tx: Transaction, order: Order, today: string) => Promise<void>) {
     const { orderId } = request.params as { orderId: string };
     const { store } = context(request);
-    let notice: { to: string; text: string } | undefined;
+    let notice: { to: string; text: string; storeId: string } | undefined;
     const answer = await inStore(deps, request, reply, async (tx, today) => {
       const order = await lockOrder(tx, store.storeId, orderId);
       const before = order.status;
@@ -269,7 +269,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       const [after] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
       const result = await view(tx, store, orderId);
       if (after!.status !== before && after!.status !== 'disiapkan') {
-        notice = { to: after!.buyerPhone, text: message(after!, result.storeName) };
+        notice = { to: after!.buyerPhone, text: message(after!, result.storeName), storeId: store.storeId };
       }
       return result;
     });

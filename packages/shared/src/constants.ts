@@ -42,6 +42,11 @@ export const NOTIFICATION_JOB_OPTIONS = {
   removeOnFail: { age: 600 },
 } as const;
 
+/** BullMQ queue for the test message of a store's own WhatsApp session (W-07d 3c). The worker drains it. */
+export const WA_TEST_QUEUE = 'wa-uji';
+/** One try only: the owner sees the result in the status and starts another test if wanted. */
+export const WA_TEST_JOB_OPTIONS = { attempts: 1, removeOnComplete: true, removeOnFail: { age: 600 } } as const;
+
 export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 5 * 60;
 export const OTP_RESEND_SECONDS = 45;

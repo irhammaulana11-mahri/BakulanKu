@@ -74,6 +74,12 @@ describe('sealing', () => {
     expect(() => parsePublicKey(oneLine)).not.toThrow();
   });
 
+  it('accepts a key as base64 of the PEM, the form deploy files use', () => {
+    expect(() => parsePublicKey(Buffer.from(keys.publicKey).toString('base64'))).not.toThrow();
+    const sealed = sealSecret(SECRET, Buffer.from(keys.publicKey).toString('base64'), { storeId: A, version: 1 });
+    expect(openSecret(sealed, Buffer.from(keys.privateKey).toString('base64'), { storeId: A, version: 1 })).toBe(SECRET);
+  });
+
   it('refuses a key that is not RSA or is too small, and an invalid one, without echoing it', () => {
     const small = generateKeyPairSync('rsa', { modulusLength: 1024, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
     const ec = generateKeyPairSync('ec', { namedCurve: 'P-256', publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });

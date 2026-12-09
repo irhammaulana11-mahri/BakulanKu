@@ -56,3 +56,27 @@ describe('the worker role in the deploy files', () => {
     expect(upgrade).toMatch(/\$ETC_DIR\/worker\.env/);
   });
 });
+
+describe('the key pair that seals the WhatsApp keys of stores (W-07d 3c)', () => {
+  const seal = read('deploy/add-wa-seal-keys.sh');
+
+  it('setup puts the public half in app.env and the private half in worker.env only', () => {
+    const appEnv = setup.slice(setup.indexOf('app.env" <<ENV'), setup.indexOf('\nENV\n') + 5);
+    expect(appEnv).toMatch(/WA_SEAL_PUBLIC_KEY=/);
+    expect(appEnv).not.toMatch(/PRIVATE/);
+    expect(setup).toMatch(/WA_SEAL_PRIVATE_KEYS=1:[^\n]*\n[^\n]*> "\$ETC_DIR\/worker\.env"/);
+    expect(setup).toMatch(/openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072/);
+  });
+
+  it('the upgrade script writes the private half to worker.env first and the public half to app.env, and refuses to run twice', () => {
+    expect(seal.indexOf('WA_SEAL_PRIVATE_KEYS')).toBeGreaterThan(-1);
+    expect(seal).toMatch(/WA_SEAL_PRIVATE_KEYS=[^\n]*>> "\$ETC_DIR\/worker\.env"/);
+    expect(seal).toMatch(/WA_SEAL_PUBLIC_KEY=[^\n]*\n\} >> "\$ETC_DIR\/app\.env"/);
+    expect(seal.indexOf('>> "$ETC_DIR/worker.env"')).toBeLessThan(seal.indexOf('>> "$ETC_DIR/app.env"'));
+    expect(seal).toMatch(/grep -q '\^WA_SEAL_PRIVATE_KEYS='/);
+  });
+
+  it('the API service never reads worker.env, so it cannot get the private key', () => {
+    expect(api).not.toContain('worker.env');
+  });
+});

@@ -13,8 +13,15 @@ const MIN_RSA_BITS = 2048;
 
 const bind = (storeId: string, version: number) => Buffer.from(`bakulanku-wa:${storeId}:${version}`);
 
-/** Accepts a PEM written on one line with `\n` escapes, as an .env file holds it. */
-const normalizePem = (pem: string) => pem.replace(/\\n/g, '\n').trim();
+/**
+ * Accepts a PEM as is, written on one line with `\n` escapes, or as base64 of the PEM (the form deploy files use: an .env
+ * value read by systemd must not hold quotes, backslashes or newlines).
+ */
+export const normalizePem = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed.includes('-----BEGIN')) return Buffer.from(trimmed, 'base64').toString('utf8').trim();
+  return trimmed.replace(/\\n/g, '\n');
+};
 
 /** Parses and checks a public key: RSA, at least 2048 bits. Throws without echoing the input. */
 export function parsePublicKey(pem: string) {
