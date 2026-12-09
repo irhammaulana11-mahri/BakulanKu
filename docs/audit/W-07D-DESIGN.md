@@ -65,3 +65,15 @@ Admin membuat tagihan dan menandai lunas (transfer manual), pengingat WA hari 1 
 
 ## 7. Urutan PR setelah disetujui
 kontrak tahap 1 → handler + migrasi (review keamanan) → UI → tahap 2 (shared + SQL + tes silang, PR tersendiri) → tahap 3 sesudah keputusan 3 dan 4.
+
+## Keputusan PO 9 Des 2026 untuk tahap 3 (belum dikerjakan)
+- **Rekening per lapak**, bukan satu rekening penampung platform. Tiap toko menyimpan rekeningnya sendiri.
+- **WhatsApp lewat wazap.bolinggo.org, dengan pengaturan per lapak.** Adapter WAZAP sudah ada (`packages/wa/src/wazap.ts`), tetapi sekarang satu sesi global dari `.env` (`WA_WAZAP_URL`, `WA_WAZAP_TOKEN`, `WA_WAZAP_SESSION_ID`). Per lapak berarti tiap toko punya sesi dan kunci sendiri.
+
+Yang harus dirancang sebelum dibangun (PR rancangan dulu, lalu persetujuan migrasi):
+1. **Arti "tagihan" dan "rekening per lapak".** Tagihan langganan dibayar pedagang ke platform; rekening per lapak lebih cocok untuk pembayaran pembeli ke pedagang (transfer/QRIS). Perlu konfirmasi PO: apakah tahap 3 tetap tagihan langganan ke platform (butuh rekening platform juga), atau rekening per lapak untuk pesanan pembeli, atau keduanya.
+2. **Rekening per lapak = aksi sensitif** (aturan 4): hanya pemilik, wajib OTP dan audit, dan ubah rekening wajib mencabut sesi lain (persyaratan yang sudah tercatat di handoff). Tabel baru ber-`toko_id` wajib RLS, FK gabungan, dan tes isolasi (aturan Akses database).
+3. **Kunci WAZAP per lapak = rahasia di database.** Aturan 8 melarang secret di repo, bukan di database, tetapi perlu enkripsi (kunci enkripsi di `.env`, bukan di DB), tidak pernah dikirim balik ke klien (hanya "sudah terpasang"), tidak masuk log, dan tidak terlihat admin tanpa akses support. Pengiriman worker memilih pengirim menurut toko, dengan cadangan ke sesi platform untuk pesan sistem (OTP, pengingat langganan).
+4. **UU PDP (aturan 10):** data pembeli melewati WAZAP milik tiap lapak, bukan hanya milik platform. Kebijakan privasi (`privacy.tsx`) dan `facts.ts` (`wazapServerLocation` masih belum dikonfirmasi) harus menjelaskan ini sebelum dipakai pedagang nyata.
+5. **Pengingat WA hari 1 dan 5 untuk tagihan langganan** tetap memakai sesi platform, bukan sesi lapak.
+
