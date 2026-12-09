@@ -38,6 +38,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await expect(page.getByText('Paket Juragan', { exact: true }).locator('..')).toContainText(/^Paket Juragan\s*1$/);
       await expect(page.getByRole('link', { name: 'Buka antrean verifikasi' })).toHaveAttribute('href', '/admin');
       await expect(page.getByRole('link', { name: 'Lihat daftar toko' })).toHaveAttribute('href', '/admin/toko');
+      await expect(page.getByRole('link', { name: 'Buka catatan audit' })).toHaveAttribute('href', '/admin/audit');
       await expect(page.locator('main')).not.toContainText(/Rp\s?\d|pesanan hari ini|omzet/i);
       await layout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-ringkasan-${size.width}.png`, fullPage: true });
@@ -71,4 +72,12 @@ test('asks for the authenticator code when it has run out', async ({ page }) => 
   await page.goto('/admin/ringkasan');
   await expect(page.getByLabel(/kode/i).first()).toBeVisible();
   await expect(page.getByText('Pengguna terdaftar')).toHaveCount(0);
+});
+
+test('says nothing about the oldest registration when none is waiting', async ({ page }) => {
+  const empty = { ...summary, registrations: { ...summary.registrations, waiting: 0, oldestWaitingAt: null } };
+  await mockApi(page, { ...base, 'GET /v1/admin/summary': (() => ok(apiSchema.adminSummary, empty)) as Responder });
+  await page.goto('/admin/ringkasan');
+  await expect(page.getByText('Perlu diperiksa', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Tertua sejak/)).toHaveCount(0);
 });

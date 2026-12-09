@@ -44,10 +44,9 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
   const load = useCallback(async () => {
     const ticket = ++latest.current;
     setLoading(true);
-    setError(undefined);
     try {
       const next = await api.request('getAdminSummary');
-      if (ticket === latest.current) setData(next);
+      if (ticket === latest.current) { setData(next); setError(undefined); }
     } catch (failure) {
       if (ticket !== latest.current) return;
       if (isAccessLost(failure)) onAccessLost(failure);
@@ -72,7 +71,7 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
         <Figure label="Perlu diperiksa" value={reg.waiting}
           hint={reg.oldestWaitingAt ? `Tertua sejak ${formatTime(reg.oldestWaitingAt)}` : undefined} />
         <Figure label="Belum isi kode" value={reg.waitingForCode} />
-        <Figure label="Masuk hari ini" value={reg.receivedToday} />
+        <Figure label="Masuk hari ini" value={reg.receivedToday} hint="Termasuk yang belum isi kode" />
         <Figure label="Disetujui hari ini" value={reg.decidedToday.approved} />
         <Figure label="Ditolak hari ini" value={reg.decidedToday.rejected} />
       </Group>
