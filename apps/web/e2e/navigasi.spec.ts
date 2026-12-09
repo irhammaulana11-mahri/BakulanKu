@@ -12,6 +12,18 @@ test('the merchant menu has no Kasir tab', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'Kasir' })).toHaveCount(0);
 });
 
+test('the tab of the current page is marked, and only that one', async ({ page }) => {
+  await mockApi(page, merchant());
+  await page.goto('/pedagang/pesanan');
+  const nav = page.getByRole('navigation', { name: 'Menu utama' });
+  await expect(nav.getByRole('link', { name: 'Pesanan' })).toHaveAttribute('aria-current', 'page');
+  for (const other of ['Produk', 'Kas', 'Lainnya']) {
+    await expect(nav.getByRole('link', { name: other })).not.toHaveAttribute('aria-current', 'page');
+  }
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+});
+
 test('the buyer has no menu bar while none of its tabs works', async ({ page }) => {
   await mockApi(page, {});
   await page.goto('/beranda');
