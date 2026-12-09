@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { apiSchema as s, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
+import { billingCycle } from '../../../packages/db/src/schema';
+import { apiSchema as s, BILLING_CYCLES, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
 import { Writable } from 'node:stream';
 import { buildApp } from '../src/app';
 import { renderApiDoc, renderOpenApi } from '../src/openapi';
@@ -34,7 +35,7 @@ describe('API contract', () => {
   });
 
   it('covers the admin store and user views (W-07a), read only and without finance data', () => {
-    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today/.test(r.url));
+    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today|subscription/.test(r.url));
     expect(admin.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
       'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
     ]);
@@ -59,6 +60,25 @@ describe('API contract', () => {
     const sql = migrations.map((f) => readFileSync(path.resolve(__dirname, '../../../packages/db/migrations', f), 'utf8')).join('\n');
     const hours = /akses_maks_8_jam[^;]*interval '(\d+) hours'/.exec(sql);
     expect(hours?.[1]).toBe(String(SUPPORT_ACCESS_MAX_HOURS));
+  });
+
+  it('covers plan and billing of a store for the admin (W-07d, stage 1): one read, one audited change', () => {
+    const routes = contract.filter((r) => /\/subscription/.test(r.url));
+    expect(routes.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
+      'GET /v1/admin/stores/:targetStoreId/subscription', 'POST /v1/admin/stores/:targetStoreId/subscription/change',
+    ]);
+    for (const route of routes) expect(route.auth).toBe('admin');
+    const change = routes.find((r) => r.method === 'POST')!;
+    expect(change.rateLimit).toBeDefined();
+    // The body carries a reason and a ticket, and nothing that could move money or touch another part of the store.
+    const fields = Object.keys((z.toJSONSchema(s.subscriptionChangeBody) as { properties: object }).properties).sort();
+    expect(fields).toEqual(['cycle', 'periodEndsAt', 'plan', 'reason', 'ticketNumber', 'trialEndsAt']);
+    // Plan and billing are read through `canUse()`/`effectivePlan` only: this route must not name a feature or permission.
+    for (const route of routes) { expect(route.feature).toBeUndefined(); expect(route.permission).toBeUndefined(); }
+  });
+
+  it('keeps the billing cycles of the API and of the database the same', () => {
+    expect([...BILLING_CYCLES]).toEqual([...billingCycle.enumValues]);
   });
 
   it('covers re-authentication (W-17d): for a signed-in user, a code to their own phone, no phone in the body', () => {
