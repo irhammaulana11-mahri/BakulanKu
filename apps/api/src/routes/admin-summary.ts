@@ -29,8 +29,8 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date }): Rec
       const rg = s.merchantRegistrations;
       const today = (column: SQLWrapper) => and(gte(column, dayStart), lt(column, dayEnd));
 
-      const [stores] = await tx.select({ total: count() }).from(s.stores).where(eq(s.stores.status, 'aktif'));
-      const [storeTotal] = await tx.select({ total: count() }).from(s.stores);
+      // One query for both counts, so active and inactive always add up to the total.
+      const byStatus = await tx.select({ status: s.stores.status, total: count() }).from(s.stores).groupBy(s.stores.status);
       const plans = await tx.select({ plan: s.subscriptions.plan, total: count() }).from(s.stores)
         .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, s.stores.id)).groupBy(s.subscriptions.plan);
       const [trials] = await tx.select({ total: count() }).from(s.subscriptions)
@@ -49,12 +49,13 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date }): Rec
       const planCount = (plan: 'pemula' | 'pedagang' | 'juragan') =>
         plans.filter((row) => (row.plan ?? 'pemula') === plan).reduce((sum, row) => sum + row.total, 0);
       const decidedAs = (status: 'disetujui' | 'ditolak') => decided.find((row) => row.status === status)?.total ?? 0;
-      const total = storeTotal!.total;
+      const active = byStatus.find((row) => row.status === 'aktif')?.total ?? 0;
+      const total = byStatus.reduce((sum, row) => sum + row.total, 0);
       return {
         generatedAt: now.toISOString(),
         timezone: 'Asia/Jakarta' as const,
         stores: {
-          total, active: stores!.total, inactive: total - stores!.total,
+          total, active, inactive: total - active,
           byPlan: { pemula: planCount('pemula'), pedagang: planCount('pedagang'), juragan: planCount('juragan') },
           trialsEndingIn7Days: trials!.total,
         },

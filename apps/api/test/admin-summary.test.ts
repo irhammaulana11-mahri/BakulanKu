@@ -169,6 +169,34 @@ describe('GET /v1/admin/summary', () => {
     }
   });
 
+  it('counts a store without a subscription row as pemula', async () => {
+    const [store] = await t.owner.db.select().from(s.stores).where(eq(s.stores.slug, 'toko-a'));
+    await t.owner.db.delete(s.subscriptions).where(eq(s.subscriptions.storeId, store!.id));
+    const { stores } = await summary();
+    expect(stores.byPlan).toEqual({ pemula: 1, pedagang: 3, juragan: 1 });
+    expect(stores.total).toBe(5);
+  });
+
+  it('counts a trial that ends right now, but not one that ends exactly in seven days', async () => {
+    const setTrial = async (slug: string, at: Date) => {
+      const [store] = await t.owner.db.select().from(s.stores).where(eq(s.stores.slug, slug));
+      await t.owner.db.update(s.subscriptions).set({ trialEndsAt: at }).where(eq(s.subscriptions.storeId, store!.id));
+    };
+    await setTrial('toko-c', clock.now);                                            // ends now: still counted
+    await setTrial('toko-e', new Date(clock.now.getTime() + 7 * 24 * 3_600_000));   // ends in exactly seven days: not yet
+    expect((await summary()).stores.trialsEndingIn7Days).toBe(2);                   // toko-b and toko-c
+  });
+
+  it('counts a registration made at the first and the last moment of the day, not the one just outside', async () => {
+    await t.owner.db.insert(s.merchantRegistrations).values([
+      registration('menunggu_otp', '2026-12-08T17:00:00Z'),   // first moment of the 9th in WIB
+      registration('menunggu_otp', '2026-12-09T16:59:59Z'),   // last moment
+      registration('menunggu_otp', '2026-12-09T17:00:00Z'),   // the 10th
+      registration('menunggu_otp', '2026-12-08T16:59:59Z'),   // the 8th
+    ]);
+    expect((await summary()).registrations.receivedToday).toBe(4); // the 2 from the setup and these 2
+  });
+
   it('answers zero and null for an empty platform part: no waiting registration, no oldest date', async () => {
     await t.owner.db.update(s.merchantRegistrations).set({ status: 'ditolak', processedAt: new Date('2026-12-05T00:00:00Z') })
       .where(eq(s.merchantRegistrations.status, 'menunggu_verifikasi'));
