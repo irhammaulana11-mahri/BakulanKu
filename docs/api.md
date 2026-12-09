@@ -70,6 +70,13 @@
 | `GET /v1/admin/stores/{targetStoreId}/orders-today` | Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit) | admin |
 | `GET /v1/admin/stores/{targetStoreId}/subscription` | Paket, masa berlaku, dan tagihan toko (hanya baca) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/subscription/change` | Ubah paket toko secara manual (tiket dan alasan wajib, diaudit) | admin |
+| `GET /v1/admin/platform/prices` | Harga paket per siklus (kosong = belum diatur, 0 = gratis) | admin |
+| `PUT /v1/admin/platform/prices` | Atur harga paket per siklus (tiket dan alasan wajib, diaudit) | admin |
+| `GET /v1/admin/platform/bank-account` | Rekening penerima langganan (nomor hanya empat angka terakhir) | admin |
+| `PUT /v1/admin/platform/bank-account` | Ganti rekening penerima langganan (tiket dan alasan wajib, diaudit) | admin |
+| `POST /v1/admin/stores/{targetStoreId}/invoices` | Terbitkan tagihan langganan (jumlah dari tabel harga) | admin |
+| `POST /v1/admin/stores/{targetStoreId}/invoices/{invoiceId}/mark-paid` | Tandai tagihan lunas: paket dan masa berlaku toko ikut berubah dalam satu transaksi | admin |
+| `POST /v1/admin/stores/{targetStoreId}/invoices/{invoiceId}/cancel` | Batalkan tagihan yang belum dibayar | admin |
 | `GET /v1/admin/audit` | Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal | admin |
 | `GET /v1/admin/summary` | Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB) | admin |
 
@@ -141,6 +148,7 @@
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
+| `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
 
 ## Harga harian
 

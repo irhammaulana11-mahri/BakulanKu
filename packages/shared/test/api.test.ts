@@ -365,3 +365,80 @@ describe('the store bank account (W-07d, stage 3a)', () => {
     expect(new Set(BANK_NAMES).size).toBe(BANK_NAMES.length);
   });
 });
+
+describe('prices, platform bank account and manual invoices (W-07d, stage 3b)', () => {
+  const why = { ticketNumber: 'TKT-1', reason: 'Harga sesuai PRD' };
+  const uuid = '6d1f0a2e-4b7c-4f6e-8a1d-2c3b4a5d6e7f';
+
+  it('prices: a whole number of rupiah or null, 0 means free, and a plan and cycle appear once', () => {
+    const item = { plan: 'pedagang', cycle: 'bulanan', amount: 29000 };
+    expect(accepts(api.planPriceChangeBody, { items: [item], ...why })).toBe(true);
+    expect(accepts(api.planPriceChangeBody, { items: [{ ...item, amount: 0 }], ...why })).toBe(true);
+    expect(accepts(api.planPriceChangeBody, { items: [{ ...item, amount: null }], ...why })).toBe(true);
+    expect(accepts(api.planPriceChangeBody, { items: [{ ...item, amount: -1 }], ...why })).toBe(false);
+    expect(accepts(api.planPriceChangeBody, { items: [{ ...item, amount: 29000.5 }], ...why })).toBe(false);
+    expect(accepts(api.planPriceChangeBody, { items: [{ ...item, plan: 'pemula' }], ...why })).toBe(false);
+    expect(accepts(api.planPriceChangeBody, { items: [item, { ...item, amount: 1 }], ...why })).toBe(false);
+    expect(accepts(api.planPriceChangeBody, { items: [item] })).toBe(false);
+    expect(accepts(api.planPriceChangeBody, { items: [], ...why })).toBe(false);
+  });
+
+  it('the price list always has one line per paid plan and cycle', () => {
+    const line = (plan: string, cycle: string) => ({ plan, cycle, amount: null, updatedAt: null });
+    const four = [line('pedagang', 'bulanan'), line('pedagang', 'tahunan'), line('juragan', 'bulanan'), line('juragan', 'tahunan')];
+    expect(accepts(api.planPriceList, { items: four })).toBe(true);
+    expect(accepts(api.planPriceList, { items: four.slice(1) })).toBe(false);
+  });
+
+  it('the platform account takes the same account rules as a store, and a ticket and a reason', () => {
+    const body = { bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'PT Contoh', ...why };
+    expect(accepts(api.platformBankAccountBody, body)).toBe(true);
+    expect(accepts(api.platformBankAccountBody, { ...body, accountNumber: '12 34' })).toBe(false);
+    expect(accepts(api.platformBankAccountBody, { ...body, reason: 'x' })).toBe(false);
+    expect(accepts(api.platformBankAccountBody, { ...body, ticketNumber: '' })).toBe(false);
+  });
+
+  it('the admin sees the platform account masked, never whole', () => {
+    const view = { configured: true, bankName: 'BCA', accountNumberMasked: '••••7890', accountHolder: 'PT Contoh', updatedAt: '2026-12-09T05:00:00.000Z' };
+    expect(accepts(api.platformBankAccount, view)).toBe(true);
+    expect(accepts(api.platformBankAccount, { ...view, accountNumberMasked: '1234567890' })).toBe(false);
+  });
+
+  it('an invoice is asked for by plan, cycle and period, never by amount', () => {
+    const body = { plan: 'pedagang', cycle: 'bulanan', periodStart: '2026-12-10', ...why };
+    expect(accepts(api.invoiceCreateBody, body)).toBe(true);
+    expect(accepts(api.invoiceCreateBody, { ...body, dueDate: '2026-12-17' })).toBe(true);
+    expect(accepts(api.invoiceCreateBody, { ...body, amount: 29000 })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, plan: 'pemula' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, periodStart: '10-12-2026' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, periodStart: '0001-01-01' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, periodStart: '9999-12-31' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, dueDate: '2026-12-09' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, dueDate: '2026-12-10' })).toBe(true);
+  });
+
+  it('marking paid needs a reference of how the money came in, cancelling needs only a ticket and a reason', () => {
+    expect(accepts(api.invoiceMarkPaidBody, { reference: 'TRF-0912', ...why })).toBe(true);
+    expect(accepts(api.invoiceMarkPaidBody, why)).toBe(false);
+    expect(accepts(api.invoiceCancelBody, why)).toBe(true);
+    expect(accepts(api.invoiceCancelBody, { ...why, reference: 'x' })).toBe(false);
+  });
+
+  it('the owner gets the whole account to transfer to only inside payTo, and nothing there when null', () => {
+    const base = { plan: 'pedagang', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null };
+    expect(accepts(api.merchantBilling, base)).toBe(true);
+    expect(accepts(api.merchantBilling, { ...base, payTo: { bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'PT Contoh' } })).toBe(true);
+    const invoice = { id: uuid, plan: 'pedagang', cycle: 'bulanan', amount: 29000, status: 'belum_dibayar', periodStart: '2026-12-10', periodEnd: '2027-01-10', dueDate: '2026-12-17', paidAt: null };
+    expect(accepts(api.merchantBilling, { ...base, invoices: [invoice] })).toBe(true);
+    expect(accepts(api.merchantBilling, { ...base, invoices: [{ ...invoice, plan: 'pemula' }] })).toBe(false);
+    expect(accepts(api.merchantBilling, { ...base, invoices: [{ ...invoice, amount: 0 }] })).toBe(false);
+    expect(accepts(api.merchantBilling, { ...base, payTo: { bankName: 'BCA', accountNumber: '••••7890', accountHolder: 'PT Contoh' } })).toBe(false);
+  });
+
+  it('an admin invoice from before stage 3b (no cycle, no reference) is still accepted, and one with them too', () => {
+    const old = { id: uuid, plan: 'pedagang', amount: 29000, status: 'lunas', periodStart: '2026-11-10', periodEnd: '2026-12-10', dueDate: '2026-11-17', paidAt: '2026-11-12T03:00:00.000Z' };
+    expect(accepts(api.adminInvoice, old)).toBe(true);
+    expect(accepts(api.adminInvoice, { ...old, cycle: 'bulanan', reference: 'TRF-1' })).toBe(true);
+    expect(accepts(api.adminInvoice, { ...old, cycle: 'mingguan' })).toBe(false);
+  });
+});

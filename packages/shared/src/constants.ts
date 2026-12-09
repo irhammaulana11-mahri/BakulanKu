@@ -20,6 +20,8 @@ export const BILLING_CYCLES = ['bulanan', 'tahunan'] as const;
 export const BANK_NAMES = [
   'BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'BTN', 'Danamon', 'Jago', 'SeaBank', 'Bank Lainnya',
 ] as const;
+/** Plans that are paid for: an invoice or a price exists only for these (Pemula is free). */
+export const PAID_PLANS = ['pedagang', 'juragan'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
 export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
 export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] as const;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { billingCycle } from '../../../packages/db/src/schema';
-import { apiSchema as s, BILLING_CYCLES, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
+import { apiSchema as s, BILLING_CYCLES, GRANTABLE_PERMISSIONS, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
 import { Writable } from 'node:stream';
 import { buildApp } from '../src/app';
 import { renderApiDoc, renderOpenApi } from '../src/openapi';
@@ -35,13 +35,37 @@ describe('API contract', () => {
   });
 
   it('covers the admin store and user views (W-07a), read only and without finance data', () => {
-    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today|subscription/.test(r.url));
+    const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today|subscription|invoices/.test(r.url));
     expect(admin.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
       'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
     ]);
     for (const route of admin) expect(route.auth).toBe('admin');
     const shown = JSON.stringify([s.adminStoreList, s.adminStore, s.adminUserList, s.adminUser].map((schema) => z.toJSONSchema(schema)));
     expect(shown).not.toMatch(/bank|rekening|cash|kas|balance|saldo|revenue|omzet|receivable|piutang/i);
+  });
+
+  it('covers prices, the platform account and manual invoices (W-07d 3b): admin only, every change with a ticket and a reason', () => {
+    const routes = contract.filter((r) => /^\/v1\/admin\/(platform|stores\/:targetStoreId\/invoices)/.test(r.url));
+    expect(routes.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
+      'GET /v1/admin/platform/bank-account', 'GET /v1/admin/platform/prices',
+      'POST /v1/admin/stores/:targetStoreId/invoices', 'POST /v1/admin/stores/:targetStoreId/invoices/:invoiceId/cancel',
+      'POST /v1/admin/stores/:targetStoreId/invoices/:invoiceId/mark-paid',
+      'PUT /v1/admin/platform/bank-account', 'PUT /v1/admin/platform/prices',
+    ]);
+    for (const route of routes) expect(route.auth).toBe('admin');
+    for (const route of routes.filter((r) => r.method !== 'GET')) {
+      expect(JSON.stringify(z.toJSONSchema(route.body as z.ZodType))).toMatch(/ticketNumber/);
+      expect(route.rateLimit).toBeDefined();
+    }
+    // The amount of an invoice is never typed by the admin.
+    expect(Object.keys((s.invoiceCreateBody as z.ZodObject).shape)).not.toContain('amount');
+  });
+
+  it('gives the owner the billing page behind the subscription permission, which employees cannot be given', () => {
+    const route = contract.find((r) => r.url === '/v1/merchant/stores/:storeId/billing');
+    expect(route?.method).toBe('GET');
+    expect(route?.permission).toBe('langganan.kelola');
+    expect(GRANTABLE_PERMISSIONS as readonly string[]).not.toContain('langganan.kelola');
   });
 
   it('covers support access (W-18): a ticket and a reason to open it, then counts only', () => {
