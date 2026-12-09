@@ -19,3 +19,15 @@ describe('which database address the worker uses', () => {
     expect(() => loadConfig({ ...base, WORKER_DATABASE_URL: 'bukan url' })).toThrow();
   });
 });
+
+describe('the address links point to', () => {
+  it('defaults to the local web app in development', () => {
+    expect(loadConfig(base).PUBLIC_WEB_URL).toBe('http://localhost:3000');
+  });
+
+  it('refuses a local address in production, so a reminder never links to localhost', () => {
+    const prod = { ...base, NODE_ENV: 'production', WA_PROVIDER: 'wazap', WA_WAZAP_URL: 'https://w.example', WA_WAZAP_TOKEN: 't', WA_WAZAP_SESSION_ID: 's' };
+    expect(() => loadConfig(prod)).toThrow(/PUBLIC_WEB_URL/);
+    expect(loadConfig({ ...prod, PUBLIC_WEB_URL: 'https://bakulanku.id' }).PUBLIC_WEB_URL).toBe('https://bakulanku.id');
+  });
+});

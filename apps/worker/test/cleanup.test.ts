@@ -15,7 +15,7 @@ describe('the nightly cleanup', () => {
     const user = await createUser(t.owner.db, 'Orang');
     await t.owner.db.insert(s.sessions).values({ userId: user.id, tokenHash: 'lama', expiresAt: new Date('2026-01-01'), policy: 'pembeli' });
     const lines: string[] = [];
-    const task = scheduledTasks(t.app.db, (line) => lines.push(line)).bersihkan_data!;
+    const task = scheduledTasks(t.app.db, { sender: { provider: 'test', sendText: async () => ({ messageId: 'x' }) } as never, webUrl: 'https://x.id' }, (line) => lines.push(line)).bersihkan_data!;
     expect(task.pattern).toMatch(/^\d+ \d+ \* \* \*$/);
     await task.run();
     expect((await t.owner.db.execute(sql`select count(*)::int as n from sesi`)).rows[0]).toEqual({ n: 0 });
