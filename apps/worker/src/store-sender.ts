@@ -75,5 +75,8 @@ export function createStoreSenders(deps: StoreSenderDeps) {
 }
 export type StoreSenders = ReturnType<typeof createStoreSenders>;
 
-/** True when sending again cannot help: the provider refused the key or the request. */
-export const isFinalRefusal = (error: unknown): boolean => error instanceof WazapError && !error.retryable;
+/**
+ * True when WAZAP refused the store's credentials or session for good (401, 403). Other refusals, such as a 400 or 422 for one
+ * buyer's number, say nothing about the key and must not switch a whole store's sender off.
+ */
+export const isFinalRefusal = (error: unknown): boolean => error instanceof WazapError && (error.status === 401 || error.status === 403);

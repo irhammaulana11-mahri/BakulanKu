@@ -10,6 +10,7 @@ need_root
 [ -e "$ETC_DIR/app.env" ] || die "setup.sh belum pernah dijalankan"
 [ -e "$ETC_DIR/worker.env" ] || die "$ETC_DIR/worker.env belum ada: jalankan add-worker-role.sh dulu"
 ! grep -q '^WA_SEAL_PRIVATE_KEYS=' "$ETC_DIR/worker.env" || die "kunci sudah ada: sudah pernah dijalankan"
+! grep -q '^WA_SEAL_PUBLIC_KEY=' "$ETC_DIR/app.env" || die "$ETC_DIR/app.env sudah punya kunci publik: periksa dulu, jangan menimpa"
 umask 077
 private=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null)
 public=$(printf '%s\n' "$private" | openssl pkey -pubout)

@@ -49,7 +49,7 @@ describe('the keys that open stores\' sealed WhatsApp keys (W-07d 3c)', () => {
     let message = '';
     try { loadConfig({ ...base, WA_SEAL_PRIVATE_KEYS: value }); } catch (error) { message = String((error as Error).message); }
     expect(message).toContain('WA_SEAL_PRIVATE_KEYS');
-    expect(message).not.toContain('bukan-kunci');
+    expect(message).not.toContain(value);
   });
 
   it('refuses the same version twice', () => {

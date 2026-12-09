@@ -3,7 +3,7 @@ import type { WhatsAppSender } from '@bakulanku/wa';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { isFinalRefusal, type StoreSenders } from '../store-sender';
+import { isFinalRefusal, StoreSenderConfigurationError, type StoreSenders } from '../store-sender';
 
 export { NOTIFICATION_QUEUE };
 
@@ -21,7 +21,15 @@ export async function handleNotification(
   if (!parsed.success) throw new UnrecoverableError('Invalid notification job data');
   const { storeId, ...message } = parsed.data;
   // The store's own session sends only once a test has shown it works. Without one, or before that, the platform's does.
-  const session = storeId && stores ? await stores.open(storeId, { connectedOnly: true }) : undefined;
+  // A fault of ours (no private key, a sealed value that does not open) will not pass on a retry: stop, and say what it is.
+  // Note: a retry looks the status up again, so if the store's session went to `gagal` between two tries, the retry goes
+  // through the platform's session. The jobs run one at a time and a repeat carries the same key, so this is rare and bounded.
+  const session = storeId && stores
+    ? await stores.open(storeId, { connectedOnly: true }).catch((error: unknown) => {
+      if (error instanceof StoreSenderConfigurationError) throw new UnrecoverableError(`${error.name}: ${error.message}`);
+      throw error;
+    })
+    : undefined;
   try {
     await (session?.sender ?? sender).sendText({ ...message, idempotencyKey });
   } catch (error) {

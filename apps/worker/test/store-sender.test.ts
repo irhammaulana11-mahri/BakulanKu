@@ -1,6 +1,7 @@
 /** W-07d 3c-3: a store's own WhatsApp session sends its messages once tested; the test runs in the worker. Real database, stub WAZAP. */
 import { generateKeyPairSync } from 'node:crypto';
 import { sealSecret } from '@bakulanku/db';
+import { UnrecoverableError } from 'bullmq';
 import { WazapError, type WhatsAppSender } from '@bakulanku/wa';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -86,6 +87,20 @@ describe('a message that belongs to a store', () => {
     expect(platformSender.sendText).toHaveBeenCalledTimes(1);
   });
 
+  it.each([[400, 'INVALID_NUMBER'], [422, 'INVALID_MESSAGE']])('keeps the store connected when WAZAP refuses one message with %i (a buyer\'s number, not the key)', async (status, code) => {
+    const a = await store('terhubung');
+    const stub = own(async () => { throw new WazapError('WAZAP refused the message', { status, code }); });
+    await expect(handleNotification(message(a.storeId), platform(), undefined, senders(stub))).rejects.toThrow(/WAZAP refused/);
+    expect(await statusOf(a.storeId)).toBe('terhubung');
+  });
+
+  it.each([401, 403])('marks the session failed when WAZAP answers %i (the key or session is refused)', async (status) => {
+    const a = await store('terhubung');
+    const stub = own(async () => { throw new WazapError('WAZAP refused the message', { status, code: 'FORBIDDEN' }); });
+    await expect(handleNotification(message(a.storeId), platform(), undefined, senders(stub))).rejects.toThrow();
+    expect(await statusOf(a.storeId)).toBe('gagal');
+  });
+
   it('keeps the status when the failure may pass (WAZAP busy or unreachable)', async () => {
     const a = await store('terhubung');
     const stub = own(async () => { throw new WazapError('WAZAP did not answer in time', { code: 'TIMEOUT' }); });
@@ -96,7 +111,9 @@ describe('a message that belongs to a store', () => {
   it('fails as a server fault, naming no key, when there is no private key for its version', async () => {
     const a = await store('terhubung', { version: 3 });
     const error = await handleNotification(message(a.storeId), platform(), undefined, senders(own())).catch((e: Error) => e);
-    expect(error).toBeInstanceOf(StoreSenderConfigurationError);
+    // Retrying cannot help: the job stops at once, and the message names the fault but not the key.
+    expect(error).toBeInstanceOf(UnrecoverableError);
+    expect(String((error as Error).message)).toContain('StoreSenderConfigurationError');
     expect(String((error as Error).message)).not.toContain(KEY);
     expect(await statusOf(a.storeId)).toBe('terhubung');
   });
@@ -105,7 +122,7 @@ describe('a message that belongs to a store', () => {
     const other = await store('none');
     const a = await store('terhubung', { keyOf: other.storeId });
     const error = await handleNotification(message(a.storeId), platform(), undefined, senders(own())).catch((e: Error) => e);
-    expect(error).toBeInstanceOf(StoreSenderConfigurationError);
+    expect(error).toBeInstanceOf(UnrecoverableError);
     expect(await statusOf(a.storeId)).toBe('terhubung');
   });
 
