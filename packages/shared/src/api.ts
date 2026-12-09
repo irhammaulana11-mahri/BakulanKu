@@ -75,6 +75,9 @@ export const meResponse = z.object({
     storeId: id, slug: z.string(), name: z.string(), role: z.enum(STORE_ROLES),
     permissions: z.array(z.enum(PERMISSIONS)),
     plan: z.enum(PLANS), trialEndsAt: dateTime.nullable(),
+    // The app applies the same plan rule as the API (`effectivePlan`), which also looks at the end of the paid period.
+    // Optional so an older client or fixture without it still works.
+    periodEndsAt: dateTime.nullable().optional(),
   })),
 });
 
