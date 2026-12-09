@@ -245,6 +245,17 @@ describe('what the person is told when the session is gone (W-17e)', () => {
     } finally { clock.now = T0; }
   });
 
+  it('answers a made-up cookie exactly like an expired one, so it reveals nothing about which sessions exist', async () => {
+    const fake = await me('__Host-bk_session=tidak-pernah-ada');
+    const { token } = await createSession(t.app.db, who.pemilik!, T0);
+    clock.now = at(31);
+    try {
+      const expired = await me(`__Host-bk_session=${token}`);
+      expect(fake.statusCode).toBe(expired.statusCode);
+      expect(fake.json()).toEqual(expired.json());
+    } finally { clock.now = T0; }
+  });
+
   it('keeps the plain message for a visitor who never signed in', async () => {
     const res = await me();
     expect(res.statusCode).toBe(401);
