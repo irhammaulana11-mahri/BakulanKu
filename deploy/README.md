@@ -17,6 +17,11 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 | `/srv/data/bakulanku/foto` | foto (disiapkan; fitur unggah foto belum ada) |
 | `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari |
 
+## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
+Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /opt/bakulanku/src/deploy/add-worker-role.sh`.
+Skrip membuat role `bakulanku_worker`, user `bakulanku-worker`, `worker.env`, dan memasang ulang unit worker. Pengembangan dengan volume
+Docker lama: buat role itu dengan tangan, atau kosongkan `WORKER_DATABASE_URL` di `.env`.
+
 ## Sebelum mulai
 
 - Node 22 terpasang untuk seluruh sistem (`which node` bukan di dalam `/home` atau `/root`).

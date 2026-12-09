@@ -13,6 +13,7 @@ const setup = read('deploy/setup.sh');
 const worker = read('deploy/systemd/bakulanku-worker.service');
 const api = read('deploy/systemd/bakulanku-api.service');
 const lib = read('deploy/lib.sh');
+const upgrade = read('deploy/add-worker-role.sh');
 
 describe('the worker role in the deploy files', () => {
   it('roles.sql makes a login role for the worker that is in the app group and the worker group, and a group only the worker is in', () => {
@@ -46,5 +47,12 @@ describe('the worker role in the deploy files', () => {
 
   it('the file is private to root, and the setup makes it before anything else can read it', () => {
     expect(setup).toMatch(/umask 077[\s\S]*worker\.env/);
+  });
+
+  it('the one-time upgrade for installed servers makes the same roles, in one transaction, and the same file', () => {
+    expect(upgrade).toMatch(/BEGIN;[\s\S]*CREATE ROLE bakulanku_worker_fn NOLOGIN;[\s\S]*IN ROLE bakulanku_app, bakulanku_worker_fn;[\s\S]*COMMIT;/);
+    expect(upgrade).toMatch(/WORKER_DATABASE_URL=postgres:\/\/bakulanku_worker:\$worker_pw@/);
+    expect(upgrade).toMatch(/umask 077/);
+    expect(upgrade).toMatch(/\$ETC_DIR\/worker\.env/);
   });
 });
