@@ -19,6 +19,10 @@ case "${1:-start}" in
     [ "$($psql -c "select 1 from pg_roles where rolname='bakulanku_app'")" = 1 ] || $psql -c 'create role bakulanku_app nologin'
     [ "$($psql -c "select 1 from pg_roles where rolname='bakulanku_api'")" = 1 ] || \
       $psql -c "create role bakulanku_api login password 'app_dev_password' in role bakulanku_app"
+    # The worker's own login and the group only it is in (W-07d stage 3x-0).
+    [ "$($psql -c "select 1 from pg_roles where rolname='bakulanku_worker_fn'")" = 1 ] || $psql -c 'create role bakulanku_worker_fn nologin'
+    [ "$($psql -c "select 1 from pg_roles where rolname='bakulanku_worker'")" = 1 ] || \
+      $psql -c "create role bakulanku_worker login password 'worker_dev_password' in role bakulanku_app, bakulanku_worker_fn"
     echo "PostgreSQL ready on localhost:$PORT (set the port in .env)"
     ;;
   stop) "$BIN/pg_ctl" -D "$DATA" stop ;;

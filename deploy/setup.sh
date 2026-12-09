@@ -19,7 +19,7 @@ mountpoint -q /srv/data || die "/srv/data tidak ter-mount; backup tidak boleh ja
 for port in $API_PORT $WEB_PORT; do
   ! ss -ltn | awk '{print $4}' | grep -q ":$port$" || die "port $port sudah dipakai"
 done
-for name in bakulanku_app bakulanku_owner bakulanku_api; do
+for name in bakulanku_app bakulanku_worker_fn bakulanku_owner bakulanku_api bakulanku_worker; do
   [ -z "$(as_postgres psql -tAc "select 1 from pg_roles where rolname='$name'")" ] || die "role PostgreSQL $name sudah ada"
 done
 [ -z "$(as_postgres psql -tAc "select 1 from pg_database where datname='$DB_NAME'")" ] || die "database $DB_NAME sudah ada"
@@ -37,7 +37,7 @@ ln -sf /etc/nginx/sites-available/bakulanku /etc/nginx/sites-enabled/bakulanku
 nginx -t || { rm /etc/nginx/sites-enabled/bakulanku /etc/nginx/sites-available/bakulanku; die "nginx menolak situs ini"; }
 
 # --- User and folders -------------------------------------------------------------------------------
-for user in "$APP_USER" "$BUILD_USER"; do
+for user in "$APP_USER" "$WORKER_USER" "$BUILD_USER"; do
   id "$user" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$user"
 done
 install -d -m 755 "$RELEASES_DIR"
@@ -49,9 +49,9 @@ install -d -m 700 "$ETC_DIR"
 
 # --- Database ---------------------------------------------------------------------------------------
 secret() { openssl rand -hex 32; }
-owner_pw=$(secret); api_pw=$(secret)
+owner_pw=$(secret); api_pw=$(secret); worker_pw=$(secret)
 # Through stdin so the passwords are not visible in the process list.
-{ printf '\\set db %s\n\\set owner_pw %s\n\\set api_pw %s\n' "$DB_NAME" "$owner_pw" "$api_pw"; cat roles.sql; } \
+{ printf '\\set db %s\n\\set owner_pw %s\n\\set api_pw %s\n\\set worker_pw %s\n' "$DB_NAME" "$owner_pw" "$api_pw" "$worker_pw"; cat roles.sql; } \
   | as_postgres psql -q
 
 # --- Secrets ----------------------------------------------------------------------------------------
@@ -75,6 +75,8 @@ WA_WAZAP_SESSION_ID=
 ALERT_PHONE=
 ENV
 echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:$DB_PORT/$DB_NAME" > "$ETC_DIR/migrate.env"
+# Read by systemd (as root) for the worker service only, after app.env. The API service never loads it.
+echo "WORKER_DATABASE_URL=postgres://bakulanku_worker:$worker_pw@127.0.0.1:$DB_PORT/$DB_NAME" > "$ETC_DIR/worker.env"
 umask 022
 
 # --- Services ------------------------------------------------------------------------

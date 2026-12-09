@@ -22,6 +22,16 @@ export async function waitForDisconnect(admin: pg.Client, database: string) {
   }
 }
 
+/**
+ * The group role the worker's own functions are granted to (W-07d stage 3x-0). Roles belong to the whole cluster, not to one
+ * database, so it is made once and every test database finds it; a second try, even at the same moment, does nothing.
+ */
+export async function ensureWorkerRoles(admin: pg.Client) {
+  await admin.query(`do $$ begin
+    begin create role bakulanku_worker_fn nologin; exception when duplicate_object or unique_violation then null; end;
+  end $$`);
+}
+
 /** A throwaway migrated database with an owner connection and a restricted app connection. */
 export async function createTestDatabase(options: { migrationsFolder?: string } = {}) {
   const suffix = randomBytes(6).toString('hex');
@@ -30,6 +40,7 @@ export async function createTestDatabase(options: { migrationsFolder?: string } 
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
   await admin.query(`create database ${name}`);
+  await ensureWorkerRoles(admin);
 
   const ownerUrl = new URL(ADMIN_URL);
   ownerUrl.pathname = `/${name}`;

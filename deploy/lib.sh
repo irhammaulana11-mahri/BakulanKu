@@ -13,6 +13,8 @@ ETC_DIR=${BK_ETC_DIR:-/etc/bakulanku}
 DATA_DIR=${BK_DATA_DIR:-/srv/data/bakulanku}
 DB_NAME=${BK_DB_NAME:-bakulanku}
 APP_USER=bakulanku
+# The worker runs as its own user, so the API (another user) cannot read its environment through /proc.
+WORKER_USER=bakulanku-worker
 BUILD_USER=bakulanku-build
 DB_PORT=${BK_DB_PORT:-5432}
 API_PORT=4000
