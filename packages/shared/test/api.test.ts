@@ -281,6 +281,28 @@ describe('plan and billing settings of one store (W-07d, stage 1)', () => {
     expect(accepts(api.adminSubscription, { ...view, invoices: [{ ...view.invoices[0], amount: 29000.5 }] })).toBe(false);
   });
 
+  it('keeps a trial for Pemula and a paid period for the paid plans, and lets a past date end either at once', () => {
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', trialEndsAt: '2026-12-31T00:00:00.000Z' })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, trialEndsAt: '2026-12-31T00:00:00.000Z' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', periodEndsAt: '2027-01-31T00:00:00.000Z' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', periodEndsAt: null })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, periodEndsAt: '2020-01-01T00:00:00.000Z' })).toBe(true);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, plan: 'pemula', trialEndsAt: '2020-01-01T00:00:00.000Z' })).toBe(true);
+  });
+
+  it('holds the limits of the reason, the ticket and the list', () => {
+    expect(accepts(api.subscriptionChangeBody, { ...ok, reason: '        ' })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, reason: 'a'.repeat(301) })).toBe(false);
+    expect(accepts(api.subscriptionChangeBody, { ...ok, ticketNumber: 'a'.repeat(61) })).toBe(false);
+    const invoice = { id: '6d1f0a2e-4b7c-4f6e-8a1d-2c3b4a5d6e7f', plan: 'pedagang', amount: 29000, status: 'belum_dibayar',
+      periodStart: '2026-12-01', periodEnd: '2026-12-31', dueDate: '2026-12-01', paidAt: null };
+    const base = { storeId: '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a10', plan: 'pedagang', cycle: 'bulanan', trialEndsAt: null, periodEndsAt: null, effectivePlan: 'pedagang' };
+    expect(accepts(api.adminSubscription, { ...base, invoices: Array(24).fill(invoice) })).toBe(true);
+    expect(accepts(api.adminSubscription, { ...base, invoices: Array(25).fill(invoice) })).toBe(false);
+    expect(accepts(api.adminSubscription, { ...base, invoices: [{ ...invoice, amount: 0 }] })).toBe(false);
+    expect(accepts(api.adminSubscription, { ...base, invoices: [{ ...invoice, amount: -1 }] })).toBe(false);
+  });
+
   it('knows the two billing cycles the database has', () => {
     expect([...BILLING_CYCLES]).toEqual(['bulanan', 'tahunan']);
   });

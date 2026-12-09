@@ -77,6 +77,11 @@ describe('API contract', () => {
     for (const route of routes) { expect(route.feature).toBeUndefined(); expect(route.permission).toBeUndefined(); }
   });
 
+  it('shows an admin the plan and the invoices, and no payment provider data or personal data', () => {
+    const shown = JSON.stringify([s.adminSubscription, s.adminInvoice].map((schema) => z.toJSONSchema(schema)));
+    expect(shown).not.toMatch(/providerReference|referensi|phone|nomor|bank|rekening|pembeli|buyer|cash|kas/i);
+  });
+
   it('keeps the billing cycles of the API and of the database the same', () => {
     expect([...BILLING_CYCLES]).toEqual([...billingCycle.enumValues]);
   });
