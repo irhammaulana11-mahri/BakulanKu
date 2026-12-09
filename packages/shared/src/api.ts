@@ -135,9 +135,9 @@ export const adminAuditQuery = z.object({
   result: z.enum(AUDIT_RESULTS).optional(),
   storeId: id.optional(),
   /** First day to include, in WIB (Asia/Jakarta). */
-  from: date.optional(),
+  from: date.optional().describe('Tanggal awal (inklusif), zona waktu WIB (Asia/Jakarta)'),
   /** Last day to include, in WIB (Asia/Jakarta). */
-  to: date.optional(),
+  to: date.optional().describe('Tanggal akhir (inklusif), zona waktu WIB (Asia/Jakarta)'),
   ...page,
 }).refine((q) => !q.from || !q.to || q.from <= q.to, { message: 'Tanggal awal harus sebelum tanggal akhir', path: ['from'] });
 /**
@@ -153,6 +153,8 @@ export const adminAuditEntry = z.object({
   objectType: z.string().nullable(), objectId: z.string().nullable(),
   reason: z.string().nullable().describe('Kosong untuk kategori keuangan'),
   ticketNumber: z.string().nullable(),
+}).refine((entry) => entry.category !== 'keuangan' || entry.reason === null, {
+  message: 'Alasan entri keuangan tidak boleh ditampilkan', path: ['reason'],
 });
 export const adminAuditList = list(adminAuditEntry);
 

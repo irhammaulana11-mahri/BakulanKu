@@ -5882,7 +5882,8 @@
             },
             "in": "query",
             "name": "from",
-            "required": false
+            "required": false,
+            "description": "Tanggal awal (inklusif), zona waktu WIB (Asia/Jakarta)"
           },
           {
             "schema": {
@@ -5892,7 +5893,8 @@
             },
             "in": "query",
             "name": "to",
-            "required": false
+            "required": false,
+            "description": "Tanggal akhir (inklusif), zona waktu WIB (Asia/Jakarta)"
           },
           {
             "schema": {

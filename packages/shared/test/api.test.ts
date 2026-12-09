@@ -139,6 +139,16 @@ describe('admin audit list (W-07b)', () => {
     expect(accepts(api.adminAuditQuery, { from: '2026-12-01', to: '2026-12-01' })).toBe(true);
   });
 
+  it('refuses an entry of category keuangan that still carries a reason', () => {
+    const entry = {
+      id: 1, at: '2026-12-09T01:00:00.000Z', actor: null, action: 'kas.dibatalkan', category: 'keuangan', result: 'berhasil',
+      store: null, objectType: 'kas', objectId: id(), reason: null, ticketNumber: null,
+    };
+    expect(accepts(api.adminAuditEntry, entry)).toBe(true);
+    expect(accepts(api.adminAuditEntry, { ...entry, reason: 'salah catat Rp50.000' })).toBe(false);
+    expect(accepts(api.adminAuditEntry, { ...entry, category: 'akun', reason: 'Data tidak lengkap' })).toBe(true);
+  });
+
   it('has no field for the detail or a phone number: an entry that carries them is not an entry', () => {
     const shown = Object.keys(api.adminAuditEntry.shape);
     expect(shown).not.toContain('detail');
