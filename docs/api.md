@@ -148,6 +148,10 @@
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
+| `GET /v1/merchant/stores/{storeId}/wa-settings` | WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan) | `toko.pengaturan` |
+| `PUT /v1/merchant/stores/{storeId}/wa-settings` | Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji | `wa.ubah` |
+| `DELETE /v1/merchant/stores/{storeId}/wa-settings` | Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit | `wa.ubah` |
+| `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
 
 ## Harga harian

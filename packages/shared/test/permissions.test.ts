@@ -21,7 +21,7 @@ describe('permissions', () => {
   });
   it.each([
     'kas.lihat_laporan', 'kas.koreksi', 'pesanan.batalkan', 'karyawan.kelola',
-    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola', 'stok.opname',
+    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola', 'stok.opname', 'wa.ubah',
   ] as const)('ignores a forged grant of owner-only %s', (p) => {
     expect(hasPermission(staff({ [p]: true }), p)).toBe(false);
   });
@@ -36,7 +36,7 @@ describe('permissions', () => {
 describe('sensitive permissions', () => {
   it('are the owner-only actions of rule 4, plus stock correction', () => {
     expect(Object.keys(SENSITIVE_PERMISSIONS).sort()).toEqual(
-      ['karyawan.kelola', 'kas.koreksi', 'pesanan.batalkan', 'rekening.ubah', 'stok.opname']);
+      ['karyawan.kelola', 'kas.koreksi', 'pesanan.batalkan', 'rekening.ubah', 'stok.opname', 'wa.ubah']);
   });
   it('can never be granted to staff', () => {
     for (const p of Object.keys(SENSITIVE_PERMISSIONS)) {

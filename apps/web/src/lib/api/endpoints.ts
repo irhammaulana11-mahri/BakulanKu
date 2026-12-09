@@ -7,7 +7,7 @@ import { apiSchema as s } from '@bakulanku/shared';
 import type { z } from 'zod';
 
 export interface Endpoint {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Path as written in the contract, e.g. /v1/stores/:slug */
   path: string;
   params?: z.ZodType;
@@ -162,6 +162,10 @@ export const endpoints = {
     method: 'POST', path: `${M}/stock-adjustments`, params: s.params.storeId, body: s.stockAdjustmentBody,
     response: s.stockAdjustmentResult, idempotent: true,
   },
+  getWaSettings: { method: 'GET', path: `${M}/wa-settings`, params: s.params.storeId, response: s.waSettings },
+  changeWaSettings: { method: 'PUT', path: `${M}/wa-settings`, params: s.params.storeId, body: s.waSettingsBody, response: s.waSettings },
+  releaseWaSettings: { method: 'DELETE', path: `${M}/wa-settings`, params: s.params.storeId, response: s.waSettings },
+  testWaSettings: { method: 'POST', path: `${M}/wa-settings/test`, params: s.params.storeId, response: s.waTestQueued },
   getMerchantBilling: { method: 'GET', path: `${M}/billing`, params: s.params.storeId, response: s.merchantBilling },
   getBankAccount: { method: 'GET', path: `${M}/bank-account`, params: s.params.storeId, response: s.bankAccount },
   changeBankAccount: { method: 'PUT', path: `${M}/bank-account`, params: s.params.storeId, body: s.bankAccountBody, response: s.bankAccount },

@@ -137,6 +137,11 @@ describe('API contract', () => {
       // Reading the masked account needs no code (owner only); changing it is a sensitive action that does (rule 4).
       'GET M/bank-account': 'toko.pengaturan',
       'PUT M/bank-account': 'rekening.ubah',
+      // The store's own WhatsApp session: reading and testing is the owner's; setting or releasing it is sensitive (rule 4).
+      'GET M/wa-settings': 'toko.pengaturan',
+      'PUT M/wa-settings': 'wa.ubah',
+      'DELETE M/wa-settings': 'wa.ubah',
+      'POST M/wa-settings/test': 'toko.pengaturan',
     });
   });
 

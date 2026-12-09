@@ -5,7 +5,7 @@ import { OTP_MAX_REQUESTS_PER_HOUR, apiSchema as s, type Feature, type Permissio
 import type { z } from 'zod';
 
 export interface RouteContract {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   url: string;
   tag: string;
   summary: string;
@@ -22,13 +22,14 @@ export interface RouteContract {
   query?: z.ZodType;
   headers?: z.ZodType;
   body?: z.ZodType;
-  success: { status: 200 | 201 | 204; schema?: z.ZodType };
+  success: { status: 200 | 201 | 202 | 204; schema?: z.ZodType };
   /** Per-IP limit on top of the global one. Per-phone limits are enforced in the handler. */
   rateLimit?: { max: number; timeWindow: string };
 }
 
 const ok = (schema: z.ZodType) => ({ status: 200 as const, schema });
 const created = (schema: z.ZodType) => ({ status: 201 as const, schema });
+const accepted = (schema: z.ZodType) => ({ status: 202 as const, schema });
 const noContent = { status: 204 as const };
 const otpLimit = { max: OTP_MAX_REQUESTS_PER_HOUR, timeWindow: '1 hour' };
 const verifyLimit = { max: 10, timeWindow: '15 minutes' };
@@ -206,6 +207,17 @@ export const contract: RouteContract[] = [
   { method: 'PUT', url: `${M}/bank-account`, tag: 'Pengaturan toko',
     summary: 'Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir', auth: 'session',
     permission: 'rekening.ubah', params: s.params.storeId, body: s.bankAccountBody, success: ok(s.bankAccount) },
+  { method: 'GET', url: `${M}/wa-settings`, tag: 'Pengaturan toko', summary: 'WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan)', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.waSettings) },
+  { method: 'PUT', url: `${M}/wa-settings`, tag: 'Pengaturan toko',
+    summary: 'Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji', auth: 'session',
+    permission: 'wa.ubah', params: s.params.storeId, body: s.waSettingsBody, success: ok(s.waSettings), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  { method: 'DELETE', url: `${M}/wa-settings`, tag: 'Pengaturan toko',
+    summary: 'Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit', auth: 'session',
+    permission: 'wa.ubah', params: s.params.storeId, success: ok(s.waSettings), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/wa-settings/test`, tag: 'Pengaturan toko',
+    summary: 'Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, success: accepted(s.waTestQueued), rateLimit: { max: 5, timeWindow: '10 minutes' } },
   { method: 'GET', url: `${M}/billing`, tag: 'Pengaturan toko', summary: 'Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar)', auth: 'session',
     permission: 'langganan.kelola', params: s.params.storeId, success: ok(s.merchantBilling) },
   { method: 'GET', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Harga hari ini dan kemarin', auth: 'session',
