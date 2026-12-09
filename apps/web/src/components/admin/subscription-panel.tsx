@@ -91,6 +91,12 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
 }
 
 /** W-07d: plan and invoices of one store. Invoices are read only; a plan change is manual and audited. */
+/** Why the plan that applies differs from the one paid for: a higher one is the trial, a lower one is a lapsed period. */
+function planNote(paid: Plan, applies: Plan): string {
+  if (applies === paid) return '';
+  return PLANS.indexOf(applies) > PLANS.indexOf(paid) ? ' (masa coba)' : ' (masa berlaku habis)';
+}
+
 export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
   storeId: string; onAccessLost: (error: unknown) => void; onChanged?: (data: Data) => void;
 }) {
@@ -128,7 +134,7 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
             <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Paket dibayar</dt>
               <dd className="font-semibold">{PLAN_LABELS[data.plan]} ({CYCLE_LABELS[data.cycle]})</dd></div>
             <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Paket berlaku sekarang</dt>
-              <dd className="font-semibold">{PLAN_LABELS[data.effectivePlan]}{data.effectivePlan !== data.plan ? ' (masa coba)' : ''}</dd></div>
+              <dd className="font-semibold">{PLAN_LABELS[data.effectivePlan]}{planNote(data.plan, data.effectivePlan)}</dd></div>
             <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Masa coba sampai</dt>
               <dd className="font-semibold">{data.trialEndsAt ? formatTime(data.trialEndsAt) : '-'}</dd></div>
             <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Berlaku sampai</dt>

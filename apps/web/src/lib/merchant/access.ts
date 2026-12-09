@@ -22,7 +22,11 @@ export interface MerchantAccess {
 }
 
 export function storePlan(store: MeStore): StorePlan {
-  return { plan: store.plan, trialEndsAt: store.trialEndsAt ? new Date(store.trialEndsAt) : null };
+  return {
+    plan: store.plan,
+    trialEndsAt: store.trialEndsAt ? new Date(store.trialEndsAt) : null,
+    periodEndsAt: store.periodEndsAt ? new Date(store.periodEndsAt) : null,
+  };
 }
 
 /**
