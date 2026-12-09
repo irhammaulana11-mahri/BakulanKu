@@ -91,6 +91,10 @@ describe('a paid plan that has run out (W-07d, stage 2)', () => {
     const lapsed = { plan: 'pedagang', periodEndsAt: end, trialEndsAt: at(30) } as const;
     expect(effectivePlan(lapsed, at(11))).toBe('pedagang');
     expect(effectivePlan(lapsed, at(31))).toBe('pemula');
+    // Juragan is lowered to Pemula first, so a running trial lifts it only to Pedagang, never back to Juragan.
+    const big = { plan: 'juragan', periodEndsAt: end, trialEndsAt: at(30) } as const;
+    expect(effectivePlan(big, at(11))).toBe('pedagang');
+    expect(effectivePlan(big, at(31))).toBe('pemula');
   });
 });
 
