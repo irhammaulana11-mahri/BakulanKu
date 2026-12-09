@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { withContext, type Database, type Transaction } from '@bakulanku/db';
 import { schema as s } from '@bakulanku/db';
 import {
-  SESSION_CLOCK_SKEW_SECONDS, SESSION_RULES, SESSION_TOUCH_SECONDS, policyRank, type SessionPolicy,
+  REAUTH_WINDOW_MINUTES, SESSION_CLOCK_SKEW_SECONDS, SESSION_RULES, SESSION_TOUCH_SECONDS, policyRank, type SessionPolicy,
 } from '@bakulanku/shared';
 import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 
@@ -96,6 +96,19 @@ export async function findSession(db: Database, token: string, now: Date = new D
     }
     return { tokenHash, user, totpAt: session.totpAt, policy: session.policy, reauthAt: session.reauthAt };
   });
+}
+
+/** Opens the re-authentication window for this session only (W-17d). */
+export async function markReauthenticated(db: Database, session: Session, now: Date): Promise<void> {
+  await withContext(db, { userId: session.user.id }, (tx) => tx.update(s.sessions).set({ reauthAt: now })
+    .where(and(eq(s.sessions.tokenHash, session.tokenHash), isNull(s.sessions.revokedAt))));
+}
+
+/** A proof counts for `REAUTH_WINDOW_MINUTES`; one dated ahead of clock skew is not believed. */
+export function reauthIsFresh(reauthAt: Date | null, now: Date): boolean {
+  if (!reauthAt) return false;
+  const age = now.getTime() - reauthAt.getTime();
+  return age >= -SESSION_CLOCK_SKEW_SECONDS * 1000 && age < REAUTH_WINDOW_MINUTES * 60_000;
 }
 
 export async function revokeSession(db: Database, session: Session): Promise<void> {

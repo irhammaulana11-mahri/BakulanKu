@@ -14,6 +14,7 @@ import {
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { recordAudit } from './audit';
+import { reauthIsFresh } from './session';
 import type { RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { totpIsFresh } from './totp';
@@ -90,5 +91,10 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
       return fail(reply, 403, 'tidak_diizinkan', 'Anda belum diberi izin untuk ini. Minta ke pemilik toko.');
     }
     if (route.feature && !canUse(route.feature, access)) return planRefusal(reply, route.feature);
+    // Last, after the plan (an owner is not asked for a code for something the plan refuses anyway). Asking is not a refusal
+    // worth an audit row: the action itself is recorded once it goes through.
+    if (route.permission && isSensitive(route.permission) && !reauthIsFresh(session.reauthAt, now())) {
+      return fail(reply, 403, 'reauth_required', 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.');
+    }
   };
 }

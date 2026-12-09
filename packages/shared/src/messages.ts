@@ -31,6 +31,10 @@ export const otpMessage = (code: string, minutes: number) => `Kode masuk Bakulan
 export const registrationOtpMessage = (code: string, minutes: number) =>
   `Kode pendaftaran BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
 
+/** Sent to confirm a sensitive action (rule 4): not a sign-in code, and the text says so. */
+export const reauthOtpMessage = (code: string, minutes: number) =>
+  `Kode konfirmasi aksi di BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
+
 export const orderReceivedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
   `Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.\n\n` +
   'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.';
