@@ -176,7 +176,7 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 | W-11a | P1 | Uji offline fallback dan koneksi PWA di perangkat nyata | QA + PO | W-02, W-19 | menunggu |
 | W-16 | P1 | Verifikasi CI GitHub + Semgrep | PO + ORCH | akses status CI | diganti: CI GitHub dihapus atas keputusan PO (PR #19); gerbang lokal `scripts/check-local.sh`, hasil dicatat di `docs/audit/ci/local-runs/`; Semgrep dilepas dari gerbang pilot |
 | W-17a | P1 | Rancangan kebijakan session (idle/maks per peran, autentikasi ulang aksi sensitif) | BE (dok) + SEC | – | dokumen di `main`, PR #10 (`docs/audit/SESSION-POLICY.md`); implementasi lewat W-17b |
-| W-17b–e 🔒 | P1 | Migrasi session, penegakan idle/maks, autentikasi ulang, UX; PR tersendiri + review keamanan | BE → FE | W-17a disetujui | menunggu |
+| W-17b–e 🔒 | P1 | Migrasi session, penegakan idle/maks, autentikasi ulang, UX; PR tersendiri + review keamanan | BE → FE | W-17a disetujui | selesai: #43 (migrasi), #44 (idle/maks), #45 (teks privasi per peran), #46–#48 (autentikasi ulang: kontrak, handler, dialog), #49 (UX sesi berakhir). Sisa: cabut sesi lain saat ganti rekening/nomor HP (rute belum ada), keputusan PO soal `stock-adjustments` dan koordinator |
 | W-19 | P1 | Uji PWA di Android murah | QA + PO | W-02 | menunggu |
 | W-11b | P2/ditunda | Transaksi offline + antrean sinkronisasi | – | idempotensi + sinkronisasi teruji | ditunda |
 | W-12, W-13, W-14, W-18 | P2 | Tes loading/error; visual minor; timeout tes CLI; rate limit lanjutan | lihat WORK-BREAKDOWN | – | menunggu |
