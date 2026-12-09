@@ -14,6 +14,7 @@ import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
 import { isAccessLost } from '@/app/(admin)/admin/access';
 import { formatTime } from '@/app/(admin)/admin/labels';
+import { planLine } from '@/lib/admin/subscription-form';
 import { useLoad } from '@/lib/use-load';
 import { useWide } from './use-wide';
 
@@ -253,7 +254,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
           ['Lapak', data.stall ?? '-'],
           ['Pasar', data.marketName ?? '-'],
           ['Status', STATUS_LABEL[data.status]],
-          ['Paket', `${PLAN_LABELS[data.plan]}${data.trialEndsAt ? `, masa coba sampai ${formatTime(data.trialEndsAt)}` : ''}`],
+          ['Paket', planLine(data, formatTime)],
           ['Pesanan online', data.acceptsOnlineOrders ? 'Diterima' : 'Tidak diterima'],
           ['Pemilik', data.owner ? <Link href={`/admin/pengguna/${data.owner.id}`} className={link}>{data.owner.name} ({data.owner.phone})</Link> : '-'],
           ['Anggota', `${data.memberCount} orang`],
@@ -263,7 +264,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
         <Button asChild variant="outline" className="mt-4"><Link href={`/admin/audit?storeId=${data.id}`}>Lihat catatan audit toko ini</Link></Button>
         <p className="mt-3 text-sm text-muted-foreground">Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</p>
         <SubscriptionPanel storeId={data.id} onAccessLost={onAccessLost}
-          onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt })} />
+          onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })} />
         <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
       </>
     );

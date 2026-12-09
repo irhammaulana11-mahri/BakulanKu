@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeBody, dateInputOf, endOfDayWib, summaryOfChange, type CurrentPlan, type PlanForm } from '@/lib/admin/subscription-form';
+import { changeBody, dateInputOf, endOfDayWib, planLine, summaryOfChange, type CurrentPlan, type PlanForm } from '@/lib/admin/subscription-form';
 
 const current: CurrentPlan = { plan: 'pemula', cycle: 'bulanan', trialEndsAt: '2027-01-15T16:59:59.000Z', periodEndsAt: null };
 const form = (patch: Partial<PlanForm> = {}): PlanForm => ({
@@ -50,5 +50,17 @@ describe('the sentence before saving', () => {
     expect(summaryOfChange(form(), current)).toBe('Paket Pemula (Bulanan) menjadi Pedagang (Bulanan).');
     expect(summaryOfChange(form({ plan: 'juragan', cycle: 'tahunan' }), { ...current, plan: 'juragan', cycle: 'tahunan' }))
       .toBe('Paket tetap Juragan (Tahunan); hanya tanggal yang berubah.');
+  });
+});
+
+describe('planLine (the plan line of the store summary)', () => {
+  const when = (iso: string) => `<${iso.slice(0, 10)}>`;
+  it('names the plan that applies, not only the stored one', () => {
+    expect(planLine({ plan: 'pedagang', effectivePlan: 'pemula', trialEndsAt: null }, when)).toBe('Pemula (masa berlaku habis)');
+    expect(planLine({ plan: 'pemula', effectivePlan: 'pedagang', trialEndsAt: '2026-12-30T00:00:00.000Z' }, when)).toBe('Pedagang (masa coba), masa coba sampai <2026-12-30>');
+    expect(planLine({ plan: 'juragan', effectivePlan: 'juragan', trialEndsAt: null }, when)).toBe('Juragan');
+  });
+  it('falls back to the stored plan when the server did not say', () => {
+    expect(planLine({ plan: 'pedagang', trialEndsAt: null }, when)).toBe('Pedagang');
   });
 });
