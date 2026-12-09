@@ -24,6 +24,7 @@ import { authHandlers, type Handler, type Services } from './routes/auth';
 import { cashBookHandlers } from './routes/cash-book';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
+import { bankAccountHandlers } from './routes/bank-account';
 import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
@@ -164,6 +165,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...bankAccountHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
