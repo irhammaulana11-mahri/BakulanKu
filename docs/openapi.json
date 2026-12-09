@@ -6345,17 +6345,17 @@
                       "properties": {
                         "total": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991
                         },
                         "active": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991
                         },
                         "inactive": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991
                         },
                         "byPlan": {
@@ -6363,17 +6363,17 @@
                           "properties": {
                             "pemula": {
                               "type": "integer",
-                              "minimum": -9007199254740991,
+                              "minimum": 0,
                               "maximum": 9007199254740991
                             },
                             "pedagang": {
                               "type": "integer",
-                              "minimum": -9007199254740991,
+                              "minimum": 0,
                               "maximum": 9007199254740991
                             },
                             "juragan": {
                               "type": "integer",
-                              "minimum": -9007199254740991,
+                              "minimum": 0,
                               "maximum": 9007199254740991
                             }
                           },
@@ -6386,9 +6386,9 @@
                         },
                         "trialsEndingIn7Days": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Toko dengan masa coba yang berakhir dalam 7 hari ke depan"
+                          "description": "Toko dengan masa coba yang masih berjalan dan berakhir dalam 7 x 24 jam sejak generatedAt; yang sudah berakhir tidak dihitung"
                         }
                       },
                       "required": [
@@ -6405,13 +6405,13 @@
                       "properties": {
                         "waiting": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "Menunggu pemeriksaan admin"
                         },
                         "waitingForCode": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "Belum mengisi kode WhatsApp"
                         },
@@ -6426,19 +6426,19 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Pendaftaran tertua yang menunggu pemeriksaan"
+                          "description": "Waktu dibuat pendaftaran tertua yang berstatus menunggu pemeriksaan; kosong bila tidak ada"
                         },
                         "decidedToday": {
                           "type": "object",
                           "properties": {
                             "approved": {
                               "type": "integer",
-                              "minimum": -9007199254740991,
+                              "minimum": 0,
                               "maximum": 9007199254740991
                             },
                             "rejected": {
                               "type": "integer",
-                              "minimum": -9007199254740991,
+                              "minimum": 0,
                               "maximum": 9007199254740991
                             }
                           },
@@ -6446,12 +6446,14 @@
                             "approved",
                             "rejected"
                           ],
-                          "additionalProperties": false
+                          "additionalProperties": false,
+                          "description": "Diputuskan admin hari ini (WIB), menurut waktu keputusan"
                         },
                         "receivedToday": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Pendaftaran yang dibuat hari ini (WIB), apa pun statusnya, termasuk yang belum mengisi kode"
                         }
                       },
                       "required": [
@@ -6468,7 +6470,7 @@
                       "properties": {
                         "total": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991
                         }
                       },
@@ -6482,7 +6484,7 @@
                       "properties": {
                         "refusedToday": {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "Percobaan yang ditolak dan tercatat hari ini"
                         }

@@ -164,23 +164,24 @@ export const adminAuditList = list(adminAuditEntry);
  * Left out on purpose: orders (row-level security lets an admin read a store's orders only through `akses_support`,
  * so a platform-wide count needs a database change that the Product Owner has not approved) and anything about money.
  */
+const count = z.int().min(0);
 export const adminSummary = z.object({
   generatedAt: dateTime,
   timezone: z.literal('Asia/Jakarta'),
   stores: z.object({
-    total: z.int(), active: z.int(), inactive: z.int(),
-    byPlan: z.object({ pemula: z.int(), pedagang: z.int(), juragan: z.int() }),
-    trialsEndingIn7Days: z.int().describe('Toko dengan masa coba yang berakhir dalam 7 hari ke depan'),
+    total: count, active: count, inactive: count,
+    byPlan: z.object({ pemula: count, pedagang: count, juragan: count }),
+    trialsEndingIn7Days: count.describe('Toko dengan masa coba yang masih berjalan dan berakhir dalam 7 x 24 jam sejak generatedAt; yang sudah berakhir tidak dihitung'),
   }),
   registrations: z.object({
-    waiting: z.int().describe('Menunggu pemeriksaan admin'),
-    waitingForCode: z.int().describe('Belum mengisi kode WhatsApp'),
-    oldestWaitingAt: dateTime.nullable().describe('Pendaftaran tertua yang menunggu pemeriksaan'),
-    decidedToday: z.object({ approved: z.int(), rejected: z.int() }),
-    receivedToday: z.int(),
+    waiting: count.describe('Menunggu pemeriksaan admin'),
+    waitingForCode: count.describe('Belum mengisi kode WhatsApp'),
+    oldestWaitingAt: dateTime.nullable().describe('Waktu dibuat pendaftaran tertua yang berstatus menunggu pemeriksaan; kosong bila tidak ada'),
+    decidedToday: z.object({ approved: count, rejected: count }).describe('Diputuskan admin hari ini (WIB), menurut waktu keputusan'),
+    receivedToday: count.describe('Pendaftaran yang dibuat hari ini (WIB), apa pun statusnya, termasuk yang belum mengisi kode'),
   }),
-  users: z.object({ total: z.int() }),
-  audit: z.object({ refusedToday: z.int().describe('Percobaan yang ditolak dan tercatat hari ini') }),
+  users: z.object({ total: count }),
+  audit: z.object({ refusedToday: count.describe('Percobaan yang ditolak dan tercatat hari ini') }),
 });
 
 export const approveBody = z.strictObject({ slug: slugSchema });

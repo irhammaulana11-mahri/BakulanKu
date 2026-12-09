@@ -174,9 +174,18 @@ describe('admin summary (W-07c)', () => {
     expect(accepts(api.adminSummary, { ...summary, users: { total: 1.5 } })).toBe(false);
   });
 
-  it('has no money and no order count: the shape cannot carry them', () => {
-    const text = JSON.stringify(Object.keys(api.adminSummary.shape)) + JSON.stringify(Object.keys(api.adminSummary.shape.stores.shape))
-      + JSON.stringify(Object.keys(api.adminSummary.shape.registrations.shape));
-    expect(text).not.toMatch(/order|pesanan|revenue|omzet|kas|amount|rupiah|price/i);
+  it('has no money and no order count: no key at any depth can carry them', () => {
+    const keys = (shape: Record<string, unknown>, prefix = ''): string[] => Object.entries(shape).flatMap(([key, value]) => {
+      const inner = (value as { shape?: Record<string, unknown> }).shape;
+      return [`${prefix}${key}`, ...(inner ? keys(inner, `${prefix}${key}.`) : [])];
+    });
+    const all = keys(api.adminSummary.shape);
+    expect(all).toContain('stores.byPlan.pemula');
+    expect(all).toContain('registrations.decidedToday.approved');
+    expect(all.join(' ')).not.toMatch(/order|pesanan|revenue|omzet|kas|amount|rupiah|price/i);
+  });
+
+  it('refuses a negative count', () => {
+    expect(accepts(api.adminSummary, { ...summary, users: { total: -1 } })).toBe(false);
   });
 });
