@@ -13,7 +13,7 @@ describe('the request to set a session', () => {
     expect(waSettingsBody.safeParse({ ...body, sessionId }).success).toBe(false);
   });
 
-  it.each(['', 'pendek', 'ada spasi di sini', 'x'.repeat(257), 'kunci\nbaris'])('refuses the key %j', (apiKey) => {
+  it.each(['', 'pendek', 'ada spasi di sini', 'x'.repeat(257), 'kunci\nbaris', 'kunci\rbaris', 'kunci\0baris', 'kunciéèrahasia'])('refuses the key %j', (apiKey) => {
     expect(waSettingsBody.safeParse({ ...body, apiKey }).success).toBe(false);
   });
 
@@ -25,6 +25,11 @@ describe('the request to set a session', () => {
 describe('the answer', () => {
   it('has no place for the key', () => {
     expect(Object.keys(waSettings.shape).sort()).toEqual(['configured', 'sessionId', 'status', 'testedAt']);
+  });
+
+  it('drops a key that someone puts in an answer', () => {
+    const parsed = waSettings.parse({ configured: true, sessionId: 's1', status: 'terhubung', testedAt: null, apiKey: 'rahasia-rahasia' });
+    expect(JSON.stringify(parsed)).not.toContain('rahasia');
   });
 
   it('knows only the three statuses, or none before a session is set', () => {

@@ -510,7 +510,7 @@ export const waSettings = z.object({
 });
 export const waSettingsBody = z.strictObject({
   sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
-  apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API tanpa spasi atau karakter khusus'),
+  apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi'),
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });

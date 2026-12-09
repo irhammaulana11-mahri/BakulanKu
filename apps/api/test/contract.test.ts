@@ -145,6 +145,14 @@ describe('API contract', () => {
     });
   });
 
+  it('limits the WhatsApp session routes, answers 202 for the test, and has no key in the answer', () => {
+    const wa = contract.filter((r) => r.url.includes('/wa-settings'));
+    expect(wa.map((r) => `${r.method} ${r.url.split('/wa-settings')[1]}`).sort()).toEqual(['DELETE ', 'GET ', 'POST /test', 'PUT ']);
+    for (const r of wa.filter((x) => x.method !== 'GET')) expect(r.rateLimit, `${r.method} ${r.url}`).toBeDefined();
+    expect(wa.find((r) => r.url.endsWith('/test'))!.success.status).toBe(202);
+    expect(JSON.stringify(z.toJSONSchema(s.waSettings)).toLowerCase()).not.toMatch(/apikey|secret|sealed|kunci/);
+  });
+
   it('checks the plan for stock and names the features that depend on the fields sent', () => {
     const route = (method: string, suffix: string) => contract.find((r) => r.method === method && r.url.endsWith(suffix))!;
     expect(route('POST', '/stock-adjustments').feature).toBe('basic_stock');
