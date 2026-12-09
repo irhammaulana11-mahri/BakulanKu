@@ -207,7 +207,7 @@ export const contract: RouteContract[] = [
     summary: 'Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir', auth: 'session',
     permission: 'rekening.ubah', params: s.params.storeId, body: s.bankAccountBody, success: ok(s.bankAccount) },
   { method: 'GET', url: `${M}/billing`, tag: 'Pengaturan toko', summary: 'Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar)', auth: 'session',
-    permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.merchantBilling) },
+    permission: 'langganan.kelola', params: s.params.storeId, success: ok(s.merchantBilling) },
   { method: 'GET', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Harga hari ini dan kemarin', auth: 'session',
     permission: 'produk.lihat', params: s.params.storeId, query: s.dateQuery, success: ok(s.dailyPriceList) },
   { method: 'PUT', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Simpan harga hari ini (banyak sekaligus)', auth: 'session',

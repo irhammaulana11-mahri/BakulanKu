@@ -498,7 +498,8 @@ export const bankAccountBody = z.strictObject({
 /**
  * Prices are set by an admin per paid plan and cycle, and are the only source of an invoice's amount: the admin never types it.
  * `amount: null` means no price yet (such a cycle cannot be invoiced: 409 `harga_belum_diatur`); `0` means free (no invoice is
- * issued: the admin gives a period through a manual plan change). The public price page is static and does not follow these.
+ * issued: the admin gives a period through a manual plan change). Sending `null` clears a price already set (for example to stop
+ * invoicing a cycle); invoices already issued keep their amount. The public price page is static and does not follow these.
  */
 export const planPrice = z.object({
   plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES), amount: z.int().min(0).max(100_000_000).nullable(), updatedAt: dateTime.nullable(),
@@ -551,9 +552,14 @@ export const platformBankAccountBody = z.strictObject({
 export const invoiceCreateBody = z.strictObject({
   plan: z.enum(PAID_PLANS),
   cycle: z.enum(BILLING_CYCLES),
-  periodStart: date,
+  // A sane range, so that adding twelve months in the database cannot overflow; `dueDate` is not before the period starts.
+  periodStart: date.refine((value) => value >= '2026-01-01' && value <= '2100-12-31', 'Tanggal mulai di luar batas yang wajar.'),
   dueDate: date.optional(),
   ...adminReason,
+}).superRefine((body, ctx) => {
+  if (body.dueDate !== undefined && body.dueDate < body.periodStart) {
+    ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Jatuh tempo tidak boleh sebelum periode mulai.' });
+  }
 });
 /**
  * Mark paid or cancel. An unpaid invoice only: a paid or cancelled one is final (409 `tagihan_sudah_selesai`, nothing changes),

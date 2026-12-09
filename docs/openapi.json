@@ -25602,7 +25602,7 @@
         "tags": [
           "Pengaturan toko"
         ],
-        "description": "Izin: `toko.pengaturan`.",
+        "description": "Izin: `langganan.kelola`.",
         "parameters": [
           {
             "schema": {

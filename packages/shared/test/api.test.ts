@@ -411,6 +411,10 @@ describe('prices, platform bank account and manual invoices (W-07d, stage 3b)', 
     expect(accepts(api.invoiceCreateBody, { ...body, amount: 29000 })).toBe(false);
     expect(accepts(api.invoiceCreateBody, { ...body, plan: 'pemula' })).toBe(false);
     expect(accepts(api.invoiceCreateBody, { ...body, periodStart: '10-12-2026' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, periodStart: '0001-01-01' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, periodStart: '9999-12-31' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, dueDate: '2026-12-09' })).toBe(false);
+    expect(accepts(api.invoiceCreateBody, { ...body, dueDate: '2026-12-10' })).toBe(true);
   });
 
   it('marking paid needs a reference of how the money came in, cancelling needs only a ticket and a reason', () => {
@@ -427,5 +431,14 @@ describe('prices, platform bank account and manual invoices (W-07d, stage 3b)', 
     const invoice = { id: uuid, plan: 'pedagang', cycle: 'bulanan', amount: 29000, status: 'belum_dibayar', periodStart: '2026-12-10', periodEnd: '2027-01-10', dueDate: '2026-12-17', paidAt: null };
     expect(accepts(api.merchantBilling, { ...base, invoices: [invoice] })).toBe(true);
     expect(accepts(api.merchantBilling, { ...base, invoices: [{ ...invoice, plan: 'pemula' }] })).toBe(false);
+    expect(accepts(api.merchantBilling, { ...base, invoices: [{ ...invoice, amount: 0 }] })).toBe(false);
+    expect(accepts(api.merchantBilling, { ...base, payTo: { bankName: 'BCA', accountNumber: '••••7890', accountHolder: 'PT Contoh' } })).toBe(false);
+  });
+
+  it('an admin invoice from before stage 3b (no cycle, no reference) is still accepted, and one with them too', () => {
+    const old = { id: uuid, plan: 'pedagang', amount: 29000, status: 'lunas', periodStart: '2026-11-10', periodEnd: '2026-12-10', dueDate: '2026-11-17', paidAt: '2026-11-12T03:00:00.000Z' };
+    expect(accepts(api.adminInvoice, old)).toBe(true);
+    expect(accepts(api.adminInvoice, { ...old, cycle: 'bulanan', reference: 'TRF-1' })).toBe(true);
+    expect(accepts(api.adminInvoice, { ...old, cycle: 'mingguan' })).toBe(false);
   });
 });

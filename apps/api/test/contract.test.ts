@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { billingCycle } from '../../../packages/db/src/schema';
-import { apiSchema as s, BILLING_CYCLES, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
+import { apiSchema as s, BILLING_CYCLES, GRANTABLE_PERMISSIONS, SUPPORT_ACCESS_MAX_HOURS } from '@bakulanku/shared';
 import { Writable } from 'node:stream';
 import { buildApp } from '../src/app';
 import { renderApiDoc, renderOpenApi } from '../src/openapi';
@@ -61,10 +61,11 @@ describe('API contract', () => {
     expect(Object.keys((s.invoiceCreateBody as z.ZodObject).shape)).not.toContain('amount');
   });
 
-  it('gives the owner the billing page behind the settings permission, which employees cannot be given', () => {
+  it('gives the owner the billing page behind the subscription permission, which employees cannot be given', () => {
     const route = contract.find((r) => r.url === '/v1/merchant/stores/:storeId/billing');
     expect(route?.method).toBe('GET');
-    expect(route?.permission).toBe('toko.pengaturan');
+    expect(route?.permission).toBe('langganan.kelola');
+    expect(GRANTABLE_PERMISSIONS as readonly string[]).not.toContain('langganan.kelola');
   });
 
   it('covers support access (W-18): a ticket and a reason to open it, then counts only', () => {
