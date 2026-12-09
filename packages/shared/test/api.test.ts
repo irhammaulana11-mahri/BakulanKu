@@ -1,7 +1,7 @@
 /** The request and response shapes carry rules of their own: what a client may send, what it may see. */
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
-import { BILLING_CYCLES, REAUTH_WINDOW_MINUTES, SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
+import { BANK_NAMES, BILLING_CYCLES, REAUTH_WINDOW_MINUTES, SUPPORT_ACCESS_MAX_HOURS } from '../src/constants';
 
 const id = () => crypto.randomUUID();
 const accepts = (schema: { safeParse(value: unknown): { success: boolean } }, value: unknown) =>
@@ -323,5 +323,40 @@ describe('/me tells the end of the paid period (W-07d, stage 2)', () => {
 
   it('still accepts an answer without it, so an older client and older fixtures keep working', () => {
     expect(accepts(api.meResponse, { user, stores: [store] })).toBe(true);
+  });
+});
+
+describe('the store bank account (W-07d, stage 3a)', () => {
+  const body = { bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'Sri Wahyuni' };
+
+  it('accepts a bank from the fixed list, digits only, and a holder name', () => {
+    expect(accepts(api.bankAccountBody, body)).toBe(true);
+    expect(accepts(api.bankAccountBody, { ...body, accountNumber: '123456' })).toBe(true);
+    expect(accepts(api.bankAccountBody, { ...body, accountNumber: '12345678901234567890' })).toBe(true);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a bank that is not on the list', { ...body, bankName: 'Bank Rahasia' }],
+    ['a number that is too short', { ...body, accountNumber: '12345' }],
+    ['a number that is too long', { ...body, accountNumber: '123456789012345678901' }],
+    ['a number with letters, spaces or dashes', { ...body, accountNumber: '1234 5678' }],
+    ['an empty holder name', { ...body, accountHolder: ' ' }],
+    ['a one-letter holder name', { ...body, accountHolder: 'S' }],
+    ['a holder name over 100 characters', { ...body, accountHolder: 'S'.repeat(101) }],
+    ['a field it does not know (the gateway account is not ours to set)', { ...body, gatewayAccountId: 'x' }],
+    ['a missing field', { bankName: 'BCA', accountNumber: '1234567890' }],
+  ])('refuses %s', (_name, value) => {
+    expect(accepts(api.bankAccountBody, value)).toBe(false);
+  });
+
+  it('answers with the number masked, never whole', () => {
+    expect(accepts(api.bankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })).toBe(true);
+    expect(accepts(api.bankAccount, { configured: true, bankName: 'BCA', accountNumberMasked: '••••7890', accountHolder: 'Sri Wahyuni', updatedAt: '2026-12-09T05:00:00.000Z' })).toBe(true);
+    expect(Object.keys(api.bankAccount.shape)).not.toContain('accountNumber');
+  });
+
+  it('keeps the list of banks in one place', () => {
+    expect(BANK_NAMES).toContain('BCA');
+    expect(new Set(BANK_NAMES).size).toBe(BANK_NAMES.length);
   });
 });

@@ -110,6 +110,9 @@ describe('API contract', () => {
       'POST M/stock-adjustments': 'stok.opname',
       'GET M/settings': 'toko.pengaturan',
       'PATCH M/settings': 'toko.pengaturan',
+      // Reading the masked account needs no code (owner only); changing it is a sensitive action that does (rule 4).
+      'GET M/bank-account': 'toko.pengaturan',
+      'PUT M/bank-account': 'rekening.ubah',
     });
   });
 
