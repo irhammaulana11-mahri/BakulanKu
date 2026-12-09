@@ -1,0 +1,83 @@
+/** W-07c UI: the admin's summary page, counts only. */
+import { expect, test, type Page } from '@playwright/test';
+import { apiSchema } from '@bakulanku/shared';
+import { SCREENSHOTS, checkA11y, pageWidth, targetSizes } from './checks';
+import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
+
+test.use({ serviceWorkers: 'block' });
+
+const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
+const summary = {
+  generatedAt: '2026-12-09T05:00:00.000Z', timezone: 'Asia/Jakarta' as const,
+  stores: { total: 12, active: 10, inactive: 2, byPlan: { pemula: 7, pedagang: 4, juragan: 1 }, trialsEndingIn7Days: 3 },
+  registrations: { waiting: 4, waitingForCode: 2, oldestWaitingAt: '2026-12-07T01:00:00.000Z', decidedToday: { approved: 1, rejected: 2 }, receivedToday: 5 },
+  users: { total: 31 }, audit: { refusedToday: 6 },
+};
+const base = {
+  'GET /v1/me': (() => ok(apiSchema.meResponse, { user: admin, stores: [] })) as Responder,
+  'GET /v1/admin/totp': (() => ok(apiSchema.totpState, { verified: true })) as Responder,
+};
+
+async function layout(page: Page, width: number) {
+  expect(await pageWidth(page)).toBeLessThanOrEqual(width);
+  expect((await targetSizes(page, 'body')).filter((s) => s.height < 48 || s.width < 48)).toEqual([]);
+  await checkA11y(page);
+}
+
+for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] as const) {
+  test.describe(`${size.width}px`, () => {
+    test.use({ viewport: size });
+
+    test('shows the counts, the day in WIB, and no money or orders', async ({ page }) => {
+      await mockApi(page, { ...base, 'GET /v1/admin/summary': (() => ok(apiSchema.adminSummary, summary)) as Responder });
+      await page.goto('/admin/ringkasan');
+      await expect(page.getByRole('heading', { level: 1, name: 'Ringkasan' })).toBeVisible();
+      await expect(page.getByText(/menurut WIB/)).toBeVisible();
+      await expect(page.getByText('Perlu diperiksa', { exact: true }).locator('..')).toContainText(/^Perlu diperiksa\s*4/);
+      await expect(page.getByText(/Tertua sejak/)).toBeVisible();
+      await expect(page.getByText('Paket Juragan', { exact: true }).locator('..')).toContainText(/^Paket Juragan\s*1$/);
+      await expect(page.getByRole('link', { name: 'Buka antrean verifikasi' })).toHaveAttribute('href', '/admin');
+      await expect(page.getByRole('link', { name: 'Lihat daftar toko' })).toHaveAttribute('href', '/admin/toko');
+      await expect(page.getByRole('link', { name: 'Buka catatan audit' })).toHaveAttribute('href', '/admin/audit');
+      await expect(page.locator('main')).not.toContainText(/Rp\s?\d|pesanan hari ini|omzet/i);
+      await layout(page, size.width);
+      await page.screenshot({ path: `${SCREENSHOTS}/admin-ringkasan-${size.width}.png`, fullPage: true });
+    });
+  });
+}
+
+test('offers a retry when the numbers fail to load', async ({ page }) => {
+  let calls = 0;
+  await mockApi(page, {
+    ...base,
+    'GET /v1/admin/summary': (() => (++calls === 1 ? refused(500, 'galat', 'Gagal memuat.') : ok(apiSchema.adminSummary, summary))) as Responder,
+  });
+  await page.goto('/admin/ringkasan');
+  await page.getByRole('button', { name: /coba lagi/i }).click();
+  await expect(page.getByText('Pengguna terdaftar')).toBeVisible();
+});
+
+test('sends a signed-out visitor to sign in and back', async ({ page }) => {
+  await mockApi(page, { 'GET /v1/me': (() => refused(401, 'perlu_masuk', 'Silakan masuk.')) as Responder });
+  await page.goto('/admin/ringkasan');
+  await expect(page.getByRole('link', { name: /masuk/i }).first()).toHaveAttribute('href', /next=\/admin\/ringkasan/);
+});
+
+test('asks for the authenticator code when it has run out', async ({ page }) => {
+  await mockApi(page, {
+    'GET /v1/me': base['GET /v1/me'],
+    'GET /v1/admin/totp': (() => ok(apiSchema.totpState, { verified: true })) as Responder,
+    'GET /v1/admin/summary': (() => refused(403, 'perlu_totp', 'Masukkan kode authenticator.')) as Responder,
+  });
+  await page.goto('/admin/ringkasan');
+  await expect(page.getByLabel(/kode/i).first()).toBeVisible();
+  await expect(page.getByText('Pengguna terdaftar')).toHaveCount(0);
+});
+
+test('says nothing about the oldest registration when none is waiting', async ({ page }) => {
+  const empty = { ...summary, registrations: { ...summary.registrations, waiting: 0, oldestWaitingAt: null } };
+  await mockApi(page, { ...base, 'GET /v1/admin/summary': (() => ok(apiSchema.adminSummary, empty)) as Responder });
+  await page.goto('/admin/ringkasan');
+  await expect(page.getByText('Perlu diperiksa', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Tertua sejak/)).toHaveCount(0);
+});
