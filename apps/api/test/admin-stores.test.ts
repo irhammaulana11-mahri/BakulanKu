@@ -174,6 +174,20 @@ describe('GET /v1/admin/stores/:targetStoreId', () => {
     expect(res.body).not.toMatch(/bank|rekening|accountNumber|cash|saldo|balance|revenue/i);
   });
 
+  it('tells the plan that applies and the end of the paid period, which differ from the stored plan once a period has run out', async () => {
+    const id = stores['buah-segar']!.storeId;
+    const setPeriod = (periodEndsAt: Date | null) => t.owner.db.update(s.subscriptions).set({ currentPeriodEndsAt: periodEndsAt })
+      .where(eq(s.subscriptions.storeId, id));
+    await setPeriod(null);
+    expect((await asAdmin(`/v1/admin/stores/${id}`)).json()).toMatchObject({ plan: 'juragan', effectivePlan: 'juragan', periodEndsAt: null });
+    const longAgo = new Date(Date.now() - 40 * 86_400_000);
+    await setPeriod(longAgo);
+    expect((await asAdmin(`/v1/admin/stores/${id}`)).json()).toMatchObject({
+      plan: 'juragan', effectivePlan: 'pemula', periodEndsAt: longAgo.toISOString(),
+    });
+    await setPeriod(null);
+  });
+
   it('counts the owner and employees, not buyers', async () => {
     const res = await asAdmin(`/v1/admin/stores/${stores['sayur-bu-sri']!.storeId}`);
     expect(res.json().memberCount).toBe(2);

@@ -125,6 +125,9 @@ export const adminStoreList = list(z.object({
 export const adminStore = z.object({
   id, slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(),
   status: z.enum(STORE_STATUSES), plan: z.enum(PLANS), trialEndsAt: dateTime.nullable(),
+  // The plan that applies now (trial and the end of the paid period counted) and the end of the paid period.
+  // Always filled by the server; optional so older fixtures stay valid. `plan` stays the stored plan.
+  effectivePlan: z.enum(PLANS).optional(), periodEndsAt: dateTime.nullable().optional(),
   acceptsOnlineOrders: z.boolean(), owner: adminStoreOwner.nullable(), memberCount: z.int(),
   /** Only products the public catalogue shows (active, in an active store): row-level security hides the rest from an admin. */
   productCount: z.int().describe('Jumlah produk yang tampil di katalog publik (aktif, di toko aktif)'),
