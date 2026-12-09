@@ -3,14 +3,13 @@
  * read (rule 5: that only opens through `akses_support`), and opening a detail is written to the audit log without
  * personal data. The guard lets only platform admins in; row-level security checks again.
  */
-import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
+import { schema as s, type Transaction } from '@bakulanku/db';
 import { normalizePhone, type apiSchema } from '@bakulanku/shared';
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { refusalFor } from '../db-errors';
 import type { Handler } from './auth';
-import { Refused, fail } from './errors';
+import { asAdmin, badInput, escapeLike, type AdminDeps } from './admin-common';
+import { Refused } from './errors';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A search that looks like a phone number is matched against whole numbers, not parts of a name. */
@@ -20,9 +19,7 @@ const st = s.stores;
 const us = s.users;
 const ms = s.memberships;
 
-export interface AdminStoresDeps {
-  db: Database;
-}
+export type AdminStoresDeps = AdminDeps;
 
 /** "+6281200000012" becomes "0812*****012": the first four and the last three digits are all an admin sees. */
 export function maskPhone(phone: string): string {
@@ -31,24 +28,8 @@ export function maskPhone(phone: string): string {
   return `${local.slice(0, 4)}${'*'.repeat(local.length - 7)}${local.slice(-3)}`;
 }
 
-const adminOf = (request: FastifyRequest) => request.session!.user.id;
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
-const badInput = () => new Refused(400, 'input_tidak_valid', 'Data yang dikirim tidak lengkap atau salah');
-
 function checkCursor(cursor: string | undefined) {
   if (cursor !== undefined && !UUID.test(cursor)) throw badInput();
-}
-
-async function asAdmin<T>(deps: AdminStoresDeps, request: FastifyRequest, reply: FastifyReply,
-  work: (tx: Transaction, adminId: string) => Promise<T>) {
-  try {
-    return await withContext(deps.db, { userId: adminOf(request) }, (tx) => work(tx, adminOf(request)));
-  } catch (error) {
-    if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
-    const refusal = refusalFor(error);
-    if (refusal) return fail(reply, refusal.status, refusal.code, refusal.message);
-    throw error;
-  }
 }
 
 /** First owner of each store, by store id. */
