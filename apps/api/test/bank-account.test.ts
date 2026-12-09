@@ -77,6 +77,24 @@ describe('PUT', () => {
     expect(await h.t.owner.db.select().from(h.s.storeBankAccounts).where(eq(h.s.storeBankAccounts.storeId, C.storeId))).toHaveLength(1);
   });
 
+  it('orders two first fillings that arrive together: one is the first time, the other replaces it, and the audit says so', async () => {
+    for (let round = 0; round < 5; round++) {
+      const C = await h.store(`rekening-race-${round}`);
+      await h.t.owner.db.delete(h.s.storeBankAccounts).where(eq(h.s.storeBankAccounts.storeId, C.storeId));
+      const results = await Promise.all([put({ ...body, bankName: 'BCA', accountNumber: '1111111111' }, C, C),
+        put({ ...body, bankName: 'BNI', accountNumber: '2222222222' }, C, C)]);
+      expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+      const entries = (await audits(C)).filter((a) => a.action === 'rekening.diubah').sort((a, b) => a.id - b.id);
+      expect(entries).toHaveLength(2);
+      expect(entries[0]!.detail).toMatchObject({ firstTime: true, bankBefore: null });
+      // The second change replaced the first one, and the audit row says exactly what it replaced.
+      expect(entries[1]!.detail).toMatchObject({
+        firstTime: false, bankBefore: (entries[0]!.detail as { bankAfter: string }).bankAfter,
+        lastFourBefore: (entries[0]!.detail as { lastFourAfter: string }).lastFourAfter,
+      });
+    }
+  });
+
   it.each<[string, object]>([
     ['a bank not on the list', { ...body, bankName: 'Bank Rahasia' }],
     ['a short number', { ...body, accountNumber: '123' }],
@@ -129,6 +147,23 @@ describe('a change is a sensitive action (rule 4)', () => {
     expect(await row(C)).toEqual(before);
     expect(await live(other)).toBe(true);
     expect((await audits(C)).filter((a) => a.action === 'rekening.diubah')).toEqual([]);
+  });
+
+  it('asks again once the five minutes are over', async () => {
+    const C = await h.store('rekening-k');
+    const token = (await createSession(h.t.app.db, C.owner.id, h.clock.now)).token;
+    await h.t.owner.db.update(h.s.sessions).set({ reauthAt: new Date(h.clock.now.getTime() - 6 * 60_000) })
+      .where(eq(h.s.sessions.tokenHash, hashSessionToken(token)));
+    const res = await h.app.inject({ method: 'PUT', url: M(C.storeId), payload: body, headers: { cookie: `__Host-bk_session=${token}`, origin: WEB } });
+    expect(res.json().error.code).toBe('reauth_required');
+  });
+
+  it('is not open to a platform admin without support access: the store is not found for them', async () => {
+    const admin = await h.t.owner.db.insert(h.s.users).values({ name: 'Admin', phone: '+6281200009991', isPlatformAdmin: true }).returning();
+    const cookie = `__Host-bk_session=${(await createSession(h.t.app.db, admin[0]!.id, h.clock.now)).token}`;
+    const res = await h.app.inject({ method: 'GET', url: M(A.storeId), headers: { cookie, origin: WEB } });
+    expect(res.statusCode).toBe(404);
+    expect(res.body).not.toContain('7890');
   });
 
   it('refuses an employee and records the attempt as refused', async () => {
