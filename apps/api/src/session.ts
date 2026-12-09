@@ -5,7 +5,7 @@ import { schema as s } from '@bakulanku/db';
 import {
   REAUTH_WINDOW_MINUTES, SESSION_CLOCK_SKEW_SECONDS, SESSION_RULES, SESSION_TOUCH_SECONDS, policyRank, type SessionPolicy,
 } from '@bakulanku/shared';
-import { and, eq, gt, isNull, lte } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
 
 /** `__Host-`: the browser only accepts it from this exact host, so another app on the same domain cannot set it. */
 export const SESSION_COOKIE = '__Host-bk_session';
@@ -118,4 +118,16 @@ export async function revokeSession(db: Database, session: Session): Promise<voi
 export async function revokeAllSessions(db: Database, userId: string): Promise<void> {
   await withContext(db, { userId }, (tx) => tx.update(s.sessions).set({ revokedAt: new Date() })
     .where(and(eq(s.sessions.userId, userId), isNull(s.sessions.revokedAt))));
+}
+
+/**
+ * After a sensitive change (bank account, WhatsApp key): every other live session of this person ends, the one in use stays.
+ * Runs in the caller's transaction, so the sessions end only if the change itself is saved. Returns how many it ended.
+ * Sessions are marked revoked, never deleted. Row-level security limits it to the sessions of the user in the context.
+ */
+export async function revokeOtherSessions(tx: Transaction, userId: string, keepTokenHash: string): Promise<number> {
+  const ended = await tx.update(s.sessions).set({ revokedAt: new Date() })
+    .where(and(eq(s.sessions.userId, userId), ne(s.sessions.tokenHash, keepTokenHash), isNull(s.sessions.revokedAt)))
+    .returning({ id: s.sessions.id });
+  return ended.length;
 }
