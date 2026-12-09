@@ -26,6 +26,7 @@ import { cashBookHandlers } from './routes/cash-book';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
 import { bankAccountHandlers } from './routes/bank-account';
+import { waSettingsHandlers } from './routes/wa-settings';
 import { billingHandlers } from './routes/billing';
 import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
@@ -50,7 +51,7 @@ const CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const SECURITY: Record<RouteContract['auth'], Record<string, string[]>[]> = {
   public: [], session: [{ session: [] }], admin: [{ session: [] }], orderToken: [{ session: [] }, { orderToken: [] }],
 };
-const ERROR_STATUSES = [400, 401, 403, 404, 409, 429, 501];
+const ERROR_STATUSES = [400, 401, 403, 404, 409, 429, 501, 503];
 
 const describeRules = (route: RouteContract) =>
   [
@@ -169,6 +170,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...bankAccountHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...waSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()), seal: services.waSeal }),
     ...billingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
