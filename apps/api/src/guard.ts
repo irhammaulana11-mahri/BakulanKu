@@ -23,6 +23,7 @@ export interface StoreAccess extends Membership {
   storeId: string;
   plan: Plan;
   trialEndsAt: Date | null;
+  periodEndsAt: Date | null;
 }
 
 declare module 'fastify' {
@@ -44,6 +45,7 @@ async function loadStoreAccess(db: Database, userId: string, storeId: string): P
     return {
       storeId, role: membership.role, grants: membership.grants,
       plan: subscription?.plan ?? 'pemula', trialEndsAt: subscription?.trialEndsAt ?? null,
+      periodEndsAt: subscription?.currentPeriodEndsAt ?? null,
     };
   });
 }
@@ -95,7 +97,7 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
       }
       return fail(reply, 403, 'tidak_diizinkan', 'Anda belum diberi izin untuk ini. Minta ke pemilik toko.');
     }
-    if (route.feature && !canUse(route.feature, access)) return planRefusal(reply, route.feature);
+    if (route.feature && !canUse(route.feature, access, now())) return planRefusal(reply, route.feature);
     // Last, after the plan (an owner is not asked for a code for something the plan refuses anyway). Asking is not a refusal
     // worth an audit row: the action itself is recorded once it goes through.
     if (route.permission && isSensitive(route.permission) && !reauthIsFresh(session.reauthAt, now())) {

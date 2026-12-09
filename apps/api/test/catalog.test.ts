@@ -138,6 +138,20 @@ describe('the Pemula limit of 100 active products', () => {
     await setPlan(C.storeId, 'pemula', new Date('2027-01-01'));
     expect((await create({ ...noodles, name: 'Uji coba' }, C)).statusCode).toBe(201);
   });
+
+  it('applies to a paid store whose period ended more than ten days ago, and not before (W-07d, stage 2)', async () => {
+    const days = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const lapse = (periodEndsAt: Date | null) => h.t.owner.db.update(h.s.subscriptions)
+      .set({ plan: 'pedagang', trialEndsAt: null, currentPeriodEndsAt: periodEndsAt }).where(eq(h.s.subscriptions.storeId, C.storeId));
+    await lapse(days(11));
+    const refused = await create({ ...noodles, name: 'Terlambat' }, C);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error.code).toBe('batas_paket');
+    await lapse(days(5)); // inside the grace: still Pedagang, no limit
+    expect((await create({ ...noodles, name: 'Masih masa tenggang' }, C)).statusCode).toBe(201);
+    await lapse(null); // a plan given by hand has no end
+    expect((await create({ ...noodles, name: 'Tanpa batas' }, C)).statusCode).toBe(201);
+  });
 });
 
 describe('changing products', () => {
