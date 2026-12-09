@@ -112,3 +112,47 @@ describe('what the public may see', () => {
     expect(item).not.toHaveProperty('availableStock');
   });
 });
+
+describe('admin audit list (W-07b)', () => {
+  const query = (value: object) => api.adminAuditQuery.safeParse(value);
+
+  it('accepts no filter and uses the default page size', () => {
+    expect(query({}).data?.limit).toBe(30);
+  });
+
+  it('accepts a category, a result, a store and a date range', () => {
+    expect(accepts(api.adminAuditQuery, {
+      category: 'akses_support', result: 'ditolak', storeId: id(), from: '2026-12-01', to: '2026-12-31', limit: '100',
+    })).toBe(true);
+  });
+
+  it('refuses an unknown category or result, a store that is not an id, and a page that is too large', () => {
+    expect(accepts(api.adminAuditQuery, { category: 'lainnya' })).toBe(false);
+    expect(accepts(api.adminAuditQuery, { result: 'gagal' })).toBe(false);
+    expect(accepts(api.adminAuditQuery, { storeId: 'toko-1' })).toBe(false);
+    expect(accepts(api.adminAuditQuery, { limit: '101' })).toBe(false);
+  });
+
+  it('refuses a range that ends before it starts, and a date that is not a date', () => {
+    expect(accepts(api.adminAuditQuery, { from: '2026-12-31', to: '2026-12-01' })).toBe(false);
+    expect(accepts(api.adminAuditQuery, { from: '31-12-2026' })).toBe(false);
+    expect(accepts(api.adminAuditQuery, { from: '2026-12-01', to: '2026-12-01' })).toBe(true);
+  });
+
+  it('refuses an entry of category keuangan that still carries a reason', () => {
+    const entry = {
+      id: 1, at: '2026-12-09T01:00:00.000Z', actor: null, action: 'kas.dibatalkan', category: 'keuangan', result: 'berhasil',
+      store: null, objectType: 'kas', objectId: id(), reason: null, ticketNumber: null,
+    };
+    expect(accepts(api.adminAuditEntry, entry)).toBe(true);
+    expect(accepts(api.adminAuditEntry, { ...entry, reason: 'salah catat Rp50.000' })).toBe(false);
+    expect(accepts(api.adminAuditEntry, { ...entry, category: 'akun', reason: 'Data tidak lengkap' })).toBe(true);
+  });
+
+  it('has no field for the detail or a phone number: an entry that carries them is not an entry', () => {
+    const shown = Object.keys(api.adminAuditEntry.shape);
+    expect(shown).not.toContain('detail');
+    expect(shown.filter((key) => /phone/i.test(key))).toEqual([]);
+    expect(Object.keys(api.adminAuditEntry.shape.actor.unwrap().shape)).toEqual(['id', 'name', 'role']);
+  });
+});
