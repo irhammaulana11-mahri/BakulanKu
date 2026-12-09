@@ -32,8 +32,7 @@ export interface Session {
   user: SessionUser;
   /** When this session passed the admin's second factor; null when it never did. */
   totpAt: Date | null;
-  /** Null only for a session made before the policy existed, and only a buyer may keep one (see `findSession`). */
-  policy: SessionPolicy | null;
+  policy: SessionPolicy;
   /** For W-17d: when the user last proved themselves again for a sensitive action. */
   reauthAt: Date | null;
 }
@@ -70,7 +69,6 @@ export async function createSession(db: Database, userId: string, now: Date = ne
 /**
  * Null for a missing, unknown, revoked, expired or idle session. Also null when:
  * - the user has become stricter than the session (a buyer who was made an employee, anyone made an admin): sign in again;
- * - the session has no policy (made before W-17) and the user is more than a buyer;
  * - the recorded activity is further ahead than clock skew explains (it must not stretch the idle limit).
  * Activity is written at most once per `SESSION_TOUCH_SECONDS`.
  */
@@ -83,8 +81,8 @@ export async function findSession(db: Database, token: string, now: Date = new D
     const [user] = await tx.select().from(s.users).where(eq(s.users.id, session.userId));
     if (!user) return null;
     const now_ = await currentPolicy(tx, user);
-    if (session.policy === null ? now_ !== 'pembeli' : policyRank(now_) < policyRank(session.policy)) return null;
-    const idle = session.policy ? SESSION_RULES[session.policy].idleMinutes : null;
+    if (policyRank(now_) < policyRank(session.policy)) return null;
+    const idle = SESSION_RULES[session.policy].idleMinutes;
     if (idle !== null) {
       const sinceActive = now.getTime() - session.lastActiveAt.getTime();
       if (sinceActive < -SESSION_CLOCK_SKEW_SECONDS * 1000) return null;

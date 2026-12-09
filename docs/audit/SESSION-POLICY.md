@@ -39,7 +39,7 @@ Usulan: kolom `sesi.kebijakan` (enum `admin|karyawan|pemilik|pembeli`) diisi saa
 - `terakhir_aktif_pada timestamptz not null default now()` untuk idle timeout.
 - `kebijakan` seperti di atas.
 - `reauth_pada timestamptz null` untuk autentikasi ulang aksi sensitif.
-`kedaluwarsa_pada` diisi dari umur maksimum kebijakan, bukan 30 hari tetap. Sesi lama tetap berlaku sampai kedaluwarsa asli, lalu pengguna login ulang (tanpa migrasi data rumit).
+`kedaluwarsa_pada` diisi dari umur maksimum kebijakan, bukan 30 hari tetap. Sesi lama tetap berlaku sampai kedaluwarsa asli, lalu pengguna login ulang (tanpa migrasi data rumit). *Diperbarui 9 Des 2026:* migrasi 0013 mengakhiri sesi tanpa kebijakan dan menjadikan `kebijakan` wajib (`NOT NULL`).
 Tabel `sesi` tidak punya `toko_id`, jadi aturan RLS toko tidak berlaku, tetapi tes isolasi antar-pengguna tetap ada.
 
 ### 3.3 Idle timeout
