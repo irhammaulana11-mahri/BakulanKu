@@ -24,6 +24,22 @@ test('the tab of the current page is marked, and only that one', async ({ page }
   await checkA11y(page);
 });
 
+test('a page below a tab keeps that tab marked', async ({ page }) => {
+  await mockApi(page, merchant());
+  await page.goto('/pedagang/produk/baru');
+  const nav = page.getByRole('navigation', { name: 'Menu utama' });
+  await expect(nav.getByRole('link', { name: 'Produk' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Pesanan' })).not.toHaveAttribute('aria-current', 'page');
+});
+
+test('a path that only starts with the same letters does not mark the tab', async ({ page }) => {
+  await mockApi(page, merchant());
+  await page.goto('/pedagang/kasir'); // not "/pedagang/kas"
+  const nav = page.getByRole('navigation', { name: 'Menu utama' });
+  await expect(nav.getByRole('link', { name: 'Kas', exact: true })).not.toHaveAttribute('aria-current', 'page');
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+});
+
 test('the buyer has no menu bar while none of its tabs works', async ({ page }) => {
   await mockApi(page, {});
   await page.goto('/beranda');

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 
 export function BottomNavLink({ href, label, children }: { href: string; label: string; children: ReactNode }) {
   const pathname = usePathname();
+  // Tabs must not contain each other (e.g. "/pedagang" next to "/pedagang/produk"): both would count as current.
   const active = pathname === href || pathname.startsWith(`${href}/`);
   return (
     <Link
