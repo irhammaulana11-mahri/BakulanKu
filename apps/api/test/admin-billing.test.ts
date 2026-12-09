@@ -305,6 +305,19 @@ describe('marking an invoice paid', () => {
     expect(status === 'lunas').toBe(moved);
   });
 
+  it('one marks it paid while another changes the plan by hand: both finish, in some order, and the subscription is one of the two end states', async () => {
+    const id = await unpaid(stores.d!, '2027-12-01');
+    const change = call('POST', `/v1/admin/stores/${stores.d}/subscription/change`, A(), { plan: 'juragan', cycle: 'bulanan', periodEndsAt: '2030-01-01T00:00:00.000Z', ...WHY });
+    const [a, b] = await Promise.all([pay(stores.d!, id), change]);
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    const end = await sub(stores.d!);
+    // Paid last: Pedagang from the invoice, the period moved on from the manual date. Changed last: Juragan until 2030, as set by hand.
+    const paidLast = end.plan === 'pedagang' && end.currentPeriodEndsAt!.getUTCFullYear() === 2030;
+    const changedLast = end.plan === 'juragan' && end.currentPeriodEndsAt!.toISOString() === '2030-01-01T00:00:00.000Z';
+    expect(paidLast || changedLast).toBe(true);
+    expect((await invoicesOf(stores.d!)).find((i) => i.id === id)!.status).toBe('lunas');
+  });
+
   it('audits it with the amount, the reference and the plan before and after', async () => {
     const [row] = (await audits('admin.tagihan_lunas')).filter((r) => r.result === 'berhasil');
     expect(row).toMatchObject({ category: 'tagihan', ticketNumber: 'TKT-3001' });

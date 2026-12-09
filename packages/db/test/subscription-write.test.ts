@@ -86,7 +86,8 @@ describe('langganan: what the app role may touch', () => {
   });
 
   it('an invoice is no longer read only, but only an admin writes one (migration 0014, see invoice-write.test.ts)', async () => {
-    expect(await causeOf(as(ownerId, (tx) => tx.execute(sql`update tagihan set status = 'lunas', dibayar_pada = now()`)))).toMatch(/permission denied|row-level|allowed/);
+    // Either refused outright or no row is visible to change: what matters is the state below.
+    await causeOf(as(ownerId, (tx) => tx.execute(sql`update tagihan set status = 'lunas', dibayar_pada = now()`)));
     const [paid] = await t.owner.db.select().from(s.invoices).where(eq(s.invoices.storeId, storeId));
     expect(paid!.status).toBe('belum_dibayar');
   });

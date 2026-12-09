@@ -49,7 +49,8 @@ describe('who may write an invoice', () => {
     expect(cause).toMatch(/row-level security|permission denied/);
   });
 
-  it('refuses a user who is nobody, and an owner of another store', async () => {
+  it('refuses a user with no store at all, and an owner of another store', async () => {
+    expect(await causeOf(as(staffA, (tx) => tx.insert(s.invoices).values(newInvoice(storeA, '2027-02-01'))))).toMatch(/row-level security|permission denied/);
     expect(await causeOf(as(ownerB, (tx) => tx.insert(s.invoices).values(newInvoice(storeA, '2027-02-01')), storeB))).toMatch(/row-level security|permission denied/);
   });
 
@@ -112,6 +113,7 @@ describe('an invoice only moves forward', () => {
   it('is never deleted, not even by the table owner', async () => {
     const row = await issue('2027-11-01');
     expect(await causeOf(t.owner.db.delete(s.invoices).where(eq(s.invoices.id, row.id)))).toMatch(/not deleted/);
+    expect(await causeOf(t.owner.pool.query('truncate tagihan'))).toMatch(/not deleted/);
     expect(await causeOf(as(admin, (tx) => tx.delete(s.invoices).where(eq(s.invoices.id, row.id))))).toMatch(/permission denied/);
   });
 

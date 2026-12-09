@@ -76,7 +76,8 @@ BEGIN
   IF OLD.status <> 'belum_dibayar' THEN
     RAISE EXCEPTION 'invoice % is % and can no longer change', OLD.id, OLD.status USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.status = 'belum_dibayar' THEN
+  -- A list of what is allowed, not of what is not: a status added later is refused until this rule names it.
+  IF NEW.status NOT IN ('lunas', 'batal') THEN
     RAISE EXCEPTION 'an unpaid invoice can only become paid or cancelled' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
@@ -84,10 +85,12 @@ END $$;
 --> statement-breakpoint
 CREATE TRIGGER tagihan_maju BEFORE UPDATE ON tagihan FOR EACH ROW EXECUTE FUNCTION tagihan_hanya_maju();
 --> statement-breakpoint
-CREATE FUNCTION tagihan_tanpa_hapus() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION tagihan_tanpa_hapus() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN RAISE EXCEPTION 'invoices are not deleted: cancel them'; END $$;
 --> statement-breakpoint
 CREATE TRIGGER tagihan_tetap BEFORE DELETE ON tagihan FOR EACH ROW EXECUTE FUNCTION tagihan_tanpa_hapus();
+--> statement-breakpoint
+CREATE TRIGGER tagihan_tanpa_truncate BEFORE TRUNCATE ON tagihan FOR EACH STATEMENT EXECUTE FUNCTION tagihan_tanpa_hapus();
 --> statement-breakpoint
 -- ---------------------------------------------------------------------------------------------------- calendar arithmetic, in one place
 -- One month or twelve, counted in UTC so the answer does not depend on the session time zone. 31 January plus a month is the

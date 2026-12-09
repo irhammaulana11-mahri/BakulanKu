@@ -201,7 +201,9 @@ export function adminBillingHandlers(deps: AdminDeps & { now: () => Date }): Rec
       }
       await tx.update(s.invoices).set({ status: 'batal' }).where(eq(s.invoices.id, invoiceId));
       await audit(true)('berhasil', { invoiceId, amount: invoice.amount, periodStart: invoice.periodStart });
-      return { ok: await viewOf(tx, sub, deps.now()) };
+      // Read again: a manual plan change may have finished while this waited for the invoice.
+      const [latest] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, targetStoreId));
+      return { ok: await viewOf(tx, latest ?? sub, deps.now()) };
     }),
   };
 }
