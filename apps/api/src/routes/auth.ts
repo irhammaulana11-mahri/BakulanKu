@@ -49,6 +49,7 @@ async function storesOf(db: Database, userId: string) {
       permissions: PERMISSIONS.filter((p: Permission) => hasPermission({ role: store.role, grants }, p)),
       plan: subscription?.plan ?? 'pemula',
       trialEndsAt: subscription?.trialEndsAt?.toISOString() ?? null,
+      periodEndsAt: subscription?.currentPeriodEndsAt?.toISOString() ?? null,
     };
   }));
 }

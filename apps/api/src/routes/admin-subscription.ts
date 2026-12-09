@@ -29,7 +29,7 @@ async function viewOf(tx: Transaction, row: typeof s.subscriptions.$inferSelect,
   return {
     storeId: row.storeId, plan: row.plan, cycle: row.cycle,
     trialEndsAt: iso(row.trialEndsAt), periodEndsAt: iso(row.currentPeriodEndsAt),
-    effectivePlan: effectivePlan({ plan: row.plan, trialEndsAt: row.trialEndsAt }, now),
+    effectivePlan: effectivePlan({ plan: row.plan, trialEndsAt: row.trialEndsAt, periodEndsAt: row.currentPeriodEndsAt }, now),
     // Left out on purpose: the identity of the invoice at the payment provider.
     invoices: invoices.map((i) => ({
       id: i.id, plan: i.plan, amount: i.amount, status: i.status,
