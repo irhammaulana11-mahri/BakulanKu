@@ -280,7 +280,7 @@ export default function LandingPage() {
             <InDevelopment items={IN_DEVELOPMENT} />
           </div>
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Bayar tahunan: gratis 2 bulan. Harga masih bisa berubah sebelum peluncuran.
+            Harga masih bisa berubah sebelum peluncuran. Bayar langganan: transfer manual, dikonfirmasi admin.
           </p>
         </SectionBand>
 

@@ -123,7 +123,7 @@ describe('help page', () => {
 describe('feature claims', () => {
   /** The "Dalam Pengembangan" block lists unbuilt features on purpose; every other sentence is checked. */
   const outsideInDevelopment = (body: string) =>
-    body.replace(/Dalam Pengembangan Belum tersedia, dan belum ada tanggal rilisnya\..*?(?=Bayar tahunan)/s, ' ');
+    body.replace(/Dalam Pengembangan Belum tersedia, dan belum ada tanggal rilisnya\..*?(?=Bayar langganan)/s, ' ');
   /** FAQ questions only name a topic; the claim is in the answer. */
   const claims = (body: string) => outsideInDevelopment(body).split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.endsWith('?'));
 
