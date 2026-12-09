@@ -178,14 +178,17 @@ describe('GET /v1/admin/stores/:targetStoreId', () => {
     const id = stores['buah-segar']!.storeId;
     const setPeriod = (periodEndsAt: Date | null) => t.owner.db.update(s.subscriptions).set({ currentPeriodEndsAt: periodEndsAt })
       .where(eq(s.subscriptions.storeId, id));
-    await setPeriod(null);
-    expect((await asAdmin(`/v1/admin/stores/${id}`)).json()).toMatchObject({ plan: 'juragan', effectivePlan: 'juragan', periodEndsAt: null });
-    const longAgo = new Date(Date.now() - 40 * 86_400_000);
-    await setPeriod(longAgo);
-    expect((await asAdmin(`/v1/admin/stores/${id}`)).json()).toMatchObject({
-      plan: 'juragan', effectivePlan: 'pemula', periodEndsAt: longAgo.toISOString(),
-    });
-    await setPeriod(null);
+    try {
+      await setPeriod(null);
+      expect((await asAdmin(`/v1/admin/stores/${id}`)).json()).toMatchObject({ plan: 'juragan', effectivePlan: 'juragan', periodEndsAt: null });
+      const longAgo = new Date(clock.now.getTime() - 40 * 86_400_000);
+      await setPeriod(longAgo);
+      expect((await asAdmin(`/v1/admin/stores/${id}`)).json()).toMatchObject({
+        plan: 'juragan', effectivePlan: 'pemula', periodEndsAt: longAgo.toISOString(),
+      });
+    } finally {
+      await setPeriod(null);
+    }
   });
 
   it('counts the owner and employees, not buyers', async () => {
