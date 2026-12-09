@@ -55,6 +55,7 @@ export function AdminShell({ sections, current, title, showMenu, canLogout, leav
           </p>
           <nav aria-label="Menu admin" className="flex flex-col gap-2">{links}</nav>
           {logout}
+          <FormError message={logoutError} />
         </aside>
       )}
       <main className="mx-auto w-full max-w-md px-4 py-6 md:max-w-3xl lg:max-w-5xl lg:px-8 lg:py-8">
@@ -62,7 +63,7 @@ export function AdminShell({ sections, current, title, showMenu, canLogout, leav
         <h1 className="mb-4 text-2xl font-extrabold lg:text-3xl">{title}</h1>
         {children}
         {canLogout && !sidebar && logout}
-        <div className="mt-3"><FormError message={logoutError} /></div>
+        {!sidebar && <div className="mt-3"><FormError message={logoutError} /></div>}
       </main>
     </div>
   );

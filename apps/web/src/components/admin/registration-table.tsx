@@ -20,7 +20,7 @@ const TONES: Record<Registration['status'], Tone> = {
 export function RegistrationTable({ items, statusLabels, formatTime, onSelect }: Props) {
   const head = 'px-4 py-3 text-sm font-semibold text-muted-foreground';
   return (
-    <div className="mt-4 overflow-hidden rounded-lg border bg-card">
+    <div className="mt-4 overflow-x-auto rounded-lg border bg-card">
       <table className="w-full text-left">
         <caption className="sr-only">Pendaftaran pedagang</caption>
         <thead className="border-b">
@@ -40,7 +40,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect }:
                 <button
                   type="button"
                   onClick={() => onSelect(item)}
-                  className="min-h-12 w-full rounded-md px-2 text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  className="min-h-12 w-full rounded-md px-2 text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {item.storeName}
                 </button>
