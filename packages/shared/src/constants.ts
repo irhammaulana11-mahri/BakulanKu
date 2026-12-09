@@ -48,3 +48,21 @@ export const SUPPORT_ACCESS_MAX_HOURS = 8;
 /** Session policies, strictest first (W-17): the policy of a session is the strictest one its user has when signing in. */
 export const SESSION_POLICIES = ['admin', 'karyawan', 'pemilik', 'pembeli'] as const;
 export type SessionPolicy = (typeof SESSION_POLICIES)[number];
+
+/**
+ * What each session policy allows (PO decision, 8 Dec 2026; `docs/audit/SESSION-POLICY.md`): minutes without activity
+ * before a session ends (null = no idle limit), and hours from sign-in until it ends whatever the activity.
+ */
+export const SESSION_RULES = {
+  admin: { idleMinutes: 15, maxHours: 8 },
+  karyawan: { idleMinutes: 15, maxHours: 12 },
+  pemilik: { idleMinutes: 30, maxHours: 7 * 24 },
+  pembeli: { idleMinutes: null, maxHours: 30 * 24 },
+} as const satisfies Record<SessionPolicy, { idleMinutes: number | null; maxHours: number }>;
+/** Activity is written at most this often, so a busy session does not write on every request. */
+export const SESSION_TOUCH_SECONDS = 60;
+/** A recorded activity time further ahead than this is not believed (clock skew is smaller): the session is refused. */
+export const SESSION_CLOCK_SKEW_SECONDS = 120;
+
+/** Position in `SESSION_POLICIES`: lower is stricter. */
+export const policyRank = (policy: SessionPolicy) => SESSION_POLICIES.indexOf(policy);

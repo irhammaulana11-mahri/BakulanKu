@@ -6,7 +6,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
-import { SESSION_DAYS, createSession, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
+import { createSession, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { fail } from './errors';
 import { codeNotSentYet, codeRefused } from './otp-replies';
 
@@ -52,7 +52,7 @@ async function storesOf(db: Database, userId: string) {
   }));
 }
 
-export function authHandlers({ db, otp }: Services): Record<string, Handler> {
+export function authHandlers({ db, otp, now }: Services): Record<string, Handler> {
   return {
     'POST /v1/auth/otp/request': async (request, reply) => {
       const { phone } = request.body as z.infer<typeof apiSchema.otpRequestBody>;
@@ -69,8 +69,8 @@ export function authHandlers({ db, otp }: Services): Record<string, Handler> {
       const check = await otp.verify('login', phone, code);
       if (!check.ok) return codeRefused(reply, check);
       const found = await db.execute(sql`select auth_cari_atau_buat_pengguna(${phone}, ${NEW_USER_NAME}) as id`);
-      const { token, user } = await createSession(db, found.rows[0]!.id as string);
-      reply.header('set-cookie', sessionCookieHeader(token, SESSION_DAYS * 86_400));
+      const { token, user, maxAgeSeconds } = await createSession(db, found.rows[0]!.id as string, (now ?? (() => new Date()))());
+      reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
       return { user: toUser(user) };
     },
 

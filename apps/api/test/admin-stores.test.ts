@@ -20,7 +20,7 @@ let adminId: string;
 let marketId: string;
 const stores: Record<string, { storeId: string; owner: { id: string; name: string; phone: string } }> = {};
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 let ipSeq = 0;
 const get = (url: string, cookie: string) =>
   app.inject({ method: 'GET', url, headers: { origin: WEB, cookie }, remoteAddress: `10.9.0.${(++ipSeq % 200) + 1}` });

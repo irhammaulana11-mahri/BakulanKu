@@ -2,6 +2,7 @@
  * T28: the second factor of platform admins. RFC 6238 (SHA-1, 6 digits, 30 seconds), which every authenticator app
  * reads. A key is stored encrypted; it is set up only by the server command (admin-cli), never over the web.
  */
+import { SESSION_RULES } from '@bakulanku/shared';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { schema as s, type Database } from '@bakulanku/db';
 import { eq } from 'drizzle-orm';
@@ -9,8 +10,8 @@ import type { Redis } from 'ioredis';
 
 export const TOTP_ATTEMPTS = 5;
 export const TOTP_LOCK_SECONDS = 15 * 60;
-/** How long a proven code keeps the admin pages open. */
-export const ADMIN_TOTP_HOURS = 12;
+/** How long a proven code keeps the admin pages open: the longest an admin session lives (W-17), so never the binding limit. */
+export const ADMIN_TOTP_HOURS = SESSION_RULES.admin.maxHours;
 
 export const totpIsFresh = (provenAt: Date | null, now: Date) =>
   provenAt !== null && now.getTime() - provenAt.getTime() < ADMIN_TOTP_HOURS * 3_600_000;
