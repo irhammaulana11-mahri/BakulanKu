@@ -5,15 +5,16 @@
 import { createHmac, randomInt } from 'node:crypto';
 import {
   OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, otpMessage,
-  registrationOtpMessage,
+  reauthOtpMessage, registrationOtpMessage,
 } from '@bakulanku/shared';
 import type { Redis } from 'ioredis';
 
-export type OtpPurpose = 'login' | 'pendaftaran';
+export type OtpPurpose = 'login' | 'pendaftaran' | 'reauth';
 
 const MESSAGES: Record<OtpPurpose, (code: string, minutes: number) => string> = {
   login: otpMessage,
   pendaftaran: registrationOtpMessage,
+  reauth: reauthOtpMessage,
 };
 
 export interface OtpLimits {

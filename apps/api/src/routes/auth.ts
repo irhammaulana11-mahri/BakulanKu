@@ -1,12 +1,13 @@
 import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
-import { PERMISSIONS, apiSchema, hasPermission, type Permission } from '@bakulanku/shared';
+import { PERMISSIONS, REAUTH_WINDOW_MINUTES, apiSchema, hasPermission, type Permission } from '@bakulanku/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
-import { createSession, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
+import { createSession, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
+import { recordAudit } from '../audit';
 import { fail } from './errors';
 import { codeNotSentYet, codeRefused } from './otp-replies';
 
@@ -52,6 +53,10 @@ async function storesOf(db: Database, userId: string) {
   }));
 }
 
+const isOwner = async (db: Database, userId: string) => (await withContext(db, { userId }, (tx) =>
+  tx.select({ userId: s.memberships.userId }).from(s.memberships)
+    .where(and(eq(s.memberships.userId, userId), eq(s.memberships.role, 'pemilik'))).limit(1))).length > 0;
+
 export function authHandlers({ db, otp, now }: Services): Record<string, Handler> {
   return {
     'POST /v1/auth/otp/request': async (request, reply) => {
@@ -72,6 +77,33 @@ export function authHandlers({ db, otp, now }: Services): Record<string, Handler
       const { token, user, maxAgeSeconds } = await createSession(db, found.rows[0]!.id as string, (now ?? (() => new Date()))());
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
       return { user: toUser(user) };
+    },
+
+    // Re-authentication (rule 4, W-17d). Only an owner can be asked: the sensitive permissions cannot be granted to anyone
+    // else (`SENSITIVE_PERMISSIONS`), so a code for anyone else would only spend WhatsApp messages. The code goes to the
+    // phone of the signed-in user, never to a number the client names.
+    'POST /v1/auth/reauth/request': async (request, reply) => {
+      const user = request.session!.user;
+      if (!(await isOwner(db, user.id))) return fail(reply, 403, 'tidak_diizinkan', 'Konfirmasi kode hanya untuk pemilik toko.');
+      try {
+        return await otp.request('reauth', user.phone);
+      } catch (error) {
+        if (!(error instanceof OtpRateLimitedError)) throw error;
+        return codeNotSentYet(reply, error);
+      }
+    },
+
+    'POST /v1/auth/reauth/verify': async (request, reply) => {
+      const session = request.session!;
+      const { code } = request.body as z.infer<typeof apiSchema.reauthBody>;
+      if (!(await isOwner(db, session.user.id))) return fail(reply, 403, 'tidak_diizinkan', 'Konfirmasi kode hanya untuk pemilik toko.');
+      const check = await otp.verify('reauth', session.user.phone, code);
+      const stamp = (now ?? (() => new Date()))();
+      // Written without the code or the phone number (rule 10); a refusal is recorded too, so guessing leaves a trace.
+      await recordAudit(db, { userId: session.user.id, role: 'pemilik', action: 'auth.reauth', category: 'akun', result: check.ok ? 'berhasil' : 'ditolak' });
+      if (!check.ok) return codeRefused(reply, check);
+      await markReauthenticated(db, session, stamp);
+      return { reauthUntil: new Date(stamp.getTime() + REAUTH_WINDOW_MINUTES * 60_000).toISOString() };
     },
 
     'POST /v1/auth/logout': async (request, reply) => {

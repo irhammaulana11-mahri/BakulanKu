@@ -38,11 +38,12 @@ export async function createHarness() {
     },
     /**
      * These suites are about stores, not about how long a session lasts (that is `session-policy.test.ts`), and several of
-     * them move the clock by hours or days. So every session is kept alive at the clock of the moment before each request.
+     * them move the clock by hours or days. So every session is kept alive at the clock of the moment before each request, and
+     * counts as freshly confirmed with a WhatsApp code (W-17d; `reauth.test.ts` covers the confirmation itself).
      */
     async request(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, cookie: string, payload?: object,
       headers: Record<string, string> = {}) {
-      await t.owner.db.update(s.sessions).set({ lastActiveAt: clock.now, expiresAt: new Date(clock.now.getTime() + 400 * 86_400_000) })
+      await t.owner.db.update(s.sessions).set({ lastActiveAt: clock.now, reauthAt: clock.now, expiresAt: new Date(clock.now.getTime() + 400 * 86_400_000) })
         .where(isNull(s.sessions.revokedAt)); // a revoked session stays revoked
       return app.inject({
         method, url, payload, headers: { cookie, origin: WEB, 'idempotency-key': crypto.randomUUID(), ...headers },
