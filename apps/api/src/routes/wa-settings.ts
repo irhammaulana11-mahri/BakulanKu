@@ -9,6 +9,7 @@ import type { apiSchema } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { sessionIsLive } from '../session';
+import { fail } from './errors';
 import type { Handler } from './auth';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
@@ -43,30 +44,34 @@ export function waSettingsHandlers(deps: WaSettingsDeps): Record<string, Handler
   return {
     [`GET ${M}/wa-settings`]: (request, reply) => inStore(deps, request, reply, (tx) => viewOf(tx, context(request).store.storeId)),
 
-    [`PUT ${M}/wa-settings`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+    [`PUT ${M}/wa-settings`]: async (request, reply) => {
+      const seal = deps.seal;
+      // Checked before a transaction is opened: a server without the key has nothing to do here.
+      if (!seal) return fail(reply, 503, 'wa_lapak_belum_aktif', 'WhatsApp lapak belum bisa dipasang di server ini. Hubungi admin.');
+      return inStore(deps, request, reply, async (tx) => {
       const { store, userId } = context(request);
       const body = request.body as Body;
       const now = deps.now();
-      if (!deps.seal) throw new Refused(503, 'wa_lapak_belum_aktif', 'WhatsApp lapak belum bisa dipasang di server ini. Hubungi admin.');
       await lockStore(tx, request);
       const [before] = await tx.select({ id: s.storeWaSettings.storeId }).from(s.storeWaSettings)
         .where(eq(s.storeWaSettings.storeId, store.storeId));
-      const sealedKey = sealSecret(body.apiKey, deps.seal.publicKey, { storeId: store.storeId, version: deps.seal.version });
+      const sealedKey = sealSecret(body.apiKey, seal.publicKey, { storeId: store.storeId, version: seal.version });
       // The database starts every new or changed session as `belum_diuji`, whatever is written here.
       await tx.insert(s.storeWaSettings).values({
-        storeId: store.storeId, sessionId: body.sessionId, sealedKey, keyVersion: deps.seal.version, updatedAt: now, updatedBy: userId,
+        storeId: store.storeId, sessionId: body.sessionId, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId,
       }).onConflictDoUpdate({
         target: s.storeWaSettings.storeId,
-        set: { sessionId: body.sessionId, sealedKey, keyVersion: deps.seal.version, updatedAt: now, updatedBy: userId },
+        set: { sessionId: body.sessionId, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId },
       });
       await tx.insert(s.auditLogs).values({
         actorUserId: userId, actorRole: store.role, action: 'wa.dipasang', category: 'pengaturan', storeId: store.storeId,
         objectType: 'wa_toko', objectId: store.storeId,
         // No key and no earlier value: only whether this is the first time.
-        detail: { firstTime: !before, keyVersion: deps.seal.version },
+        detail: { firstTime: !before, keyVersion: seal.version },
       });
       return viewOf(tx, store.storeId);
-    }),
+      });
+    },
 
     [`DELETE ${M}/wa-settings`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
       const { store, userId } = context(request);

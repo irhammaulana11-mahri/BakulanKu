@@ -47,6 +47,15 @@ describe('sealing', () => {
     expect(() => openSecret(sealed.subarray(0, 20), keys.privateKey, { storeId: A, version: 1 })).toThrow(SealError);
   });
 
+  it('refuses a value with an empty or oversized wrapped-key length, or cut after the wrapped key', () => {
+    const sealed = sealSecret(SECRET, keys.publicKey, { storeId: A, version: 1 });
+    const empty = Buffer.from(sealed); empty.writeUInt16BE(0, 1);
+    const huge = Buffer.from(sealed); huge.writeUInt16BE(60000, 1);
+    for (const bad of [empty, huge, sealed.subarray(0, 3 + 256 + 5)]) {
+      expect(() => openSecret(bad, keys.privateKey, { storeId: A, version: 1 })).toThrow(SealError);
+    }
+  });
+
   it('cannot be opened with the public key, which is all the API has', () => {
     const sealed = sealSecret(SECRET, keys.publicKey, { storeId: A, version: 1 });
     expect(() => openSecret(sealed, keys.publicKey, { storeId: A, version: 1 })).toThrow(SealError);

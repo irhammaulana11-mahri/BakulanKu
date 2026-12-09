@@ -65,7 +65,7 @@ CREATE FUNCTION wa_toko_tandai(p_toko uuid, p_status text, p_diubah_pada timesta
 DECLARE
   changed integer;
 BEGIN
-  IF p_status NOT IN ('terhubung', 'gagal') THEN
+  IF p_status IS DISTINCT FROM 'terhubung' AND p_status IS DISTINCT FROM 'gagal' THEN
     RAISE EXCEPTION 'status tidak dikenal' USING ERRCODE = '22023';
   END IF;
   UPDATE pengaturan_wa_toko SET status = p_status, diuji_pada = now() WHERE toko_id = p_toko

@@ -73,6 +73,8 @@ export function openSecret(sealed: Buffer, privateKeyPem: string, { storeId, ver
   try {
     if (sealed.length < 3 + 12 + 16 || sealed[0] !== FORMAT) throw new SealError('Unknown sealed format');
     const wrappedLength = sealed.readUInt16BE(1);
+    // Refuse a cut or inflated value before any private-key work.
+    if (wrappedLength === 0 || sealed.length < 3 + wrappedLength + 12 + 16) throw new SealError('Unknown sealed format');
     const wrapped = sealed.subarray(3, 3 + wrappedLength);
     const iv = sealed.subarray(3 + wrappedLength, 15 + wrappedLength);
     const tag = sealed.subarray(15 + wrappedLength, 31 + wrappedLength);

@@ -93,6 +93,19 @@ describe('who may read them', () => {
   });
 });
 
+describe('support access is for reading only', () => {
+  it('refuses an admin with support access any write, and a direct read of the key version', async () => {
+    const reach = (work: (tx: Tx) => Promise<unknown>) => causeOf(as(admin, undefined, work));
+    expect(await reach((tx) => tx.insert(s.storeWaSettings).values(row(storeA, admin)))).toMatch(/row-level security|permission denied/);
+    expect(await reach((tx) => tx.update(s.storeWaSettings).set({ sessionId: 'x' }).where(eq(s.storeWaSettings.storeId, storeA)).returning({ id: s.storeWaSettings.storeId })))
+      .toMatch(/row-level security|permission denied|allowed/);
+    const gone = await as(admin, undefined, (tx) => tx.delete(s.storeWaSettings).where(eq(s.storeWaSettings.storeId, storeA)).returning({ id: s.storeWaSettings.storeId }));
+    expect(gone).toHaveLength(0);
+    expect(await as(ownerA, storeA, (tx) => tx.execute(sql`select versi_kunci from pengaturan_wa_toko`)).then(() => 'allowed', (e: { cause?: Error }) => e.cause?.message)).toMatch(/permission denied/);
+    expect((await t.owner.db.select().from(s.storeWaSettings).where(eq(s.storeWaSettings.storeId, storeA)))[0]!.sessionId).toBe('lapak-1');
+  });
+});
+
 describe('the status', () => {
   it('cannot be set through the API role, even by the owner', async () => {
     expect(await causeOf(as(ownerA, storeA, (tx) => tx.update(s.storeWaSettings).set({ status: 'terhubung' }).where(eq(s.storeWaSettings.storeId, storeA))))).toMatch(/permission denied/);
@@ -115,6 +128,7 @@ describe('the status', () => {
 
   it('refuses a status other than terhubung or gagal', async () => {
     await expect(t.worker.pool.query("select wa_toko_tandai($1, 'belum_diuji', now())", [storeA])).rejects.toThrow(/status tidak dikenal/);
+    await expect(t.worker.pool.query('select wa_toko_tandai($1, null, now())', [storeA])).rejects.toThrow(/status tidak dikenal/);
   });
 });
 
