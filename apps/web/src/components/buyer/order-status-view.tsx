@@ -238,9 +238,11 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         {loadError ? <FormError message={errorMessage(loadError)} /> : null}
 
         {order.status === 'siap_diambil' && order.pickupCode && (
-          <Card className="border-2 border-success bg-success-soft/40 text-center">
+          <Card className="rounded-2xl border-2 border-dashed border-success bg-success-soft/40 text-center">
             <div className="flex flex-col items-center gap-2">
-              <KeyRound aria-hidden className="size-7 text-success-strong" />
+              <span className="inline-flex size-11 items-center justify-center rounded-full bg-success text-success-foreground">
+                <KeyRound aria-hidden className="size-6" />
+              </span>
               <p className="text-sm font-bold text-success-strong">Kode ambil pesanan</p>
               <p className="text-4xl font-extrabold tracking-widest tabular-nums text-foreground">
                 {order.pickupCode}
@@ -387,17 +389,20 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
         <section aria-labelledby="history-heading" className="flex flex-col gap-2.5">
           <h2 id="history-heading" className="text-lg font-extrabold">Riwayat pesanan</h2>
           <Card>
-            <ol aria-label="Riwayat pesanan" className="flex flex-col gap-3">
+            <ol aria-label="Riwayat pesanan" className="flex flex-col">
               {order.history.map((entry, index) => {
                 const isLatest = index === order.history.length - 1;
                 return (
-                  <li key={`${entry.status}-${entry.at}-${index}`} className="flex items-start gap-3">
+                  <li key={`${entry.status}-${entry.at}-${index}`} className="relative flex items-start gap-3 pb-4 last:pb-0">
+                    {!isLatest && (
+                      <span aria-hidden className="absolute top-4 bottom-0 left-1.5 w-0.5 bg-border" />
+                    )}
                     <span
                       aria-hidden
                       className={
                         isLatest
-                          ? 'mt-1.5 size-3 shrink-0 rounded-full bg-primary'
-                          : 'mt-1.5 size-3 shrink-0 rounded-full bg-muted-foreground/50'
+                          ? 'relative mt-1.5 size-3.5 shrink-0 rounded-full bg-primary ring-4 ring-primary-soft'
+                          : 'relative mt-1.5 size-3.5 shrink-0 rounded-full bg-muted-foreground/50'
                       }
                     />
                     <div className="min-w-0 flex-1">
