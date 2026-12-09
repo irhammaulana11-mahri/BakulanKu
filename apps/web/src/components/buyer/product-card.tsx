@@ -54,7 +54,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, onSetQuantit
   }
 
   return (
-    <Card className={cn(!anyAvailable && 'bg-surface')}>
+    <Card className={cn(!anyAvailable ? 'bg-surface' : currentQty ? 'border-primary/50 ring-1 ring-primary/20' : '')}>
       <article className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">

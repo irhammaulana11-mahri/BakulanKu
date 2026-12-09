@@ -72,7 +72,7 @@ function OrderCard({ order, onChanged }: {
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+    <li className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-xs">
       <Link href={href} className="flex min-h-12 flex-col gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring">
         <span className="flex items-baseline justify-between gap-2">
           <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
@@ -147,12 +147,12 @@ export function OrderBoard() {
             aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              'flex min-h-14 flex-col items-center justify-center rounded-lg text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              tab === t.id ? 'bg-foreground text-background' : 'bg-chip text-foreground',
+              'flex min-h-14 flex-col items-center justify-center rounded-xl text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              tab === t.id ? 'bg-foreground text-background shadow-xs' : 'bg-chip text-foreground hover:bg-accent',
             )}
           >
             {t.label}{' '}
-            {t.id !== 'selesai' && <span className="text-base">{active.data ? inTab(active.data, t.statuses).length : '–'}</span>}
+            {t.id !== 'selesai' && <span className="text-base tabular-nums">{active.data ? inTab(active.data, t.statuses).length : '–'}</span>}
           </button>
         ))}
       </div>
