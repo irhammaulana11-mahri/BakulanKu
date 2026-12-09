@@ -22184,11 +22184,16 @@
                       ]
                     },
                     "accountNumberMasked": {
-                      "description": "Empat angka terakhir saja, mis. ••••7890",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^••••[0-9]{4}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Empat angka terakhir saja, mis. ••••7890"
                     },
                     "accountHolder": {
                       "type": [
@@ -22550,11 +22555,16 @@
                       ]
                     },
                     "accountNumberMasked": {
-                      "description": "Empat angka terakhir saja, mis. ••••7890",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^••••[0-9]{4}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Empat angka terakhir saja, mis. ••••7890"
                     },
                     "accountHolder": {
                       "type": [

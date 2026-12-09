@@ -27,7 +27,7 @@ Fungsi `SECURITY DEFINER` untuk worker (`tagihan_perlu_diingatkan`, `tandai_peng
 
 ### 3a. Rekening lapak (pemilik)
 - **Rute:** `GET` dan `PUT /v1/merchant/stores/:storeId/bank-account`. Tanpa migrasi: tabel, RLS, dan grant sudah ada.
-- **Izin:** `rekening.ubah` (pemilik saja). `GET` membaca juga lewat izin itu.
+- **Izin:** `PUT` memakai `rekening.ubah` (pemilik saja, sensitif: kode WhatsApp di setiap panggilan). `GET` memakai `toko.pengaturan` (pemilik saja, tidak bisa diberikan ke karyawan), karena `rekening.ubah` yang sensitif akan meminta kode di setiap kali halaman pengaturan dibuka.
 - **Aksi sensitif (aturan 4):** `PUT` memakai autentikasi ulang W-17d (kode WhatsApp ke nomor pemilik, jendela 5 menit), `audit_log` kategori `keuangan` di transaksi yang sama, dan penolakan juga dicatat. Detail audit memuat nomor tersamar (4 digit terakhir) dan **tidak** nomor lengkap.
 - **Cabut sesi lain** setelah rekening berubah (persyaratan yang sudah tercatat di handoff): fungsi baru di `session.ts` mencabut semua sesi pengguna kecuali yang sedang dipakai. Ini perubahan session, jadi **PR tersendiri** dengan review keamanan (aturan 17).
 - **Tampilan:** `GET` mengembalikan nomor tersamar (`••••1234`); nomor lengkap tidak dikirim ulang ke klien. Mengubah berarti mengisi ulang seluruhnya. Admin tidak melihatnya kecuali lewat `akses_support` (RLS sudah menjaga).

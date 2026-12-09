@@ -344,6 +344,8 @@ describe('the store bank account (W-07d, stage 3a)', () => {
     ['a one-letter holder name', { ...body, accountHolder: 'S' }],
     ['a holder name over 100 characters', { ...body, accountHolder: 'S'.repeat(101) }],
     ['a field it does not know (the gateway account is not ours to set)', { ...body, gatewayAccountId: 'x' }],
+    ['a number with a line break after it', { ...body, accountNumber: '123456\n' }],
+    ['a holder name that is one letter once trimmed', { ...body, accountHolder: ' S ' }],
     ['a missing field', { bankName: 'BCA', accountNumber: '1234567890' }],
   ])('refuses %s', (_name, value) => {
     expect(accepts(api.bankAccountBody, value)).toBe(false);
@@ -353,6 +355,9 @@ describe('the store bank account (W-07d, stage 3a)', () => {
     expect(accepts(api.bankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })).toBe(true);
     expect(accepts(api.bankAccount, { configured: true, bankName: 'BCA', accountNumberMasked: '••••7890', accountHolder: 'Sri Wahyuni', updatedAt: '2026-12-09T05:00:00.000Z' })).toBe(true);
     expect(Object.keys(api.bankAccount.shape)).not.toContain('accountNumber');
+    // The schema itself refuses a whole number in the masked field, so a handler bug cannot leak it quietly.
+    for (const leaked of ['1234567890', '7890', '••••78901', '••••78'])
+      expect(accepts(api.bankAccount, { configured: true, bankName: 'BCA', accountNumberMasked: leaked, accountHolder: 'Sri', updatedAt: null })).toBe(false);
   });
 
   it('keeps the list of banks in one place', () => {

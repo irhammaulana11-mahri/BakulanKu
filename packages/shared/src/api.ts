@@ -481,7 +481,7 @@ export const storeSettingsBody = z.strictObject({
 export const bankAccount = z.object({
   configured: z.boolean(),
   bankName: z.enum(BANK_NAMES).nullable(),
-  accountNumberMasked: z.string().nullable().describe('Empat angka terakhir saja, mis. ••••7890'),
+  accountNumberMasked: z.string().regex(/^••••[0-9]{4}$/).nullable().describe('Empat angka terakhir saja, mis. ••••7890'),
   accountHolder: z.string().nullable(),
   updatedAt: dateTime.nullable(),
 });
