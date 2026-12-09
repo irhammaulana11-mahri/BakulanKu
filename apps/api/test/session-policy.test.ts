@@ -75,6 +75,8 @@ describe('idle limit', () => {
   it.each<[string, number]>([['admin', 15], ['karyawan', 15], ['pemilik', 30]])('%s: ends after %i minutes without a request, not before', async (name, idle) => {
     const { token } = await createSession(t.app.db, who[name]!, at(0));
     expect(await findSession(t.app.db, token, at(idle - 1, 59))).not.toBeNull();
+    const { token: exact } = await createSession(t.app.db, who[name]!, at(0));
+    expect(await findSession(t.app.db, exact, at(idle))).toBeNull(); // the limit itself already ends it, like every other limit
     const { token: second } = await createSession(t.app.db, who[name]!, at(0));
     expect(await findSession(t.app.db, second, at(idle, 1))).toBeNull();
   });
@@ -117,6 +119,16 @@ describe('maximum age', () => {
   });
 });
 
+describe('maximum age of the longer policies', () => {
+  it.each<[string, number]>([['pemilik', 7 * 24 * 60], ['pembeli', 30 * 24 * 60]])('%s: ends at the maximum age', async (name, max) => {
+    const { token } = await createSession(t.app.db, who[name]!, at(0));
+    // Used up to a minute before the end, so only the maximum age is in question (not the idle limit).
+    await t.owner.db.update(s.sessions).set({ lastActiveAt: at(max - 1) }).where(eq(s.sessions.tokenHash, hashSessionToken(token)));
+    expect(await findSession(t.app.db, token, at(max - 1))).not.toBeNull();
+    expect(await findSession(t.app.db, token, at(max, 1))).toBeNull();
+  });
+});
+
 describe('a session made before the policy existed (no policy)', () => {
   const legacy = async (userId: string) => {
     const token = `legacy-${userId}`;
@@ -150,11 +162,14 @@ describe('a role that became stricter after sign-in', () => {
     expect(await findSession(t.app.db, token, at(1))).toBeNull();
   });
 
-  it('keeps a stricter session when the role later becomes looser', async () => {
-    const { token } = await createSession(t.app.db, who.karyawan!, at(0));
-    await t.owner.db.delete(s.memberships).where(eq(s.memberships.userId, who.karyawan!)).catch(() => undefined);
-    // Still refused by idle after the stricter limit, never granted a looser one.
-    expect(await findSession(t.app.db, token, at(16))).toBeNull();
+  it('keeps a stricter session when the role later becomes looser: it is never granted a looser limit', async () => {
+    const user = await createUser(t.owner.db, 'Karyawan Sementara');
+    const store = (await t.owner.db.select().from(s.stores).where(eq(s.stores.slug, 'toko-a')))[0]!;
+    await t.owner.db.insert(s.memberships).values({ userId: user.id, storeId: store.id, role: 'karyawan' });
+    const { token } = await createSession(t.app.db, user.id, at(0));
+    await t.owner.db.delete(s.memberships).where(eq(s.memberships.userId, user.id));
+    expect(await findSession(t.app.db, token, at(10))).not.toBeNull();
+    expect(await findSession(t.app.db, token, at(26))).toBeNull(); // 15 minutes idle, the employee limit
   });
 });
 
@@ -174,7 +189,18 @@ describe('over HTTP', () => {
     clock.now = at(31);
     try {
       const res = await app.inject({ method: 'POST', url: '/v1/auth/logout', headers: { cookie: `__Host-bk_session=${token}`, origin: WEB } });
+      expect(res.statusCode).toBe(401);
       expect(String(res.headers['set-cookie'])).toMatch(/Max-Age=0/);
+    } finally { clock.now = T0; }
+  });
+
+  it('a public route stays open to a browser with a dead cookie, and the cookie is cleared', async () => {
+    const { token } = await createSession(t.app.db, who.pemilik!, at(0));
+    clock.now = at(31);
+    try {
+      const res = await app.inject({ method: 'GET', url: '/v1/support-contact', headers: { cookie: `__Host-bk_session=${token}` }, remoteAddress: '10.8.0.1' });
+      expect(res.statusCode).toBe(200);
+      expect(String(res.headers['set-cookie'])).toMatch(/__Host-bk_session=;.*Max-Age=0/);
     } finally { clock.now = T0; }
   });
 

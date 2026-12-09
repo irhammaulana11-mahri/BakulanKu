@@ -56,13 +56,14 @@ export async function createSession(db: Database, userId: string, now: Date = ne
   const token = newSessionToken();
   return withContext(db, { userId }, async (tx) => {
     const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
-    const policy = await currentPolicy(tx, user!);
+    if (!user) throw new Error('Cannot start a session for an unknown user');
+    const policy = await currentPolicy(tx, user);
     const maxAgeSeconds = SESSION_RULES[policy].maxHours * 3600;
     await tx.insert(s.sessions).values({
       userId, tokenHash: hashSessionToken(token), policy, lastActiveAt: now,
       expiresAt: new Date(now.getTime() + maxAgeSeconds * 1000),
     });
-    return { token, user: user!, policy, maxAgeSeconds };
+    return { token, user, policy, maxAgeSeconds };
   });
 }
 
@@ -87,7 +88,7 @@ export async function findSession(db: Database, token: string, now: Date = new D
     if (idle !== null) {
       const sinceActive = now.getTime() - session.lastActiveAt.getTime();
       if (sinceActive < -SESSION_CLOCK_SKEW_SECONDS * 1000) return null;
-      if (sinceActive > idle * 60_000) return null;
+      if (sinceActive >= idle * 60_000) return null;
       if (sinceActive >= SESSION_TOUCH_SECONDS * 1000) {
         await tx.update(s.sessions).set({ lastActiveAt: now })
           .where(and(eq(s.sessions.tokenHash, tokenHash), lte(s.sessions.lastActiveAt, new Date(now.getTime() - SESSION_TOUCH_SECONDS * 1000))));

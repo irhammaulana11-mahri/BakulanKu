@@ -1,4 +1,5 @@
 /** A real app on a throwaway database and Redis prefix, with helpers to act as different users. */
+import { isNull } from 'drizzle-orm';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase } from '../../../packages/db/test/setup';
@@ -41,7 +42,8 @@ export async function createHarness() {
      */
     async request(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, cookie: string, payload?: object,
       headers: Record<string, string> = {}) {
-      await t.owner.db.update(s.sessions).set({ lastActiveAt: clock.now, expiresAt: new Date(clock.now.getTime() + 400 * 86_400_000) });
+      await t.owner.db.update(s.sessions).set({ lastActiveAt: clock.now, expiresAt: new Date(clock.now.getTime() + 400 * 86_400_000) })
+        .where(isNull(s.sessions.revokedAt)); // a revoked session stays revoked
       return app.inject({
         method, url, payload, headers: { cookie, origin: WEB, 'idempotency-key': crypto.randomUUID(), ...headers },
       });
