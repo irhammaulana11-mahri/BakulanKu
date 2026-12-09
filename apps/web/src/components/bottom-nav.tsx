@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import Link from 'next/link';
+import { BottomNavLink } from './bottom-nav-link';
 
 export interface NavItem { href: string; label: string; icon: LucideIcon }
 
@@ -7,14 +7,13 @@ export interface NavItem { href: string; label: string; icon: LucideIcon }
 export function BottomNav({ items }: { items: NavItem[] }) {
   if (items.length === 0) return null;
   return (
-    <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 border-t bg-card">
+    <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 shadow-sm backdrop-blur">
       <ul className="mx-auto flex max-w-md">
         {items.map(({ href, label, icon: Icon }) => (
           <li key={href} className="flex-1">
-            <Link href={href} className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold text-muted-foreground">
+            <BottomNavLink href={href} label={label}>
               <Icon aria-hidden className="size-5" />
-              {label}
-            </Link>
+            </BottomNavLink>
           </li>
         ))}
       </ul>
