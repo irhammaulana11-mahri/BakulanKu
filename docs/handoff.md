@@ -209,12 +209,22 @@ Semua PR di bawah sudah di-merge ke `main`, masing-masing setelah review baca-sa
 | #26, #27 | integrasi `ui-styling-polish` tahap 1 (toko pembeli, kartu produk, status pesanan, papan pesanan) dan tahap 2 (tab aktif menu bawah) | e2e web 169 dan 170 lulus (headed) |
 | #28 | tahap 3: desain ulang halaman awal dari commit lokal PO `0e05b41`, blok "Dalam Pengembangan" dikembalikan | e2e web 173 lulus, LCP 1,9 detik di bawah beban penuh; review: satu temuan wajib (target 48px header) diperbaiki |
 
+| #29, #30 | dokumen plan dan handoff; catatan gerbang lokal untuk `b2f00b2` (gerbang lulus penuh pada `main` saat itu) | dua PR docs |
+| #31 | UIR-01 tahap 4: Card dengan bayangan dan sudut lebih besar, token `surface` dan `shadow-card` | tes kontras dan `cn`; tangkapan layar sebelum dan sesudah |
+| #32–#34 | W-07b: kontrak, handler (`GET /v1/admin/audit`, saring kategori, hasil, toko, tanggal WIB; tanpa `detail`, alasan entri keuangan tidak ditampilkan), dan UI `/admin/audit` | tes API 19 baru; e2e admin lulus |
+| #35–#37 | W-07c: kontrak, handler (`GET /v1/admin/summary`, hanya hitungan; hari menurut WIB), dan UI `/admin/ringkasan` | tes API 19 baru, e2e 6 baru |
+| #38–#40 | W-07e: akses bantuan ke satu toko (tiket, alasan, 1 sampai 8 jam, kode authenticator segar) dan jumlah pesanan hari ini per status; audit untuk pembukaan, pembacaan, dan penolakan | tes API 22 baru (juga diuji dengan merusak handler), e2e 11 baru; e2e web 199 lulus |
+
+**Catatan penomoran:** pekerjaan akses bantuan sempat berlabel W-18 pada commit dan isi PR #38 sampai #40; W-18 di rencana adalah "tinjau rate limit rute publik". Nomor yang benar adalah **W-07e**. Judul PR sudah dikoreksi, commit lama tidak diubah.
+
+**Keputusan PO 9 Des 2026 (W-07c/e):** "pesanan hari ini" seluruh platform tidak ditampilkan karena RLS tidak mengizinkan admin membaca pesanan tanpa `akses_support` dan fungsi agregat butuh perubahan skema; sebagai gantinya jumlah per status satu toko lewat akses bantuan. Fungsi agregat platform-wide ditunda sampai ada pedagang nyata.
+
 **Yang belum:**
-- `components/ui/card.tsx` (bayangan dan sudut Card): PR desain tersendiri, butuh persetujuan PO.
-- Bagian W-07a lain (b audit log, c dashboard, d paket dan tagihan 🔒), W-09 (ditahan), W-17b sampai e (PR tersendiri, skema, review keamanan), W-08 (ditahan).
+- W-07d (paket dan tagihan 🔒, butuh persetujuan skema), W-09 (ditahan), W-17b sampai e (PR tersendiri, skema, review keamanan), W-08 (ditahan).
+- Indeks opsional (migrasi, butuh persetujuan PO): `audit_log (hasil, waktu)` untuk ringkasan dan penyaringan audit, dan `pesanan (toko_id, dibuat_pada, status)` untuk hitungan pesanan hari ini.
 - Pilot nyata: staging (W-02) dan `restore-test`, hasil `scripts/check-local.sh` pada `main` terbaru, pentest independen (W-03/T30), persetujuan PO.
-- Kelas `bg-surface` tidak punya pemetaan warna di `globals.css` (tidak berefek di beberapa tempat); perapian token lewat PR desain.
-- UI admin diuji dengan API tiruan; belum ada e2e penuh untuk halaman toko dan pengguna.
+- Kelas `bg-surface` sudah dipetakan lewat token (#31).
+- UI admin diuji dengan API tiruan; belum ada e2e penuh (API, database, worker asli) untuk halaman admin.
 
 **Git lokal PO:** commit lokal `0e05b41 "landing page"` disimpan di branch `backup/landing-page-0e05b41`, dan `main` lokal disamakan dengan `origin/main` atas persetujuan PO. Tidak ada branch atau worktree yang dihapus; pembersihan menunggu persetujuan PO (W-15).
 
