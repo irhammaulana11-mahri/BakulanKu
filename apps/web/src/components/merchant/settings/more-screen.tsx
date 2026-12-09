@@ -9,6 +9,7 @@ import { BillingSection } from './billing';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
 import { SignOut } from './sign-out';
+import { WaSettingsSection } from './wa-settings';
 
 const LINKS = [
   { href: '/pedagang/mulai', label: 'Panduan mulai' },
@@ -36,6 +37,12 @@ export function MoreScreen() {
           <section aria-labelledby="rekening" className="flex flex-col gap-2">
             <h2 id="rekening" className="text-lg font-extrabold">Rekening toko</h2>
             <BankAccountSection />
+          </section>
+        )}
+        {store.permissions.includes('toko.pengaturan') && (
+          <section aria-labelledby="wa-lapak" className="flex flex-col gap-2">
+            <h2 id="wa-lapak" className="text-lg font-extrabold">WhatsApp lapak</h2>
+            <WaSettingsSection />
           </section>
         )}
         {store.permissions.includes('langganan.kelola') && (

@@ -12,21 +12,32 @@ import { createTestRedis } from './redis';
 
 export const WEB = 'https://bakulanku.test';
 
-export async function createHarness(options: { waSeal?: { publicKey: string; version: number }; routes?: RouteContract[] } = {}) {
+export async function createHarness(options: { waSeal?: { publicKey: string; version: number }; routes?: RouteContract[]; waTest?: boolean } = {}) {
   const t = await createTestDatabase();
   const r = createTestRedis();
   const clock = { now: new Date('2026-12-07T05:00:00Z') };
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
   /** WhatsApp messages the app queued. */
   const sent: { to: string; text: string; storeId?: string }[] = [];
-  const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB, waSeal: options.waSeal, db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB], routes: options.routes });
+  /** Test jobs for a store's WhatsApp session that were queued; one a minute per store, as in production. */
+  const waTests: { storeId: string; to: string }[] = [];
+  const cooling = new Map<string, number>();
+  const waTest = options.waTest === false ? undefined : {
+    enqueue: async (job: { storeId: string; to: string }) => { waTests.push(job); },
+    allow: async (storeId: string) => {
+      if ((cooling.get(storeId) ?? 0) > clock.now.getTime()) return false;
+      cooling.set(storeId, clock.now.getTime() + 60_000);
+      return true;
+    },
+  };
+  const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB, waSeal: options.waSeal, waTest, db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB], routes: options.routes });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 
   const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 
   return {
-    t, app, clock, s, sent,
+    t, app, clock, s, sent, waTests,
     /** A store with sample rows (see packages/db/test/fixtures), its owner signed in. */
     async store(slug: string) {
       const store = await createStoreWithData(t.owner.db, slug, market!.id);

@@ -2,7 +2,7 @@ import { assertRestrictedRole, createDb } from '@bakulanku/db';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { loadConfig } from './config';
-import { createNotificationQueue } from './notifications';
+import { createNotificationQueue, createWaTestService } from './notifications';
 import { createOrderGate } from './order-gate';
 import { createOtpService } from './otp';
 import { createTotpGate } from './totp';
@@ -13,6 +13,7 @@ await assertRestrictedRole(pool);
 
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const notifications = createNotificationQueue(redis);
+const waTest = createWaTestService(redis);
 const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifications.send });
 
 const app = await buildApp({
@@ -20,13 +21,14 @@ const app = await buildApp({
   services: {
     db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
     orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
-    webUrl: config.PUBLIC_WEB_URL,
+    webUrl: config.PUBLIC_WEB_URL, waTest,
     waSeal: config.WA_SEAL_PUBLIC_KEY ? { publicKey: config.WA_SEAL_PUBLIC_KEY, version: config.WA_SEAL_KEY_VERSION } : undefined,
   },
   allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],
 });
 app.addHook('onClose', async () => {
   await notifications.queue.close();
+  await waTest.queue.close();
   await redis.quit();
   await pool.end();
 });
