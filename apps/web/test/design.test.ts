@@ -21,7 +21,7 @@ const contrast = (a: string, b: string) => {
 
 describe('design tokens', () => {
   it.each([
-    ['earth', 'sand'], ['earth', 'white'], ['earth-soft', 'sand'], ['earth-soft', 'surface'], ['earth-soft', 'white'],
+    ['earth', 'sand'], ['earth', 'white'], ['earth-soft', 'sand'], ['earth', 'surface'], ['earth-soft', 'surface'], ['terracotta-dark', 'surface'], ['earth-soft', 'white'],
     ['white', 'terracotta'], ['white', 'terracotta-dark'], ['white', 'olive'],
     ['terracotta-dark', 'sand'], ['terracotta-dark', 'white'], ['olive', 'sand'],
     // Status chips: warning, success and neutral.
