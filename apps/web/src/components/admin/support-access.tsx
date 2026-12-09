@@ -27,6 +27,7 @@ function OpenForm({ storeId, onOpened, onAccessLost }: { storeId: string; onOpen
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     setFormError(undefined);
     const next = {
       ticket: ticket.trim() ? undefined : 'Isi nomor tiket',
@@ -108,6 +109,7 @@ function OrdersToday({ storeId, onExpired, onAccessLost }: { storeId: string; on
           </div>
         ))}
       </dl>
+      {error !== undefined && <div className="mt-3"><ErrorBlock error={error} onRetry={load} retrying={loading} /></div>}
       <Button variant="outline" className="mt-3" loading={loading} onClick={load}>Muat ulang</Button>
       <p className="mt-2 text-sm text-muted-foreground">Setiap pembacaan tercatat di catatan audit.</p>
     </section>
@@ -120,6 +122,8 @@ export function SupportAccessPanel({ storeId, onAccessLost }: { storeId: string;
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
   const latest = useRef(0);
+  // Stable on purpose: a new function on every render would read the orders again, and every read is audit-logged.
+  const expire = useCallback(() => setAccess(null), []);
 
   const load = useCallback(async () => {
     const ticket = ++latest.current;
@@ -148,7 +152,7 @@ export function SupportAccessPanel({ storeId, onAccessLost }: { storeId: string;
           <p>
             Akses bantuan aktif sampai <strong>{formatTime(access.expiresAt)}</strong>. Tiket {access.ticketNumber}: {access.reason}
           </p>
-          <OrdersToday storeId={storeId} onExpired={() => setAccess(null)} onAccessLost={onAccessLost} />
+          <OrdersToday storeId={storeId} onExpired={expire} onAccessLost={onAccessLost} />
         </>
       )}
     </section>

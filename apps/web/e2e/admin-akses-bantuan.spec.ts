@@ -41,9 +41,8 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       const calls = await mockApi(page, {
         ...common,
         [`GET ${base}/support-access`]: (() => ok(apiSchema.supportAccessState, { active })) as Responder,
-        [`POST ${base}/support-access`]: ((request) => {
+        [`POST ${base}/support-access`]: (() => {
           active = grant;
-          void request;
           return ok(apiSchema.supportAccess, grant, 201);
         }) as Responder,
         [`GET ${base}/orders-today`]: (() => ok(apiSchema.adminStoreOrdersToday, orders)) as Responder,
@@ -124,4 +123,72 @@ test('asks for the authenticator code again when it has run out while reading th
   await page.goto(`/admin/toko/${store.id}`);
   await expect(page.getByLabel(/kode/i).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toHaveCount(0);
+});
+
+test('keeps the numbers and says so when reading them again fails, and reads them again on retry', async ({ page }) => {
+  let reads = 0;
+  await mockApi(page, {
+    ...common,
+    [`GET ${base}/support-access`]: (() => ok(apiSchema.supportAccessState, { active: grant })) as Responder,
+    [`GET ${base}/orders-today`]: (() => (++reads === 2 ? refused(500, 'server_bermasalah', 'Terjadi masalah.') : ok(apiSchema.adminStoreOrdersToday, orders))) as Responder,
+  });
+  await page.goto(`/admin/toko/${store.id}`);
+  await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toBeVisible();
+  await page.getByRole('button', { name: 'Muat ulang' }).click();
+  await expect(page.getByText('Terjadi masalah.')).toBeVisible();
+  await expect(page.getByText('6 pesanan')).toBeVisible();
+  await page.getByRole('button', { name: /coba lagi/i }).click();
+  await expect(page.getByText('Terjadi masalah.')).toHaveCount(0);
+  expect(reads).toBe(3);
+});
+
+test('reads the counts once per page view, not again by itself', async ({ page }) => {
+  let reads = 0;
+  await mockApi(page, {
+    ...common,
+    [`GET ${base}/support-access`]: (() => ok(apiSchema.supportAccessState, { active: grant })) as Responder,
+    [`GET ${base}/orders-today`]: (() => { reads += 1; return ok(apiSchema.adminStoreOrdersToday, orders); }) as Responder,
+  });
+  await page.goto(`/admin/toko/${store.id}`);
+  await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(reads).toBe(1);
+});
+
+test('offers a retry when the access state cannot be loaded', async ({ page }) => {
+  let calls = 0;
+  await mockApi(page, {
+    ...common,
+    [`GET ${base}/support-access`]: (() => (++calls === 1 ? refused(500, 'server_bermasalah', 'Terjadi masalah.') : ok(apiSchema.supportAccessState, { active: null }))) as Responder,
+  });
+  await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('button', { name: /coba lagi/i }).click();
+  await expect(page.getByRole('button', { name: 'Buka akses bantuan' })).toBeVisible();
+});
+
+test('refuses a reason that is too short and a ticket of spaces only, sending nothing', async ({ page }) => {
+  const calls = await mockApi(page, {
+    ...common,
+    [`GET ${base}/support-access`]: (() => ok(apiSchema.supportAccessState, { active: null })) as Responder,
+  });
+  await page.goto(`/admin/toko/${store.id}`);
+  await page.getByLabel('Nomor tiket').fill('   ');
+  await page.getByLabel('Alasan').fill('oke');
+  await page.getByRole('button', { name: 'Buka akses bantuan' }).click();
+  await expect(page.getByText('Isi nomor tiket')).toBeVisible();
+  await expect(page.getByText('Tulis alasan, minimal 5 huruf')).toBeVisible();
+  expect(calls.some((c) => c.key === `POST ${base}/support-access`)).toBe(false);
+});
+
+test('asks for the authenticator code again when opening an access finds it has run out', async ({ page }) => {
+  await mockApi(page, {
+    ...common,
+    [`GET ${base}/support-access`]: (() => ok(apiSchema.supportAccessState, { active: null })) as Responder,
+    [`POST ${base}/support-access`]: (() => refused(403, 'perlu_totp', 'Masukkan kode authenticator.')) as Responder,
+  });
+  await page.goto(`/admin/toko/${store.id}`);
+  await page.getByLabel('Nomor tiket').fill('TKT-1');
+  await page.getByLabel('Alasan').fill('Alasan yang cukup');
+  await page.getByRole('button', { name: 'Buka akses bantuan' }).click();
+  await expect(page.getByLabel(/kode/i).first()).toBeVisible();
 });
