@@ -18,7 +18,9 @@ const REPORT: RouteContract = {
   auth: 'session', permission: 'kas.lihat_laporan', feature: 'profit_report', success: { status: 200 },
 };
 const DAY = 86_400_000;
-const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+// A fixed clock, injected into the app: nothing here depends on the real time.
+const NOW = new Date('2026-12-09T05:00:00Z');
+const daysAgo = (n: number) => new Date(NOW.getTime() - n * DAY);
 let t: TestDatabase;
 const r = createTestRedis();
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -35,14 +37,14 @@ const report = () => call(`/v1/merchant/stores/${storeId}/tes-laporan`, ownerCoo
 beforeAll(async () => {
   t = await createTestDatabase();
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: r.prefix, deliver: async () => {} });
-  app = await buildApp({ services: { db: t.app.db, otp, webUrl: WEB, notify: async () => {} }, allowedOrigins: [WEB], routes: [...contract, REPORT] });
+  app = await buildApp({ services: { db: t.app.db, otp, now: () => NOW, webUrl: WEB, notify: async () => {} }, allowedOrigins: [WEB], routes: [...contract, REPORT] });
   await app.ready();
   const market = (await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning())[0]!;
   const created = await createStoreWithData(t.owner.db, 'toko-a', market.id);
   storeId = created.storeId;
-  ownerCookie = `__Host-bk_session=${(await createSession(t.app.db, created.owner.id)).token}`;
+  ownerCookie = `__Host-bk_session=${(await createSession(t.app.db, created.owner.id, NOW)).token}`;
   const adminId = (await createUser(t.owner.db, 'Admin', true)).id;
-  adminCookie = await proveAdmin(t, `__Host-bk_session=${(await createSession(t.app.db, adminId)).token}`);
+  adminCookie = await proveAdmin(t, `__Host-bk_session=${(await createSession(t.app.db, adminId, NOW)).token}`, NOW);
 });
 afterAll(async () => {
   await app?.close();
@@ -69,7 +71,7 @@ describe('the guard', () => {
   });
 
   it('lets a trial that is still running lift a store that has lapsed', async () => {
-    await set({ plan: 'pedagang', currentPeriodEndsAt: daysAgo(30), trialEndsAt: new Date(Date.now() + 5 * DAY) });
+    await set({ plan: 'pedagang', currentPeriodEndsAt: daysAgo(30), trialEndsAt: new Date(NOW.getTime() + 5 * DAY) });
     expect((await report()).statusCode).toBe(501);
   });
 });
@@ -83,6 +85,16 @@ describe('/me', () => {
     await set({ currentPeriodEndsAt: null });
     const open = (await call('/v1/me', ownerCookie)).json();
     expect(open.stores[0]).toHaveProperty('periodEndsAt', null); // present even when empty: the contract field is filled by the server
+  });
+});
+
+describe('/me for someone who works in no store', () => {
+  it('shows no store and no subscription date', async () => {
+    const buyer = await createUser(t.owner.db, 'Pembeli');
+    const cookie = `__Host-bk_session=${(await createSession(t.app.db, buyer.id, NOW)).token}`;
+    const me = (await call('/v1/me', cookie)).json();
+    expect(me.stores).toEqual([]);
+    expect(JSON.stringify(me)).not.toContain('periodEndsAt');
   });
 });
 

@@ -140,7 +140,7 @@ describe('the Pemula limit of 100 active products', () => {
   });
 
   it('applies to a paid store whose period ended more than ten days ago, and not before (W-07d, stage 2)', async () => {
-    const days = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const days = (n: number) => new Date(h.clock.now.getTime() - n * 86_400_000);
     const lapse = (periodEndsAt: Date | null) => h.t.owner.db.update(h.s.subscriptions)
       .set({ plan: 'pedagang', trialEndsAt: null, currentPeriodEndsAt: periodEndsAt }).where(eq(h.s.subscriptions.storeId, C.storeId));
     await lapse(days(11));
@@ -149,6 +149,13 @@ describe('the Pemula limit of 100 active products', () => {
     expect(refused.json().error.code).toBe('batas_paket');
     await lapse(days(5)); // inside the grace: still Pedagang, no limit
     expect((await create({ ...noodles, name: 'Masih masa tenggang' }, C)).statusCode).toBe(201);
+    // The same clock decides the fields that depend on the body (extra units are a paid feature).
+    const withBox = { ...noodles, name: 'Dus lagi', units: [{ name: 'dus', content: '40', price: 120000 }] };
+    expect((await create(withBox, C)).statusCode).toBe(201);
+    await lapse(days(11));
+    const box = await create({ ...withBox, name: 'Dus terlambat' }, C);
+    expect(box.statusCode).toBe(403);
+    expect(box.json().error.code).toBe('fitur_paket');
     await lapse(null); // a plan given by hand has no end
     expect((await create({ ...noodles, name: 'Tanpa batas' }, C)).statusCode).toBe(201);
   });

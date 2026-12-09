@@ -21,8 +21,8 @@ const wholesaleColumns = (wholesale: Wholesale) => ({
 });
 
 /** Takes the store's lock, so two additions cannot both fill the last place. */
-async function assertRoomForProduct(tx: Transaction, store: StoreAccess) {
-  const limit = limitsFor(store).activeProducts;
+async function assertRoomForProduct(tx: Transaction, store: StoreAccess, now: Date) {
+  const limit = limitsFor(store, now).activeProducts;
   if (limit === null) return;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`produk:${store.storeId}`}, 0))`);
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.products)
@@ -135,12 +135,12 @@ export function catalogHandlers(deps: CatalogDeps): Record<string, Handler> {
 
     [`POST ${M}/products`]: async (request, reply) => {
       const body = request.body as ProductBody;
-      if (body.units?.length && !requireFeature(request, reply, 'multi_unit')) return reply;
-      if ((body.wholesale || body.units?.some((u) => u.wholesale)) && !requireFeature(request, reply, 'wholesale_price')) return reply;
+      if (body.units?.length && !requireFeature(request, reply, 'multi_unit', deps.now())) return reply;
+      if ((body.wholesale || body.units?.some((u) => u.wholesale)) && !requireFeature(request, reply, 'wholesale_price', deps.now())) return reply;
 
       return inStore(deps, request, reply, async (tx, today) => {
         const { store, userId } = context(request);
-        await assertRoomForProduct(tx, store);
+        await assertRoomForProduct(tx, store, deps.now());
         await assertCategory(tx, store.storeId, body.categoryId);
         const [product] = await tx.insert(s.products).values({
           storeId: store.storeId, name: body.name, categoryId: body.categoryId, kind: body.kind, unit: body.unit,
@@ -175,15 +175,15 @@ export function catalogHandlers(deps: CatalogDeps): Record<string, Handler> {
       const { productId } = request.params as { productId: string };
       // Switching a unit off is allowed on any plan: a downgraded store keeps its data.
       const growsUnits = body.units?.some((u) => !(u.id && u.isActive === false));
-      if (growsUnits && !requireFeature(request, reply, 'multi_unit')) return reply;
-      if ((body.wholesale || body.units?.some((u) => u.wholesale)) && !requireFeature(request, reply, 'wholesale_price')) return reply;
+      if (growsUnits && !requireFeature(request, reply, 'multi_unit', deps.now())) return reply;
+      if ((body.wholesale || body.units?.some((u) => u.wholesale)) && !requireFeature(request, reply, 'wholesale_price', deps.now())) return reply;
 
       return inStore(deps, request, reply, async (tx, today) => {
         const { store, userId } = context(request);
         const [current] = await tx.select().from(s.products)
           .where(and(eq(s.products.id, productId), eq(s.products.storeId, store.storeId))).for('update');
         if (!current) throw new Refused(404, 'produk_tidak_ada', 'Barang tidak ditemukan.');
-        if (body.isActive === true && !current.isActive) await assertRoomForProduct(tx, store);
+        if (body.isActive === true && !current.isActive) await assertRoomForProduct(tx, store, deps.now());
         await assertCategory(tx, store.storeId, body.categoryId);
 
         const kind = body.kind ?? current.kind;

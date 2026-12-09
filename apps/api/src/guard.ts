@@ -54,8 +54,8 @@ export const planRefusal = (reply: FastifyReply, feature: Feature) => fail(reply
   `Fitur ini ada di paket ${PLAN_LABELS[lowestPlanWith(feature)]}. Naikkan paket untuk memakainya.`);
 
 /** For checks that depend on the request body, e.g. a product with extra units needs `multi_unit`. */
-export function requireFeature(request: FastifyRequest, reply: FastifyReply, feature: Feature): boolean {
-  if (request.store && canUse(feature, request.store)) return true;
+export function requireFeature(request: FastifyRequest, reply: FastifyReply, feature: Feature, now: Date = new Date()): boolean {
+  if (request.store && canUse(feature, request.store, now)) return true;
   void planRefusal(reply, feature);
   return false;
 }
