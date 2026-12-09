@@ -198,7 +198,7 @@ describe('GET /v1/admin/audit', () => {
   });
 
   it('refuses a bad cursor, an unknown filter value, a store that is not an id, and a range the wrong way round', async () => {
-    for (const bad of ['cursor=bukan-angka', 'cursor=1.5', 'cursor=-3', 'category=lainnya', 'result=gagal', 'storeId=toko-1',
+    for (const bad of ['cursor=bukan-angka', 'cursor=1.5', 'cursor=-3', 'cursor=0', 'cursor=01', 'cursor=9999999999999999', 'category=lainnya', 'result=gagal', 'storeId=toko-1',
       'from=2026-12-08&to=2026-12-01', 'from=08-12-2026', 'limit=0', 'limit=101']) {
       expect((await asAdmin(`${URL}?${bad}`)).statusCode, bad).toBe(400);
     }
@@ -215,5 +215,12 @@ describe('GET /v1/admin/audit', () => {
     await entries(`${URL}?limit=100`);
     expect(await count()).toBe(before);
     expect((await t.owner.db.select().from(s.auditLogs).where(eq(s.auditLogs.id, row.id)))[0]).toEqual(row);
+  });
+
+  // Last: the log is append-only, so this entry stays for the tests above if it came earlier.
+  it('shows an entry that belongs to no store with store null', async () => {
+    await t.owner.db.insert(s.auditLogs).values({ actorUserId: adminId, actorRole: 'admin_platform', action: 'tes.pengaturan_platform', category: 'pengaturan' });
+    const [entry] = (await entries(`${URL}?category=pengaturan&limit=1`)).items;
+    expect(entry).toMatchObject({ action: 'tes.pengaturan_platform', store: null, objectType: null, objectId: null });
   });
 });
