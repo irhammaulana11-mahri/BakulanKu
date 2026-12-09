@@ -15,7 +15,7 @@ type Me = z.input<typeof apiSchema.meResponse>;
 type MeStore = Me['stores'][number];
 const OWNER: MeStore['permissions'] = [
   'pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan', 'kasir.transaksi',
-  'produk.lihat', 'produk.ubah', 'stok.lihat', 'stok.opname', 'pengeluaran.catat', 'kas.lihat_laporan', 'kas.koreksi', 'toko.pengaturan', 'rekening.ubah',
+  'produk.lihat', 'produk.ubah', 'stok.lihat', 'stok.opname', 'pengeluaran.catat', 'kas.lihat_laporan', 'kas.koreksi', 'toko.pengaturan', 'rekening.ubah', 'langganan.kelola',
 ];
 
 export function me(store: Partial<MeStore> = {}): Me {
@@ -94,6 +94,7 @@ export function merchantRoutes(overrides: Routes = {}): Routes {
     [`GET ${M}/categories`]: () => categories,
     [`GET ${M}/products`]: () => products,
     [`GET ${M}/daily-prices`]: () => dailyPrices,
+    [`GET ${M}/billing`]: () => ({ plan: 'pedagang', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null }),
     ...overrides,
   };
 }

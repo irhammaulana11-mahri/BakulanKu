@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { BankAccountSection } from './bank-account';
+import { BillingSection } from './billing';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
 import { SignOut } from './sign-out';
@@ -35,6 +36,12 @@ export function MoreScreen() {
           <section aria-labelledby="rekening" className="flex flex-col gap-2">
             <h2 id="rekening" className="text-lg font-extrabold">Rekening toko</h2>
             <BankAccountSection />
+          </section>
+        )}
+        {store.permissions.includes('langganan.kelola') && (
+          <section aria-labelledby="langganan" className="flex flex-col gap-2">
+            <h2 id="langganan" className="text-lg font-extrabold">Langganan</h2>
+            <BillingSection />
           </section>
         )}
         <ul className="flex flex-col gap-2">
