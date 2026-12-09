@@ -9,12 +9,14 @@ import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
 import { AuditLog } from '@/components/admin/audit-log';
+import { AdminSummary } from '@/components/admin/summary';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
 import { TotpForm } from './totp-form';
 
 const SECTIONS = {
+  summary: { href: '/admin/ringkasan', menu: 'Ringkasan' },
   registrations: { href: '/admin', menu: 'Verifikasi pedagang' },
   stores: { href: '/admin/toko', menu: 'Toko' },
   users: { href: '/admin/pengguna', menu: 'Pengguna' },
@@ -92,6 +94,8 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
   else if (section === 'stores') {
     content = detailId ? <StoreDetail storeId={detailId} onAccessLost={accessLost} /> : <StoreDirectory onAccessLost={accessLost} />;
+  } else if (section === 'summary') {
+    content = <AdminSummary onAccessLost={accessLost} />;
   } else if (section === 'audit') {
     content = <AuditLog storeId={storeId} onAccessLost={accessLost} />;
   } else if (section === 'users') {
