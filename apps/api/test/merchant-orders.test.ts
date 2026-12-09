@@ -83,6 +83,8 @@ describe('accepting directly', () => {
     ok(response);
     expect(response.json()).toMatchObject({ status: 'bayar_saat_ambil', finalTotal: 7000, canAcceptDirectly: false });
     expect(h.sent).toHaveLength(1);
+    // A message from the store to its buyer names the store, so its own WhatsApp session can carry it.
+    expect(h.sent[0]!.storeId).toBe(A.storeId);
     expect(h.sent[0]!.text).toContain('Rp7.000');
     expect(h.sent[0]!.text).toContain(`${WEB}/pesanan/${order.id}#t=${order.token}`);
     refused(await act(order, 'accept'), 409, 'status_tidak_cocok');

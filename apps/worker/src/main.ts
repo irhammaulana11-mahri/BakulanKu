@@ -3,14 +3,21 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { databaseUrl, loadConfig } from './config';
 import { createNotificationWorker } from './jobs/notification';
+import { createWaTestWorker } from './jobs/wa-test';
 import { describeFailure, SCHEDULED_QUEUE, scheduledTasks } from './jobs/scheduled';
 import { buildSender } from './sender';
+import { createStoreSenders } from './store-sender';
 
 const config = loadConfig();
 const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const sender = buildSender(config);
 const { pool, db } = createDb(databaseUrl(config));
 await assertRestrictedRole(pool);
+const stores = createStoreSenders({
+  db, privateKeys: config.WA_SEAL_PRIVATE_KEYS,
+  // Stores' own sessions live on the platform's WAZAP server, so they exist only when the platform sends through it too.
+  wazap: config.WA_PROVIDER === 'wazap' ? { baseUrl: config.WA_WAZAP_URL, timeoutMs: config.WA_WAZAP_TIMEOUT_MS } : undefined,
+});
 const tasks = scheduledTasks(db, { sender, webUrl: config.PUBLIC_WEB_URL });
 
 const scheduledQueue = new Queue(SCHEDULED_QUEUE, { connection });
@@ -20,7 +27,7 @@ for (const [name, task] of Object.entries(tasks)) {
 
 const scheduledWorker = new Worker(SCHEDULED_QUEUE, async (job) => tasks[job.name]?.run(), { connection });
 scheduledWorker.on('failed', (job, error) => console.error(describeFailure(job?.id, error)));
-const workers = [createNotificationWorker({ connection, sender }), scheduledWorker];
+const workers = [createNotificationWorker({ connection, sender, stores }), createWaTestWorker({ connection, stores }), scheduledWorker];
 console.log(`Worker ready (WhatsApp: ${sender.provider})`);
 
 const shutdown = async () => {

@@ -27,8 +27,9 @@ describe('the sealing key for a store\'s own WhatsApp key (W-07d 3c)', () => {
     expect(loadConfig(env).WA_SEAL_KEY_VERSION).toBe(1);
   });
 
-  it('takes a public key, also written on one line as an .env file holds it', () => {
+  it('takes a public key as PEM, on one line with \\n escapes, or as base64', () => {
     expect(loadConfig({ ...env, WA_SEAL_PUBLIC_KEY: publicKey.trim().replace(/\n/g, '\\n') }).WA_SEAL_PUBLIC_KEY).toContain('BEGIN PUBLIC KEY');
+    expect(loadConfig({ ...env, WA_SEAL_PUBLIC_KEY: Buffer.from(publicKey).toString('base64') }).WA_SEAL_PUBLIC_KEY).not.toBe('');
   });
 
   it('refuses something that is not an RSA public key, without echoing it', () => {

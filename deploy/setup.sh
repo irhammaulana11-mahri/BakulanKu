@@ -50,6 +50,9 @@ install -d -m 700 "$ETC_DIR"
 # --- Database ---------------------------------------------------------------------------------------
 secret() { openssl rand -hex 32; }
 owner_pw=$(secret); api_pw=$(secret); worker_pw=$(secret)
+# The pair that seals the WhatsApp keys of stores (W-07d 3c): the API gets the public half, only the worker the private half.
+wa_seal_private=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null)
+wa_seal_public=$(printf '%s\n' "$wa_seal_private" | openssl pkey -pubout)
 # Through stdin so the passwords are not visible in the process list.
 { printf '\\set db %s\n\\set owner_pw %s\n\\set api_pw %s\n\\set worker_pw %s\n' "$DB_NAME" "$owner_pw" "$api_pw" "$worker_pw"; cat roles.sql; } \
   | as_postgres psql -q
@@ -66,6 +69,8 @@ TOTP_ENCRYPTION_KEY=$(secret)
 API_PORT=$API_PORT
 TRUSTED_PROXY_HOPS=1
 PUBLIC_WEB_URL=https://$DOMAIN
+WA_SEAL_KEY_VERSION=1
+WA_SEAL_PUBLIC_KEY=$(printf '%s\n' "$wa_seal_public" | base64 -w0)
 WA_PROVIDER=wazap
 WA_WAZAP_URL=https://api-wazap.bolinggo.org/api/v1
 # Isi dua baris ini dari dashboard WAZAP sebelum layanan dinyalakan.
@@ -76,7 +81,10 @@ ALERT_PHONE=
 ENV
 echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:$DB_PORT/$DB_NAME" > "$ETC_DIR/migrate.env"
 # Read by systemd (as root) for the worker service only, after app.env. The API service never loads it.
-echo "WORKER_DATABASE_URL=postgres://bakulanku_worker:$worker_pw@127.0.0.1:$DB_PORT/$DB_NAME" > "$ETC_DIR/worker.env"
+{
+  echo "WORKER_DATABASE_URL=postgres://bakulanku_worker:$worker_pw@127.0.0.1:$DB_PORT/$DB_NAME"
+  echo "WA_SEAL_PRIVATE_KEYS=1:$(printf '%s\n' "$wa_seal_private" | base64 -w0)"
+} > "$ETC_DIR/worker.env"
 umask 022
 
 # --- Services ------------------------------------------------------------------------

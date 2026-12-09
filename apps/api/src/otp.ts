@@ -27,6 +27,8 @@ export interface OtpLimits {
 export interface OtpDelivery {
   to: string;
   text: string;
+  /** Set for a message that is the store's own to the buyer: the worker sends it through the store's WhatsApp session when it has a working one. */
+  storeId?: string;
 }
 
 export type OtpCheck =

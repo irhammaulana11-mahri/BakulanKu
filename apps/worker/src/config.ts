@@ -1,3 +1,4 @@
+import { parsePrivateKey } from '@bakulanku/db';
 import { z } from 'zod';
 
 const configSchema = z
@@ -19,6 +20,25 @@ const configSchema = z
     WA_WAZAP_SESSION_ID: z.string().default(''),
     WA_WAZAP_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(15_000),
     WA_CLOUD_APP_SECRET: z.string().default(''),
+    // W-07d 3c: private keys that open the WhatsApp API keys stores sealed, as `version:base64-of-PEM`, comma separated (for
+    // example `1:LS0tLS1C...`): a form systemd reads without quoting trouble. The API never has these. Empty means stores' own
+    // sessions cannot be used, and messages go through the platform session.
+    WA_SEAL_PRIVATE_KEYS: z.string().default('').transform((value, ctx) => {
+      const keys: Record<number, string> = {};
+      try {
+        for (const entry of value.split(',').map((part) => part.trim()).filter(Boolean)) {
+          const match = /^([1-9][0-9]*):([A-Za-z0-9+/=_-]+)$/.exec(entry);
+          if (!match || match[1]! in keys) throw new Error('bad entry');
+          parsePrivateKey(match[2]!);
+          keys[Number(match[1])] = match[2]!;
+        }
+        return keys;
+      } catch {
+        // Nothing of the value is echoed: it is a secret.
+        ctx.addIssue({ code: 'custom', message: 'WA_SEAL_PRIVATE_KEYS must be version:base64-PEM entries separated by commas, each an RSA private key of at least 2048 bits' });
+        return z.NEVER;
+      }
+    }),
   })
   .superRefine((config, ctx) => {
     if (config.WA_PROVIDER === 'outbox' && config.NODE_ENV === 'production') {
@@ -33,6 +53,9 @@ const configSchema = z
       }
       if (config.WA_WAZAP_URL && !z.url().safeParse(config.WA_WAZAP_URL).success) {
         ctx.addIssue({ code: 'custom', path: ['WA_WAZAP_URL'], message: 'WA_WAZAP_URL must be a URL' });
+      } else if (config.WA_WAZAP_URL && config.NODE_ENV === 'production' && new URL(config.WA_WAZAP_URL).protocol !== 'https:') {
+        // A store's key travels to this address in a header: never over plain http in production.
+        ctx.addIssue({ code: 'custom', path: ['WA_WAZAP_URL'], message: 'WA_WAZAP_URL must use https in production' });
       }
     }
   });

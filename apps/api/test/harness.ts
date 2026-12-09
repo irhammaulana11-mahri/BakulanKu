@@ -18,7 +18,7 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
   const clock = { now: new Date('2026-12-07T05:00:00Z') };
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
   /** WhatsApp messages the app queued. */
-  const sent: { to: string; text: string }[] = [];
+  const sent: { to: string; text: string; storeId?: string }[] = [];
   const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB, waSeal: options.waSeal, db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB], routes: options.routes });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
