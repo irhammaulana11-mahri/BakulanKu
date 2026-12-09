@@ -15,7 +15,7 @@ type Me = z.input<typeof apiSchema.meResponse>;
 type MeStore = Me['stores'][number];
 const OWNER: MeStore['permissions'] = [
   'pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan', 'kasir.transaksi',
-  'produk.lihat', 'produk.ubah', 'stok.lihat', 'stok.opname', 'pengeluaran.catat', 'kas.lihat_laporan', 'kas.koreksi', 'toko.pengaturan',
+  'produk.lihat', 'produk.ubah', 'stok.lihat', 'stok.opname', 'pengeluaran.catat', 'kas.lihat_laporan', 'kas.koreksi', 'toko.pengaturan', 'rekening.ubah',
 ];
 
 export function me(store: Partial<MeStore> = {}): Me {
