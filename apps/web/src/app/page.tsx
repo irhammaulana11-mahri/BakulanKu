@@ -82,17 +82,17 @@ function SectionBand({
 export default function LandingPage() {
   return (
     <>
-      <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
+      <header className="sticky top-0 z-20 border-b bg-card">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
           <Link href="/" className="flex min-h-12 items-center gap-2 text-lg font-extrabold text-primary-strong">
             <Store aria-hidden className="size-6" />
             BakulanKu
           </Link>
           <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-sm font-semibold text-muted-foreground md:flex">
-            <a href="#cara-kerja" className="py-2 transition-colors hover:text-foreground">Cara kerja</a>
-            <a href="#fitur" className="py-2 transition-colors hover:text-foreground">Fitur</a>
-            <a href="#harga" className="py-2 transition-colors hover:text-foreground">Harga</a>
-            <a href="#tanya-jawab" className="py-2 transition-colors hover:text-foreground">Tanya jawab</a>
+            <a href="#cara-kerja" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Cara kerja</a>
+            <a href="#fitur" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Fitur</a>
+            <a href="#harga" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Harga</a>
+            <a href="#tanya-jawab" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Tanya jawab</a>
           </nav>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost">

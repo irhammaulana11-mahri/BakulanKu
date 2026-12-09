@@ -65,7 +65,7 @@ export function MarketIllustration() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">Siap diambil · 482</p>
-              <p className="truncate text-xs text-muted-foreground">Otomatis masuk buku kas</p>
+              <p className="truncate text-xs text-muted-foreground">Pembeli diberi tahu lewat WhatsApp</p>
             </div>
           </div>
         </div>

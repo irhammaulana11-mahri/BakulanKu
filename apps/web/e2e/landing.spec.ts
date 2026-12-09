@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page, type TestInfo } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
-import { SCREENSHOTS, checkScreen, headingLevels } from './checks';
+import { SCREENSHOTS, checkScreen, headingLevels, pageWidth, targetSizes } from './checks';
 import { mockApi, ok } from './mock-api';
 
 test.use({ serviceWorkers: 'block' });
@@ -41,7 +41,7 @@ test('shows the sections in the order of PRD section 6, ending with the footer',
 test('"Daftar Gratis" jumps to the form on the same page', async ({ page }) => {
   await mockApi(page, markets);
   await page.goto('/');
-  await page.getByRole('link', { name: 'Daftar Gratis' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Daftar Gratis' }).first().click();
   await expect(page).toHaveURL(/#daftar$/);
   await expect(page.getByLabel('Nama toko')).toBeInViewport();
 });
@@ -88,3 +88,13 @@ async function measureLcp(page: Page, testInfo: TestInfo) {
   expect(lcp).toBeGreaterThan(0);
   expect(lcp).toBeLessThan(2500);
 }
+
+test('the header menu of a wide screen has targets of 48px and no sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await mockApi(page, markets);
+  await page.goto('/');
+  const sizes = await targetSizes(page, 'header');
+  expect(sizes.map((s) => s.name)).toEqual(expect.arrayContaining(['a "Cara kerja"', 'a "Tanya jawab"', 'a "Daftar Gratis"']));
+  expect(sizes.filter((s) => s.height < 48 || s.width < 48)).toEqual([]);
+  expect(await pageWidth(page)).toBeLessThanOrEqual(1024);
+});
