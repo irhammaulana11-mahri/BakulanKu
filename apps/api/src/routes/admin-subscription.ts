@@ -78,6 +78,10 @@ export function adminSubscriptionHandlers(deps: AdminDeps & { now: () => Date })
         trialEndsAt: body.trialEndsAt === undefined ? current.trialEndsAt : body.trialEndsAt === null ? null : new Date(body.trialEndsAt),
         currentPeriodEndsAt: body.periodEndsAt === undefined ? current.currentPeriodEndsAt : body.periodEndsAt === null ? null : new Date(body.periodEndsAt),
       };
+      // A trial belongs to Pemula and a paid period to the paid plans. A date left over from the other kind would come back
+      // to life later: a paid store with a future trial date, lowered to Pemula, would be lifted back to Pedagang by it.
+      if (next.plan !== 'pemula' && body.trialEndsAt === undefined) next.trialEndsAt = null;
+      if (next.plan === 'pemula' && body.periodEndsAt === undefined) next.currentPeriodEndsAt = null;
       if (next.plan === current.plan && next.cycle === current.cycle && same(next.trialEndsAt, current.trialEndsAt)
         && same(next.currentPeriodEndsAt, current.currentPeriodEndsAt)) {
         await audit('ditolak', true, { before: snapshot(current) });

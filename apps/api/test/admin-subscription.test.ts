@@ -175,6 +175,28 @@ describe('changing the plan by hand', () => {
   });
 });
 
+describe('dates that belong to the other kind of plan', () => {
+  it('drops a trial that is still running when a Pemula store is raised, so it cannot come back after a later downgrade', async () => {
+    await t.owner.db.update(s.subscriptions).set({ plan: 'pemula', trialEndsAt: new Date('2027-06-01T00:00:00Z'), currentPeriodEndsAt: null })
+      .where(eq(s.subscriptions.storeId, stores.b!));
+    const up = apiSchema.adminSubscription.parse((await change(stores.b!, { ...BODY, plan: 'pedagang', ticketNumber: 'TKT-3001' })).json());
+    expect(up).toMatchObject({ plan: 'pedagang', trialEndsAt: null });
+    const down = apiSchema.adminSubscription.parse((await change(stores.b!, { ...BODY, plan: 'pemula', ticketNumber: 'TKT-3002' })).json());
+    expect(down.effectivePlan).toBe('pemula'); // the old trial did not come back
+  });
+
+  it('drops the paid period when a store is lowered to Pemula', async () => {
+    await change(stores.b!, { ...BODY, plan: 'pedagang', periodEndsAt: '2027-03-01T00:00:00.000Z', ticketNumber: 'TKT-3003' });
+    const down = apiSchema.adminSubscription.parse((await change(stores.b!, { ...BODY, plan: 'pemula', ticketNumber: 'TKT-3004' })).json());
+    expect(down).toMatchObject({ plan: 'pemula', periodEndsAt: null });
+  });
+
+  it('records the cleared date in the audit row', async () => {
+    const [row] = await audit('admin.paket_diubah');
+    expect(row!.detail).toMatchObject({ before: { periodEndsAt: '2027-03-01T00:00:00.000Z' }, after: { periodEndsAt: null } });
+  });
+});
+
 describe('what a downgrade does (canUse stays the only decider)', () => {
   const report = (cookie: string) => call('GET', `/v1/merchant/stores/${stores.a}/tes-laporan`, cookie);
 
