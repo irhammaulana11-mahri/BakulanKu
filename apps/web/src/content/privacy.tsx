@@ -1,10 +1,16 @@
-import { NOTIFICATION_JOB_OPTIONS, OTP_TTL_SECONDS } from '@bakulanku/shared';
+import { NOTIFICATION_JOB_OPTIONS, OTP_TTL_SECONDS, SESSION_RULES } from '@bakulanku/shared';
 import { Fact, Item, List, P, Sub, Terms } from '@/components/info/prose';
 import { SupportPhone } from '@/components/support/support-contact';
 import type { InfoPageContent } from '@/lib/info';
 
-// Must match SESSION_DAYS in apps/api/src/session.ts (checked by test/info-content.test.ts).
-const SESSION_DAYS = 30;
+// Session lengths come from the same table the API enforces (`SESSION_RULES`), so the text cannot drift from it.
+const duration = (hours: number) => (hours % 24 === 0 ? `${hours / 24} hari` : `${hours} jam`);
+const sessionText = (policy: keyof typeof SESSION_RULES) => {
+  const { idleMinutes, maxHours } = SESSION_RULES[policy];
+  return idleMinutes === null
+    ? `${duration(maxHours)}, atau sampai Anda keluar.`
+    : `${duration(maxHours)}, dan berakhir lebih cepat bila ${idleMinutes} menit tidak ada aktivitas.`;
+};
 const OTP_MINUTES = OTP_TTL_SECONDS / 60;
 const FAILED_MESSAGE_MINUTES = NOTIFICATION_JOB_OPTIONS.removeOnFail.age / 60;
 
@@ -188,8 +194,8 @@ export const privacyPage: InfoPageContent = {
       body: (
         <>
           <P>
-            BakulanKu memakai satu cookie sesi supaya Anda tetap masuk. Cookie ini berlaku {SESSION_DAYS} hari, atau sampai
-            Anda keluar.
+            BakulanKu memakai satu cookie sesi supaya Anda tetap masuk. Lamanya mengikuti peran Anda di BakulanKu dan lebih
+            singkat bila Anda lama tidak aktif; rinciannya ada di tabel masa simpan data.
           </P>
           <P>
             Situs juga bisa menyimpan halaman dan isi keranjang di HP Anda, supaya tetap jalan saat sinyal lemah. Kami tidak
@@ -206,7 +212,10 @@ export const privacyPage: InfoPageContent = {
           items={[
             ['Kode masuk (OTP)', `Disimpan dalam bentuk acak (hash) dan hangus setelah ${OTP_MINUTES} menit.`],
             ['Pesan WhatsApp yang menunggu dikirim', `Dihapus begitu terkirim. Bila gagal, paling lama ${FAILED_MESSAGE_MINUTES} menit.`],
-            ['Sesi masuk', `${SESSION_DAYS} hari, atau sampai Anda keluar.`],
+            ['Sesi masuk pembeli', sessionText('pembeli')],
+            ['Sesi masuk pemilik toko', sessionText('pemilik')],
+            ['Sesi masuk karyawan (bila fitur karyawan sudah tersedia)', sessionText('karyawan')],
+            ['Sesi masuk admin platform', sessionText('admin')],
             [
               'Pesanan dan buku kas',
               <>
