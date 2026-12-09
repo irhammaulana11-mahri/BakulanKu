@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { BankAccountSection } from './bank-account';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
 import { SignOut } from './sign-out';
@@ -28,6 +29,12 @@ export function MoreScreen() {
           <section aria-labelledby="pesanan" className="flex flex-col gap-2">
             <h2 id="pesanan" className="text-lg font-extrabold">Pesanan dan jam buka</h2>
             <SettingsForm />
+          </section>
+        )}
+        {store.permissions.includes('toko.pengaturan') && (
+          <section aria-labelledby="rekening" className="flex flex-col gap-2">
+            <h2 id="rekening" className="text-lg font-extrabold">Rekening toko</h2>
+            <BankAccountSection />
           </section>
         )}
         <ul className="flex flex-col gap-2">
