@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
-  STORE_STATUSES, SUBSTITUTE_ANSWERS,
+  AUDIT_CATEGORIES, AUDIT_RESULTS, STORE_STATUSES, SUBSTITUTE_ANSWERS,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -128,6 +128,33 @@ export const adminUser = z.object({
   id, name: z.string(), phone: maskedPhone, isPlatformAdmin: z.boolean(), createdAt: dateTime,
   memberships: z.array(z.object({ storeId: id, slug: z.string(), storeName: z.string(), role: z.enum(STORE_ROLES) })),
 });
+
+/* ---------- admin: audit log (W-07b). Read only. The table is append-only and is not touched. ---------- */
+export const adminAuditQuery = z.object({
+  category: z.enum(AUDIT_CATEGORIES).optional(),
+  result: z.enum(AUDIT_RESULTS).optional(),
+  storeId: id.optional(),
+  /** First day to include, in WIB (Asia/Jakarta). */
+  from: date.optional(),
+  /** Last day to include, in WIB (Asia/Jakarta). */
+  to: date.optional(),
+  ...page,
+}).refine((q) => !q.from || !q.to || q.from <= q.to, { message: 'Tanggal awal harus sebelum tanggal akhir', path: ['from'] });
+/**
+ * One entry as the admin sees it. Deliberately left out: `detail` (it can hold amounts) and any phone number.
+ * For category `keuangan` the reason is also left out (`reason` is null), because merchants write amounts in it:
+ * finance data of a store is opened only through `akses_support` (rule 5).
+ */
+export const adminAuditEntry = z.object({
+  id: z.int(), at: dateTime,
+  actor: z.object({ id, name: z.string(), role: z.string() }).nullable().describe('Pelaku; kosong untuk tindakan sistem'),
+  action: z.string(), category: z.enum(AUDIT_CATEGORIES), result: z.enum(AUDIT_RESULTS),
+  store: z.object({ id, slug: z.string(), name: z.string() }).nullable(),
+  objectType: z.string().nullable(), objectId: z.string().nullable(),
+  reason: z.string().nullable().describe('Kosong untuk kategori keuangan'),
+  ticketNumber: z.string().nullable(),
+});
+export const adminAuditList = list(adminAuditEntry);
 
 export const approveBody = z.strictObject({ slug: slugSchema });
 export const approveResponse = z.object({ storeId: id });

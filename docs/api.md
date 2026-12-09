@@ -63,6 +63,7 @@
 | `GET /v1/admin/stores/{targetStoreId}` | Detail toko tanpa data keuangan (pembukaan dicatat di audit) | admin |
 | `GET /v1/admin/users` | Daftar pengguna, bisa dicari | admin |
 | `GET /v1/admin/users/{userId}` | Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit) | admin |
+| `GET /v1/admin/audit` | Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal | admin |
 
 ## Pengaturan platform
 

@@ -10,6 +10,9 @@ export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_la
 export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
 export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;
 export const STORE_STATUSES = ['aktif', 'nonaktif'] as const;
+/** Same values as the `kategori_audit` and `hasil_audit` enums in the database. */
+export const AUDIT_CATEGORIES = ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan'] as const;
+export const AUDIT_RESULTS = ['berhasil', 'ditolak'] as const;
 export const REGISTRATION_STATUSES = ['menunggu_otp', 'menunggu_verifikasi', 'disetujui', 'ditolak'] as const;
 export const GOODS_CATEGORIES = ['sayur_buah', 'daging_ikan', 'sembako', 'bumbu_rempah', 'lainnya'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;

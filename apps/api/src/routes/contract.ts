@@ -80,6 +80,10 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/admin/users/:userId', tag: 'Admin', summary: 'Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit)', auth: 'admin',
     params: s.params.adminUserId, success: ok(s.adminUser) },
 
+  /* admin: audit log (W-07b). Read only; no `detail`, no phone numbers, no reasons of finance entries (rule 5). */
+  { method: 'GET', url: '/v1/admin/audit', tag: 'Admin', summary: 'Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal', auth: 'admin',
+    query: s.adminAuditQuery, success: ok(s.adminAuditList) },
+
   /* platform settings */
   { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Nomor WhatsApp bantuan', auth: 'public',
     success: ok(s.supportContact) },
