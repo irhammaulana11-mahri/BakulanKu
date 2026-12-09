@@ -219,8 +219,14 @@ Semua PR di bawah sudah di-merge ke `main`, masing-masing setelah review baca-sa
 
 **Keputusan PO 9 Des 2026 (W-07c/e):** "pesanan hari ini" seluruh platform tidak ditampilkan karena RLS tidak mengizinkan admin membaca pesanan tanpa `akses_support` dan fungsi agregat butuh perubahan skema; sebagai gantinya jumlah per status satu toko lewat akses bantuan. Fungsi agregat platform-wide ditunda sampai ada pedagang nyata.
 
+**W-17b sampai e (9 Des 2026, disetujui PO "bisa dikerjakan semua"):** #43 migrasi session, #44 idle/maks per peran, #45 teks privasi per peran (tes web sempat merah di `main` akibat #44, ditemukan dan diperbaiki sendiri), #46 kontrak, #47 handler dan guard, #48 dialog web untuk autentikasi ulang aksi sensitif (kode WhatsApp ke nomor sendiri, jendela 5 menit per sesi, hanya pemilik), #49 pesan dan sheet saat sesi berakhir. Semua lewat review Antigravity ("siap merge", tanpa temuan wajib).
+- Sesi lama admin/pemilik/karyawan tidak berlaku lagi sejak #44 (harus masuk ulang); disebut di PR #44.
+- **Syarat untuk rute yang belum ada:** saat rute ganti rekening dan ganti nomor HP dibuat, rute itu harus (a) memakai izin sensitif agar kena `reauth_required`, dan (b) mencabut sesi lain (rekening: semua kecuali yang aktif; nomor HP: semua). Rute itu belum ada di kontrak, jadi belum ada yang dicabut.
+- Menunggu PO: apakah semua `stock-adjustments` memang meminta kode (sekarang ya, izin `stok.opname`); kebijakan sesi `koordinator_pasar` (tidak ada di tabel PO, diperlakukan seperti pembeli); migrasi `sesi.kebijakan` NOT NULL setelah sesi lama habis.
+- Tindak lanjut tes: e2e untuk dialog konfirmasi pada kasus serentak, 429, dan galat jaringan.
+
 **Yang belum:**
-- W-07d (paket dan tagihan 🔒, butuh persetujuan skema), W-09 (ditahan), W-17b sampai e (PR tersendiri, skema, review keamanan), W-08 (ditahan).
+- W-07d (paket dan tagihan 🔒, butuh persetujuan skema), W-09 (ditahan), W-08 (ditahan).
 - Indeks opsional (migrasi, butuh persetujuan PO): `audit_log (hasil, waktu)` untuk ringkasan dan penyaringan audit, dan `pesanan (toko_id, dibuat_pada, status)` untuk hitungan pesanan hari ini.
 - Pilot nyata: staging (W-02) dan `restore-test`, hasil `scripts/check-local.sh` pada `main` terbaru, pentest independen (W-03/T30), persetujuan PO.
 - Kelas `bg-surface` sudah dipetakan lewat token (#31).
