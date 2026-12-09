@@ -67,6 +67,8 @@ describe('API contract', () => {
     for (const route of routes) expect(route.auth).toBe('session');
     expect(JSON.stringify(z.toJSONSchema(s.reauthBody))).not.toMatch(/phone/i);
     for (const route of routes) expect(route.rateLimit).toBeDefined();
+    // The code goes to the phone of the signed-in user: asking for it takes no body at all, so nobody can add a phone to it.
+    expect(routes.find((r) => r.url.endsWith('/request'))!.body).toBeUndefined();
   });
 
   it('covers the CR-01 phase 1 scope', () => {

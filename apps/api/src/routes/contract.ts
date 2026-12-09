@@ -64,7 +64,7 @@ export const contract: RouteContract[] = [
   /* admin verification */
   { method: 'GET', url: '/v1/admin/totp', tag: 'Admin', summary: 'Apakah kode authenticator sudah dimasukkan', auth: 'admin',
     beforeTotp: true, success: ok(s.totpState) },
-  { method: 'POST', url: '/v1/admin/totp/verify', tag: 'Admin', summary: 'Masukkan kode authenticator (berlaku 12 jam)',
+  { method: 'POST', url: '/v1/admin/totp/verify', tag: 'Admin', summary: 'Masukkan kode authenticator (berlaku selama sesi admin: paling lama 8 jam)',
     auth: 'admin', beforeTotp: true, body: s.totpVerifyBody, success: noContent, rateLimit: verifyLimit },
   { method: 'GET', url: '/v1/admin/merchant-registrations', tag: 'Admin', summary: 'Antrean verifikasi pedagang', auth: 'admin',
     query: s.adminRegistrationQuery, success: ok(s.adminRegistrationList) },

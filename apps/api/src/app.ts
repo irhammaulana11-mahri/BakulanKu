@@ -3,7 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import { loggableError } from '@bakulanku/db';
 import swagger from '@fastify/swagger';
 import { sql } from 'drizzle-orm';
-import { apiSchema } from '@bakulanku/shared';
+import { apiSchema, isSensitive } from '@bakulanku/shared';
 import Fastify, { type FastifyError } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Writable } from 'node:stream';
@@ -52,6 +52,7 @@ const describeRules = (route: RouteContract) =>
   [
     route.auth === 'admin' && 'Hanya admin platform.',
     route.permission && `Izin: \`${route.permission}\`.`,
+    route.permission && isSensitive(route.permission) && 'Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).',
     route.feature && `Fitur paket: \`${route.feature}\`.`,
     route.fieldFeatures && `Fitur paket bila isiannya dipakai: ${route.fieldFeatures.map((f) => `\`${f}\``).join(', ')}.`,
   ].filter(Boolean).join(' ');

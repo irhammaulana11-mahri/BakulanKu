@@ -37,7 +37,7 @@ export function TotpForm({ onVerified, onAccessLost }: { onVerified: () => void;
         onChange={(event) => setCode(digitsOnly(event.target.value).slice(0, 6))}
         inputMode="numeric"
         autoComplete="one-time-code"
-        hint="6 angka, berganti tiap 30 detik. Berlaku 12 jam setelah diterima."
+        hint="6 angka, berganti tiap 30 detik. Berlaku selama sesi admin: paling lama 8 jam, dan berakhir bila 15 menit tidak aktif."
       />
       <FormError message={error} />
       <Button type="submit" size="lg" loading={sending}>Buka halaman admin</Button>

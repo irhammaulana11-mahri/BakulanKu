@@ -3718,7 +3718,7 @@
     },
     "/v1/admin/totp/verify": {
       "post": {
-        "summary": "Masukkan kode authenticator (berlaku 12 jam)",
+        "summary": "Masukkan kode authenticator (berlaku selama sesi admin: paling lama 8 jam)",
         "tags": [
           "Admin"
         ],
@@ -15919,7 +15919,7 @@
         "tags": [
           "Pesanan pedagang"
         ],
-        "description": "Izin: `pesanan.batalkan`.",
+        "description": "Izin: `pesanan.batalkan`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -20112,7 +20112,7 @@
         "tags": [
           "Stok"
         ],
-        "description": "Izin: `stok.opname`. Fitur paket: `basic_stock`.",
+        "description": "Izin: `stok.opname`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`). Fitur paket: `basic_stock`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -22692,7 +22692,7 @@
         "tags": [
           "Pengeluaran & kas"
         ],
-        "description": "Izin: `kas.koreksi`. Fitur paket: `cashbook`.",
+        "description": "Izin: `kas.koreksi`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`). Fitur paket: `cashbook`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -23783,7 +23783,7 @@
         "tags": [
           "Pengeluaran & kas"
         ],
-        "description": "Izin: `kas.koreksi`. Fitur paket: `cashbook`.",
+        "description": "Izin: `kas.koreksi`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`). Fitur paket: `cashbook`.",
         "requestBody": {
           "required": true,
           "content": {
