@@ -1,7 +1,7 @@
 import { apiSchema } from '@bakulanku/shared';
 import type { z } from 'zod';
 import { endpoints, type EndpointName, type Endpoints } from './endpoints';
-import { ApiError, ConnectionError, MESSAGES } from './errors';
+import { ApiError, ConnectionError, MESSAGES, isReauthRequired } from './errors';
 
 type Input<E> =
   (E extends { params: infer P extends z.ZodType } ? { params: z.input<P> } : unknown)
@@ -25,6 +25,11 @@ export interface ApiClientOptions {
   /** A request with no answer after this long counts as a weak signal. */
   timeoutMs?: number;
   isOnline?: () => boolean;
+  /**
+   * A sensitive action answers 403 `reauth_required` until the owner confirms with a WhatsApp code. This is asked once:
+   * resolve true when the code was accepted (the same request is then sent again) and false when the person gave up.
+   */
+  onReauthRequired?: () => Promise<boolean>;
 }
 
 interface LooseInput {
@@ -75,7 +80,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const timeoutMs = options.timeoutMs ?? 20_000;
   const isOnline = options.isOnline ?? (() => typeof navigator === 'undefined' || navigator.onLine !== false);
 
-  async function request<K extends EndpointName>(name: K, ...[maybeInput]: Args<K>): Promise<ResponseOf<K>> {
+  async function request<K extends EndpointName>(name: K, ...args: Args<K>): Promise<ResponseOf<K>> {
+    try {
+      return await send(name, ...args);
+    } catch (error) {
+      const confirming = name === 'requestReauth' || name === 'verifyReauth';
+      if (!isReauthRequired(error) || confirming || !(await options.onReauthRequired?.())) throw error;
+      // Same input, so the same Idempotency-Key: if the first try had gone through, it cannot happen twice.
+      return send(name, ...args);
+    }
+  }
+
+  async function send<K extends EndpointName>(name: K, ...[maybeInput]: Args<K>): Promise<ResponseOf<K>> {
     const endpoint: { method: string; path: string; response?: z.ZodType } = endpoints[name];
     const input = (maybeInput ?? {}) as LooseInput;
     if (!isOnline()) throw new ConnectionError('offline');
@@ -130,4 +146,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 /** The client the app uses in the browser. */
-export const api = createApiClient();
+export const api = createApiClient({ onReauthRequired: () => askForReauth() });
+
+let reauthHandler: (() => Promise<boolean>) | undefined;
+/** The confirmation dialog registers itself here while it is on screen (see `ReauthProvider`). */
+export function setReauthHandler(handler: (() => Promise<boolean>) | undefined) {
+  reauthHandler = handler;
+}
+async function askForReauth(): Promise<boolean> {
+  return reauthHandler ? reauthHandler() : false;
+}
