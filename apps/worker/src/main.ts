@@ -11,7 +11,7 @@ const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const sender = buildSender(config);
 const { pool, db } = createDb(databaseUrl(config));
 await assertRestrictedRole(pool);
-const tasks = scheduledTasks(db);
+const tasks = scheduledTasks(db, { sender, webUrl: config.PUBLIC_WEB_URL });
 
 const scheduledQueue = new Queue(SCHEDULED_QUEUE, { connection });
 for (const [name, task] of Object.entries(tasks)) {

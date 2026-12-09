@@ -37,6 +37,7 @@ export async function createTestDatabase(options: { migrationsFolder?: string } 
   const suffix = randomBytes(6).toString('hex');
   const name = `bk_test_${suffix}`;
   const role = `bk_app_${suffix}`;
+  const workerRole = `bk_worker_${suffix}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
   await admin.query(`create database ${name}`);
@@ -46,22 +47,30 @@ export async function createTestDatabase(options: { migrationsFolder?: string } 
   ownerUrl.pathname = `/${name}`;
   await runMigrations(ownerUrl.href, { migrationsFolder: options.migrationsFolder });
   await admin.query(`create role ${role} login password 'test' in role bakulanku_app`);
+  // The worker's login: the API's rights plus the group that may run the worker-only functions.
+  await admin.query(`create role ${workerRole} login password 'test' in role bakulanku_app, bakulanku_worker_fn`);
 
   const appUrl = new URL(ownerUrl);
   appUrl.username = role;
   appUrl.password = 'test';
+  const workerUrl = new URL(ownerUrl);
+  workerUrl.username = workerRole;
+  workerUrl.password = 'test';
   const owner = createDb(ownerUrl.href);
   const app = createDb(appUrl.href);
+  const worker = createDb(workerUrl.href);
 
   return {
     ownerUrl: ownerUrl.href,
     owner,
     app,
+    worker,
     async drop() {
-      await Promise.all([owner.pool.end(), app.pool.end()]);
+      await Promise.all([owner.pool.end(), app.pool.end(), worker.pool.end()]);
       await waitForDisconnect(admin, name);
       await admin.query(`drop database ${name} with (force)`);
       await admin.query(`drop role ${role}`);
+      await admin.query(`drop role ${workerRole}`);
       await admin.end();
     },
   };

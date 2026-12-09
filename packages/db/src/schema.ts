@@ -512,6 +512,16 @@ export const platformBankAccount = pgTable('rekening_platform', {
   check('rekening_platform_nomor', sql`${t.accountNumber} IS NULL OR ${t.accountNumber} ~ '^[0-9]{6,20}$'`),
 ]);
 
+/** W-07d 3b-4: which overdue reminders were already sent. No grants: only the worker's functions touch it. */
+export const invoiceReminders = pgTable('pengingat_tagihan', {
+  invoiceId: uuid('tagihan_id').notNull().references(() => invoices.id),
+  kind: text('jenis').notNull(),
+  sentAt: at('dikirim_pada').notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.invoiceId, t.kind] }),
+  check('pengingat_tagihan_jenis', sql`${t.kind} IN ('h1', 'h5')`),
+]);
+
 /** Time-boxed, reasoned admin access to one store's finances. Inserting one is audit-logged. */
 export const supportAccessGrants = pgTable('akses_support', {
   id: id(),

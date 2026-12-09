@@ -113,7 +113,7 @@ describe('an invoice only moves forward', () => {
   it('is never deleted, not even by the table owner', async () => {
     const row = await issue('2027-11-01');
     expect(await causeOf(t.owner.db.delete(s.invoices).where(eq(s.invoices.id, row.id)))).toMatch(/not deleted/);
-    expect(await causeOf(t.owner.pool.query('truncate tagihan'))).toMatch(/not deleted/);
+    expect(await causeOf(t.owner.pool.query('truncate tagihan'))).toMatch(/not deleted|referenced in a foreign key/);
     expect(await causeOf(as(admin, (tx) => tx.delete(s.invoices).where(eq(s.invoices.id, row.id))))).toMatch(/permission denied/);
   });
 
