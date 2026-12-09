@@ -18,6 +18,11 @@ const routes = {
   'GET /v1/admin/totp': (() => ok(apiSchema.totpState, { verified: true })) as Responder,
   'GET /v1/admin/merchant-registrations': (() => ok(apiSchema.adminRegistrationList, { items, nextCursor: null })) as Responder,
   'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T01:00:00.000Z' })) as Responder,
+  'GET /v1/admin/platform/prices': (() => ok(apiSchema.planPriceList, { items: [
+    { plan: 'pedagang', cycle: 'bulanan', amount: 29000, updatedAt: null }, { plan: 'pedagang', cycle: 'tahunan', amount: null, updatedAt: null },
+    { plan: 'juragan', cycle: 'bulanan', amount: 59000, updatedAt: null }, { plan: 'juragan', cycle: 'tahunan', amount: null, updatedAt: null },
+  ] })) as Responder,
+  'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })) as Responder,
 };
 
 const SIZES = [
@@ -79,7 +84,7 @@ for (const size of SIZES) {
       await page.goto('/admin/pengaturan');
       await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Verifikasi pedagang' })).toBeVisible();
-      await expect(page.getByRole('button', { name: /Simpan/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Simpan', exact: true })).toBeVisible();
       await checkLayout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-pengaturan-${size.width}.png`, fullPage: true });
     });

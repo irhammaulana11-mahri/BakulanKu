@@ -47,7 +47,7 @@ export function PlanCards() {
       ))}
       <InDevelopment items={IN_DEVELOPMENT} />
       <p className="text-sm leading-6 text-muted-foreground">
-        Bayar tahunan: gratis 2 bulan. <Fact name="planPrices" />
+        Bayar langganan: transfer manual, dikonfirmasi admin. <Fact name="planPrices" />
       </p>
     </div>
   );

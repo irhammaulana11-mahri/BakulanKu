@@ -9,6 +9,11 @@ test.use({ serviceWorkers: 'block' });
 const user = (isPlatformAdmin: boolean): Responder => () => ok(apiSchema.meResponse, {
   user: { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin }, stores: [],
 });
+const PRICES = apiSchema.planPriceList.parse({ items: [
+  { plan: 'pedagang', cycle: 'bulanan', amount: 29000, updatedAt: null }, { plan: 'pedagang', cycle: 'tahunan', amount: null, updatedAt: null },
+  { plan: 'juragan', cycle: 'bulanan', amount: 59000, updatedAt: null }, { plan: 'juragan', cycle: 'tahunan', amount: null, updatedAt: null },
+] });
+const PLATFORM_ACCOUNT = apiSchema.platformBankAccount.parse({ configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null });
 const settings = (supportPhone: string | null) =>
   ok(apiSchema.platformSettings, { supportPhone, updatedAt: '2026-12-07T05:00:00.000Z' });
 const routes = (save: Responder = (request) => settings(request.postDataJSON().supportPhone)) => ({
@@ -17,6 +22,8 @@ const routes = (save: Responder = (request) => settings(request.postDataJSON().s
   'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [], nextCursor: null }),
   'GET /v1/admin/settings': () => settings('+6281234567890'),
   'PUT /v1/admin/settings': save,
+  'GET /v1/admin/platform/prices': (() => ok(apiSchema.planPriceList, PRICES)) as Responder,
+  'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, PLATFORM_ACCOUNT)) as Responder,
 });
 const FIELD = 'Nomor WhatsApp bantuan';
 
@@ -31,7 +38,7 @@ test('opens from the admin menu and saves a number in +62 form', async ({ page }
   await page.screenshot({ path: `${SCREENSHOTS}/admin-pengaturan-360.png`, fullPage: true });
 
   await page.getByLabel(FIELD).fill('0813-1111 2222');
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByText('Tersimpan.')).toBeVisible();
   await expect(page.getByLabel(FIELD)).toHaveValue('+6281311112222');
   expect(calls.at(-1)?.body).toEqual({ supportPhone: '+6281311112222' });
@@ -41,7 +48,7 @@ test('removes the number when the field is emptied', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('');
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByText('Tersimpan.')).toBeVisible();
   expect(calls.at(-1)?.body).toEqual({ supportPhone: null });
 });
@@ -50,7 +57,7 @@ test('explains a wrong number without sending it', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('021 555 1234');
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByText('Nomor WhatsApp tidak valid')).toBeVisible();
   expect(calls.filter((call) => call.key.startsWith('PUT'))).toHaveLength(0);
 });
@@ -59,7 +66,7 @@ test('asks to sign in again when the session ended while saving', async ({ page 
   await mockApi(page, routes(() => refused(401, 'belum_masuk', 'Silakan masuk dulu.')));
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('081311112222');
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin/pengaturan');
 });
 

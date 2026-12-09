@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { PhoneField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
+import { BillingSettings } from './billing-settings';
 import { isAccessLost } from './access';
 import { useLoad } from '@/lib/use-load';
 
@@ -63,7 +64,7 @@ export function SettingsForm({ onAccessLost }: { onAccessLost: (error: unknown) 
   const accessLost = isAccessLost(error);
   useEffect(() => { if (accessLost) onAccessLost(error); }, [accessLost, error, onAccessLost]);
 
-  if (data) return <SupportPhoneForm initial={data.supportPhone ?? ''} onAccessLost={onAccessLost} />;
+  if (data) return <><SupportPhoneForm initial={data.supportPhone ?? ''} onAccessLost={onAccessLost} /><BillingSettings onAccessLost={onAccessLost} /></>;
   if (error && !accessLost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
   return <StatusBlock kind="loading" title="Memuat pengaturan…" />;
 }

@@ -8,6 +8,7 @@ import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { IssueInvoiceSheet, SettleInvoiceSheet } from '@/components/admin/billing-sheets';
 import { SelectField } from '@/components/ui/select-field';
 import { Sheet } from '@/components/ui/sheet';
 import { StatusBlock } from '@/components/ui/status-block';
@@ -89,7 +90,7 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
   );
 }
 
-/** W-07d: plan and invoices of one store. Invoices are read only; a plan change is manual and audited. */
+/** W-07d: plan and invoices of one store. An admin issues, settles and cancels invoices by hand, and a plan change is manual; all are audited. */
 export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
   storeId: string; onAccessLost: (error: unknown) => void; onChanged?: (data: Data) => void;
 }) {
@@ -98,7 +99,11 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [settling, setSettling] = useState<{ invoice: Data['invoices'][number]; mode: 'pay' | 'cancel' }>();
+  const [note, setNote] = useState<string>();
   const latest = useRef(0);
+  const afterInvoice = (message: string) => (next: Data) => { setData(next); setSaved(false); setNote(message); onChanged?.(next); };
 
   const load = useCallback(async () => {
     const ticket = ++latest.current;
@@ -134,11 +139,13 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
               <dd className="font-semibold">{data.periodEndsAt ? formatTime(data.periodEndsAt) : 'Tanpa batas'}</dd></div>
           </dl>
           {saved && <p role="status" className="font-semibold text-success">Paket toko sudah diubah dan tercatat di audit.</p>}
-          <Button variant="outline" onClick={() => { setSaved(false); setEditing(true); }}>Ubah paket</Button>
+          {note && <p role="status" className="font-semibold text-success">{note}</p>}
+          <Button variant="outline" onClick={() => { setSaved(false); setNote(undefined); setEditing(true); }}>Ubah paket</Button>
           <p className="text-sm text-muted-foreground">
-            Pembayaran langganan belum bisa dilakukan lewat aplikasi. Perubahan di sini dilakukan manual setelah ada tiket.
+            Pembayaran langganan tidak bisa dilakukan lewat aplikasi. Pemilik toko transfer ke rekening platform, lalu Anda menandai tagihan lunas setelah uangnya masuk.
           </p>
           <h3 className="text-lg font-bold">Tagihan</h3>
+          <Button variant="outline" onClick={() => { setNote(undefined); setIssuing(true); }}>Terbitkan tagihan</Button>
           {data.invoices.length === 0 ? <p>Belum ada tagihan untuk toko ini.</p> : (
             <ul className="flex flex-col gap-2">
               {data.invoices.map((invoice) => (
@@ -148,14 +155,25 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
                     <Badge tone={invoice.status === 'lunas' ? 'success' : invoice.status === 'batal' ? 'neutral' : 'warning'}>{INVOICE_LABELS[invoice.status]}</Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Paket {PLAN_LABELS[invoice.plan]}, {day(invoice.periodStart)} sampai {day(invoice.periodEnd)}. Jatuh tempo {day(invoice.dueDate)}
+                    Paket {PLAN_LABELS[invoice.plan]}{invoice.cycle ? ` (${CYCLE_LABELS[invoice.cycle]})` : ''}, {day(invoice.periodStart)} sampai {day(invoice.periodEnd)}. Jatuh tempo {day(invoice.dueDate)}
                     {invoice.paidAt ? `, dibayar ${formatTime(invoice.paidAt)}` : ''}.
+                    {invoice.reference ? ` Catatan transfer: ${invoice.reference}.` : ''}
                   </p>
+                  {invoice.status === 'belum_dibayar' && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button size="default" onClick={() => { setNote(undefined); setSettling({ invoice, mode: 'pay' }); }}>Tandai lunas</Button>
+                      <Button size="default" variant="outline" onClick={() => { setNote(undefined); setSettling({ invoice, mode: 'cancel' }); }}>Batalkan</Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           )}
           {error !== undefined && <ErrorBlock error={error} onRetry={load} retrying={loading} />}
+          <IssueInvoiceSheet storeId={storeId} open={issuing} onClose={() => setIssuing(false)} onAccessLost={onAccessLost}
+            onDone={afterInvoice('Tagihan diterbitkan dan tercatat di audit.')} />
+          <SettleInvoiceSheet storeId={storeId} invoice={settling?.invoice} mode={settling?.mode ?? 'pay'} onClose={() => setSettling(undefined)} onAccessLost={onAccessLost}
+            onDone={afterInvoice(settling?.mode === 'cancel' ? 'Tagihan dibatalkan dan tercatat di audit.' : 'Tagihan ditandai lunas. Paket toko ikut diperbarui.')} />
           <Sheet open={editing} onOpenChange={(next) => !next && setEditing(false)} title="Ubah paket toko"
             description="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan.">
             {editing && (

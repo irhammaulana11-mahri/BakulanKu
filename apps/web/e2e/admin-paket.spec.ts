@@ -62,9 +62,9 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await expect(panel.getByText('Pedagang (masa coba)')).toBeVisible();
       await expect(panel.getByText('Tanpa batas')).toBeVisible();
       await expect(panel.getByText('Rp29.000')).toHaveCount(2);
-      await expect(panel.getByText('Lunas')).toBeVisible();
+      await expect(panel.getByText('Lunas', { exact: true })).toBeVisible();
       await expect(panel.getByText('Belum dibayar')).toBeVisible();
-      await expect(panel.getByText('Pembayaran langganan belum bisa dilakukan lewat aplikasi')).toBeVisible();
+      await expect(panel.getByText('Pembayaran langganan tidak bisa dilakukan lewat aplikasi')).toBeVisible();
       await layout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-paket-${size.width}.png`, fullPage: true });
     });
