@@ -30,6 +30,8 @@ export interface ApiClientOptions {
    * resolve true when the code was accepted (the same request is then sent again) and false when the person gave up.
    */
   onReauthRequired?: () => Promise<boolean>;
+  /** The server no longer knows the session (idle, expired, signed out elsewhere). Told once per such answer; the error is still thrown. */
+  onSessionEnded?: () => void;
 }
 
 interface LooseInput {
@@ -42,6 +44,8 @@ interface LooseInput {
 }
 
 const TIMEOUT_REASON = Symbol('timeout');
+/** Calls whose 401 is part of their own screen (login, loading who is signed in, signing out), not a session that ended. */
+const OWN_SIGN_IN_SCREEN = new Set<EndpointName>(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp']);
 
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
@@ -127,6 +131,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const parsed = apiSchema.errorSchema.safeParse(await readJson(response));
       if (parsed.success) {
         const { code, message } = parsed.data.error;
+        if (response.status === 401 && code === 'perlu_masuk' && !OWN_SIGN_IN_SCREEN.has(name)) options.onSessionEnded?.();
         throw new ApiError(response.status, code, message, retryAfter(response));
       }
       throw response.status >= 500
@@ -146,7 +151,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 /** The client the app uses in the browser. */
-export const api = createApiClient({ onReauthRequired: () => askForReauth() });
+export const api = createApiClient({ onReauthRequired: () => askForReauth(), onSessionEnded: () => sessionEndedHandler?.() });
+
+let sessionEndedHandler: (() => void) | undefined;
+/** The "session ended" sheet registers itself here while it is on screen (see `SessionEndedProvider`). */
+export function setSessionEndedHandler(handler: (() => void) | undefined) {
+  sessionEndedHandler = handler;
+}
 
 let reauthHandler: (() => Promise<boolean>) | undefined;
 /** The confirmation dialog registers itself here while it is on screen (see `ReauthProvider`). */
