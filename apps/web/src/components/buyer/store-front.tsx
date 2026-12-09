@@ -221,7 +221,7 @@ export function StoreFront({ slug }: { slug: string }) {
             </div>
           </div>
           {store.isAcceptingOrders && (
-            <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-xs font-semibold text-muted-foreground">
+            <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">
               Pesan tanpa akun · Bayar saat ambil di lapak
             </p>
           )}
