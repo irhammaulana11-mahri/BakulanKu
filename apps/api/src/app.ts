@@ -15,6 +15,7 @@ import { guardFor } from './guard';
 import { adminHandlers } from './routes/admin';
 import { adminAuditHandlers } from './routes/admin-audit';
 import { adminStoresHandlers } from './routes/admin-stores';
+import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
 import { adminSummaryHandlers } from './routes/admin-summary';
 import { adminSupportHandlers } from './routes/admin-support';
@@ -25,6 +26,7 @@ import { cashBookHandlers } from './routes/cash-book';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
 import { bankAccountHandlers } from './routes/bank-account';
+import { billingHandlers } from './routes/billing';
 import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
@@ -161,11 +163,13 @@ export async function buildApp(options: AppOptions = {}) {
     ...adminAuditHandlers({ db: services.db }),
     ...adminSupportHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSubscriptionHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...adminBillingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSummaryHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...bankAccountHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...billingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

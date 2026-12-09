@@ -474,8 +474,43 @@ export const invoices = pgTable('tagihan', {
   dueDate: date('jatuh_tempo').notNull(),
   paidAt: at('dibayar_pada'),
   providerReference: text('referensi_penyedia').unique(),
+  /** W-07d 3b: the cycle the invoice is for (how long a payment adds) and how the money came in by manual transfer. */
+  cycle: billingCycle('siklus').notNull().default('bulanan'),
+  manualReference: text('referensi_manual'),
   createdAt: createdAt(),
-}, (t) => [unique('tagihan_per_periode').on(t.storeId, t.periodStart), check('tagihan_positif', sql`${t.amount} > 0`)]);
+}, (t) => [
+  // A cancelled invoice may be issued again for the same period; a live one (unpaid or paid) is unique per period.
+  uniqueIndex('tagihan_per_periode').on(t.storeId, t.periodStart).where(sql`${t.status} <> 'batal'`),
+  check('tagihan_positif', sql`${t.amount} > 0`),
+  check('tagihan_lunas_berwaktu', sql`(${t.status} = 'lunas') = (${t.paidAt} IS NOT NULL)`),
+]);
+
+/** W-07d 3b: prices set by an admin per paid plan and cycle. `harga` null = not set yet (cannot be invoiced); 0 = free. */
+export const planPrices = pgTable('harga_paket', {
+  plan: plan('paket').notNull(),
+  cycle: billingCycle('siklus').notNull(),
+  price: bigint('harga', { mode: 'number' }),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+  updatedBy: uuid('diubah_oleh').references(() => users.id),
+}, (t) => [
+  primaryKey({ name: 'harga_paket_pk', columns: [t.plan, t.cycle] }),
+  check('harga_paket_berbayar', sql`${t.plan} <> 'pemula'`),
+  check('harga_paket_batas', sql`${t.price} IS NULL OR (${t.price} >= 0 AND ${t.price} <= 100000000)`),
+]);
+
+/** W-07d 3b: the platform's own account for subscription transfers. One row, readable by an admin only. */
+export const platformBankAccount = pgTable('rekening_platform', {
+  id: integer('id').primaryKey().default(1),
+  bankName: text('bank'),
+  accountNumber: text('nomor_rekening'),
+  accountHolder: text('nama_pemilik'),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+  updatedBy: uuid('diubah_oleh').references(() => users.id),
+}, (t) => [
+  check('rekening_platform_satu_baris', sql`${t.id} = 1`),
+  check('rekening_platform_lengkap', sql`(${t.bankName} IS NULL) = (${t.accountNumber} IS NULL) AND (${t.bankName} IS NULL) = (${t.accountHolder} IS NULL)`),
+  check('rekening_platform_nomor', sql`${t.accountNumber} IS NULL OR ${t.accountNumber} ~ '^[0-9]{6,20}$'`),
+]);
 
 /** Time-boxed, reasoned admin access to one store's finances. Inserting one is audit-logged. */
 export const supportAccessGrants = pgTable('akses_support', {
