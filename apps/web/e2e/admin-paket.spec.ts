@@ -37,6 +37,17 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
   test.describe(`${size.width}px`, () => {
     test.use({ viewport: size });
 
+    test('says so when a paid plan has run out and the store applies Pemula (W-07d, stage 2)', async ({ page }) => {
+      const lapsed = { ...subscription, plan: 'pedagang', trialEndsAt: null, periodEndsAt: '2026-11-20T16:59:59.000Z', effectivePlan: 'pemula' };
+      await mockApi(page, { ...common, [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, lapsed)) as Responder });
+      await page.goto(`/admin/toko/${store.id}`);
+      const panel = page.getByRole('region', { name: 'Paket dan tagihan' });
+      await expect(panel.getByText('Pedagang (Bulanan)', { exact: true })).toBeVisible();
+      await expect(panel.getByText('Pemula (masa berlaku habis)')).toBeVisible();
+      await expect(panel.getByText('(masa coba)')).toHaveCount(0);
+      await layout(page, size.width);
+    });
+
     test('shows the plan that is paid for and the one that applies, and the invoices', async ({ page }) => {
       await mockApi(page, { ...common, [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, subscription)) as Responder });
       await page.goto(`/admin/toko/${store.id}`);
