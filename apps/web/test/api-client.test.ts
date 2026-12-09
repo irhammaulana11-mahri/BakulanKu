@@ -222,3 +222,28 @@ describe('api client: confirmation of a sensitive action (W-17d)', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 });
+
+describe('api client: a session that ended in the middle of work (W-17e)', () => {
+  const gone = () => json(401, { error: { code: 'perlu_masuk', message: 'Sesi Anda sudah berakhir. Silakan masuk lagi.' } });
+
+  it('tells the app once per answer and still throws, so the screen keeps what the person typed', async () => {
+    const ended = vi.fn();
+    const api = createApiClient({ fetch: fakeFetch(gone()), onSessionEnded: ended });
+    await expect(api.request('listExpenses', { params: { storeId: STORE_ID } } as never)).rejects.toMatchObject({ status: 401 });
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp'] as const)('stays quiet for %s: it has its own screen', async (name) => {
+    const ended = vi.fn();
+    const api = createApiClient({ fetch: fakeFetch(gone()), onSessionEnded: ended });
+    await api.request(name, { body: { phone: '+6281234567890', code: '123456' } } as never).catch(() => undefined);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it('is not triggered by other refusals', async () => {
+    const ended = vi.fn();
+    const api = createApiClient({ fetch: fakeFetch(json(403, { error: { code: 'tidak_diizinkan', message: 'Tidak boleh.' } })), onSessionEnded: ended });
+    await api.request('listMarkets').catch(() => undefined);
+    expect(ended).not.toHaveBeenCalled();
+  });
+});

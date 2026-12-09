@@ -228,3 +228,37 @@ describe('over HTTP', () => {
     } finally { clock.now = T0; }
   });
 });
+
+describe('what the person is told when the session is gone (W-17e)', () => {
+  const me = (cookie?: string) => app.inject({
+    method: 'GET', url: '/v1/me', headers: cookie ? { cookie } : {}, remoteAddress: '10.9.0.1',
+  });
+
+  it('says the session ended when a cookie arrives that no longer opens one, and keeps the same code', async () => {
+    const { token } = await createSession(t.app.db, who.pemilik!, T0);
+    clock.now = at(31);
+    try {
+      const res = await me(`__Host-bk_session=${token}`);
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error.code).toBe('perlu_masuk');
+      expect(res.json().error.message).toMatch(/sesi Anda sudah berakhir/i);
+    } finally { clock.now = T0; }
+  });
+
+  it('answers a made-up cookie exactly like an expired one, so it reveals nothing about which sessions exist', async () => {
+    const fake = await me('__Host-bk_session=tidak-pernah-ada');
+    const { token } = await createSession(t.app.db, who.pemilik!, T0);
+    clock.now = at(31);
+    try {
+      const expired = await me(`__Host-bk_session=${token}`);
+      expect(fake.statusCode).toBe(expired.statusCode);
+      expect(fake.json()).toEqual(expired.json());
+    } finally { clock.now = T0; }
+  });
+
+  it('keeps the plain message for a visitor who never signed in', async () => {
+    const res = await me();
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.message).toBe('Silakan masuk dulu.');
+  });
+});

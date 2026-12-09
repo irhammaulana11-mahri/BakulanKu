@@ -14,7 +14,7 @@ import {
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { recordAudit } from './audit';
-import { reauthIsFresh } from './session';
+import { SESSION_COOKIE, readCookie, reauthIsFresh } from './session';
 import type { RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { totpIsFresh } from './totp';
@@ -58,6 +58,11 @@ export function requireFeature(request: FastifyRequest, reply: FastifyReply, fea
   return false;
 }
 
+/** Same code either way; the words differ so someone whose session ran out is not told they never signed in. */
+const signedOutMessage = (request: FastifyRequest) => readCookie(request.headers.cookie, SESSION_COOKIE)
+  ? 'Sesi Anda sudah berakhir. Silakan masuk lagi.'
+  : 'Silakan masuk dulu.';
+
 export function guardFor(route: RouteContract, db: Database | undefined, now: () => Date = () => new Date()) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (route.auth === 'public') return;
@@ -66,7 +71,7 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
       if (session || request.headers['x-order-token']) return;
       return fail(reply, 401, 'perlu_masuk', 'Buka lagi link pesanan dari WhatsApp, atau masuk dulu.');
     }
-    if (!session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+    if (!session) return fail(reply, 401, 'perlu_masuk', signedOutMessage(request));
     if (route.auth === 'admin' && !session.user.isPlatformAdmin) {
       return fail(reply, 403, 'tidak_diizinkan', 'Halaman ini khusus admin.');
     }
