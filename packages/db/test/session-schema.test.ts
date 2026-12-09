@@ -81,7 +81,29 @@ describe('sesi: what the app role may change', () => {
   it('can still revoke and expire its own session, as before', async () => {
     const row = await make(alice);
     const updated = await as(alice, (tx) => tx.update(s.sessions)
-      .set({ revokedAt: new Date() }).where(eq(s.sessions.id, row.id)).returning()) as unknown[];
+      .set({ revokedAt: new Date(), expiresAt: new Date() }).where(eq(s.sessions.id, row.id)).returning()) as (typeof row)[];
     expect(updated).toHaveLength(1);
+    expect(updated[0]!.revokedAt).not.toBeNull();
+  });
+
+  it('cannot be moved by someone who only holds the cookie: a session-token context has no right to update', async () => {
+    const row = await make(alice, { policy: 'admin', tokenHash: 'hash-cookie-only' });
+    const updated = await withContext(t.app.db, { sessionTokenHash: 'hash-cookie-only' }, (tx) => tx.update(s.sessions)
+      .set({ lastActiveAt: new Date(), reauthAt: new Date() }).where(eq(s.sessions.id, row.id)).returning());
+    expect(updated).toHaveLength(0);
+  });
+});
+
+describe('sesi: what the app role may insert', () => {
+  const insert = (asUser: string, forUser: string, policy: 'admin' | 'pembeli') => withContext(t.app.db, { userId: asUser }, (tx) => tx.insert(s.sessions)
+    .values({ userId: forUser, tokenHash: `hash-ins-${++n}`, expiresAt: new Date(Date.now() + 3_600_000), policy }).returning());
+
+  it('makes a session with a policy for the user it acts as', async () => {
+    const [row] = await insert(alice, alice, 'pembeli');
+    expect(row!.policy).toBe('pembeli');
+  });
+
+  it('cannot make a session for another user', async () => {
+    expect(await causeOf(insert(alice, bob, 'admin'))).toMatch(/row-level security/);
   });
 });
