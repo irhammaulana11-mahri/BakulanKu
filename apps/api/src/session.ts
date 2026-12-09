@@ -133,3 +133,14 @@ export async function revokeOtherSessions(tx: Transaction, inUse: Pick<Session, 
     .returning({ id: s.sessions.id });
   return ended.length;
 }
+
+/**
+ * The guard looked at the session before the transaction began. A sensitive change asks again inside the transaction, after its
+ * locks, so a session that was ended in between (for example by another sensitive change) cannot still make this one.
+ */
+export async function sessionIsLive(tx: Transaction, inUse: Pick<Session, 'user' | 'tokenHash'>, now: Date = new Date()): Promise<boolean> {
+  const [row] = await tx.select({ id: s.sessions.id }).from(s.sessions)
+    .where(and(eq(s.sessions.userId, inUse.user.id), eq(s.sessions.tokenHash, inUse.tokenHash),
+      isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, now)));
+  return row !== undefined;
+}

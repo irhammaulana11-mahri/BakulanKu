@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../../../packages/db/src/schema';
 import { createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
-import { createSession, findSession, hashSessionToken, revokeOtherSessions, type Session } from '../src/session';
+import { createSession, findSession, hashSessionToken, revokeOtherSessions, sessionIsLive, type Session } from '../src/session';
 
 const NOW = new Date('2026-12-09T05:00:00Z');
 let t: TestDatabase;
@@ -99,5 +99,18 @@ describe('revokeOtherSessions', () => {
     expect(await revoke(alice, keep)).toBe(0);
     const [row] = await t.owner.db.select().from(s.sessions).where(eq(s.sessions.tokenHash, hashSessionToken(old)));
     expect(row!.revokedAt).toBeNull();
+  });
+});
+
+describe('sessionIsLive (checked again inside a sensitive change)', () => {
+  const check = (userId: string, token: string, now = NOW) => withContext(t.app.db, { userId }, (tx) => sessionIsLive(tx, inUse(userId, token), now));
+
+  it('is true for a live session and false once it is revoked, expired, or not the user\'s', async () => {
+    const token = (await createSession(t.app.db, alice, NOW)).token;
+    expect(await check(alice, token)).toBe(true);
+    expect(await check(alice, token, new Date(NOW.getTime() + 400 * 86_400_000))).toBe(false);
+    expect(await check(bob, token)).toBe(false);
+    await t.owner.db.update(s.sessions).set({ revokedAt: NOW }).where(eq(s.sessions.tokenHash, hashSessionToken(token)));
+    expect(await check(alice, token)).toBe(false);
   });
 });

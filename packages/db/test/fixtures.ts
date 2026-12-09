@@ -18,7 +18,7 @@ export async function createStoreWithData(db: Database, slug: string, marketId: 
     .values({ slug, name: slug, marketId, goodsCategory: 'sayur_buah', phone: owner.phone }).returning();
   const storeId = store!.id;
   await db.insert(s.memberships).values({ userId: owner.id, storeId, role: 'pemilik' });
-  await db.insert(s.storeBankAccounts).values({ storeId, bankName: 'BRI', accountNumber: '123', accountHolder: slug });
+  await db.insert(s.storeBankAccounts).values({ storeId, bankName: 'BRI', accountNumber: '1234567890', accountHolder: slug });
   await db.execute(sql`select buat_kategori_bawaan(${storeId})`);
   const [category] = await db.select().from(s.categories)
     .where(and(eq(s.categories.storeId, storeId), eq(s.categories.name, 'Sayur & buah')));
