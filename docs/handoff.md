@@ -280,3 +280,9 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 ## Fitur 4 langkah 5: layar web stok opname (10 Des 2026)
 - `/pedagang/opname` (tautan di Lainnya untuk pemilik): mulai, isi hitungan (disimpan per 100 barang, sebagian berhasil tetap tampil tersimpan), konfirmasi, hasil. Layar Kulakan dan opname kini memuat semua barang (bukan hanya 100 pertama).
 - Berikutnya: peringatan stok menipis, laporan untung rugi, cabut "masuk" tanpa harga; baru setelah itu cabut "Kulakan dan harga pokok", "Stok opname", "Laporan untung rugi" dari Dalam Pengembangan.
+
+## Fitur 4 langkah 6: laporan untung rugi (10 Des 2026)
+- `GET /profit/report` (izin `kas.lihat_laporan`, paket Pedagang ke atas): penjualan pesanan selesai di periode (hari menurut zona waktu toko) dikurangi modal saat diserahkan (`item_pesanan_modal`) dikurangi biaya selain kulakan (yang dibatalkan tidak dihitung). Baris tanpa modal dipisah, tidak ditebak; `complete=false` memunculkan peringatan. Layar `/pedagang/kas/untung-rugi`, lembar "Untung rugi" di Excel Juragan.
+- Peringatan stok menipis sudah ada sejak sebelumnya (stok minimum + label "Stok menipis" di daftar barang, paket Pedagang ke atas); tidak perlu pekerjaan baru.
+- Catatan: kasir belum punya API, jadi penjualan kasir belum masuk laporan; saat kasir dibangun harus mencatat modal juga.
+- Berikutnya: cabut "barang masuk" tanpa harga dari penyesuaian stok, lalu perbarui daftar paket dan "Dalam Pengembangan".

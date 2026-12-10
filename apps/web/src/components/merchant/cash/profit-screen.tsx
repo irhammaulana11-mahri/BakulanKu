@@ -67,6 +67,7 @@ function Report({ period }: { period: ReportPeriod }) {
       {data.products.length > 0 && (
         <section aria-labelledby="barang" className="flex flex-col gap-2">
           <h2 id="barang" className="text-lg font-extrabold">Untung tiap barang</h2>
+          <p className="text-sm text-muted-foreground">Paling banyak 20 barang dengan untung terbesar yang modalnya diketahui.</p>
           <ul className="flex flex-col gap-2">
             {data.products.map((row) => (
               <li key={row.productName} className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3">

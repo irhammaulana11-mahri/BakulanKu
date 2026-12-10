@@ -105,11 +105,11 @@ async function exportSheets(tx: Transaction, storeId: string, from: string, to: 
         ...rows.map((e) => [e.date, e.direction === 'masuk' ? 'Masuk' : 'Keluar', SOURCE_NAME[e.source], e.channel ? CHANNEL_NAME[e.channel] : null, e.amount]),
       ] },
       { name: 'Untung rugi', widths: [44, 18, 18], rows: [
-        ['Untung rugi', 'Rupiah'],
+        ['Untung rugi', 'Rupiah'], ['Dari tanggal', profit.from], ['Sampai tanggal', profit.to],
         ['Penjualan (modal diketahui)', profit.salesWithCost], ['Modal barang terjual', profit.costOfGoods], ['Untung kotor', profit.grossProfit],
         ['Biaya selain kulakan', profit.operatingExpenses], ['Untung rugi', profit.profit],
         ['Penjualan tanpa modal diketahui (tidak dihitung)', profit.salesWithoutCost], ['Laporan lengkap', profit.complete ? 'Ya' : 'Belum'],
-        [], ['Barang', 'Penjualan', 'Untung'],
+        [], ['20 barang dengan untung terbesar (modal diketahui)', 'Penjualan', 'Untung'],
         ...profit.products.map((p) => [p.productName, p.sales, p.profit]),
       ] },
     ],

@@ -30,7 +30,7 @@ export async function profitReport(tx: Transaction, storeId: string, timezone: s
     .leftJoin(s.orderItemCosts, and(eq(s.orderItemCosts.orderItemId, s.orderItems.id), eq(s.orderItemCosts.storeId, s.orderItems.storeId)))
     .where(and(
       eq(s.orderItems.storeId, storeId), eq(s.orders.status, 'selesai'), eq(s.orderItems.status, 'tersedia'),
-      sql`${s.orderItems.finalSubtotal} is not null`, sql`${finishedDay} between ${from}::date and ${to}::date`,
+      sql`${s.orderItems.finalSubtotal} > 0`, sql`${finishedDay} between ${from}::date and ${to}::date`,
     )).as('lines');
 
   const [totals] = await tx.select({
