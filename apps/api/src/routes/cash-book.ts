@@ -27,18 +27,6 @@ const view = (e: EntryRow) => ({
 /** Sums come back from PostgreSQL as text; the schema of the answer refuses one too large to be exact. */
 const total = (value: SQL) => sql<number>`coalesce(sum(${value}), 0)`.mapWith(Number);
 
-/** A correction takes money off the side it corrects: a voided expense is less money out, not money in. */
-async function daySums(tx: Transaction, storeId: string, date: string) {
-  const { amount, direction, reversesId } = s.cashEntries;
-  const side = (own: 'masuk' | 'keluar') => total(sql`case
-    when ${reversesId} is null and ${direction} = ${own} then ${amount}
-    when ${reversesId} is not null and ${direction} <> ${own} then -${amount}
-    else 0 end`);
-  const [sums] = await tx.select({ moneyIn: side('masuk'), moneyOut: side('keluar') }).from(s.cashEntries)
-    .where(and(eq(s.cashEntries.storeId, storeId), eq(s.cashEntries.date, date)));
-  return sums!;
-}
-
 /** Net money on one side, so a correction takes money off the side it corrected (see `daySums`). */
 const netSide = (own: 'masuk' | 'keluar') => {
   const { amount, direction, reversesId } = s.cashEntries;
@@ -48,7 +36,14 @@ const netSide = (own: 'masuk' | 'keluar') => {
     else 0 end`);
 };
 
-const dayNumber = (isoDate: string) => Date.UTC(+isoDate.slice(0, 4), +isoDate.slice(5, 7) - 1, +isoDate.slice(8, 10)) / 86_400_000;
+/** A correction takes money off the side it corrects: a voided expense is less money out, not money in. */
+async function daySums(tx: Transaction, storeId: string, date: string) {
+  const [sums] = await tx.select({ moneyIn: netSide('masuk'), moneyOut: netSide('keluar') }).from(s.cashEntries)
+    .where(and(eq(s.cashEntries.storeId, storeId), eq(s.cashEntries.date, date)));
+  return sums!;
+}
+
+const dayNumber = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`) / 86_400_000;
 
 async function periodReport(tx: Transaction, storeId: string, from: string, to: string) {
   if (from > to) throw new Refused(400, 'rentang_tanggal', 'Tanggal awal tidak boleh sesudah tanggal akhir.');

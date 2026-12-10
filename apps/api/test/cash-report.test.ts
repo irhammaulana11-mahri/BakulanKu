@@ -12,7 +12,7 @@ let n = 0;
 beforeAll(async () => { h = await createHarness(); });
 afterAll(() => h?.close());
 
-/** A paid store whose fixture rows (one Rp5.000 expense on 7 Dec 2026) are removed, so totals are exact. */
+/** A paid store. Its fixture has one Rp5.000 expense on 7 Dec 2026, so the tests keep their periods away from that day. */
 async function fresh(plan: 'pemula' | 'pedagang' = 'pedagang') {
   const store = await h.store(`lap-${++n}`);
   await db().update(h.s.subscriptions).set({ plan }).where(eq(h.s.subscriptions.storeId, store.storeId));
@@ -64,6 +64,19 @@ describe('the report', () => {
     expect(body.inByChannel).toEqual([{ channel: 'tunai', amount: 40_000 }]);
   });
 
+  it('keeps what is left of a kind after one of two expenses is voided, and drops a day that came to nothing', async () => {
+    const A = await fresh();
+    await spend(A, 6_000, '2026-12-02');
+    const { expense, entry } = await spend(A, 4_000, '2026-12-02');
+    await db().insert(h.s.cashEntries).values({ storeId: A.storeId, direction: 'masuk', amount: 4_000, source: 'koreksi', expenseId: expense.id, reversesId: entry.id, date: '2026-12-02', recordedBy: A.owner.id });
+    const gone = await spend(A, 3_000, '2026-12-03', 'transport');
+    await db().insert(h.s.cashEntries).values({ storeId: A.storeId, direction: 'masuk', amount: 3_000, source: 'koreksi', expenseId: gone.expense.id, reversesId: gone.entry.id, date: '2026-12-03', recordedBy: A.owner.id });
+    const body = (await report(A, '?from=2026-12-01&to=2026-12-06')).json();
+    expect(body.outByCategory).toEqual([{ category: 'kulakan', amount: 6_000 }]);
+    expect(body.days).toEqual([{ date: '2026-12-02', moneyIn: 0, moneyOut: 6_000 }]);
+    expect(body.moneyOut).toBe(6_000);
+  });
+
   it('defaults to this month in the store\'s own days, and an empty period is all zeros', async () => {
     const A = await fresh();
     const body = (await report(A)).json();
@@ -79,7 +92,9 @@ describe('the report', () => {
     const long = await report(A, '?from=2025-01-01&to=2026-12-31');
     expect(long.statusCode).toBe(400);
     expect(long.json().error.code).toBe('rentang_terlalu_panjang');
-    expect((await report(A, '?from=2025-12-31&to=2026-12-31')).statusCode).toBe(200);
+    expect((await report(A, '?from=2025-12-30&to=2026-12-31')).json().error.code).toBe('rentang_terlalu_panjang'); // 367 days
+    expect((await report(A, '?from=2025-12-31&to=2026-12-31')).statusCode).toBe(200); // 366 days
+    expect((await report(A, '?from=2026-12-10&to=2026-12-01')).json().error.code).toBe('rentang_tanggal');
   });
 });
 

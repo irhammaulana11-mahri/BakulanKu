@@ -1,0 +1,65 @@
+/** The cash report for a period, reached from the cash screen. Paid plans only; owner sees it, an employee does not. */
+import { apiSchema } from '@bakulanku/shared';
+import { expect, test } from '@playwright/test';
+import { checkA11y, me, merchantRoutes, mockApi, SCREENSHOTS, scrollWidth, smallTargets, staff, storePath } from './support/merchant';
+
+const REPORT = apiSchema.cashReport.parse({
+  from: '2026-12-01', to: '2026-12-10', moneyIn: 650_000, moneyOut: 410_000, net: 240_000,
+  days: [{ date: '2026-12-02', moneyIn: 400_000, moneyOut: 350_000 }, { date: '2026-12-09', moneyIn: 250_000, moneyOut: 60_000 }],
+  inByChannel: [{ channel: 'tunai', amount: 500_000 }, { channel: 'qris_di_lapak', amount: 150_000 }],
+  outByCategory: [{ category: 'kulakan', amount: 350_000 }, { category: 'transport', amount: 60_000 }],
+});
+const SUMMARY = apiSchema.cashSummary.parse({ date: '2026-12-10', moneyIn: 0, moneyOut: 0, net: 0, unpaidOrders: 0 });
+const base = {
+  [`GET ${storePath('/cash/summary')}`]: () => SUMMARY,
+  [`GET ${storePath('/cash/entries')}`]: () => ({ items: [], nextCursor: null }),
+  [`GET ${storePath('/expenses')}`]: () => ({ items: [], nextCursor: null }),
+};
+
+test('the cash screen links to the report, which shows totals, days, channels and kinds, and asks again when the period changes', async ({ page }) => {
+  const calls = await mockApi(page, merchantRoutes({ ...base, [`GET ${storePath('/cash/report')}`]: () => REPORT }));
+  await page.goto('/pedagang/kas');
+  await page.getByRole('link', { name: 'Laporan bulanan' }).click();
+  await expect(page.getByRole('heading', { name: 'Laporan kas' })).toBeVisible();
+  await expect(page.getByText('Selisih (uang masuk dikurangi uang keluar)')).toBeVisible();
+  await expect(page.getByText(/Masuk Rp\s?400\.000/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Uang masuk menurut cara bayar' })).toBeVisible();
+  await expect(page.getByText('Transport')).toBeVisible();
+  await expect(page.getByText('Untung rugi belum ada')).toBeVisible();
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/laporan-kas-360.png`, fullPage: true });
+  await page.getByRole('radio', { name: 'Bulan lalu' }).check();
+  await expect.poll(() => calls.filter((c) => c.path.endsWith('/cash/report')).length).toBe(2);
+  const query = new URL(calls.filter((c) => c.path.endsWith('/cash/report')).at(-1)!.path.split(' ')[1]!, 'http://x');
+  expect(query.pathname).toContain('/cash/report');
+});
+
+test('an empty period says so, and a failure shows a retry', async ({ page }) => {
+  let fail = true;
+  await mockApi(page, merchantRoutes({
+    ...base,
+    [`GET ${storePath('/cash/report')}`]: () => (fail
+      ? { status: 500, body: { error: { code: 'galat', message: 'Gagal' } } }
+      : { ...REPORT, moneyIn: 0, moneyOut: 0, net: 0, days: [], inByChannel: [], outByCategory: [] }),
+  }));
+  await page.goto('/pedagang/kas/laporan');
+  await expect(page.getByRole('button', { name: /Coba lagi/ })).toBeVisible();
+  fail = false;
+  await page.getByRole('button', { name: /Coba lagi/ }).click();
+  await expect(page.getByText('Belum ada uang masuk atau keluar')).toBeVisible();
+});
+
+test('Pemula sees what the plan gives, and an employee without the permission sees no link', async ({ page }) => {
+  const calls = await mockApi(page, merchantRoutes({ ...base, 'GET /v1/me': () => me({ plan: 'pemula' }) }));
+  await page.goto('/pedagang/kas/laporan');
+  await expect(page.getByText('Fitur ini ada di paket Pedagang')).toBeVisible();
+  expect(calls.filter((c) => c.path.endsWith('/cash/report'))).toHaveLength(0);
+
+  const other = await page.context().newPage();
+  await mockApi(other, merchantRoutes({ ...base, 'GET /v1/me': () => staff(['pesanan.lihat', 'pengeluaran.catat']) }));
+  await other.goto('/pedagang/kas');
+  await expect(other.getByRole('button', { name: 'Catat pengeluaran' })).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Laporan bulanan' })).toHaveCount(0);
+});
