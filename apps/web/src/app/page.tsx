@@ -2,7 +2,6 @@ import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import {
   ArrowRight, Bell, Check, ClipboardList, Link2, Package, Scale, ShieldCheck, Smartphone, Wallet, type LucideIcon,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/brand-logo';
@@ -113,7 +112,7 @@ export default function LandingPage() {
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
                 <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong shadow-xs">
-                  <Image src="/images/bakulanku-icon.png" alt="" width={18} height={18} className="shrink-0 rounded-xs" />
+                  <img src="/images/bakulanku-icon.png" alt="" width={18} height={18} decoding="async" className="shrink-0 rounded-xs" />
                   Untuk lapak pasar di Indonesia
                 </p>
                 <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">

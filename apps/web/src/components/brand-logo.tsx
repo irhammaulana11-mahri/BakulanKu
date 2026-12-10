@@ -1,5 +1,3 @@
-import Image from 'next/image';
-
 /**
  * BakulanKu brand mark + wordmark.
  * Uses the generated app icon asset for the emblem and semantic theme tokens for the wordmark
@@ -19,12 +17,12 @@ export function BrandLogo({
 
   return (
     <span className="inline-flex items-center gap-2.5">
-      <Image
+      <img
         src="/images/bakulanku-icon.png"
         alt=""
         width={iconSize}
         height={iconSize}
-        priority
+        decoding="async"
         className="shrink-0 rounded-lg shadow-xs"
       />
       <span className={`font-extrabold tracking-tight ${textClass}`}>

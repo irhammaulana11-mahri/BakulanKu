@@ -1,5 +1,4 @@
 import { ArrowLeft, Hash } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/public-header';
 import { SiteFooter } from '@/components/site-footer';
@@ -30,7 +29,7 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
             )}
 
             <p className="mb-3 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-bold text-primary-strong">
-              <Image src="/images/bakulanku-icon.png" alt="" width={16} height={16} className="shrink-0 rounded-xs" />
+              <img src="/images/bakulanku-icon.png" alt="" width={16} height={16} decoding="async" className="shrink-0 rounded-xs" />
               Pusat Informasi BakulanKu
             </p>
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight lg:text-4xl">{page.title}</h1>

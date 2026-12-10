@@ -1,7 +1,6 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/public-header';
 import { SignUpFlow } from '@/components/signup/sign-up-flow';
@@ -35,7 +34,7 @@ export default function Page() {
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-x-14 lg:gap-y-8">
             <div className="space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-1">
               <p className="inline-flex items-center gap-2 rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
-                <Image src="/images/bakulanku-icon.png" alt="" width={16} height={16} className="shrink-0 rounded-xs" />
+                <img src="/images/bakulanku-icon.png" alt="" width={16} height={16} decoding="async" className="shrink-0 rounded-xs" />
                 Pendaftaran 2 menit
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight lg:text-4xl">Daftarkan lapak Anda</h1>

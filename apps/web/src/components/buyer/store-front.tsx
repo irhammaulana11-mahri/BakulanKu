@@ -2,7 +2,6 @@
 
 import { formatRupiah, type Quantity } from '@bakulanku/shared';
 import { Clock, MapPin, MessageCircle, ShoppingBag, Store } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -317,7 +316,7 @@ export function StoreFront({ slug }: { slug: string }) {
         </section>
 
         <footer className="mt-8 flex items-center justify-center gap-2 border-t pt-5 text-xs text-muted-foreground">
-          <Image src="/images/bakulanku-icon.png" alt="" width={18} height={18} className="rounded-xs" />
+          <img src="/images/bakulanku-icon.png" alt="" width={18} height={18} decoding="async" className="rounded-xs" />
           <span>
             Lapak online di{' '}
             <Link href="/" className="font-bold text-primary-strong underline-offset-4 hover:underline">

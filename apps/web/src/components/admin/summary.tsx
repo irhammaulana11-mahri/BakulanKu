@@ -241,12 +241,18 @@ function ActivityBarChart({
                 <span className="font-medium text-foreground">{label}</span>
                 <span className="font-extrabold tabular-nums">{value.toLocaleString('id-ID')}</span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${barClass}`}
-                  style={{ width: `${widthPct}%` }}
-                />
-              </div>
+              <progress
+                aria-label={label}
+                value={widthPct}
+                max={100}
+                className={`block h-2.5 w-full appearance-none overflow-hidden rounded-full bg-surface [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-surface [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-all [&::-webkit-progress-value]:duration-300 [&::-moz-progress-bar]:rounded-full ${
+                  barClass === 'bg-success'
+                    ? '[&::-webkit-progress-value]:bg-success [&::-moz-progress-bar]:bg-success'
+                    : barClass === 'bg-danger'
+                      ? '[&::-webkit-progress-value]:bg-danger [&::-moz-progress-bar]:bg-danger'
+                      : '[&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary'
+                }`}
+              />
             </li>
           );
         })}
