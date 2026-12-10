@@ -118,10 +118,15 @@ describe('signing in', () => {
     expect(request.statusCode).toBe(200);
     expect(request.json()).toEqual(otp.answerShape());
     expect(sent).toEqual([]);
+    // The wait between requests is the same as for any other number, so the answer does not tell who is an admin.
+    const again = await app.inject({ method: 'POST', url: '/v1/auth/otp/request', headers: { origin: WEB }, payload: { phone: a.user.phone }, remoteAddress: `10.8.0.${++ip}` });
+    expect(again.statusCode).toBe(429);
+    expect(sent).toEqual([]);
     // A code that was sent before the rule: still no session.
-    await otp.request('login', a.user.phone);
+    const b = await adminAccount();
+    await otp.request('login', b.user.phone);
     const code = /\b(\d{6})\b/.exec(texts.at(-1)!)![1]!;
-    const verify = await app.inject({ method: 'POST', url: '/v1/auth/otp/verify', headers: { origin: WEB }, payload: { phone: a.user.phone, code }, remoteAddress: `10.8.0.${++ip}` });
+    const verify = await app.inject({ method: 'POST', url: '/v1/auth/otp/verify', headers: { origin: WEB }, payload: { phone: b.user.phone, code }, remoteAddress: `10.8.0.${++ip}` });
     expect(verify.statusCode).toBe(400);
     expect(verify.json().error.code).toBe('kode_tidak_berlaku');
     expect(verify.headers['set-cookie']).toBeUndefined();

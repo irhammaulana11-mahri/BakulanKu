@@ -10,7 +10,7 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { spendPasswordTime, verifyPassword } from '../admin-password';
 import { recordAudit } from '../audit';
-import { createSession, hashSessionToken, sessionCookieHeader } from '../session';
+import { createSession, sessionCookieHeader } from '../session';
 import { matchingStep, type TotpGate } from '../totp';
 import type { Handler } from './auth';
 import { fail } from './errors';
@@ -22,7 +22,7 @@ export function adminLoginHandlers({ db, totp, now }: { db: Database; totp: Totp
     'POST /v1/admin/auth/login': async (request, reply) => {
       const { email, password, code } = request.body as z.infer<typeof apiSchema.adminLoginBody>;
       const moment = now();
-      const found = (await db.execute<{ user_id: string; hash_sandi: string }>(sql`select user_id, hash_sandi from admin_ambil_kredensial(${email})`)).rows[0];
+      const found = (await db.execute<{ user_id: string; hash_sandi: string; terkunci_sampai: string | null }>(sql`select user_id, hash_sandi, terkunci_sampai from admin_ambil_kredensial(${email})`)).rows[0];
       if (!found) {
         await spendPasswordTime(password);
         return fail(reply, 401, 'login_gagal', REFUSED);
@@ -30,9 +30,11 @@ export function adminLoginHandlers({ db, totp, now }: { db: Database; totp: Totp
       const userId = found.user_id;
       const passwordOk = await verifyPassword(password, found.hash_sandi);
 
-      // The code is looked at (and spent) only for the right password, and its own per-admin attempt limit still applies.
+      // The code is looked at (and spent) only for the right password on an account that is not locked, and its own per-admin
+      // attempt limit still applies. The password was checked first on purpose, so a locked account takes as long to answer.
+      const locked = found.terkunci_sampai !== null && new Date(found.terkunci_sampai) > moment;
       let codeOk = false;
-      if (passwordOk && await totp.allow(userId)) {
+      if (passwordOk && !locked && await totp.allow(userId)) {
         codeOk = await withContext(db, { userId }, async (tx) => {
           const [row] = await tx.select().from(s.adminTotp).where(eq(s.adminTotp.userId, userId));
           if (!row) return false;
@@ -58,9 +60,8 @@ export function adminLoginHandlers({ db, totp, now }: { db: Database; totp: Totp
       if (!granted) return fail(reply, 401, 'login_gagal', REFUSED);
 
       await totp.passed(userId);
-      const { token, user, maxAgeSeconds } = await createSession(db, userId, moment);
       // The authenticator code was part of this request: the session starts with the second factor proven.
-      await withContext(db, { userId }, (tx) => tx.update(s.sessions).set({ totpAt: moment }).where(eq(s.sessions.tokenHash, hashSessionToken(token))));
+      const { token, user, maxAgeSeconds } = await createSession(db, userId, moment, { totpAt: moment });
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
       return { user: { id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: user.isPlatformAdmin } };
     },

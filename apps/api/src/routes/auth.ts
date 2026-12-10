@@ -72,11 +72,11 @@ export function authHandlers({ db, otp, now }: Services): Record<string, Handler
   return {
     'POST /v1/auth/otp/request': async (request, reply) => {
       const { phone } = request.body as z.infer<typeof apiSchema.otpRequestBody>;
-      // A platform admin signs in with e-mail, password and authenticator code: no code is sent to that number, and the answer
-      // looks like any other so it does not tell who is an admin.
-      if (await isAdminNumber(db, phone)) return otp.answerShape();
+      // A platform admin signs in with e-mail, password and authenticator code: no code is sent to that number. Everything else
+      // (the answer, the wait between requests, the hourly limit) is the same, so it does not tell who is an admin.
+      const send = !(await isAdminNumber(db, phone));
       try {
-        return await otp.request('login', phone);
+        return await otp.request('login', phone, { send });
       } catch (error) {
         if (!(error instanceof OtpRateLimitedError)) throw error;
         return codeNotSentYet(reply, error);

@@ -102,13 +102,14 @@ export function createOtpService({ redis, secret, deliver, keyPrefix = 'otp:', l
     /** What a request answers; used when a number is not sent a code, so the answer does not give that away. */
     answerShape: () => ({ resendAfterSeconds: config.resendSeconds, expiresInSeconds: config.ttlSeconds }),
 
-    async request(purpose: OtpPurpose, phone: string) {
+    /** `send: false` runs the same limits and stores the code but sends nothing (a number that must not receive one). */
+    async request(purpose: OtpPurpose, phone: string, options: { send?: boolean } = {}) {
       const code = randomInt(0, 10 ** OTP_LENGTH).toString().padStart(OTP_LENGTH, '0');
       const k = keys(purpose, phone);
       const wait = Number(await redis.eval(REQUEST, 3, k.code, k.cooldown, k.hourly,
         codeHash(purpose, phone, code), config.ttlSeconds, config.resendSeconds, config.maxPerHour));
       if (wait > 0) throw new OtpRateLimitedError(wait);
-      await deliver({ to: phone, text: MESSAGES[purpose](code, Math.ceil(config.ttlSeconds / 60)) });
+      if (options.send !== false) await deliver({ to: phone, text: MESSAGES[purpose](code, Math.ceil(config.ttlSeconds / 60)) });
       return { resendAfterSeconds: config.resendSeconds, expiresInSeconds: config.ttlSeconds };
     },
 
