@@ -5,7 +5,7 @@ import { INFO_LINKS } from '@/lib/info';
 export function SiteFooter({ current }: { current?: string }) {
   return (
     <footer className="border-t bg-card">
-      <nav aria-label="Informasi" className="mx-auto max-w-5xl px-4 py-4 sm:px-6">
+      <nav aria-label="Informasi" className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-10">
         <ul className="flex flex-wrap gap-x-6">
           {INFO_LINKS.map(({ href, label }) => (
             <li key={href}>

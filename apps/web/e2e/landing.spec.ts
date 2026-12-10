@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page, type TestInfo } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
-import { SCREENSHOTS, checkScreen, headingLevels, pageWidth, targetSizes } from './checks';
+import { SCREENSHOTS, checkA11y, checkScreen, headingLevels, pageWidth, targetSizes } from './checks';
 import { mockApi, ok } from './mock-api';
 
 test.use({ serviceWorkers: 'block' });
@@ -97,4 +97,42 @@ test('the header menu of a wide screen has targets of 48px and no sideways scrol
   expect(sizes.map((s) => s.name)).toEqual(expect.arrayContaining(['a "Cara kerja"', 'a "Tanya jawab"', 'a "Daftar Gratis"']));
   expect(sizes.filter((s) => s.height < 48 || s.width < 48)).toEqual([]);
   expect(await pageWidth(page)).toBeLessThanOrEqual(1024);
+});
+
+for (const [name, width, height] of [['desktop', 1440, 900], ['laptop', 1024, 768], ['tablet', 768, 1024]] as const) {
+  test(`${name}: the plans are compared side by side, nothing scrolls sideways, and the targets are large`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await mockApi(page, markets);
+    await page.goto('/');
+    const table = page.getByRole('table', { name: /Perbandingan paket/ });
+    await expect(table).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: /Juragan/ })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: /Unduh laporan kas ke Excel/ })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: /QRIS milik Anda/ })).toBeVisible();
+    await expect(table.getByRole('row', { name: /Jumlah lapak/ })).toContainText('Sampai 3 lapak');
+    // The phone cards give way to the table.
+    await expect(page.locator('#harga').getByRole('heading', { level: 3, name: 'Pemula' })).toBeHidden();
+    expect(await pageWidth(page)).toBeLessThanOrEqual(width);
+    expect((await targetSizes(page, 'main')).filter((s) => s.height < 48)).toEqual([]);
+    await checkA11y(page);
+    await page.screenshot({ path: `${SCREENSHOTS}/landing-${name}-${width}.png`, fullPage: true });
+  });
+}
+
+test('desktop uses the wide layout: the hero text and the picture sit side by side', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page, markets);
+  await page.goto('/');
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const picture = await page.getByRole('img', { name: /Ilustrasi lapak pasar/ }).boundingBox();
+  expect(heading!.x + heading!.width).toBeLessThanOrEqual(picture!.x + 1);
+  expect(heading!.width).toBeGreaterThan(450);
+});
+
+test('phone: the plans stay as cards and the table is hidden', async ({ page }) => {
+  await mockApi(page, markets);
+  await page.goto('/');
+  await expect(page.getByRole('table', { name: /Perbandingan paket/ })).toBeHidden();
+  await expect(page.locator('#harga').getByRole('heading', { level: 3, name: 'Juragan' })).toBeVisible();
+  await expect(page.locator('#harga')).toContainText('QRIS milik Anda');
 });

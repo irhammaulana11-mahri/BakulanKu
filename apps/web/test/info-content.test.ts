@@ -4,7 +4,7 @@ import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, SESSION_RULES, TRIAL_DAYS } fr
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { helpPage } from '@/content/help';
-import { IN_DEVELOPMENT, PLAN_OFFERS } from '@/content/plans';
+import { IN_DEVELOPMENT, PLAN_COMPARISON, PLAN_OFFERS } from '@/content/plans';
 import { privacyPage } from '@/content/privacy';
 import { termsPage } from '@/content/terms';
 import { pendingFacts } from '@/lib/info';
@@ -178,5 +178,32 @@ describe('feature claims', () => {
 
   it('addresses readers as "Anda", never "kamu"', () => {
     for (const page of [termsPage, privacyPage, helpPage]) expect(text(page)).not.toMatch(/\bkamu\b/i);
+  });
+});
+
+describe('plan comparison', () => {
+  const cell = (label: RegExp, plan: 'pemula' | 'pedagang' | 'juragan') => PLAN_COMPARISON.flatMap((g) => g.rows).find((r) => label.test(r.label))!.cells[plan];
+
+  it('takes its numbers from the plan limits the API enforces', () => {
+    expect([cell(/Pesanan per bulan/, 'pemula'), cell(/Pesanan per bulan/, 'pedagang')]).toEqual(['100', 'Tanpa batas']);
+    expect([cell(/Produk aktif/, 'pemula'), cell(/Produk aktif/, 'juragan')]).toEqual(['100', 'Tanpa batas']);
+    expect([cell(/Jumlah lapak/, 'pemula'), cell(/Jumlah lapak/, 'juragan')]).toEqual(['1 lapak', 'Sampai 3 lapak']);
+    expect([cell(/Akun karyawan/, 'pemula'), cell(/Akun karyawan/, 'pedagang'), cell(/Akun karyawan/, 'juragan')]).toEqual(['Hanya pemilik', '1 akun', '5 akun per lapak']);
+  });
+
+  it('puts the paid features on Pedagang and above, Excel and priority help on Juragan only, and the merchant QRIS on every plan', () => {
+    for (const label of [/Multi-satuan/, /Kulakan/, /untung rugi/, /Stok opname/, /Bon pelanggan/]) {
+      expect([cell(label, 'pemula'), cell(label, 'pedagang'), cell(label, 'juragan')]).toEqual([false, true, true]);
+    }
+    for (const label of [/Excel/, /Bantuan prioritas/]) {
+      expect([cell(label, 'pemula'), cell(label, 'pedagang'), cell(label, 'juragan')]).toEqual([false, false, true]);
+    }
+    expect([cell(/QRIS milik Anda/, 'pemula'), cell(/QRIS milik Anda/, 'juragan')]).toEqual([true, true]);
+  });
+
+  it('claims nothing that is still in development', () => {
+    const text = PLAN_COMPARISON.flatMap((g) => g.rows).map((r) => `${r.label} ${r.hint ?? ''}`).join(' ');
+    expect(text).not.toMatch(/di muka|konfirmasi otomatis|offline|laporan gabungan/i);
+    expect(text).not.toMatch(/\bkamu\b/i);
   });
 });

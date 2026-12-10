@@ -351,3 +351,7 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - PR #127 (tabel `admin_kredensial`, scrypt, CLI `admin:create --email` dan `admin:set-password`), #128 (API `POST /v1/admin/auth/login`, kunci akun 5x gagal/15 menit, OTP WhatsApp tidak membuka dan tidak dikirim ke akun admin, migrasi 0023), dan halaman `/admin/masuk` (PR 3). Migrasi 0022 dan 0023 belum dijalankan di server.
 - Sebelum rilis: atur kata sandi tiap admin lewat `admin:create` (nomor yang sama dikenali), kalau tidak tidak ada admin yang bisa masuk.
 - Autentikasi ulang aksi sensitif admin tetap memakai kesegaran sesi TOTP (8 jam); tidak ada langkah baru.
+
+## Landing page: tata letak desktop dan perbandingan paket (10 Des 2026)
+- Landing memakai kontainer lebar (`max-w-7xl`) dengan jarak dan huruf lebih besar dari 1024px; tablet dan ponsel menyesuaikan lebar. Paket: tabel perbandingan di lebar tablet ke atas (angka dari `limitsFor`, jadi tidak bisa melenceng dari API), kartu per paket di ponsel. Baris baru: QRIS milik pedagang (semua paket), Excel, bantuan prioritas, jumlah lapak, kulakan/untung rugi, bon.
+- Dicek di 1440, 1024, 768, dan 360px (tanpa gulir samping, target 48px, aksesibilitas). Belum direview Antigravity.

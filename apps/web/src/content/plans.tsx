@@ -1,4 +1,4 @@
-import { formatRupiah, PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
+import { formatRupiah, limitsFor, PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Fact } from '@/components/info/prose';
 import { InDevelopment } from '@/components/info/in-development';
@@ -7,7 +7,7 @@ import { InDevelopment } from '@/components/info/in-development';
 export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: string[] }[] = [
   {
     plan: 'pemula', price: formatRupiah(0), period: 'selamanya',
-    points: ['Link toko dan pesanan', 'Hingga 100 pesanan per bulan', 'Hingga 100 produk', 'Catat kas dan pengeluaran', 'Laporan uang masuk dan keluar per periode', '1 pengguna'],
+    points: ['Link toko dan pesanan', 'Hingga 100 pesanan per bulan', 'Hingga 100 produk', 'Bayar saat ambil, bisa dengan QRIS milik Anda sendiri', 'Catat kas dan pengeluaran', 'Laporan uang masuk dan keluar per periode', '1 pengguna'],
   },
   {
     plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
@@ -16,6 +16,54 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
     points: ['Semua fitur Pedagang', 'Sampai 3 lapak dengan satu langganan', 'Hingga 5 akun karyawan per lapak', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
+  },
+];
+
+const PLANS: readonly Plan[] = ['pemula', 'pedagang', 'juragan'];
+const limits = (plan: Plan) => limitsFor({ plan });
+const count = (value: number | null, none = 'Tanpa batas') => (value === null ? none : String(value));
+
+/** A cell is `true` (included), `false` (not included) or a short text. */
+export type ComparisonCell = boolean | string;
+export interface ComparisonRow { label: string; hint?: string; cells: Record<Plan, ComparisonCell> }
+export interface ComparisonGroup { title: string; rows: ComparisonRow[] }
+
+const everyone = (value: ComparisonCell): Record<Plan, ComparisonCell> => ({ pemula: value, pedagang: value, juragan: value });
+const paid: Record<Plan, ComparisonCell> = { pemula: false, pedagang: true, juragan: true };
+
+/**
+ * The plan comparison of the landing page. Numbers come from `limitsFor`, so the page cannot drift from what the API enforces.
+ * Only what works today (rule 16); QRIS through BakulanKu stays in IN_DEVELOPMENT.
+ */
+export const PLAN_COMPARISON: ComparisonGroup[] = [
+  {
+    title: 'Pesanan dan toko',
+    rows: [
+      { label: 'Link toko dan pesanan online', cells: everyone(true) },
+      { label: 'Pesanan per bulan', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).ordersPerMonth)])) as Record<Plan, string> },
+      { label: 'Produk aktif', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).activeProducts)])) as Record<Plan, string> },
+      { label: 'Bayar saat ambil: tunai atau QRIS milik Anda', hint: 'QRIS didaftarkan sendiri oleh pedagang, uang langsung ke rekening Anda, dan Anda yang memastikan uang masuk.', cells: everyone(true) },
+      { label: 'Jumlah lapak', cells: Object.fromEntries(PLANS.map((p) => [p, limits(p).stalls === 1 ? '1 lapak' : `Sampai ${limits(p).stalls} lapak`])) as Record<Plan, string> },
+    ],
+  },
+  {
+    title: 'Uang dan stok',
+    rows: [
+      { label: 'Catat kas dan pengeluaran, laporan uang masuk dan keluar', cells: everyone(true) },
+      { label: 'Multi-satuan dan harga grosir', cells: paid },
+      { label: 'Kulakan dan modal barang dihitung otomatis', cells: paid },
+      { label: 'Laporan untung rugi', cells: paid },
+      { label: 'Stok opname dan peringatan stok menipis', cells: paid },
+      { label: 'Bon pelanggan dengan pengingat WhatsApp', cells: paid },
+      { label: 'Unduh laporan kas ke Excel', cells: { pemula: false, pedagang: false, juragan: true } },
+    ],
+  },
+  {
+    title: 'Tim dan bantuan',
+    rows: [
+      { label: 'Akun karyawan', hint: 'Izin tiap karyawan Anda atur sendiri.', cells: Object.fromEntries(PLANS.map((p) => [p, limits(p).employees === 0 ? 'Hanya pemilik' : `${limits(p).employees} akun${p === 'juragan' ? ' per lapak' : ''}`])) as Record<Plan, string> },
+      { label: 'Bantuan prioritas', cells: { pemula: false, pedagang: false, juragan: true } },
+    ],
   },
 ];
 
