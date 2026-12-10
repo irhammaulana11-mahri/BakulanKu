@@ -7,12 +7,13 @@
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { apiSchema, BILLING_CYCLES, PAID_PLANS } from '@bakulanku/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { asAdmin, type AdminDeps } from './admin-common';
+import { adminOf, asAdmin, type AdminDeps } from './admin-common';
 import { NO_STORE, viewOf, type Outcome } from './admin-subscription';
 import type { Handler } from './auth';
 import { fail } from './errors';
+import { matchingStep, type TotpGate } from '../totp';
 import { lastFour } from './bank-account';
 
 type StoreParams = { targetStoreId: string };
@@ -25,6 +26,7 @@ const FREE: Refusal = { status: 409, code: 'harga_gratis', message: 'Harga paket
 const EXISTS: Refusal = { status: 409, code: 'tagihan_sudah_ada', message: 'Sudah ada tagihan untuk periode ini. Batalkan dulu bila ingin menerbitkan ulang.' };
 const NO_INVOICE: Refusal = { status: 404, code: 'tagihan_tidak_ditemukan', message: 'Tagihan tidak ditemukan.' };
 const FINAL: Refusal = { status: 409, code: 'tagihan_sudah_selesai', message: 'Tagihan ini sudah lunas atau dibatalkan, jadi tidak bisa diubah lagi.' };
+const WRONG_CODE: Refusal = { status: 400, code: 'kode_salah', message: 'Kode salah atau sudah dipakai. Tunggu kode berikutnya di aplikasi authenticator.' };
 const NO_CHANGE: Refusal = { status: 400, code: 'tidak_ada_perubahan', message: 'Tidak ada yang berubah dari pengaturan sekarang.' };
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -53,7 +55,22 @@ async function platformAccountOf(tx: Transaction, lock = false) {
 }
 const shown = ({ raw: _raw, ...view }: Awaited<ReturnType<typeof platformAccountOf>>) => view;
 
-export function adminBillingHandlers(deps: AdminDeps & { now: () => Date }): Record<string, Handler> {
+/**
+ * A fresh authenticator code for one action: it must fit the admin's own key and has not been used before (the last used step
+ * only moves forward, as at sign-in), so one code cannot confirm two changes.
+ */
+async function codeIsGood(tx: Transaction, totp: TotpGate, adminId: string, code: string, now: Date) {
+  const [row] = await tx.select().from(s.adminTotp).where(eq(s.adminTotp.userId, adminId));
+  if (!row) return false;
+  const step = matchingStep(totp.open(row.sealedKey), code, now);
+  if (step === null) return false;
+  const taken = await tx.update(s.adminTotp).set({ lastStep: step })
+    .where(and(eq(s.adminTotp.userId, adminId), or(isNull(s.adminTotp.lastStep), lt(s.adminTotp.lastStep, step))))
+    .returning({ userId: s.adminTotp.userId });
+  return taken.length > 0;
+}
+
+export function adminBillingHandlers(deps: AdminDeps & { now: () => Date; totp?: TotpGate }): Record<string, Handler> {
   const answer = async <T>(request: Parameters<Handler>[0], reply: Parameters<Handler>[1], status: number,
     work: (tx: Transaction, adminId: string) => Promise<Outcome<T>>) => {
     const outcome = await asAdmin(deps, request, reply, work);
@@ -93,9 +110,20 @@ export function adminBillingHandlers(deps: AdminDeps & { now: () => Date }): Rec
 
     'GET /v1/admin/platform/bank-account': (request, reply) => answer(request, reply, 200, async (tx) => ({ ok: shown(await platformAccountOf(tx)) })),
 
-    'PUT /v1/admin/platform/bank-account': (request, reply) => answer(request, reply, 200, async (tx, adminId): Promise<Outcome<unknown>> => {
+    'PUT /v1/admin/platform/bank-account': async (request, reply) => {
+      const { totp } = deps;
+      if (!totp) return fail(reply, 503, 'totp_tidak_tersedia', 'Pemeriksaan kode authenticator belum aktif di server ini.');
+      const adminUser = adminOf(request);
+      // Counted before it is checked, with the same limit as signing in: a stolen session cannot guess codes here.
+      if (!(await totp.allow(adminUser))) return fail(reply, 429, 'terlalu_sering', 'Terlalu banyak kode salah. Coba lagi 15 menit lagi.');
+      let confirmed = false;
+      const result = await answer(request, reply, 200, async (tx, adminId): Promise<Outcome<unknown>> => {
       const body = request.body as z.infer<typeof apiSchema.platformBankAccountBody>;
       const audit = auditOf(tx, adminId, 'platform.rekening_diubah', 'pengaturan', body, null, { type: 'rekening_platform', id: '1' });
+      if (!(await codeIsGood(tx, totp, adminId, body.totpCode, deps.now()))) {
+        await audit('ditolak', { why: 'kode_salah' });
+        return { refused: WRONG_CODE };
+      }
       const before = await platformAccountOf(tx, true);
       await tx.update(s.platformBankAccount).set({
         bankName: body.bankName, accountNumber: body.accountNumber, accountHolder: body.accountHolder, updatedAt: deps.now(), updatedBy: adminId,
@@ -107,8 +135,12 @@ export function adminBillingHandlers(deps: AdminDeps & { now: () => Date }): Rec
         lastFourBefore: before.raw?.accountNumber ? lastFour(before.raw.accountNumber) : null, lastFourAfter: lastFour(body.accountNumber),
         holderChanged: before.accountHolder !== after.accountHolder,
       });
+      confirmed = true;
       return { ok: shown(after) };
-    }),
+      });
+      if (confirmed) await totp.passed(adminUser);
+      return result;
+    },
 
     'POST /v1/admin/stores/:targetStoreId/invoices': (request, reply) => answer(request, reply, 201, async (tx, adminId): Promise<Outcome<unknown>> => {
       const { targetStoreId } = request.params as StoreParams;

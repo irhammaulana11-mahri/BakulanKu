@@ -391,8 +391,12 @@ describe('prices, platform bank account and manual invoices (W-07d, stage 3b)', 
   });
 
   it('the platform account takes the same account rules as a store, and a ticket and a reason', () => {
-    const body = { bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'PT Contoh', ...why };
+    const body = { bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'PT Contoh', totpCode: '482913', ...why };
     expect(accepts(api.platformBankAccountBody, body)).toBe(true);
+    // A fresh authenticator code is part of the change (decision PO 10 Dec 2026).
+    expect(accepts(api.platformBankAccountBody, { ...body, totpCode: undefined })).toBe(false);
+    expect(accepts(api.platformBankAccountBody, { ...body, totpCode: '48291' })).toBe(false);
+    expect(accepts(api.platformBankAccountBody, { ...body, totpCode: '48291a' })).toBe(false);
     expect(accepts(api.platformBankAccountBody, { ...body, accountNumber: '12 34' })).toBe(false);
     expect(accepts(api.platformBankAccountBody, { ...body, reason: 'x' })).toBe(false);
     expect(accepts(api.platformBankAccountBody, { ...body, ticketNumber: '' })).toBe(false);

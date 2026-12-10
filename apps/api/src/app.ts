@@ -164,7 +164,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...adminAuditHandlers({ db: services.db }),
     ...adminSupportHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSubscriptionHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
-    ...adminBillingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...adminBillingHandlers({ db: services.db, now: services.now ?? (() => new Date()), totp: services.totp }),
     ...adminSummaryHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

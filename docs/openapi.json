@@ -10264,6 +10264,11 @@
                     "minLength": 2,
                     "maxLength": 100
                   },
+                  "totpCode": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$",
+                    "description": "Kode authenticator yang baru, dipakai satu kali"
+                  },
                   "ticketNumber": {
                     "type": "string",
                     "minLength": 1,
@@ -10279,6 +10284,7 @@
                   "bankName",
                   "accountNumber",
                   "accountHolder",
+                  "totpCode",
                   "ticketNumber",
                   "reason"
                 ],

@@ -47,11 +47,13 @@ describe('prices', () => {
 describe('the platform account', () => {
   const form = { bankName: 'BCA', accountNumber: '5550 1234-56', accountHolder: ' PT Contoh ' };
   it('cleans the number like a store account and adds the ticket and reason', () => {
-    expect(platformAccountBody(form, why)).toEqual({ body: { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh', ticketNumber: 'TKT-1', reason: 'Transfer sudah masuk' } });
+    expect(platformAccountBody(form, why, '123456')).toEqual({ body: { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh', totpCode: '123456', ticketNumber: 'TKT-1', reason: 'Transfer sudah masuk' } });
   });
   it('shares the account errors', () => {
-    expect(platformAccountBody({ ...form, bankName: '' }, why)).toEqual({ error: 'Pilih bank' });
-    expect(platformAccountBody({ ...form, accountNumber: '12' }, why)).toEqual({ error: 'Nomor rekening 6 sampai 20 angka' });
+    expect(platformAccountBody({ ...form, bankName: '' }, why, '123456')).toEqual({ error: 'Pilih bank' });
+    expect(platformAccountBody({ ...form, accountNumber: '12' }, why, '123456')).toEqual({ error: 'Nomor rekening 6 sampai 20 angka' });
+    expect(platformAccountBody(form, why, '12345')).toEqual({ error: 'Masukkan kode authenticator yang baru (6 angka)' });
+    expect(platformAccountBody(form, why, '')).toEqual({ error: 'Masukkan kode authenticator yang baru (6 angka)' });
   });
 });
 

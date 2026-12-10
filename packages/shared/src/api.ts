@@ -561,6 +561,8 @@ export const platformBankAccountBody = z.strictObject({
   bankName: z.enum(BANK_NAMES),
   accountNumber: z.string().regex(/^[0-9]{6,20}$/, 'Nomor rekening 6 sampai 20 angka, tanpa spasi atau tanda hubung'),
   accountHolder: z.string().trim().min(2).max(100),
+  // The account is where subscription money is sent, so a session that was proven hours ago is not enough (decision PO 10 Dec 2026).
+  totpCode: z.string().regex(/^\d{6}$/, 'Kode terdiri dari 6 angka').describe('Kode authenticator yang baru, dipakai satu kali'),
   ...adminReason,
 });
 
