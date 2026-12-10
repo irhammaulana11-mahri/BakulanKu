@@ -17,6 +17,7 @@ import { adminAuditHandlers } from './routes/admin-audit';
 import { adminStoresHandlers } from './routes/admin-stores';
 import { staffHandlers } from './routes/staff';
 import { purchaseHandlers } from './routes/purchases';
+import { profitHandlers } from './routes/profit';
 import { stockTakeHandlers } from './routes/stock-takes';
 import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
@@ -187,6 +188,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...cashBookHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockTakeHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...profitHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...purchaseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...staffHandlers({ db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl }),
     ...merchantOrderHandlers({

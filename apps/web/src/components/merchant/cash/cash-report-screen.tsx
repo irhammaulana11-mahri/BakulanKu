@@ -1,7 +1,8 @@
 'use client';
 
 import { canUse, formatRupiah } from '@bakulanku/shared';
-import { Download } from 'lucide-react';
+import { ChevronRight, Download } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
@@ -108,7 +109,14 @@ function Report({ period }: { period: ReportPeriod }) {
         </>
       )}
       <ExcelDownload from={data.from} to={data.to} />
-      <p className="text-sm text-muted-foreground">Ini laporan uang masuk dan keluar. Untung rugi belum ada, karena modal barang belum dicatat.</p>
+      <p className="text-sm text-muted-foreground">Ini laporan uang masuk dan keluar, bukan untung rugi.</p>
+      {canUse('profit_report', storePlan(store)) ? (
+        <Link href="/pedagang/kas/untung-rugi" className="flex min-h-14 items-center justify-between rounded-lg border bg-card px-3 font-bold focus-visible:outline-2 focus-visible:outline-ring">
+          Lihat untung rugi<ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+        </Link>
+      ) : (
+        <UpgradeHint feature="profit_report" title="Laporan untung rugi">Lihat untung rugi per periode dan untung tiap barang.</UpgradeHint>
+      )}
     </div>
   );
 }

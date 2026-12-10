@@ -135,10 +135,11 @@ describe('the Excel export', () => {
     expect(res.headers['content-disposition']).toBe('attachment; filename="kas-2026-12-01-2026-12-06.xlsx"');
     expect(res.headers['cache-control']).toBe('no-store');
     const files = sheets(res);
-    expect(files['xl/workbook.xml']).toMatch(/Ringkasan[\s\S]*Per hari[\s\S]*Cara bayar[\s\S]*Jenis pengeluaran[\s\S]*Buku kas/);
+    expect(files['xl/workbook.xml']).toMatch(/Ringkasan[\s\S]*Per hari[\s\S]*Cara bayar[\s\S]*Jenis pengeluaran[\s\S]*Buku kas[\s\S]*Untung rugi/);
     expect(files['xl/worksheets/sheet1.xml']).toContain('<v>20000</v>');
     expect(files['xl/worksheets/sheet1.xml']).toContain('<v>12000</v>');
     expect(files['xl/worksheets/sheet5.xml']).toContain('Pengeluaran');
+    expect(files['xl/worksheets/sheet6.xml']).toContain('Biaya selain kulakan');
   });
 
   it('holds nothing about buyers: no names, phone numbers, order ids or notes', async () => {

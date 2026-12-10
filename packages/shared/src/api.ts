@@ -749,6 +749,30 @@ export const cashReport = z.object({
   inByChannel: z.array(z.object({ channel: z.enum(PAYMENT_CHANNELS).nullable(), amount: rupiahSchema })),
   outByCategory: z.array(z.object({ category: z.enum(EXPENSE_CATEGORIES), amount: rupiahSchema })),
 });
+/**
+ * Profit over a period, in the store's own days: what was sold (orders finished in the period), minus what those goods cost the
+ * store (weighted average at the moment of handing over), minus running costs. Purchases ("kulakan") are NOT a running cost: they are
+ * stock, and reach the report as cost of goods when sold. Lines whose cost is not known (stock was empty, or stock is not kept) are
+ * counted apart and never guessed: `profit` covers only lines with a known cost, and `complete` says whether any line was left out.
+ */
+export const profitReport = z.object({
+  from: date, to: date,
+  sales: rupiahSchema,
+  /** Sales of lines with a known cost; the profit is worked out over these. */
+  salesWithCost: rupiahSchema,
+  /** Sales of lines whose cost is not known. */
+  salesWithoutCost: rupiahSchema,
+  linesWithoutCost: z.int(),
+  costOfGoods: rupiahSchema,
+  grossProfit: z.int(),
+  /** Expenses of the period that are not purchases, and not cancelled. */
+  operatingExpenses: rupiahSchema,
+  profit: z.int(),
+  complete: z.boolean(),
+  expensesByCategory: z.array(z.object({ category: z.enum(EXPENSE_CATEGORIES), amount: rupiahSchema })),
+  /** Best first; only lines with a known cost. At most 20. */
+  products: z.array(z.object({ productName: z.string(), sales: rupiahSchema, costOfGoods: rupiahSchema, profit: z.int() })),
+});
 export const cashSummary = z.object({
   date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(), unpaidOrders: rupiahSchema,
 });
