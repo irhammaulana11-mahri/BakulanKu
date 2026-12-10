@@ -120,6 +120,13 @@
       "when": 1796856741928,
       "tag": "0016_pengaturan_wa_toko",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796874702565,
+      "tag": "0017_kulakan_hpp_opname",
+      "breakpoints": true
     }
   ]
 }

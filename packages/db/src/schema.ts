@@ -149,6 +149,8 @@ export const memberships = pgTable('anggota_toko', {
   storeId: uuid('toko_id').notNull().references(() => stores.id),
   role: storeRole('peran').notNull(),
   grants: jsonb('izin').$type<Partial<Record<Permission, boolean>>>().notNull().default({}),
+  /** What the owner typed for an employee. Shown instead of the account's own name, which belongs to that person. */
+  displayName: text('nama_tampilan'),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.storeId, t.userId] }), index('anggota_user_idx').on(t.userId)]);
 
@@ -364,6 +366,8 @@ export const stockMovements = pgTable('stok_mutasi', {
 }, (t) => [
   foreignKey({ name: 'mutasi_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
   foreignKey({ name: 'mutasi_item_fk', columns: [t.orderItemId, t.storeId], foreignColumns: [orderItems.id, orderItems.storeId] }),
+  foreignKey({ name: 'mutasi_opname_fk', columns: [t.stockTakeId, t.storeId], foreignColumns: [stockTakes.id, stockTakes.storeId] }),
+  unique('mutasi_id_toko').on(t.id, t.storeId),
   unique('mutasi_idempotensi').on(t.storeId, t.idempotencyKey),
   uniqueIndex('mutasi_sekali_per_item').on(t.orderItemId).where(sql`jenis = 'keluar'`),
   index('mutasi_produk_idx').on(t.storeId, t.productId, t.createdAt),
@@ -604,4 +608,98 @@ export const orderStatusHistory = pgTable('riwayat_pesanan', {
 }, (t) => [
   foreignKey({ name: 'riwayat_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
   index('riwayat_pesanan_idx').on(t.orderId),
+]);
+
+/** A seller the store buys from. The phone number is personal data: never logged, never sent anywhere. */
+export const suppliers = pgTable('pemasok', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  name: text('nama').notNull(),
+  phone: text('no_wa'),
+  note: text('catatan'),
+  isActive: boolean('aktif').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('pemasok_id_toko').on(t.id, t.storeId),
+  uniqueIndex('pemasok_nama_unik').on(t.storeId, sql`lower(trim(${t.name}))`),
+  check('pemasok_nama_diisi', sql`length(trim(${t.name})) BETWEEN 1 AND 100`),
+]);
+
+/**
+ * One purchase of goods. Stock, cost, the expense and the cash entry are written with it in one transaction (rule 12). Only the
+ * cancellation columns may change afterwards; a cancelled purchase is undone by reversing rows, never by deleting.
+ */
+export const purchases = pgTable('kulakan', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  supplierId: uuid('pemasok_id'),
+  date: date('tanggal').notNull(),
+  total: money('total').notNull(),
+  note: text('catatan'),
+  expenseId: uuid('pengeluaran_id').notNull(),
+  recordedBy: uuid('dicatat_oleh').notNull().references(() => users.id),
+  idempotencyKey: text('idempotency_key'),
+  voidedAt: at('dibatalkan_pada'),
+  voidedBy: uuid('dibatalkan_oleh').references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('kulakan_id_toko').on(t.id, t.storeId),
+  unique('kulakan_idempotensi').on(t.storeId, t.idempotencyKey),
+  unique('kulakan_pengeluaran').on(t.expenseId),
+  foreignKey({ name: 'kulakan_pemasok_fk', columns: [t.supplierId, t.storeId], foreignColumns: [suppliers.id, suppliers.storeId] }),
+  foreignKey({ name: 'kulakan_pengeluaran_fk', columns: [t.expenseId, t.storeId], foreignColumns: [expenses.id, expenses.storeId] }),
+  index('kulakan_tanggal_idx').on(t.storeId, t.date),
+  check('kulakan_total_positif', sql`${t.total} > 0`),
+  check('kulakan_tanggal_wajar', sql`${t.date} > date '2000-01-01'`),
+  check('kulakan_batal_berpasangan', sql`(${t.voidedAt} IS NULL) = (${t.voidedBy} IS NULL)`),
+]);
+
+/** A line of a purchase: how much came in (base units) and what it cost in all. The cost per unit is worked out, never typed. */
+export const purchaseItems = pgTable('item_kulakan', {
+  id: id(),
+  purchaseId: uuid('kulakan_id').notNull(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  quantity: stockQuantity('jumlah').notNull(),
+  cost: money('harga_total').notNull(),
+  movementId: uuid('mutasi_id').notNull(),
+}, (t) => [
+  unique('item_kulakan_mutasi').on(t.movementId),
+  foreignKey({ name: 'item_kulakan_kulakan_fk', columns: [t.purchaseId, t.storeId], foreignColumns: [purchases.id, purchases.storeId] }),
+  foreignKey({ name: 'item_kulakan_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  foreignKey({ name: 'item_kulakan_mutasi_fk', columns: [t.movementId, t.storeId], foreignColumns: [stockMovements.id, stockMovements.storeId] }),
+  index('item_kulakan_idx').on(t.purchaseId),
+  index('item_kulakan_produk_idx').on(t.storeId, t.productId),
+  check('item_kulakan_positif', sql`${t.quantity} > 0 AND ${t.cost} > 0`),
+]);
+
+/** A count of many products on one day. Finishing it writes every difference as an adjustment, all in one transaction. */
+export const stockTakes = pgTable('stok_opname', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  date: date('tanggal').notNull(),
+  status: text('status').notNull().default('berjalan'),
+  note: text('catatan'),
+  recordedBy: uuid('dicatat_oleh').notNull().references(() => users.id),
+  finishedAt: at('selesai_pada'),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('opname_id_toko').on(t.id, t.storeId),
+  index('opname_tanggal_idx').on(t.storeId, t.date),
+  check('opname_status', sql`${t.status} IN ('berjalan', 'selesai')`),
+  check('opname_selesai_berpasangan', sql`(${t.status} = 'selesai') = (${t.finishedAt} IS NOT NULL)`),
+]);
+
+/** What the books said when the count started, and what was counted. Null `counted` = not counted yet (left out when finishing). */
+export const stockTakeLines = pgTable('baris_opname', {
+  stockTakeId: uuid('opname_id').notNull(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  recorded: stockQuantity('jumlah_tercatat').notNull(),
+  counted: stockQuantity('jumlah_hitung'),
+}, (t) => [
+  primaryKey({ name: 'baris_opname_pk', columns: [t.stockTakeId, t.productId] }),
+  foreignKey({ name: 'baris_opname_opname_fk', columns: [t.stockTakeId, t.storeId], foreignColumns: [stockTakes.id, stockTakes.storeId] }),
+  foreignKey({ name: 'baris_opname_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  check('baris_opname_tidak_negatif', sql`${t.counted} IS NULL OR ${t.counted} >= 0`),
 ]);
