@@ -99,6 +99,9 @@ export function createOtpService({ redis, secret, deliver, keyPrefix = 'otp:', l
 
   return {
     /** `phone` must already be normalised (+62…). Throws OtpRateLimitedError when asked too often. */
+    /** What a request answers; used when a number is not sent a code, so the answer does not give that away. */
+    answerShape: () => ({ resendAfterSeconds: config.resendSeconds, expiresInSeconds: config.ttlSeconds }),
+
     async request(purpose: OtpPurpose, phone: string) {
       const code = randomInt(0, 10 ** OTP_LENGTH).toString().padStart(OTP_LENGTH, '0');
       const k = keys(purpose, phone);
