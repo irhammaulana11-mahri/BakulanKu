@@ -26,6 +26,7 @@ const M = '/v1/merchant/stores/:storeId';
 export const endpoints = {
   /* auth */
   requestOtp: { method: 'POST', path: '/v1/auth/otp/request', body: s.otpRequestBody, response: s.otpSent },
+  adminLogin: { method: 'POST', path: '/v1/admin/auth/login', body: s.adminLoginBody, response: s.sessionResponse },
   verifyOtp: { method: 'POST', path: '/v1/auth/otp/verify', body: s.otpVerifyBody, response: s.sessionResponse },
   requestReauth: { method: 'POST', path: '/v1/auth/reauth/request', response: s.otpSent },
   verifyReauth: { method: 'POST', path: '/v1/auth/reauth/verify', body: s.reauthBody, response: s.reauthDone },
