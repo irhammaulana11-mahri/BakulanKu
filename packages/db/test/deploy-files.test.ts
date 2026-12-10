@@ -128,8 +128,27 @@ describe('bootstrap.sh, the install on an empty server', () => {
     expect(boot).not.toMatch(/psql[^\n]*2>\/dev\/null/);
   });
 
-  it('uses a read-only deploy key and stops to show its public half the first time', () => {
+  it('makes a deploy key, never prints its private half, and waits until GitHub accepts the public half', () => {
     expect(boot).toMatch(/ssh-keygen -t ed25519 -N ''/);
-    expect(boot).toMatch(/exit 2/);
+    expect(boot).toMatch(/while ! check=\$\(git ls-remote/);
+    expect(boot).toMatch(/cat "\$DEPLOY_KEY\.pub"/);
+    expect(boot).not.toMatch(/cat "\$DEPLOY_KEY"(?!\.)/);
+  });
+
+  it('runs PostgreSQL 16 beside another version, and keeps the port for every later script', () => {
+    expect(boot).toMatch(/pg_lsclusters --no-header/);
+    expect(boot).toMatch(/export BK_DB_PORT=\$DB_PORT/);
+    expect(setup).toMatch(/BK_DB_PORT=\$DB_PORT" > "\$ETC_DIR\/deploy\.conf"/);
+    expect(read('deploy/lib.sh')).not.toMatch(/\. "\$ETC_DIR\/deploy\.conf"/);
+    expect(read('deploy/lib.sh')).toMatch(/\^\[0-9\]\{1,5\}\$/);
+    expect(setup).toMatch(/show server_version_num/);
+    expect(read('deploy/lib.sh')).toMatch(/env -u PGCLUSTER PGPORT=\$DB_PORT/);
+  });
+
+  it('asks before changing what other applications share, and never restarts Redis', () => {
+    expect(boot).toMatch(/Ubah ke noeviction\? \[y\/N\]/);
+    expect(boot).toMatch(/Lanjut mengganti\? \[y\/N\]/);
+    expect(boot).not.toMatch(/systemctl restart redis/);
+    expect(boot).toMatch(/redis-cli config set maxmemory-policy noeviction/);
   });
 });

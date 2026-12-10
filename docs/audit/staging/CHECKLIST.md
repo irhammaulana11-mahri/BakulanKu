@@ -15,7 +15,7 @@ Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi k
 
 ## 0. Pra-periksa server (10 Des 2026, dijalankan PO, hanya membaca)
 
-Server staging adalah komputer yang sama dengan WAZAP dan aplikasi lain (`antrian`, `bimbel`, `default`, `wazap` di nginx), jadi **bukan server kosong**. Pakai jalur `deploy/README.md` (clone, `setup.sh`, `update.sh`); jangan `bootstrap.sh`, karena skrip itu memasang paket sistem dan me-restart Redis.
+Server staging adalah komputer yang sama dengan WAZAP dan aplikasi lain (`antrian`, `bimbel`, `default`, `wazap` di nginx), jadi **bukan server kosong**. Pemasangan lewat `deploy/bootstrap.sh` (sejak 10 Des aman untuk server yang sudah terisi: PostgreSQL 16 berdampingan, Redis dan Node yang sudah sesuai tidak diubah, Redis tidak di-restart), atau jalur manual `deploy/README.md`.
 
 | Hal | Hasil pra-periksa | Penilaian |
 |---|---|---|
@@ -36,11 +36,11 @@ Server staging adalah komputer yang sama dengan WAZAP dan aplikasi lain (`antria
 1. **PostgreSQL 16 berdampingan** di port lain (mis. 5433), lalu `BK_DB_PORT=5433 sudo -E deploy/setup.sh <host>`. Tidak menyentuh klaster 18. Perlu paket `postgresql-16` tersedia untuk Ubuntu 26.04 (cek `apt-cache policy postgresql-16`; bila tidak, sumber PGDG).
 2. **Memakai klaster 18.** Migrasi, RLS, trigger dan seluruh tes belum pernah dijalankan di 18; lakukan hanya setelah `pnpm test` dan `pnpm test:e2e:full` dijalankan terhadap PostgreSQL 18 dan lulus. Backup memakai `pg_dump`/`pg_restore` dan `restore-test.sh` harus lulus di versi yang sama.
 
-Rekomendasi: pilihan 1. Catat pilihan dan alasannya di bawah:
+Diputuskan PO 10 Des 2026: pilihan 1. `bootstrap.sh` mencari klaster 16 lewat `pg_lsclusters`, memasangnya bila belum ada, dan menyimpan portnya di `/etc/bakulanku/deploy.conf` supaya `backup.sh`, `restore*.sh`, dan `admin.sh` memakai klaster yang sama. Periksa: `pg_lsclusters` memperlihatkan 16 dan 18 online di port berbeda; `cat /etc/bakulanku/deploy.conf`.
 
 | Keputusan | Tanggal | PO |
 |---|---|---|
-| PostgreSQL untuk staging: | | |
+| PostgreSQL untuk staging: **16 berdampingan di port lain (5433)**, klaster 18 tidak disentuh | 10 Des 2026 | PO |
 
 ## A. Prasyarat
 
@@ -49,7 +49,7 @@ Rekomendasi: pilihan 1. Catat pilihan dan alasannya di bawah:
 | A1 | `which node` bukan di `/home` atau `/root`; Node 22 | | |
 | A2 | `/srv/data` ter-mount dari drive kedua (`findmnt /srv/data`) | | |
 | A3 | WAZAP: satu sesi `CONNECTED` dan satu API key scope `messages:send` (jangan catat key) | | |
-| A4 | Deploy key GitHub hanya-baca terpasang untuk `root` (`ssh-keygen -t ed25519 -f /root/.ssh/bakulanku_deploy`, kunci publik ditambahkan di GitHub, repo Settings, Deploy keys, tanpa izin tulis) | | |
+| A4 | Deploy key GitHub hanya-baca: dibuat otomatis oleh `bootstrap.sh` (`/root/.ssh/bakulanku_deploy`, izin 600); skrip menampilkan kunci publik dan menunggu sampai dipasang di GitHub (repo Settings, Deploy keys, tanpa izin tulis). Kunci pribadi tidak ditaruh di `.env` dan tidak pernah ditampilkan | | |
 | A5 | Hostname staging ditentukan, dan ada izin menambah public hostname di Cloudflare Tunnel yang berjalan | | |
 | A6 | Pilihan PostgreSQL (bagian 0) diputuskan; `psql --version` dan `pg_lsclusters` dicatat | | |
 | A7 | Role dan database `bakulanku*` belum ada (`setup.sh` berhenti bila sudah ada) | | |

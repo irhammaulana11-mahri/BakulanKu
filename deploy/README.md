@@ -22,9 +22,9 @@ Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /o
 Skrip membuat role `bakulanku_worker`, user `bakulanku-worker`, `worker.env`, dan memasang ulang unit worker. Pengembangan dengan volume
 Docker lama: buat role itu dengan tangan, atau kosongkan `WORKER_DATABASE_URL` di `.env`.
 
-## Server kosong, satu perintah
-Untuk Ubuntu atau Debian yang masih kosong, `bootstrap.sh` memasang semuanya berurutan: PostgreSQL 16, Redis (`noeviction`), nginx,
-Node 22, kode dari GitHub (membuat kunci deploy dan menunjukkan kunci publiknya kalau belum ada), `setup.sh`, akses WAZAP
+## Satu perintah (server kosong atau yang sudah dipakai aplikasi lain)
+Untuk Ubuntu atau Debian, `bootstrap.sh` memasang semuanya berurutan: PostgreSQL 16 (berdampingan dengan versi lain; port dipilih otomatis dan
+disimpan di `/etc/bakulanku/deploy.conf`), Redis (`noeviction`, tanpa restart bila sudah sesuai), nginx, Node 22 (dilewati bila sudah ada), kode dari GitHub (membuat kunci deploy dan menunjukkan kunci publiknya kalau belum ada), `setup.sh`, akses WAZAP
 (token ditanyakan tanpa gema), `update.sh`, lalu admin dan pasar pertama. Dijalankan ulang, langkah yang sudah selesai dilewati.
 
 ```bash

@@ -19,6 +19,8 @@ mountpoint -q /srv/data || die "/srv/data tidak ter-mount; backup tidak boleh ja
 for port in $API_PORT $WEB_PORT; do
   ! ss -ltn | awk '{print $4}' | grep -q ":$port$" || die "port $port sudah dipakai"
 done
+[ "$(as_postgres psql -tAc 'show server_version_num' | cut -c1-2)" = 16 ] \
+  || die "PostgreSQL di port $DB_PORT bukan versi 16. Jalur manual di server berdampingan: sudo BK_DB_PORT=<port klaster 16> $SRC_DIR/deploy/setup.sh $DOMAIN (sudo menghapus variabel lingkungan kecuali ditulis seperti ini)"
 for name in bakulanku_app bakulanku_worker_fn bakulanku_owner bakulanku_api bakulanku_worker; do
   [ -z "$(as_postgres psql -tAc "select 1 from pg_roles where rolname='$name'")" ] || die "role PostgreSQL $name sudah ada"
 done
@@ -46,6 +48,7 @@ install -d -m 755 "$DATA_DIR"
 install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
 install -d -m 700 "$DATA_DIR/backup" "$DATA_DIR/backup/db" "$DATA_DIR/backup/config"
 install -d -m 700 "$ETC_DIR"
+( umask 077; echo "BK_DB_PORT=$DB_PORT" > "$ETC_DIR/deploy.conf" )
 
 # --- Database ---------------------------------------------------------------------------------------
 secret() { openssl rand -hex 32; }
