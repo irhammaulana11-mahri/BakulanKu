@@ -194,7 +194,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
                     <td className="px-4 py-2.5"><Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge></td>
                     <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(store.createdAt)}</td>
                     <td className="px-4 py-2.5 text-right">
-                      <Button asChild variant="ghost" size="icon" className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
+                      <Button asChild variant="ghost" size="icon" className="size-12 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
                         <Link href={`/admin/toko/${store.id}`} aria-label={`Detail ${store.name}`} title="Lihat detail">
                           <Eye aria-hidden className="size-4" />
                         </Link>
@@ -303,7 +303,7 @@ export function UserDirectory({ onAccessLost }: Props) {
                     <td className="px-4 py-2.5">{user.isPlatformAdmin ? <Badge tone="warning">Admin</Badge> : '-'}</td>
                     <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(user.createdAt)}</td>
                     <td className="px-4 py-2.5 text-right">
-                      <Button asChild variant="ghost" size="icon" className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
+                      <Button asChild variant="ghost" size="icon" className="size-12 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
                         <Link href={`/admin/pengguna/${user.id}`} aria-label={`Detail ${user.name}`} title="Lihat detail">
                           <Eye aria-hidden className="size-4" />
                         </Link>

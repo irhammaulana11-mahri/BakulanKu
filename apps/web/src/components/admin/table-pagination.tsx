@@ -89,7 +89,7 @@ export function TablePagination({
             aria-label="Jumlah data per halaman"
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="min-h-10 cursor-pointer rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:text-sm"
+            className="min-h-12 cursor-pointer rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 sm:text-sm"
           >
             {PAGE_SIZE_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>{opt}</option>
@@ -105,7 +105,7 @@ export function TablePagination({
             variant="ghost"
             loading={loadingMore}
             onClick={onLoadMoreServer}
-            className="min-h-10 border border-border bg-card px-3 text-xs text-foreground hover:bg-surface sm:text-sm"
+            className="min-h-12 border border-border bg-card px-3 text-xs text-foreground hover:bg-surface sm:text-sm"
           >
             Muat lagi dari server
           </Button>
@@ -118,7 +118,7 @@ export function TablePagination({
             aria-label="Halaman sebelumnya"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            className="size-10 text-foreground hover:bg-surface"
+            className="size-12 text-foreground hover:bg-surface"
           >
             <ChevronLeft aria-hidden className="size-4" />
           </Button>
@@ -132,7 +132,7 @@ export function TablePagination({
             aria-label="Halaman berikutnya"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            className="size-10 text-foreground hover:bg-surface"
+            className="size-12 text-foreground hover:bg-surface"
           >
             <ChevronRight aria-hidden className="size-4" />
           </Button>

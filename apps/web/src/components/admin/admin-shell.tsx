@@ -180,7 +180,7 @@ export function AdminShell({
               type="button"
               aria-label="Tutup menu"
               onClick={() => setDrawerOpen(false)}
-              className="absolute top-3.5 right-3 z-10 flex size-10 cursor-pointer items-center justify-center rounded-lg text-background/80 hover:bg-background/10 hover:text-background"
+              className="absolute top-3.5 right-3 z-10 flex size-12 cursor-pointer items-center justify-center rounded-lg text-background/80 hover:bg-background/10 hover:text-background"
             >
               <X aria-hidden className="size-5" />
             </button>
@@ -231,7 +231,7 @@ export function AdminShell({
                     aria-expanded={openMenu === 'notif'}
                     aria-label={`Notifikasi admin (${totalAlerts})`}
                     title="Notifikasi"
-                    className="relative size-11 rounded-xl text-foreground hover:bg-surface"
+                    className="relative size-12 rounded-xl text-foreground hover:bg-surface"
                   >
                     <Bell aria-hidden className="size-5 text-primary-strong" />
                     {totalAlerts > 0 && (
@@ -262,7 +262,7 @@ export function AdminShell({
                           <Link
                             href="/admin"
                             onClick={() => setOpenMenu(null)}
-                            className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
                             <span className="font-medium">Pendaftaran menunggu</span>
                             <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-extrabold tabular-nums text-primary-strong">
@@ -274,7 +274,7 @@ export function AdminShell({
                           <Link
                             href="/admin/toko"
                             onClick={() => setOpenMenu(null)}
-                            className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
                             <span className="font-medium">Masa coba berakhir (7 hari)</span>
                             <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
@@ -286,7 +286,7 @@ export function AdminShell({
                           <Link
                             href="/admin/audit"
                             onClick={() => setOpenMenu(null)}
-                            className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
                             <span className="font-medium">Percobaan ditolak hari ini</span>
                             <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
@@ -311,7 +311,7 @@ export function AdminShell({
                     aria-expanded={openMenu === 'profile'}
                     aria-label="Menu profil admin"
                     title="Profil Admin"
-                    className="size-11 rounded-xl p-0 hover:bg-surface"
+                    className="size-12 rounded-xl p-0 hover:bg-surface"
                   >
                     <span
                       aria-hidden
@@ -335,7 +335,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin/ringkasan"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <LayoutDashboard aria-hidden className="size-4 text-primary-strong" />
                         Dashboard
@@ -344,7 +344,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <UserCheck aria-hidden className="size-4 text-primary-strong" />
                         Verifikasi Pedagang
@@ -353,7 +353,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin/pengaturan"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <Settings aria-hidden className="size-4 text-primary-strong" />
                         Pengaturan
@@ -362,7 +362,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin/audit"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
                         Catatan Audit
@@ -375,7 +375,7 @@ export function AdminShell({
                             setOpenMenu(null);
                             setConfirmLogout(true);
                           }}
-                          className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border-t px-3 py-2 text-left text-sm font-bold text-destructive hover:bg-primary-soft/40"
+                          className="mt-1 flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border-t px-3 py-2 text-left text-sm font-bold text-destructive hover:bg-primary-soft/40"
                         >
                           <LogOut aria-hidden className="size-4" />
                           Keluar

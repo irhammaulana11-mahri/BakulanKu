@@ -58,7 +58,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
                   <button
                     type="button"
                     onClick={() => onSelect(item)}
-                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <span
                       aria-hidden
@@ -84,7 +84,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
                     aria-label={`Periksa ${item.storeName}`}
                     title="Periksa"
                     onClick={() => onSelect(item)}
-                    className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
+                    className="size-12 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
                   >
                     <Eye aria-hidden className="size-4" />
                   </Button>

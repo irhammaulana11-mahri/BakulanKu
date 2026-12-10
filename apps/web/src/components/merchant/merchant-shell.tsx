@@ -87,7 +87,7 @@ export function MerchantShell({ children }: { children: ReactNode }) {
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-background/15 text-background'
                     : 'text-background/75 hover:bg-background/10 hover:text-background'

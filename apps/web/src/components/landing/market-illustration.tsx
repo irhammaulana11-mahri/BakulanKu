@@ -102,7 +102,7 @@ export function MarketIllustration() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setActive(idx)}
-                className={`min-h-11 cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-all duration-200 sm:text-sm ${
+                className={`min-h-12 cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-all duration-200 sm:text-sm ${
                   selected
                     ? 'bg-card text-primary-strong shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
