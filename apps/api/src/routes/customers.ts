@@ -61,11 +61,11 @@ const REVERSE_ACTION = 'bon.batal';
  * A repeat of a request already done: same key at the same moment waits for the first (advisory lock), and the same key with
  * different content is refused. Returns the earlier entry when this is a true repeat.
  */
-async function repeatOf(tx: Transaction, storeId: string, key: string, same: { customerId: string; kind: 'utang' | 'bayar'; amount: number; userId: string }) {
+async function repeatOf(tx: Transaction, storeId: string, key: string, same: { customerId: string; kind: 'utang' | 'bayar'; amount: number; userId: string; note: string | null }) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bon:${storeId}:${key}`}, 0))`);
   const [earlier] = await tx.select().from(s.receivables).where(and(eq(s.receivables.storeId, storeId), eq(s.receivables.idempotencyKey, key)));
   if (!earlier) return undefined;
-  if (earlier.customerId !== same.customerId || earlier.kind !== same.kind || earlier.amount !== same.amount || earlier.recordedBy !== same.userId) {
+  if (earlier.customerId !== same.customerId || earlier.kind !== same.kind || earlier.amount !== same.amount || earlier.recordedBy !== same.userId || earlier.note !== same.note) {
     throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk catatan bon lain. Muat ulang lalu coba lagi.');
   }
   return earlier;
@@ -183,7 +183,7 @@ export function customerHandlers(deps: StoreDeps): Record<string, Handler> {
       const { store, userId } = context(request);
       const key = request.headers['idempotency-key'] as string;
       const { customer, balance } = await lockCustomer(tx, store.storeId, customerId);
-      const earlier = await repeatOf(tx, store.storeId, key, { customerId, kind: 'utang', amount: body.amount, userId });
+      const earlier = await repeatOf(tx, store.storeId, key, { customerId, kind: 'utang', amount: body.amount, userId, note: body.note || null });
       if (earlier) { reply.status(201); return (await load(tx, store.storeId, customerId))!; }
       if (!customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');
       if (customer.creditLimit !== null && balance + body.amount > customer.creditLimit) {
@@ -202,7 +202,7 @@ export function customerHandlers(deps: StoreDeps): Record<string, Handler> {
       const { store, userId } = context(request);
       const key = request.headers['idempotency-key'] as string;
       const { customer, balance } = await lockCustomer(tx, store.storeId, customerId);
-      const earlier = await repeatOf(tx, store.storeId, key, { customerId, kind: 'bayar', amount: body.amount, userId });
+      const earlier = await repeatOf(tx, store.storeId, key, { customerId, kind: 'bayar', amount: body.amount, userId, note: body.note || null });
       if (earlier) { reply.status(201); return (await load(tx, store.storeId, customerId))!; }
       if (body.amount > balance) throw new Refused(409, 'melebihi_saldo', 'Pembayaran lebih besar dari sisa bon.');
       const note = body.note || null;

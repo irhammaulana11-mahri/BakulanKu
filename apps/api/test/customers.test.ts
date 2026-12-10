@@ -205,6 +205,31 @@ describe('sending the same request twice', () => {
     expect((await cashOf(A)).filter((e) => e.source === 'bayar_bon' && e.amount === 20_000)).toHaveLength(1);
   });
 
+  it('refuses the same key for another note or another customer, but lets another store use it', async () => {
+    const A = await paid();
+    const B = await paid();
+    const c = await mk(A);
+    const other = await mk(A);
+    const key = crypto.randomUUID();
+    const send = (store: Store, id: string, note: string, k = key) =>
+      h.request('POST', U(store, `/${id}/debts`), store.cookie, { amount: 2_000, note }, { 'idempotency-key': k });
+    expect((await send(A, c.id, 'Beras')).statusCode).toBe(201);
+    expect((await send(A, c.id, 'Gula')).json().error.code).toBe('kunci_dipakai');
+    expect((await send(A, other.id, 'Beras')).json().error.code).toBe('kunci_dipakai');
+    expect((await send(B, (await mk(B)).id, 'Beras')).statusCode).toBe(201);
+  });
+
+  it('answers a repeat of a payment that settled the bon', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 6_000);
+    const key = crypto.randomUUID();
+    expect((await pay(A, c.id, 6_000, A.cookie, key)).statusCode).toBe(201);
+    const again = await pay(A, c.id, 6_000, A.cookie, key);
+    expect(again.statusCode).toBe(201);
+    expect(again.json().balance).toBe(0);
+  });
+
   it('needs the key', async () => {
     const A = await paid();
     const c = await mk(A);
