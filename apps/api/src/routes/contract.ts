@@ -278,6 +278,12 @@ export const contract: RouteContract[] = [
     permission: 'bon.kelola', feature: 'customer_credit', params: s.params.storeCustomer, body: s.customerPatchBody, success: ok(s.customer) },
   { method: 'GET', url: `${M}/customers/:customerId/entries`, tag: 'Bon', summary: 'Riwayat bon dan pembayaran satu pelanggan', auth: 'session', permission: 'bon.lihat',
     feature: 'customer_credit', params: s.params.storeCustomer, query: s.creditEntryQuery, success: ok(s.creditEntryList) },
+  { method: 'POST', url: `${M}/customers/:customerId/debts`, tag: 'Bon', summary: 'Catat bon: barang dibawa, dibayar nanti', auth: 'session', permission: 'bon.kelola',
+    feature: 'customer_credit', params: s.params.storeCustomer, body: s.debtBody, success: created(s.customer) },
+  { method: 'POST', url: `${M}/customers/:customerId/payments`, tag: 'Bon', summary: 'Catat bayar bon (uang masuk di buku kas, boleh dicicil)', auth: 'session', permission: 'bon.kelola',
+    feature: 'customer_credit', params: s.params.storeCustomer, body: s.paymentBody, success: created(s.customer) },
+  { method: 'POST', url: `${M}/customers/:customerId/entries/:entryId/reverse`, tag: 'Bon', summary: 'Batalkan catatan bon atau bayar dengan transaksi pembalik (diaudit)',
+    auth: 'session', permission: 'kas.koreksi', feature: 'customer_credit', params: s.params.customerEntry, body: s.reasonBody, success: ok(s.customer) },
   /* stock count (feature 4) */
   { method: 'GET', url: `${M}/stock-takes`, tag: 'Stok', summary: 'Daftar stok opname', auth: 'session', permission: 'stok.opname',
     feature: 'stock_opname', params: s.params.storeId, query: s.dateRangeQuery, success: ok(s.stockTakeList) },

@@ -4,11 +4,13 @@
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { apiSchema } from '@bakulanku/shared';
-import { and, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { maskPhone } from './admin-stores';
 import type { Handler } from './auth';
 import { offsetFrom } from './expenses';
+import { fail } from './errors';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type CustomerRow = typeof s.customers.$inferSelect;
@@ -43,6 +45,69 @@ const numberTaken = async (tx: Transaction, storeId: string, phone: string, exce
     eq(s.customers.storeId, storeId), eq(s.customers.phone, phone), ...(exceptId ? [sql`${s.customers.id} <> ${exceptId}`] : [])));
   return Boolean(same);
 };
+
+/** Locks the customer row so two entries at once cannot both pass the limit or the balance check, then returns it with its balance. */
+async function lockCustomer(tx: Transaction, storeId: string, customerId: string) {
+  const [row] = await tx.select().from(s.customers)
+    .where(and(eq(s.customers.id, customerId), eq(s.customers.storeId, storeId))).for('update');
+  if (!row) throw NOT_FOUND;
+  const [{ balance }] = await tx.select({ balance: balanceOf() }).from(s.customers).where(eq(s.customers.id, customerId)) as [{ balance: number }];
+  return { customer: row, balance };
+}
+
+const REVERSE_ACTION = 'bon.batal';
+
+/** Refusals are returned, not thrown, so the audit row of the refused attempt commits (rule 4). Nothing else is written before them. */
+async function reverseEntry(tx: Transaction, request: FastifyRequest): Promise<ReturnType<typeof view> | Refused> {
+  const { customerId, entryId } = request.params as { customerId: string; entryId: string };
+  const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+  const { store, userId } = context(request);
+  const audit = (result: 'berhasil' | 'ditolak', detail: Record<string, unknown>) => tx.insert(s.auditLogs).values({
+    actorUserId: userId, actorRole: store.role, action: REVERSE_ACTION, result, category: 'keuangan', storeId: store.storeId,
+    objectType: 'piutang', objectId: entryId, reason, detail,
+  });
+  const refuse = async (status: number, code: string, answer: string) => {
+    await audit('ditolak', { code, customerId });
+    return new Refused(status, code, answer);
+  };
+
+  const { balance } = await lockCustomer(tx, store.storeId, customerId);
+  const [entry] = await tx.select().from(s.receivables).where(and(
+    eq(s.receivables.id, entryId), eq(s.receivables.storeId, store.storeId), eq(s.receivables.customerId, customerId)));
+  if (!entry) return refuse(404, 'catatan_tidak_ada', 'Catatan bon tidak ditemukan.');
+  if (entry.reversesId) return refuse(409, 'catatan_pembalik', 'Ini sudah catatan pembatalan, tidak bisa dibatalkan lagi.');
+  const [already] = await tx.select({ id: s.receivables.id }).from(s.receivables).where(eq(s.receivables.reversesId, entry.id));
+  if (already) return refuse(409, 'sudah_dibatalkan', 'Catatan ini sudah dibatalkan.');
+  // Undoing a debt that was already paid in part would leave the customer owing less than nothing.
+  if (entry.kind === 'utang' && balance - entry.amount < 0) {
+    return refuse(409, 'saldo_negatif', 'Bon ini sebagian sudah dibayar. Batalkan pembayarannya dulu.');
+  }
+
+  let cashEntryId: string | null = null;
+  if (entry.kind === 'bayar') {
+    // The payment and its cash row were written in one transaction, so they share a timestamp.
+    const matches = await tx.select().from(s.cashEntries).where(and(
+      eq(s.cashEntries.storeId, store.storeId), eq(s.cashEntries.source, 'bayar_bon'), isNull(s.cashEntries.reversesId),
+      eq(s.cashEntries.amount, entry.amount),
+      // Compared in the database: JavaScript dates drop the microseconds.
+      sql`${s.cashEntries.createdAt} = (select dibuat_pada from piutang where id = ${entry.id})`));
+    const cash = matches.length === 1 ? matches[0]! : undefined;
+    if (!cash) throw new Error(`payment ${entry.id} has no single cash entry`);
+    const [corrected] = await tx.select({ id: s.cashEntries.id }).from(s.cashEntries).where(eq(s.cashEntries.reversesId, cash.id));
+    if (corrected) return refuse(409, 'kas_sudah_dikoreksi', 'Uang masuk dari pembayaran ini sudah dikoreksi di buku kas.');
+    const [reversal] = await tx.insert(s.cashEntries).values({
+      storeId: store.storeId, direction: 'keluar', amount: cash.amount, source: 'koreksi', reversesId: cash.id,
+      description: reason, date: cash.date, recordedBy: userId,
+    }).returning({ id: s.cashEntries.id });
+    cashEntryId = reversal!.id;
+  }
+  await tx.insert(s.receivables).values({
+    storeId: store.storeId, customerId, kind: entry.kind === 'utang' ? 'bayar' : 'utang', amount: entry.amount,
+    reversesId: entry.id, note: reason, recordedBy: userId,
+  });
+  await audit('berhasil', { customerId, kind: entry.kind, amount: entry.amount, cashEntryId });
+  return (await load(tx, store.storeId, customerId))!;
+}
 
 export function customerHandlers(deps: StoreDeps): Record<string, Handler> {
   return {
@@ -97,6 +162,43 @@ export function customerHandlers(deps: StoreDeps): Record<string, Handler> {
       if (!row) throw NOT_FOUND;
       return (await load(tx, storeId, customerId))!;
     }),
+
+    [`POST ${M}/customers/:customerId/debts`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const { customerId } = request.params as { customerId: string };
+      const body = request.body as z.infer<typeof apiSchema.debtBody>;
+      const { store, userId } = context(request);
+      const { customer, balance } = await lockCustomer(tx, store.storeId, customerId);
+      if (!customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');
+      if (customer.creditLimit !== null && balance + body.amount > customer.creditLimit) {
+        throw new Refused(409, 'melebihi_batas_bon', 'Bon ini melewati batas bon pelanggan.');
+      }
+      await tx.insert(s.receivables).values({
+        storeId: store.storeId, customerId, kind: 'utang', amount: body.amount, note: body.note || null, recordedBy: userId,
+      });
+      reply.status(201);
+      return (await load(tx, store.storeId, customerId))!;
+    }),
+
+    [`POST ${M}/customers/:customerId/payments`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
+      const { customerId } = request.params as { customerId: string };
+      const body = request.body as z.infer<typeof apiSchema.paymentBody>;
+      const { store, userId } = context(request);
+      const { customer, balance } = await lockCustomer(tx, store.storeId, customerId);
+      if (body.amount > balance) throw new Refused(409, 'melebihi_saldo', 'Pembayaran lebih besar dari sisa bon.');
+      const note = body.note || null;
+      await tx.insert(s.receivables).values({ storeId: store.storeId, customerId, kind: 'bayar', amount: body.amount, note, recordedBy: userId });
+      await tx.insert(s.cashEntries).values({
+        storeId: store.storeId, direction: 'masuk', amount: body.amount, source: 'bayar_bon', description: note ?? `Bayar bon ${customer.name}`,
+        date: today, recordedBy: userId,
+      });
+      reply.status(201);
+      return (await load(tx, store.storeId, customerId))!;
+    }),
+
+    [`POST ${M}/customers/:customerId/entries/:entryId/reverse`]: async (request, reply) => {
+      const outcome = await inStore(deps, request, reply, (tx) => reverseEntry(tx, request));
+      return outcome instanceof Refused ? fail(reply, outcome.status, outcome.code, outcome.answer) : outcome;
+    },
 
     [`GET ${M}/customers/:customerId/entries`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
       const { customerId } = request.params as { customerId: string };

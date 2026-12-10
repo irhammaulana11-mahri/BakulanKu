@@ -1,5 +1,5 @@
 /** Feature 5: customers who may take goods on credit. Plan, permission and store boundaries, uniqueness, and the balance. */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contract } from '../src/routes/contract';
 import { createHarness, type Harness } from './harness';
@@ -95,5 +95,153 @@ describe('customers', () => {
     const res = await add(free, { name: 'Tidak bisa' });
     expect(res.statusCode).toBe(403);
     expect(res.json().error.code).toBe('fitur_paket');
+  });
+});
+
+const debt = (store: Store, id: string, amount: number, cookie = store.cookie) => h.request('POST', U(store, `/${id}/debts`), cookie, { amount });
+const pay = (store: Store, id: string, amount: number, cookie = store.cookie) => h.request('POST', U(store, `/${id}/payments`), cookie, { amount });
+const cashOf = (store: Store) => db().select().from(h.s.cashEntries).where(eq(h.s.cashEntries.storeId, store.storeId));
+const mk = async (store: Store, body: object = {}) => (await add(store, { name: `Pelanggan ${++n}`, ...body })).json();
+
+describe('giving bon', () => {
+  it('adds to the balance and writes no cash (nothing was paid)', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    const before = (await cashOf(A)).length;
+    const res = await debt(A, c.id, 25_000);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().balance).toBe(25_000);
+    expect((await cashOf(A)).length).toBe(before);
+  });
+
+  it('stops at the limit, counting what is already owed, and lets exactly the limit through', async () => {
+    const A = await paid();
+    const c = await mk(A, { creditLimit: 100_000 });
+    expect((await debt(A, c.id, 60_000)).statusCode).toBe(201);
+    const over = await debt(A, c.id, 40_001);
+    expect(over.statusCode).toBe(409);
+    expect(over.json().error.code).toBe('melebihi_batas_bon');
+    expect((await debt(A, c.id, 40_000)).json().balance).toBe(100_000);
+  });
+
+  it('two at the same moment cannot both squeeze under the limit', async () => {
+    const A = await paid();
+    const c = await mk(A, { creditLimit: 50_000 });
+    const results = await Promise.all([debt(A, c.id, 30_000), debt(A, c.id, 30_000)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+  });
+
+  it('is refused for a switched-off customer, for another store\'s customer, and without bon.kelola', async () => {
+    const A = await paid();
+    const B = await paid();
+    const c = await mk(A);
+    await h.request('PATCH', U(A, `/${c.id}`), A.cookie, { isActive: false });
+    expect((await debt(A, c.id, 1_000)).json().error.code).toBe('pelanggan_nonaktif');
+    const other = await mk(A);
+    expect((await debt(B, other.id, 1_000)).statusCode).toBe(404);
+    const staff = await h.member(A.storeId, 'karyawan', {});
+    expect((await debt(A, other.id, 1_000, staff.cookie)).statusCode).toBe(403);
+  });
+});
+
+describe('paying bon', () => {
+  it('counts the money in the cash book as "bayar_bon", in parts, until it is settled', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 50_000);
+    const first = await pay(A, c.id, 20_000);
+    expect(first.statusCode).toBe(201);
+    expect(first.json().balance).toBe(30_000);
+    expect((await pay(A, c.id, 30_000)).json().balance).toBe(0);
+    const cash = (await cashOf(A)).filter((e) => e.source === 'bayar_bon');
+    expect(cash.map((e) => [e.direction, e.amount]).sort()).toEqual([['masuk', 20_000], ['masuk', 30_000]]);
+  });
+
+  it('refuses more than what is owed and writes nothing', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 10_000);
+    const before = (await cashOf(A)).length;
+    const res = await pay(A, c.id, 10_001);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('melebihi_saldo');
+    expect((await cashOf(A)).length).toBe(before);
+    expect((await pay(A, (await mk(A)).id, 1)).json().error.code).toBe('melebihi_saldo');
+  });
+
+  it('two at the same moment cannot pay more than is owed', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 10_000);
+    const results = await Promise.all([pay(A, c.id, 7_000), pay(A, c.id, 7_000)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+  });
+});
+
+describe('cancelling an entry', () => {
+  const reverse = (store: Store, id: string, entryId: string, reason = 'Salah catat', cookie = store.cookie) =>
+    h.request('POST', U(store, `/${id}/entries/${entryId}/reverse`), cookie, { reason });
+  const entries = async (store: Store, id: string) => (await h.request('GET', U(store, `/${id}/entries`), store.cookie)).json().items;
+  const audits = (store: Store, result: 'berhasil' | 'ditolak') => db().select().from(h.s.auditLogs)
+    .where(and(eq(h.s.auditLogs.storeId, store.storeId), eq(h.s.auditLogs.action, 'bon.batal'), eq(h.s.auditLogs.result, result)));
+
+  it('takes a wrong debt back with a mirror row and an audit record, and only once', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 15_000);
+    const [row] = await entries(A, c.id);
+    const res = await reverse(A, c.id, row.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().balance).toBe(0);
+    expect((await audits(A, 'berhasil')).length).toBe(1);
+    const again = await reverse(A, c.id, row.id);
+    expect(again.json().error.code).toBe('sudah_dibatalkan');
+    expect((await audits(A, 'ditolak')).length).toBe(1);
+    const mirror = (await entries(A, c.id)).find((e: { reversesId: string | null }) => e.reversesId === row.id);
+    expect((await reverse(A, c.id, mirror.id)).json().error.code).toBe('catatan_pembalik');
+  });
+
+  it('takes a payment back together with its cash entry, and the balance comes back', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 40_000);
+    await pay(A, c.id, 40_000);
+    const payment = (await entries(A, c.id)).find((e: { kind: string }) => e.kind === 'bayar');
+    const res = await reverse(A, c.id, payment.id, 'Uang tidak jadi diterima');
+    expect(res.json().balance).toBe(40_000);
+    const cash = (await cashOf(A)).filter((e) => e.source === 'bayar_bon' || (e.source === 'koreksi' && e.description === 'Uang tidak jadi diterima'));
+    expect(cash.map((e) => [e.direction, e.amount]).sort()).toEqual([['keluar', 40_000], ['masuk', 40_000]]);
+  });
+
+  it('will not cancel a debt that was paid in part', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 30_000);
+    await pay(A, c.id, 10_000);
+    const original = (await entries(A, c.id)).find((e: { kind: string }) => e.kind === 'utang');
+    const res = await reverse(A, c.id, original.id);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('saldo_negatif');
+    expect((await audits(A, 'ditolak')).length).toBe(1);
+  });
+
+  it('is for the owner only, and another store cannot touch it', async () => {
+    const A = await paid();
+    const B = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 5_000);
+    const [row] = await entries(A, c.id);
+    const staff = await h.member(A.storeId, 'karyawan', { 'kas.koreksi': true, 'bon.kelola': true });
+    expect((await reverse(A, c.id, row.id, 'Coba', staff.cookie)).statusCode).toBe(403);
+    expect((await reverse(B, c.id, row.id)).statusCode).toBe(404);
+    expect((await h.request('GET', U(A, `/${c.id}`), A.cookie)).json().balance).toBe(5_000);
+  });
+
+  it('needs a reason', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 5_000);
+    const [row] = await entries(A, c.id);
+    expect((await h.request('POST', U(A, `/${c.id}/entries/${row.id}/reverse`), A.cookie, {})).statusCode).toBe(400);
   });
 });

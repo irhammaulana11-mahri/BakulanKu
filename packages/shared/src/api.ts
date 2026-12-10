@@ -52,6 +52,7 @@ export const params = {
   storeCategory: z.object({ storeId: id, categoryId: id }),
   storeSupplier: z.object({ storeId: id, supplierId: id }),
   storeCustomer: z.object({ storeId: id, customerId: id }),
+  customerEntry: z.object({ storeId: id, customerId: id, entryId: id }),
   storePurchase: z.object({ storeId: id, purchaseId: id }),
   storeStockTake: z.object({ storeId: id, stockTakeId: id }),
   storeOrderItem: z.object({ storeId: id, orderId: id, itemId: id }),
@@ -535,6 +536,9 @@ export const creditEntry = z.object({
   id, kind: z.enum(RECEIVABLE_KINDS), amount: rupiahSchema, note: z.string().nullable(), reversesId: id.nullable(),
   orderNumber: z.string().nullable(), recordedByName: z.string().nullable(), createdAt: dateTime,
 });
+/** A bon given (goods taken now, paid later) or a payment toward it. Answers with the customer, balance updated. */
+export const debtBody = z.strictObject({ amount: price, note: note.optional() });
+export const paymentBody = z.strictObject({ amount: price, note: note.optional() });
 export const creditEntryQuery = z.object({ ...page });
 export const creditEntryList = list(creditEntry);
 
