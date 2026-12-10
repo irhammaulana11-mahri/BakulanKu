@@ -667,6 +667,21 @@ export const cashEntry = z.object({
   reversesId: id.nullable(), description: z.string().nullable(), date, createdAt: dateTime,
 });
 export const cashEntryList = list(cashEntry);
+/**
+ * Money in and out over a period, in the store's own days. `from` and `to` default to the first of this month and today; a period is at
+ * most `CASH_REPORT_MAX_DAYS` days. A correction takes money off the side it corrected, so a voided expense is less money out.
+ * This is a cash report: it is not a profit report (that needs what the goods cost, which comes with purchasing).
+ */
+export const CASH_REPORT_MAX_DAYS = 366;
+export const cashReportQuery = z.object({ from: date.optional(), to: date.optional() });
+export const cashReport = z.object({
+  from: date, to: date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(),
+  /** Every day of the period that had any money, oldest first. */
+  days: z.array(z.object({ date, moneyIn: rupiahSchema, moneyOut: rupiahSchema })),
+  /** Money in by how it was paid; `channel` is null for entries that have none. */
+  inByChannel: z.array(z.object({ channel: z.enum(PAYMENT_CHANNELS).nullable(), amount: rupiahSchema })),
+  outByCategory: z.array(z.object({ category: z.enum(EXPENSE_CATEGORIES), amount: rupiahSchema })),
+});
 export const cashSummary = z.object({
   date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(), unpaidOrders: rupiahSchema,
 });

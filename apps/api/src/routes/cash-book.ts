@@ -4,7 +4,7 @@
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { apiSchema, type OrderStatus } from '@bakulanku/shared';
-import { and, desc, eq, inArray, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, notExists, sql, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Handler } from './auth';
@@ -37,6 +37,39 @@ async function daySums(tx: Transaction, storeId: string, date: string) {
   const [sums] = await tx.select({ moneyIn: side('masuk'), moneyOut: side('keluar') }).from(s.cashEntries)
     .where(and(eq(s.cashEntries.storeId, storeId), eq(s.cashEntries.date, date)));
   return sums!;
+}
+
+/** Net money on one side, so a correction takes money off the side it corrected (see `daySums`). */
+const netSide = (own: 'masuk' | 'keluar') => {
+  const { amount, direction, reversesId } = s.cashEntries;
+  return total(sql`case
+    when ${reversesId} is null and ${direction} = ${own} then ${amount}
+    when ${reversesId} is not null and ${direction} <> ${own} then -${amount}
+    else 0 end`);
+};
+
+const dayNumber = (isoDate: string) => Date.UTC(+isoDate.slice(0, 4), +isoDate.slice(5, 7) - 1, +isoDate.slice(8, 10)) / 86_400_000;
+
+async function periodReport(tx: Transaction, storeId: string, from: string, to: string) {
+  if (from > to) throw new Refused(400, 'rentang_tanggal', 'Tanggal awal tidak boleh sesudah tanggal akhir.');
+  if (dayNumber(to) - dayNumber(from) + 1 > apiSchema.CASH_REPORT_MAX_DAYS) {
+    throw new Refused(400, 'rentang_terlalu_panjang', `Laporan paling lama ${apiSchema.CASH_REPORT_MAX_DAYS} hari. Pilih periode yang lebih pendek.`);
+  }
+  const inPeriod = and(eq(s.cashEntries.storeId, storeId), gte(s.cashEntries.date, from), lte(s.cashEntries.date, to));
+  const days = await tx.select({ date: s.cashEntries.date, moneyIn: netSide('masuk'), moneyOut: netSide('keluar') })
+    .from(s.cashEntries).where(inPeriod).groupBy(s.cashEntries.date).orderBy(s.cashEntries.date);
+  const byChannel = await tx.select({ channel: s.cashEntries.channel, amount: netSide('masuk') })
+    .from(s.cashEntries).where(and(inPeriod, isNull(s.cashEntries.expenseId))).groupBy(s.cashEntries.channel);
+  const byCategory = await tx.select({ category: s.expenses.category, amount: netSide('keluar') })
+    .from(s.cashEntries).innerJoin(s.expenses, eq(s.expenses.id, s.cashEntries.expenseId)).where(inPeriod).groupBy(s.expenses.category);
+  const moneyIn = days.reduce((sum, day) => sum + day.moneyIn, 0);
+  const moneyOut = days.reduce((sum, day) => sum + day.moneyOut, 0);
+  return {
+    from, to, moneyIn, moneyOut, net: moneyIn - moneyOut,
+    days: days.filter((day) => day.moneyIn !== 0 || day.moneyOut !== 0),
+    inByChannel: byChannel.filter((row) => row.amount !== 0),
+    outByCategory: byCategory.filter((row) => row.amount !== 0),
+  };
 }
 
 /** Everything still owed on open orders, whenever they were placed. */
@@ -109,6 +142,12 @@ export function cashBookHandlers(deps: StoreDeps): Record<string, Handler> {
       const { storeId } = context(request).store;
       const { moneyIn, moneyOut } = await daySums(tx, storeId, date);
       return { date, moneyIn, moneyOut, net: moneyIn - moneyOut, unpaidOrders: await unpaidOrders(tx, storeId) };
+    }),
+
+    [`GET ${M}/cash/report`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
+      const query = request.query as z.infer<typeof apiSchema.cashReportQuery>;
+      const to = query.to ?? today;
+      return periodReport(tx, context(request).store.storeId, query.from ?? `${to.slice(0, 8)}01`, to);
     }),
 
     [`POST ${M}/cash/entries/:entryId/reverse`]: async (request, reply) => {

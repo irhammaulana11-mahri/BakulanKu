@@ -179,4 +179,5 @@
 | `POST /v1/merchant/stores/{storeId}/expenses/{expenseId}/void` | Batalkan pengeluaran dengan transaksi pembalik (diaudit) | `kas.koreksi` |
 | `GET /v1/merchant/stores/{storeId}/cash/entries` | Buku kas | `kas.lihat_laporan` |
 | `GET /v1/merchant/stores/{storeId}/cash/summary` | Uang masuk dan keluar per hari | `kas.lihat_laporan` |
+| `GET /v1/merchant/stores/{storeId}/cash/report` | Laporan uang masuk dan keluar per periode (maksimal 366 hari) | `kas.lihat_laporan` |
 | `POST /v1/merchant/stores/{storeId}/cash/entries/{entryId}/reverse` | Koreksi dengan transaksi pembalik (diaudit) | `kas.koreksi` |

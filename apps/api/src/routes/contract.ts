@@ -248,6 +248,8 @@ export const contract: RouteContract[] = [
     permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.dateRangeQuery, success: ok(s.cashEntryList) },
   { method: 'GET', url: `${M}/cash/summary`, tag: 'Pengeluaran & kas', summary: 'Uang masuk dan keluar per hari', auth: 'session',
     permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.dateQuery, success: ok(s.cashSummary) },
+  { method: 'GET', url: `${M}/cash/report`, tag: 'Pengeluaran & kas', summary: 'Laporan uang masuk dan keluar per periode (maksimal 366 hari)', auth: 'session',
+    permission: 'kas.lihat_laporan', feature: 'profit_report', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.cashReport) },
   { method: 'POST', url: `${M}/cash/entries/:entryId/reverse`, tag: 'Pengeluaran & kas', summary: 'Koreksi dengan transaksi pembalik (diaudit)',
     auth: 'session', permission: 'kas.koreksi', feature: 'cashbook', params: s.params.storeCashEntry, body: s.reasonBody, success: created(s.cashEntry) },
 ];

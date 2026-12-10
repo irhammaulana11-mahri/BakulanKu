@@ -200,6 +200,9 @@ export const endpoints = {
   getCashSummary: {
     method: 'GET', path: `${M}/cash/summary`, params: s.params.storeId, query: s.dateQuery, response: s.cashSummary,
   },
+  getCashReport: {
+    method: 'GET', path: `${M}/cash/report`, params: s.params.storeId, query: s.cashReportQuery, response: s.cashReport,
+  },
   reverseCashEntry: {
     method: 'POST', path: `${M}/cash/entries/:entryId/reverse`, params: s.params.storeCashEntry, body: s.reasonBody,
     response: s.cashEntry,
