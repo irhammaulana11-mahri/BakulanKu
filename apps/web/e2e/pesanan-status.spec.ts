@@ -31,7 +31,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
     note: 'Cabai yang segar ya Bu',
     estimatedTotal: 29_000,
     finalTotal: 31_500,
-    pickupCode: null,
+    pickupCode: null, qris: null,
     items: [
       {
         id: ID.item1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',
@@ -154,7 +154,7 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
       [`GET /v1/orders/${ORDER_ID}`]: () =>
         ok(apiSchema.order, makeOrder({
           status: 'siap_diambil',
-          pickupCode: '4829',
+          pickupCode: '4829', qris: null,
           items: [makeOrder().items[0]!],
           history: [
             { status: 'baru', at: '2026-12-07T02:00:00.000Z' },
