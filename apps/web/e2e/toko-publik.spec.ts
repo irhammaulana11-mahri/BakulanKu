@@ -202,7 +202,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           note: 'Cabai yang segar ya Bu',
           estimatedTotal: 54_000,
           finalTotal: null,
-          pickupCode: null,
+          pickupCode: null, qris: null,
           items: [
             {
               id: ID.orderItem1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',
@@ -241,7 +241,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
             note: body.note ?? null,
             estimatedTotal: 54_000,
             finalTotal: null,
-            pickupCode: null,
+            pickupCode: null, qris: null,
             items: [
               {
                 id: ID.orderItem1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',

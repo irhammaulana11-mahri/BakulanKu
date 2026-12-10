@@ -97,6 +97,7 @@ export function merchantRoutes(overrides: Routes = {}): Routes {
     // Wrapped in `body`: the answer has a `status` field, which the mock would take for an HTTP status.
     [`GET ${M}/wa-settings`]: () => ({ body: { configured: false, sessionId: null, status: null, testedAt: null } }),
     [`GET ${M}/staff`]: () => ({ items: [], limit: 1 }),
+    [`GET ${M}/qris`]: () => ({ configured: false, merchantName: null, payload: null, updatedAt: null }),
     [`GET ${M}/billing`]: () => ({ plan: 'pedagang', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null }),
     ...overrides,
   };
