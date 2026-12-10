@@ -50,3 +50,14 @@ describe('purchase form', () => {
     expect(totalOf(form([line(mi.id, '1', 1000), line(beras.id, '1', 2500), line(ikat.id, '1', null)]))).toBe(3500);
   });
 });
+
+describe('purchase form dates and limits', () => {
+  it('asks for a date and refuses an empty or ancient one', () => {
+    expect(validatePurchase({ ...form([line(mi.id, '1', 1000)]), date: '' }, [mi], '2026-12-10').date).toBeDefined();
+    expect(validatePurchase({ ...form([line(mi.id, '1', 1000)]), date: '1999-05-05' }, [mi], '2026-12-10').date).toBeDefined();
+  });
+  it('refuses a note, a supplier name or a quantity over the API limits', () => {
+    expect(validatePurchase({ ...form([line(mi.id, '1', 1000)]), note: 'x'.repeat(501) }, [mi], '2026-12-10').form).toBeDefined();
+    expect(validatePurchase(form([line(mi.id, '12345678', 1000)]), [mi], '2026-12-10').lines[0]).toHaveProperty('quantity');
+  });
+});

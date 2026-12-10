@@ -23,11 +23,13 @@ interface Props {
   products: readonly Product[];
   suppliers: readonly { id: string; name: string }[];
   onSaved: () => void;
+  /** The list of suppliers changed (one was added while saving). */
+  onSuppliersChanged: () => void;
 }
 
 const blank = (): PurchaseForm => ({ supplierId: '', newSupplier: '', date: todayIsoDate(), note: '', lines: [emptyLine()] });
 
-export function PurchaseSheet({ open, onOpenChange, storeId, products, suppliers, onSaved }: Props) {
+export function PurchaseSheet({ open, onOpenChange, storeId, products, suppliers, onSaved, onSuppliersChanged }: Props) {
   const hydrated = useHydrated();
   const formId = useId();
   const [form, setForm] = useState<PurchaseForm>(blank);
@@ -64,8 +66,15 @@ export function PurchaseSheet({ open, onOpenChange, storeId, products, suppliers
     try {
       let supplierId = form.supplierId || null;
       if (!supplierId && form.newSupplier.trim()) {
-        supplierId = (await api.request('addSupplier', { params: { storeId }, body: { name: form.newSupplier.trim() } })).id;
-        setForm((prev) => ({ ...prev, supplierId: supplierId!, newSupplier: '' }));
+        // A name that already exists is that supplier: a retry after a lost answer must not stop at "already there".
+        const typed = form.newSupplier.trim().toLowerCase();
+        supplierId = suppliers.find((s) => s.name.trim().toLowerCase() === typed)?.id ?? null;
+        if (!supplierId) {
+          supplierId = (await api.request('addSupplier', { params: { storeId }, body: { name: form.newSupplier.trim() } })).id;
+          onSuppliersChanged();
+        }
+        const chosen = supplierId;
+        setForm((prev) => ({ ...prev, supplierId: chosen, newSupplier: '' }));
       }
       await api.request('addPurchase', { params: { storeId }, body: buildPurchaseBody(form, supplierId), idempotencyKey: key });
       keyRef.current = null;

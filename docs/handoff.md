@@ -268,3 +268,7 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Keputusan PO 10 Des: laporan kas ada di semua paket (fitur `cashbook`); "barang masuk" tanpa harga akan dicabut saat layar kulakan siap.
 - Berikutnya: layar web Kulakan, stok opname (API + layar), peringatan stok menipis, laporan untung rugi, cabut "masuk" dari penyesuaian stok.
 - Belum dijalankan di server: migrasi 0014 sampai 0017.
+
+## Fitur 4 langkah 3: layar web Kulakan (10 Des 2026)
+- `/pedagang/kulakan`: daftar, catat (banyak barang, satuan jual, total harga per barang, pemasok opsional atau baru), rincian, batal oleh pemilik dengan alasan. Tautan di Lainnya hanya untuk yang punya `kulakan.catat`; Pemula melihat ajakan naik paket.
+- Berikutnya: stok opname (API + layar), peringatan stok menipis, laporan untung rugi, cabut "masuk" tanpa harga dari penyesuaian stok. "Kulakan dan harga pokok" baru dicabut dari Dalam Pengembangan setelah semuanya selesai.

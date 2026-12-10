@@ -66,10 +66,13 @@ export function PurchasingScreen() {
       {!allowed ? (
         <StatusBlock kind="empty" title="Akses kulakan dibatasi" description="Anda belum punya izin mencatat kulakan. Hubungi pemilik lapak." />
       ) : !inPlan ? (
-        <UpgradeHint feature="purchasing" title="Catat kulakan">Catat belanja barang, hitung modal otomatis, dan pantau untung tiap barang.</UpgradeHint>
+        <UpgradeHint feature="purchasing" title="Catat kulakan">Catat belanja barang: stok bertambah dan harga modal dihitung otomatis.</UpgradeHint>
       ) : (
         <>
-          <Button type="button" size="lg" onClick={() => setAdding(true)} disabled={!products.data}><Plus aria-hidden />Catat kulakan</Button>
+          <Button type="button" size="lg" onClick={() => setAdding(true)} disabled={!products.data || purchasable(products.data.items).length === 0}><Plus aria-hidden />Catat kulakan</Button>
+          {products.data && purchasable(products.data.items).length === 0 ? (
+            <StatusBlock kind="empty" title="Belum ada barang yang dicatat stoknya" description="Nyalakan pencatatan stok di pengaturan barang, lalu catat kulakannya di sini." />
+          ) : null}
           {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} /> : null}
           {!list.data && !list.error ? <StatusBlock kind="loading" title="Memuat kulakan…" /> : null}
           {list.data && list.data.items.length === 0 ? (
@@ -89,8 +92,8 @@ export function PurchasingScreen() {
             ))}
           </ul>
           <PurchaseSheet open={adding} onOpenChange={setAdding} storeId={store.storeId} products={purchasable(products.data?.items ?? [])}
-            suppliers={suppliers.data?.items ?? []} onSaved={() => { list.reload(); products.reload(); }} />
-          {viewing ? <Detail id={viewing} onClose={() => setViewing(null)} canVoid={canVoid} onVoid={() => setVoiding(viewing)} /> : null}
+            suppliers={suppliers.data?.items ?? []} onSaved={() => { list.reload(); products.reload(); suppliers.reload(); }} onSuppliersChanged={suppliers.reload} />
+          {viewing ? <Detail id={viewing} onClose={() => setViewing(null)} canVoid={canVoid} onVoid={() => { setVoiding(viewing); setViewing(null); }} /> : null}
           <ReasonSheet
             open={voiding !== null}
             onOpenChange={(open) => !open && setVoiding(null)}
@@ -103,7 +106,6 @@ export function PurchasingScreen() {
               if (!voiding) return;
               try {
                 await api.request('voidPurchase', { params: { storeId: store.storeId, purchaseId: voiding }, body: { reason } });
-                setViewing(null);
                 list.reload();
                 products.reload();
               } catch (error) {

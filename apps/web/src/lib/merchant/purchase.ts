@@ -17,8 +17,12 @@ export const purchasable = (products: readonly Product[]) => products.filter((p)
 
 export function validatePurchase(form: PurchaseForm, products: readonly Product[], today: string): PurchaseErrors {
   const errors: PurchaseErrors = { lines: {} };
-  if (form.date > today) errors.date = 'Tanggal tidak boleh lewat dari hari ini.';
-  if (form.lines.length === 0) errors.form = 'Tambahkan minimal satu barang.';
+  if (!form.date || form.date <= '2000-01-01') errors.date = 'Isi tanggal kulakan.';
+  else if (form.date > today) errors.date = 'Tanggal tidak boleh lewat dari hari ini.';
+  if (form.note.trim().length > 500) errors.form = 'Catatan terlalu panjang (paling banyak 500 huruf).';
+  if (form.newSupplier.trim().length > 100) errors.form = 'Nama pemasok terlalu panjang.';
+  if (form.lines.length > 50) errors.form = 'Satu kulakan paling banyak 50 barang.';
+  if (form.lines.length === 0 && !errors.form) errors.form = 'Tambahkan minimal satu barang.';
   const seen = new Set<string>();
   form.lines.forEach((line, index) => {
     const found: NonNullable<PurchaseErrors['lines'][number]> = {};
@@ -28,6 +32,7 @@ export function validatePurchase(form: PurchaseForm, products: readonly Product[
     else seen.add(product.id);
     const quantity = parseAmountInput(line.quantity, { fractions: product?.kind === 'timbang' });
     if (!quantity.ok) found.quantity = quantity.error;
+    else if (quantity.value !== null && quantity.value.split('.')[0]!.length > 7) found.quantity = 'Jumlah terlalu besar.';
     else if (quantity.value === null || !/[1-9]/.test(quantity.value)) found.quantity = 'Isi jumlah yang dibeli.';
     if (line.totalCost === null || line.totalCost < 1) found.cost = 'Isi total harga beli.';
     if (Object.keys(found).length) errors.lines[index] = found;

@@ -13,7 +13,6 @@ import { StaffSection } from './staff';
 import { WaSettingsSection } from './wa-settings';
 
 const LINKS = [
-  { href: '/pedagang/kulakan', label: 'Kulakan' },
   { href: '/pedagang/mulai', label: 'Panduan mulai' },
   { href: '/bantuan', label: 'Bantuan' },
 ];
@@ -60,7 +59,7 @@ export function MoreScreen() {
           </section>
         )}
         <ul className="flex flex-col gap-2">
-          {LINKS.map(({ href, label }) => (
+          {[...(store.permissions.includes('kulakan.catat') ? [{ href: '/pedagang/kulakan', label: 'Kulakan' }] : []), ...LINKS].map(({ href, label }) => (
             <li key={href}>
               <Link href={href} className="flex min-h-14 items-center justify-between rounded-lg border bg-card px-3 font-bold focus-visible:outline-2 focus-visible:outline-ring">
                 {label}<ChevronRight aria-hidden className="size-5 text-muted-foreground" />
