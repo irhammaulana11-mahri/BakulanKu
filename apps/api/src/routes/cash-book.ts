@@ -152,6 +152,10 @@ async function correct(tx: Transaction, request: FastifyRequest): Promise<Return
   if (original.expenseId) {
     return refuse(409, 'batalkan_lewat_pengeluaran', 'Ini uang keluar untuk pengeluaran. Batalkan lewat daftar pengeluaran.');
   }
+  // Cancelling the bon payment reverses this entry and the customer's balance together, so the two never disagree.
+  if (original.source === 'bayar_bon') {
+    return refuse(409, 'batalkan_lewat_bon', 'Ini uang masuk dari bayar bon. Batalkan lewat catatan bon pelanggan.');
+  }
   const [corrected] = await tx.select({ id: s.cashEntries.id }).from(s.cashEntries)
     .where(eq(s.cashEntries.reversesId, original.id));
   if (corrected) return refuse(409, 'sudah_dikoreksi', 'Transaksi ini sudah dikoreksi.');

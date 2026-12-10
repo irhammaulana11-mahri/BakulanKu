@@ -1,6 +1,6 @@
 /**
  * Feature 5: customers who may take goods on credit (bon). The balance is never stored: it is debts minus payments in `piutang`.
- * This part holds the customers and their history; recording debts and payments comes next.
+ * Debts and payments are appended to `piutang`; a payment also writes a cash-in row (`bayar_bon`) in the same transaction.
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { apiSchema } from '@bakulanku/shared';
@@ -21,7 +21,7 @@ const NOT_FOUND = new Refused(404, 'pelanggan_tidak_ada', 'Pelanggan tidak ditem
 
 /** What the customer owes now: debts minus payments (a reversal is a row of the other kind). */
 const balanceOf = () => sql<number>`coalesce((
-  select sum(case r.jenis when 'utang' then r.jumlah else -r.jumlah end) from piutang r where r.pelanggan_id = pelanggan.id), 0)::bigint`.mapWith(Number);
+  select sum(case r.jenis when 'utang' then r.jumlah else -r.jumlah end) from piutang r where r.toko_id = pelanggan.toko_id and r.pelanggan_id = pelanggan.id), 0)::bigint`.mapWith(Number);
 
 const view = (row: CustomerRow, balance: number) => ({
   id: row.id, name: row.name, phone: row.phone ? maskPhone(row.phone) : null, creditLimit: row.creditLimit,
@@ -71,6 +71,9 @@ async function reverseEntry(tx: Transaction, request: FastifyRequest): Promise<R
     return new Refused(status, code, answer);
   };
 
+  const [known] = await tx.select({ id: s.customers.id }).from(s.customers)
+    .where(and(eq(s.customers.id, customerId), eq(s.customers.storeId, store.storeId)));
+  if (!known) return refuse(404, 'pelanggan_tidak_ada', 'Pelanggan tidak ditemukan.');
   const { balance } = await lockCustomer(tx, store.storeId, customerId);
   const [entry] = await tx.select().from(s.receivables).where(and(
     eq(s.receivables.id, entryId), eq(s.receivables.storeId, store.storeId), eq(s.receivables.customerId, customerId)));
@@ -92,7 +95,9 @@ async function reverseEntry(tx: Transaction, request: FastifyRequest): Promise<R
       // Compared in the database: JavaScript dates drop the microseconds.
       sql`${s.cashEntries.createdAt} = (select dibuat_pada from piutang where id = ${entry.id})`));
     const cash = matches.length === 1 ? matches[0]! : undefined;
-    if (!cash) throw new Error(`payment ${entry.id} has no single cash entry`);
+    if (!cash) return refuse(409, 'kas_tidak_cocok', 'Uang masuk pembayaran ini tidak bisa dipastikan. Hubungi bantuan.');
+    // Same lock the cash book takes, so a correction there and a cancellation here cannot cross.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kas:${cash.id}`}, 0))`);
     const [corrected] = await tx.select({ id: s.cashEntries.id }).from(s.cashEntries).where(eq(s.cashEntries.reversesId, cash.id));
     if (corrected) return refuse(409, 'kas_sudah_dikoreksi', 'Uang masuk dari pembayaran ini sudah dikoreksi di buku kas.');
     const [reversal] = await tx.insert(s.cashEntries).values({

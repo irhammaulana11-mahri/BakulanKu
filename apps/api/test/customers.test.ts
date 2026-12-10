@@ -213,6 +213,24 @@ describe('cancelling an entry', () => {
     expect(cash.map((e) => [e.direction, e.amount]).sort()).toEqual([['keluar', 40_000], ['masuk', 40_000]]);
   });
 
+  it('the cash book will not correct a bon payment on its own: that goes through the bon', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 9_000);
+    await pay(A, c.id, 9_000);
+    const cash = (await cashOf(A)).find((e) => e.source === 'bayar_bon' && e.amount === 9_000)!;
+    const res = await h.request('POST', `/v1/merchant/stores/${A.storeId}/cash/entries/${cash.id}/reverse`, A.cookie, { reason: 'Coba langsung' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('batalkan_lewat_bon');
+  });
+
+  it('a made-up customer id is refused and still audited', async () => {
+    const A = await paid();
+    const res = await reverse(A, crypto.randomUUID(), crypto.randomUUID());
+    expect(res.statusCode).toBe(404);
+    expect((await audits(A, 'ditolak')).length).toBe(1);
+  });
+
   it('will not cancel a debt that was paid in part', async () => {
     const A = await paid();
     const c = await mk(A);
