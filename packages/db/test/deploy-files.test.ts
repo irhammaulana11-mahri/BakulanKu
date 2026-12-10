@@ -80,3 +80,37 @@ describe('the key pair that seals the WhatsApp keys of stores (W-07d 3c)', () =>
     expect(api).not.toContain('worker.env');
   });
 });
+
+describe('bootstrap.sh, the install on an empty server', () => {
+  const boot = read('deploy/bootstrap.sh');
+  const at = (needle: string) => boot.indexOf(needle);
+
+  it('does its steps in order: packages, code, setup, WAZAP access, update, admin', () => {
+    const order = ['apt-get install -y -qq postgresql-16', 'node_22.x', 'git clone', 'deploy/setup.sh', 'ask_secret WA_WAZAP_TOKEN', 'deploy/update.sh', 'buat-admin'];
+    const positions = order.map(at);
+    expect(positions.every((p) => p > -1)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it('asks for secrets without echo and never puts one in a command line', () => {
+    expect(boot).toMatch(/read -rsp "\$name: "/);
+    expect(boot).not.toMatch(/WA_WAZAP_TOKEN=\S+\s+"?\$SRC_DIR/);
+    expect(boot).toMatch(/\[\[ \$value =~ \$pattern \]\]/);
+  });
+
+  it('can be run again: it skips setup when app.env exists, and a finished clone', () => {
+    expect(boot).toMatch(/if \[ -e "\$ETC_DIR\/app\.env" \]/);
+    expect(boot).toMatch(/if \[ ! -d "\$SRC_DIR\/\.git" \]/);
+  });
+
+  it('sets Redis to noeviction and refuses a data folder on the root disk unless told', () => {
+    expect(boot).toMatch(/maxmemory-policy noeviction/);
+    expect(boot).toMatch(/BK_ALLOW_DATA_ON_ROOT_DISK/);
+    expect(setup).toMatch(/BK_ALLOW_DATA_ON_ROOT_DISK/);
+  });
+
+  it('uses a read-only deploy key and stops to show its public half the first time', () => {
+    expect(boot).toMatch(/ssh-keygen -t ed25519 -N ''/);
+    expect(boot).toMatch(/exit 2/);
+  });
+});
