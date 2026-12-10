@@ -48,7 +48,8 @@ export function parsePasswordArgs(argv: string[]) {
  * Sets (or replaces) the e-mail and password of an admin. Replacing a password ends every session of that admin, so a
  * stolen session does not outlive the change. The password is hashed here and never written anywhere else.
  */
-export async function setAdminCredentials(db: Database, userId: string, email: string, password: string) {
+export async function setAdminCredentials(db: Database, userId: string, rawEmail: string, password: string) {
+  const email = emailSchema.parse(rawEmail);
   const problem = passwordProblem(password, email);
   if (problem) throw new Error(problem);
   const hash = await hashPassword(password);
@@ -176,10 +177,13 @@ async function main(argv: string[]) {
       console.log('Kata sandi diganti. Semua sesi admin ini berakhir.');
     } else {
       const created = input as AdminInput;
-      const result = await createPlatformAdmin(db, created);
-      console.log(`${OUTCOME_TEXT[result.outcome]}: ${result.name} (id ${result.id}).`);
+      // Ask for the password first: a typo must not leave an admin without credentials.
       const password = await askSecret('Kata sandi: ');
       if (password !== await askSecret('Ulangi kata sandi: ')) fail('Kedua isian tidak sama.');
+      const problem = passwordProblem(password, created.email);
+      if (problem) fail(problem);
+      const result = await createPlatformAdmin(db, created);
+      console.log(`${OUTCOME_TEXT[result.outcome]}: ${result.name} (id ${result.id}).`);
       await setAdminCredentials(db, result.id, created.email, password);
       console.log('Surel dan kata sandi disimpan.');
       const key = await ensureAdminTotp(db, secret, result.id);

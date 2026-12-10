@@ -21,23 +21,29 @@ CREATE FUNCTION admin_ambil_kredensial(p_surel text)
     FROM admin_kredensial k JOIN pengguna p ON p.id = k.user_id
    WHERE k.surel = lower(p_surel) AND p.admin_platform
 $$;
--- Records one attempt. A failure counts; the fifth in a row locks the account for 15 minutes and starts the count again.
--- A success clears the count. Returns when the account is locked until (null when it is not).
+-- Records one attempt, with the row locked so parallel attempts are counted one by one. While the account is locked nothing
+-- changes (a failure does not extend the lock, a success does not open it) and the lock is returned: the caller must refuse.
+-- A failure counts; the fifth in a row locks the account for 15 minutes and starts the count again. A success clears the
+-- count. Returns null when the account is not locked.
 CREATE FUNCTION admin_catat_login(p_user uuid, p_berhasil boolean, p_kapan timestamptz)
   RETURNS timestamptz LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_kunci timestamptz;
+  v_gagal integer;
 BEGIN
+  SELECT terkunci_sampai, gagal_berturut INTO v_kunci, v_gagal FROM admin_kredensial WHERE user_id = p_user FOR UPDATE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF v_kunci IS NOT NULL AND v_kunci > p_kapan THEN RETURN v_kunci; END IF;
   IF p_berhasil THEN
     UPDATE admin_kredensial SET gagal_berturut = 0, terkunci_sampai = NULL WHERE user_id = p_user;
     RETURN NULL;
   END IF;
-  UPDATE admin_kredensial
-     SET gagal_berturut = CASE WHEN gagal_berturut + 1 >= 5 THEN 0 ELSE gagal_berturut + 1 END,
-         terkunci_sampai = CASE WHEN gagal_berturut + 1 >= 5 THEN p_kapan + interval '15 minutes' ELSE terkunci_sampai END
-   WHERE user_id = p_user
-  RETURNING terkunci_sampai INTO v_kunci;
-  RETURN v_kunci;
+  IF v_gagal + 1 >= 5 THEN
+    UPDATE admin_kredensial SET gagal_berturut = 0, terkunci_sampai = p_kapan + interval '15 minutes' WHERE user_id = p_user;
+    RETURN p_kapan + interval '15 minutes';
+  END IF;
+  UPDATE admin_kredensial SET gagal_berturut = v_gagal + 1, terkunci_sampai = NULL WHERE user_id = p_user;
+  RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION admin_ambil_kredensial(text), admin_catat_login(uuid, boolean, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION admin_ambil_kredensial(text), admin_catat_login(uuid, boolean, timestamptz) TO bakulanku_app;

@@ -46,6 +46,19 @@ describe('admin_ambil_kredensial', () => {
 });
 
 describe('admin_catat_login', () => {
+  it('while locked, nothing changes: a failure does not extend the lock and a success does not open it', async () => {
+    await t.owner.db.update(s.adminCredentials).set({ failedStreak: 0, lockedUntil: new Date(at(10)) }).where(eq(s.adminCredentials.userId, adminId));
+    expect(new Date((await record(false, NOW))!).toISOString()).toBe(at(10));
+    expect(new Date((await record(true, NOW))!).toISOString()).toBe(at(10));
+    expect(await rowOf()).toMatchObject({ failedStreak: 0 });
+    expect((await rowOf()).lockedUntil!.toISOString()).toBe(at(10));
+  });
+  it('after the lock has passed, a failure counts from one again and no old lock is returned', async () => {
+    await t.owner.db.update(s.adminCredentials).set({ failedStreak: 0, lockedUntil: new Date(at(-1)) }).where(eq(s.adminCredentials.userId, adminId));
+    expect(await record(false, NOW)).toBeNull();
+    expect(await rowOf()).toMatchObject({ failedStreak: 1, lockedUntil: null });
+    await t.owner.db.update(s.adminCredentials).set({ failedStreak: 0 }).where(eq(s.adminCredentials.userId, adminId));
+  });
   it('locks for 15 minutes on the fifth failure in a row and starts counting again', async () => {
     for (let i = 0; i < 4; i += 1) expect(await record(false, NOW)).toBeNull();
     expect((await rowOf()).failedStreak).toBe(4);
@@ -53,7 +66,8 @@ describe('admin_catat_login', () => {
     expect(new Date(lock!).toISOString()).toBe(at(15));
     expect((await rowOf()).failedStreak).toBe(0);
   });
-  it('a success clears the count and the lock', async () => {
+  it('a success clears the count', async () => {
+    await t.owner.db.update(s.adminCredentials).set({ failedStreak: 0, lockedUntil: null }).where(eq(s.adminCredentials.userId, adminId));
     await record(false, NOW);
     expect(await record(true, NOW)).toBeNull();
     expect(await rowOf()).toMatchObject({ failedStreak: 0, lockedUntil: null });

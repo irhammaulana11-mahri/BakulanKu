@@ -13,12 +13,16 @@ describe('admin passwords', () => {
   it('refuses a malformed stored hash instead of throwing', async () => {
     expect(await verifyPassword('apa saja', 'bukan-hash')).toBe(false);
     expect(await verifyPassword('apa saja', 'scrypt$1$2$3$x')).toBe(false);
+    expect(await verifyPassword('apa saja', 'scrypt$abc$8$1$aa$bb')).toBe(false);
+    expect(await verifyPassword('apa saja', 'scrypt$1073741824$8$1$aa$bb')).toBe(false);
+    expect(await verifyPassword('x'.repeat(5000), await hashPassword('kalimat-panjang-yang-rahasia'))).toBe(false);
   });
   it('spends the time of a check for an unknown e-mail and says no', async () => {
     expect(await spendPasswordTime('apa saja')).toBe(false);
   }, 20_000);
   it('applies the password policy', () => {
     expect(passwordProblem('pendek', 'a@b.id')).toMatch(/14 karakter/);
+    expect(passwordProblem('k'.repeat(10) + 'abcdefghij'.repeat(20), 'a@b.id')).toMatch(/paling banyak/);
     expect(passwordProblem('irham.maulana@contoh.id', 'irham.maulana@contoh.id')).toMatch(/surel/);
     expect(passwordProblem('irham-maulana-2026-ok', 'irham.maulana@contoh.id')).toBeNull();
     expect(passwordProblem('aaaaaaaaaaaaaaaaaa', 'x@y.id')).toMatch(/mudah ditebak/);
