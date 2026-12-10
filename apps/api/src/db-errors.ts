@@ -19,7 +19,6 @@ export interface Refusal {
 }
 
 const BY_CONSTRAINT: Record<string, Refusal> = {
-  anggota_karyawan_satu: { status: 409, code: 'karyawan_di_lapak_lain', message: 'Akun ini sudah menjadi karyawan di lapak lain. Satu akun hanya bisa di satu lapak.' },
   toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
   pendaftaran_aktif_per_nomor: {
     status: 409, code: 'pendaftaran_aktif',
@@ -34,6 +33,9 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
   kategori_nama_unik: { status: 409, code: 'kategori_sudah_ada', message: 'Kategori dengan nama itu sudah ada.' },
   kemasan_lacak_stok: { status: 400, code: 'kemasan_lacak_stok', message: 'Stok barang kemasan wajib dicatat.' },
 };
+
+/** The name of the constraint a database error broke, when it is one. */
+export const constraintOf = (error: unknown): string | undefined => pgErrorOf(error)?.constraint;
 
 export function refusalFor(error: unknown): Refusal | null {
   const pg = pgErrorOf(error);

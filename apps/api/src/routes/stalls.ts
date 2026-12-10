@@ -13,10 +13,10 @@ import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type StallItem = z.infer<typeof apiSchema.stallItem>;
 
-/** "Warung Bu Sri" becomes "warung-bu-sri-4f2a": readable, and unlikely to meet another store's link. */
+/** "Warung Bu Sri" becomes "warung-bu-sri-4f2a1c": readable, and unlikely to meet another store's link. */
 export function slugFromName(name: string): string {
   const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
-  return `${base || 'lapak'}-${randomBytes(2).toString('hex')}`;
+  return `${base || 'lapak'}-${randomBytes(3).toString('hex')}`;
 }
 
 const ACTION = 'lapak.tambah';
@@ -53,6 +53,7 @@ export function stallHandlers(deps: StoreDeps): Record<string, Handler> {
         if (store.parentStoreId) return refuse(409, 'bukan_lapak_utama', 'Lapak baru ditambahkan dari lapak utama Anda.');
         // The main stall's row is the lock: two additions at once count each other.
         const [main] = await tx.select().from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
+        if (main!.status !== 'aktif') return refuse(409, 'lapak_nonaktif', 'Lapak utama Anda sedang dinonaktifkan.');
         const existing = await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.parentId, store.storeId));
         if (1 + existing.length >= limitsFor(store, deps.now()).stalls) {
           return refuse(409, 'batas_lapak', 'Paket Anda sampai 3 lapak, dan semuanya sudah terpakai.');

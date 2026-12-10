@@ -31,7 +31,7 @@ describe('adding a stall', () => {
     expect(res.statusCode).toBe(201);
     const stall = res.json();
     expect(stall).toMatchObject({ name: 'Warung Bu Sri Dua', isMain: false, asleep: false });
-    expect(stall.slug).toMatch(/^warung-bu-sri-dua-[0-9a-f]{4}$/);
+    expect(stall.slug).toMatch(/^warung-bu-sri-dua-[0-9a-f]{6}$/);
     const [row] = await db().select().from(h.s.stores).where(eq(h.s.stores.id, stall.storeId));
     expect(row).toMatchObject({ parentId: A.storeId, stall: 'B-12', phone: A.owner.phone });
     expect((await audits(A, 'berhasil'))).toHaveLength(1);
@@ -147,10 +147,28 @@ describe('a further stall and the plan', () => {
     expect((await h.request('GET', U(A, '/billing'), A.cookie)).statusCode).toBe(200);
   });
 
-  it('keeps an employee in one stall only', async () => {
+  it('keeps an employee in one stall only: adding the same person to a second stall is refused without saying where they work, and audited', async () => {
     const A = await main();
     const stall = (await add(A)).json();
     const worker = await h.member(A.storeId, 'karyawan', {});
-    await expect(db().insert(h.s.memberships).values({ userId: worker.user.id, storeId: stall.storeId, role: 'karyawan' })).rejects.toThrow();
+    const phone = (await db().select().from(h.s.users).where(eq(h.s.users.id, worker.user.id)))[0]!.phone;
+    const res = await h.request('POST', U(stall, '/staff'), A.cookie, { name: 'Sri', phone });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('nomor_tidak_bisa_ditambahkan');
+    expect(JSON.stringify(res.json())).not.toMatch(/lapak lain/);
+    const refused = await db().select().from(h.s.auditLogs).where(and(eq(h.s.auditLogs.storeId, stall.storeId), eq(h.s.auditLogs.action, 'karyawan.ditambah'), eq(h.s.auditLogs.result, 'ditolak')));
+    expect(refused).toHaveLength(1);
+  });
+
+  it('a sleeping stall still lets the owner take an employee away, and an employee there who tries an owner action is refused and audited', async () => {
+    const A = await main();
+    const stall = (await add(A)).json();
+    const worker = await h.member(stall.storeId, 'karyawan', {});
+    await db().update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    const tried = await h.request('POST', U(stall, '/stalls'), worker.cookie, await body());
+    expect(tried.statusCode).toBe(403);
+    expect((await db().select().from(h.s.auditLogs).where(and(eq(h.s.auditLogs.actorUserId, worker.user.id), eq(h.s.auditLogs.result, 'ditolak')))).length).toBe(1);
+    const removed = await h.request('DELETE', U(stall, `/staff/${worker.user.id}`), A.cookie);
+    expect(removed.statusCode).toBeLessThan(300);
   });
 });
