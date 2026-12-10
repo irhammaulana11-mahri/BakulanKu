@@ -53,6 +53,25 @@ describe('the reminder text', () => {
   });
 });
 
+describe('which number the reminder leaves from', () => {
+  it('uses the store\'s own session when it has a working one, and the platform\'s otherwise', async () => {
+    const c = await customer();
+    await debt(c.id, 12_000, '2028-01-01T03:00:00Z');
+    const own = recorder();
+    const platform = recorder();
+    const opened: { storeId: string; connectedOnly?: boolean }[] = [];
+    const stores = { open: async (storeId: string, options?: { connectedOnly?: boolean }) => {
+      opened.push({ storeId, ...options });
+      return storeId === A.storeId ? { sender: own.sender, status: 'terhubung', markFailed: async () => {}, markConnected: async () => {} } : undefined;
+    } } as unknown as import('../src/store-sender').StoreSenders;
+    const task = scheduledTasks(t.worker.db, { sender: platform.sender, stores, webUrl: 'x', now: () => new Date('2028-01-05T03:00:00Z') }, () => {}).ingatkan_bon!;
+    await task.run();
+    expect(sentTo(own.sent, c)).toHaveLength(1);
+    expect(sentTo(platform.sent, c)).toHaveLength(0);
+    expect(opened.every((o) => o.connectedOnly === true)).toBe(true);
+  });
+});
+
 describe('the daily bon reminder', () => {
   it('runs every morning at 10:00', () => {
     expect(scheduledTasks(t.worker.db, { sender: recorder().sender, webUrl: 'x' }).ingatkan_bon!.pattern).toBe('0 10 * * *');
