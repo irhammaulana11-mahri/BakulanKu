@@ -60,7 +60,7 @@ test('serves strict CSP and existing security headers without violations on the 
   expect(headers['referrer-policy']).toBe('no-referrer');
 
   // Hydration + mocked API call complete cleanly without CSP violations.
-  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
+  await expect(page.getByRole('contentinfo')).toBeVisible();
   const violations = await page.evaluate(
     () => (window as unknown as { __cspViolations?: CspViolation[] }).__cspViolations ?? [],
   );

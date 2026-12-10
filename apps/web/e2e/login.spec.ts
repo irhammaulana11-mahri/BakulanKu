@@ -55,7 +55,8 @@ test('rejects a wrong number without calling the API', async ({ page }) => {
   await page.getByLabel('Nomor WhatsApp').fill('12345');
   await page.getByRole('button', { name: 'Kirim kode' }).click();
   await expect(page.getByText('Nomor WhatsApp tidak valid')).toBeVisible();
-  expect(calls).toEqual([]);
+  // The footer may read the support number; the sign-in itself must not call the API.
+  expect(calls.filter((c) => c.key !== 'GET /v1/support-contact')).toEqual([]);
 });
 
 test('shows the wait message of the API when a code was asked too soon', async ({ page }) => {
@@ -74,7 +75,7 @@ test('the code can be sent again once the wait is over', async ({ page }) => {
   await askForCode(page);
   await page.getByRole('button', { name: 'Kirim ulang kode', exact: true }).click();
   await expect(page.getByText('Kode baru sudah dikirim.')).toBeVisible();
-  expect(calls).toHaveLength(2);
+  expect(calls.filter((c) => c.key === 'POST /v1/auth/otp/request')).toHaveLength(2);
 
   await page.getByRole('button', { name: 'Ganti nomor' }).click();
   await expect(page.getByLabel('Nomor WhatsApp')).toHaveValue('0812 0000 0001');

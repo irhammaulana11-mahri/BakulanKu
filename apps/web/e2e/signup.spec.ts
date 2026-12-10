@@ -55,7 +55,7 @@ test('signs a merchant up in three steps and keeps nothing personal in the brows
   await check(page);
   await expect(page.getByText('Langkah 3 dari 3')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Menunggu verifikasi' })).toBeVisible();
-  await expect(page.getByText(/1\s×\s24\sjam/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Menunggu verifikasi' }).locator('xpath=..')).toContainText(/1\s×\s24\sjam/);
   expect(await storage(page)).not.toMatch(/81234|123456/);
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/daftar-menunggu-360.png`, fullPage: true });

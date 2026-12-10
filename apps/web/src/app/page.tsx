@@ -8,12 +8,12 @@ import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
 import { MarketIllustration } from '@/components/landing/market-illustration';
 import { PlanComparison } from '@/components/landing/plan-comparison';
-import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
 import { SignUpByWhatsApp } from '@/components/support/support-contact';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { IN_DEVELOPMENT, PLAN_OFFERS } from '@/content/plans';
+import { SIGNUP_STEPS } from '@/content/signup-steps';
 
 // A static page with text and icons only: it must open fast on a weak signal (T08: LCP < 2.5 s).
 
@@ -23,11 +23,6 @@ const PROBLEMS: [problem: string, solution: string][] = [
   ['Catatan di buku mudah hilang, untung bersih tidak ketahuan.', 'Penjualan dan pengeluaran tercatat di buku kas di HP Anda.'],
 ];
 
-const STEPS: [title: string, text: string][] = [
-  ['Daftar', 'Isi data lapak, lalu masukkan kode yang kami kirim ke WhatsApp Anda.'],
-  ['Tunggu verifikasi', 'Admin memeriksa paling lama 1 × 24 jam. Kabarnya dikirim lewat WhatsApp.'],
-  ['Bagikan link toko', 'Isi barang dagangan, lalu kirim link toko ke pelanggan.'],
-];
 
 const FEATURES: [icon: LucideIcon, title: string, text: string][] = [
   [Link2, 'Link toko sendiri', 'Pelanggan memesan dari HP tanpa membuat akun.'],
@@ -100,7 +95,7 @@ export default function LandingPage() {
               <Link href="/masuk" prefetch={false}>Masuk</Link>
             </Button>
             <Button asChild className="hidden sm:inline-flex">
-              <a href="#daftar">Daftar Gratis</a>
+              <Link href="/daftar">Daftar Gratis</Link>
             </Button>
           </div>
         </div>
@@ -123,7 +118,7 @@ export default function LandingPage() {
                 </p>
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Button asChild size="lg" className="w-full sm:w-auto">
-                    <a href="#daftar">Daftar Gratis</a>
+                    <Link href="/daftar">Daftar Gratis</Link>
                   </Button>
                   <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
                     <Link href="/masuk" prefetch={false}>Sudah punya toko? Masuk</Link>
@@ -187,7 +182,7 @@ export default function LandingPage() {
           subtitle="Tidak perlu alat tambahan. Cukup HP dengan WhatsApp yang sudah Anda pakai sehari-hari."
         >
           <ol className="grid gap-4 md:grid-cols-3 lg:gap-6">
-            {STEPS.map(([title, text], index) => (
+            {SIGNUP_STEPS.map(([title, text], index) => (
               <li key={title}>
                 <Card className="flex h-full gap-4 rounded-2xl p-5 md:flex-col">
                   <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-extrabold text-primary-foreground">
@@ -271,7 +266,7 @@ export default function LandingPage() {
                     </ul>
                   </div>
                   <Button asChild variant={featured ? 'default' : 'outline'} className="mt-6 w-full">
-                    <a href="#daftar">{plan === 'pemula' ? 'Mulai Gratis' : 'Daftar Sekarang'}</a>
+                    <Link href="/daftar">{plan === 'pemula' ? 'Mulai Gratis' : 'Daftar Sekarang'}</Link>
                   </Button>
                 </Card>
               );
@@ -279,7 +274,7 @@ export default function LandingPage() {
           </div>
           <PlanComparison />
           {/* Features that are not available yet stay in their own block (rule 16). */}
-          <div className="mx-auto mt-6 max-w-3xl">
+          <div className="mt-6 lg:mt-8">
             <InDevelopment items={IN_DEVELOPMENT} />
           </div>
           <p className="mt-4 text-center text-sm text-muted-foreground">
@@ -288,19 +283,19 @@ export default function LandingPage() {
         </SectionBand>
 
         <SectionBand id="daftar" title="Daftarkan lapak Anda" surface="card">
-          <div className="grid gap-6 rounded-2xl border bg-surface p-5 sm:p-6 lg:grid-cols-12 lg:items-start lg:p-8">
-            <div className="space-y-4 lg:col-span-5">
-              <p className="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
-                Pendaftaran 2 menit
-              </p>
-              <h3 className="text-xl font-extrabold">Siap rapikan pesanan dan buku kas lapak Anda?</h3>
-              <p className="text-muted-foreground">
-                Isi data lapak di sebelah, lalu masukkan kode verifikasi yang dikirim ke WhatsApp Anda. Admin memeriksa paling lama 1 × 24 jam.
-              </p>
+          <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 rounded-2xl border bg-surface p-6 text-center sm:p-8 lg:p-12">
+            <p className="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
+              Pendaftaran 2 menit
+            </p>
+            <h3 className="text-xl font-extrabold lg:text-2xl">Siap rapikan pesanan dan buku kas lapak Anda?</h3>
+            <p className="text-muted-foreground lg:text-lg">
+              Isi data lapak, lalu masukkan kode verifikasi yang dikirim ke WhatsApp Anda. Admin memeriksa paling lama 1 × 24 jam.
+            </p>
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+              <Button asChild size="lg" className="w-full sm:w-auto">
+                <Link href="/daftar">Daftar Gratis</Link>
+              </Button>
               <SignUpByWhatsApp className="w-full sm:w-auto" />
-            </div>
-            <div className="lg:col-span-7">
-              <SignUpFlow heading="h3" />
             </div>
           </div>
         </SectionBand>

@@ -12,7 +12,6 @@ const markets = {
 test('shows the sections in the order of PRD section 6, ending with the footer', async ({ page }) => {
   await mockApi(page, markets);
   await page.goto('/');
-  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
   const titles = await page.locator('h1, main h2').allTextContents();
   expect(titles).toEqual([
     'Terima pesanan pasar, uang lapak tercatat rapi',
@@ -38,19 +37,22 @@ test('shows the sections in the order of PRD section 6, ending with the footer',
   await page.screenshot({ path: `${SCREENSHOTS}/landing-atas-360.png` });
 });
 
-test('"Daftar Gratis" jumps to the form on the same page', async ({ page }) => {
+test('"Daftar Gratis" opens the sign-up page, which has the form', async ({ page }) => {
   await mockApi(page, markets);
   await page.goto('/');
+  await expect(page.getByLabel('Nama toko')).toHaveCount(0);
   await page.getByRole('main').getByRole('link', { name: 'Daftar Gratis' }).first().click();
-  await expect(page).toHaveURL(/#daftar$/);
+  await expect(page).toHaveURL(/\/daftar$/);
   await expect(page.getByLabel('Nama toko')).toBeInViewport();
 });
 
-test('is readable without JavaScript and does not submit the form by itself', async ({ browser, baseURL }) => {
+test('is readable without JavaScript, and the sign-up page does not submit by itself', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } });
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goto(`${baseURL}/daftar`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Daftarkan lapak Anda' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Kirim kode ke WhatsApp' })).toBeDisabled();
   await context.close();
 });
@@ -135,4 +137,19 @@ test('phone: the plans stay as cards and the table is hidden', async ({ page }) 
   await expect(page.getByRole('table', { name: /Perbandingan paket/ })).toBeHidden();
   await expect(page.locator('#harga').getByRole('heading', { level: 3, name: 'Juragan' })).toBeVisible();
   await expect(page.locator('#harga')).toContainText('QRIS milik Anda');
+});
+
+test('"Dalam Pengembangan" spans the full content width, on a wide screen and on a phone', async ({ page }) => {
+  await mockApi(page, markets);
+  for (const width of [1440, 768, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const block = await page.locator('#harga').getByRole('heading', { name: 'Dalam Pengembangan' }).locator('xpath=ancestor::div[contains(@class,"@container")]').boundingBox();
+    const plans = width >= 768 ? page.locator('#harga table').locator('xpath=..') : page.locator('#harga .grid').first();
+    const table = await plans.boundingBox();
+    // Same left edge as the plans above it, and as wide as the plans (the table or the cards).
+    expect(Math.abs(block!.x - table!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(block!.width - table!.width)).toBeLessThanOrEqual(1);
+    expect(await pageWidth(page)).toBeLessThanOrEqual(width);
+  }
 });

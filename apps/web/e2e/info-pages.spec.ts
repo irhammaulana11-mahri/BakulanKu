@@ -89,7 +89,7 @@ test('landing page footer links to the three information pages', async ({ page }
   await page.route('**/api/v1/markets', (route) => route.fulfill({ json: { items: [] } }));
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
-  for (const info of PAGES) await expect(footer.getByRole('link', { name: info.title, exact: false })).toHaveAttribute('href', info.path);
+  for (const info of PAGES) await expect(footer.getByRole('navigation', { name: 'Informasi' }).getByRole('link', { name: info.title })).toHaveAttribute('href', info.path);
   expect(await pageWidth(page)).toBeLessThanOrEqual(360);
   const sizes = await targetSizes(page, 'footer');
   expect(sizes.filter(({ width, height }) => height < 48 || width < 48)).toEqual([]);
