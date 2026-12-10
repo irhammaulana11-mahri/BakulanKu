@@ -80,3 +80,56 @@ describe('the key pair that seals the WhatsApp keys of stores (W-07d 3c)', () =>
     expect(api).not.toContain('worker.env');
   });
 });
+
+describe('bootstrap.sh, the install on an empty server', () => {
+  const boot = read('deploy/bootstrap.sh');
+  const at = (needle: string) => boot.indexOf(needle);
+
+  it('does its steps in order: packages, code, setup, WAZAP access, update, admin', () => {
+    const order = ['apt-get install -y -qq postgresql-16', 'node_22.x', 'git clone', 'deploy/setup.sh', 'ask_secret WA_WAZAP_TOKEN', 'deploy/update.sh', 'buat-admin'];
+    const positions = order.map(at);
+    expect(positions.every((p) => p > -1)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it('asks for secrets without echo and never puts one in a command line', () => {
+    expect(boot).toMatch(/read -rsp "\$name: "/);
+    expect(boot).not.toMatch(/WA_WAZAP_TOKEN=\S+\s+"?\$SRC_DIR/);
+    expect(boot).toMatch(/\[\[ \$value =~ \$pattern \]\]/);
+  });
+
+  it('can be run again: it skips setup when app.env exists, and a finished clone', () => {
+    expect(boot).toMatch(/if \[ -e "\$ETC_DIR\/app\.env" \]/);
+    expect(boot).toMatch(/if \[ ! -d "\$SRC_DIR\/\.git" \]/);
+  });
+
+  it('sets Redis to noeviction and refuses a data folder that is not a drive of its own', () => {
+    expect(boot).toMatch(/maxmemory-policy noeviction/);
+    expect(boot).toMatch(/mountpoint -q \/srv\/data \|\| die/);
+    expect(boot).not.toMatch(/BK_ALLOW_DATA_ON_ROOT_DISK/);
+  });
+
+  it('checks the fingerprint of every repository key it trusts', () => {
+    expect(boot).toMatch(/add_key https:\/\/www\.postgresql\.org\S+ \S+ B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8/);
+    expect(boot).toMatch(/add_key https:\/\/deb\.nodesource\.com\S+ \S+ 6F71F525282841EEDAF851B42F59B5F99B1BE0B4/);
+    expect(boot).not.toMatch(/curl [^\n]*\| gpg/);
+  });
+
+  it('never passes a secret as an argument and writes the new environment file closed from the start', () => {
+    expect(boot).not.toMatch(/awk -v [^\n]*v="\$value"/);
+    expect(boot).toMatch(/ENVIRON\["NEW_VALUE"\]/);
+    expect(boot).toMatch(/umask 077/);
+  });
+
+  it('stops instead of deploying old code when the update fails, and uses the database port it was given', () => {
+    expect(boot).toMatch(/merge --ff-only "origin\/\$BRANCH"/);
+    expect(boot).not.toMatch(/pull --ff-only \|\| echo/);
+    expect(boot).not.toMatch(/psql -t/);
+    expect(boot).not.toMatch(/psql[^\n]*2>\/dev\/null/);
+  });
+
+  it('uses a read-only deploy key and stops to show its public half the first time', () => {
+    expect(boot).toMatch(/ssh-keygen -t ed25519 -N ''/);
+    expect(boot).toMatch(/exit 2/);
+  });
+});
