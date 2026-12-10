@@ -3321,6 +3321,10 @@
         "kulakan_batal_berpasangan": {
           "name": "kulakan_batal_berpasangan",
           "value": "(\"kulakan\".\"dibatalkan_pada\" IS NULL) = (\"kulakan\".\"dibatalkan_oleh\" IS NULL)"
+        },
+        "kulakan_tanggal_wajar": {
+          "name": "kulakan_tanggal_wajar",
+          "value": "\"kulakan\".\"tanggal\" > date '2000-01-01'"
         }
       },
       "isRLSEnabled": false
@@ -4536,7 +4540,7 @@
               "nulls": "last"
             },
             {
-              "expression": "lower(\"nama\")",
+              "expression": "lower(trim(\"nama\"))",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

@@ -97,6 +97,72 @@ describe('a purchase', () => {
   });
 });
 
+describe('review findings', () => {
+  it('cannot be written already cancelled, nor against an expense that was cancelled', async () => {
+    await rejects(withContext(t.app.db, asA(), async (tx) => {
+      const [expense] = await tx.insert(s.expenses).values({ storeId: A.storeId, category: 'kulakan', amount: 1000, date: '2026-12-08', recordedBy: A.owner.id }).returning();
+      await tx.insert(s.purchases).values({ storeId: A.storeId, date: '2026-12-08', total: 1000, expenseId: expense!.id, recordedBy: A.owner.id, voidedAt: new Date(), voidedBy: A.owner.id });
+    }), /row-level security/);
+    await rejects(withContext(t.app.db, asA(), async (tx) => {
+      const [movement] = await tx.insert(s.stockMovements).values({ storeId: A.storeId, productId: A.productId, kind: 'masuk', quantity: '1', value: 1000, recordedBy: A.owner.id }).returning();
+      const [expense] = await tx.insert(s.expenses).values({ storeId: A.storeId, category: 'kulakan', amount: 1000, date: '2026-12-08', recordedBy: A.owner.id, voidedAt: new Date(), voidedBy: A.owner.id }).returning();
+      const [row] = await tx.insert(s.purchases).values({ storeId: A.storeId, date: '2026-12-08', total: 1000, expenseId: expense!.id, recordedBy: A.owner.id }).returning();
+      await tx.insert(s.purchaseItems).values({ purchaseId: row!.id, storeId: A.storeId, productId: A.productId, quantity: '1', cost: 1000, movementId: movement!.id });
+    }), /pengeluaran kulakan .* tidak sama/);
+  });
+
+  it('adds up with several lines, and refuses when one of them is off', async () => {
+    const [second] = await withContext(t.app.db, asA(), (tx) => tx.insert(s.products).values({ storeId: A.storeId, name: 'Gula', kind: 'kemasan', unit: 'pcs', tracksStock: true }).returning());
+    const write = (secondCost: number, total: number) => withContext(t.app.db, asA(), async (tx) => {
+      const line = async (productId: string, quantity: string, cost: number) => {
+        const [m] = await tx.insert(s.stockMovements).values({ storeId: A.storeId, productId, kind: 'masuk', quantity, value: cost, recordedBy: A.owner.id }).returning();
+        return { storeId: A.storeId, productId, quantity, cost, movementId: m!.id };
+      };
+      const lines = [await line(A.productId, '5', 10_000), await line(second!.id, '2', secondCost)];
+      const [expense] = await tx.insert(s.expenses).values({ storeId: A.storeId, category: 'kulakan', amount: total, date: '2026-12-08', recordedBy: A.owner.id }).returning();
+      const [row] = await tx.insert(s.purchases).values({ storeId: A.storeId, date: '2026-12-08', total, expenseId: expense!.id, recordedBy: A.owner.id }).returning();
+      await tx.insert(s.purchaseItems).values(lines.map((l) => ({ ...l, purchaseId: row!.id })));
+    });
+    await write(7_500, 17_500);
+    await rejects(write(7_500, 17_000), /tidak sama dengan jumlah barisnya/);
+  });
+
+  it('keeps B from changing A\'s rows, and from writing lines, purchases and counts into A', async () => {
+    const row = await purchase();
+    const [take] = await withContext(t.app.db, asA(), (tx) => tx.insert(s.stockTakes).values({ storeId: A.storeId, date: '2026-12-09', recordedBy: A.owner.id }).returning());
+    const none = async (run: () => Promise<{ rowCount?: number | null } | unknown[]>) => {
+      const result = await run().catch(() => []);
+      expect(Array.isArray(result) ? result.length : result?.rowCount ?? 0).toBe(0);
+    };
+    await none(() => withContext(t.app.db, asB(), (tx) => tx.update(s.purchases).set({ voidedAt: new Date(), voidedBy: B.owner.id }).where(eq(s.purchases.id, row.id)).returning()));
+    await none(() => withContext(t.app.db, asB(), (tx) => tx.update(s.stockTakes).set({ note: 'b' }).where(eq(s.stockTakes.id, take!.id)).returning()));
+    await rejects(withContext(t.app.db, asB(), (tx) => tx.insert(s.stockTakeLines).values({ stockTakeId: take!.id, storeId: A.storeId, productId: A.productId, recorded: '0' })), /row-level security/);
+    await rejects(withContext(t.app.db, asB(), (tx) => tx.insert(s.purchases).values({ storeId: A.storeId, date: '2026-12-08', total: 1, expenseId: A.expenseId, recordedBy: B.owner.id })), /row-level security/);
+    // A store's own context is not enough to reach into another: A's staff naming B's store sees nothing and writes nothing.
+    expect(await withContext(t.app.db, { userId: A.owner.id, storeId: B.storeId }, (tx) => tx.select().from(s.purchases))).toEqual([]);
+  });
+
+  it('keeps the unique supplier name when spaces differ, and refuses a purchase dated before 2000', async () => {
+    const insert = (name: string) => withContext(t.app.db, asA(), (tx) => tx.insert(s.suppliers).values({ storeId: A.storeId, name }));
+    await insert('Bu Tini');
+    await rejects(insert(' bu tini '), /pemasok_nama_unik|duplicate/);
+    await rejects(withContext(t.app.db, asA(), async (tx) => {
+      const [expense] = await tx.insert(s.expenses).values({ storeId: A.storeId, category: 'kulakan', amount: 1000, date: '1999-01-01', recordedBy: A.owner.id }).returning();
+      await tx.insert(s.purchases).values({ storeId: A.storeId, date: '1999-01-01', total: 1000, expenseId: expense!.id, recordedBy: A.owner.id });
+    }), /kulakan_tanggal_wajar/);
+  });
+
+  it('does not let a count line be deleted, while it runs or after', async () => {
+    const take = await withContext(t.app.db, asA(), async (tx) => {
+      const [row] = await tx.insert(s.stockTakes).values({ storeId: A.storeId, date: '2026-12-09', recordedBy: A.owner.id }).returning();
+      await tx.insert(s.stockTakeLines).values({ stockTakeId: row!.id, storeId: A.storeId, productId: A.productId, recorded: '0' });
+      return row!;
+    });
+    await rejects(withContext(t.app.db, asA(), (tx) => tx.delete(s.stockTakeLines).where(eq(s.stockTakeLines.stockTakeId, take.id))), /permission denied/);
+    await rejects(t.owner.db.delete(s.stockTakeLines).where(eq(s.stockTakeLines.stockTakeId, take.id)), /append-only/);
+  });
+});
+
 describe('isolation between stores', () => {
   it('B sees nothing of A, and cannot write into A', async () => {
     await purchase();

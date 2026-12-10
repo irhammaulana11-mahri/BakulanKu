@@ -27,6 +27,7 @@ CREATE TABLE "kulakan" (
 	CONSTRAINT "kulakan_idempotensi" UNIQUE("toko_id","idempotency_key"),
 	CONSTRAINT "kulakan_pengeluaran" UNIQUE("pengeluaran_id"),
 	CONSTRAINT "kulakan_total_positif" CHECK ("kulakan"."total" > 0),
+	CONSTRAINT "kulakan_tanggal_wajar" CHECK ("kulakan"."tanggal" > date '2000-01-01'),
 	CONSTRAINT "kulakan_batal_berpasangan" CHECK (("kulakan"."dibatalkan_pada" IS NULL) = ("kulakan"."dibatalkan_oleh" IS NULL))
 );
 --> statement-breakpoint
@@ -87,7 +88,7 @@ CREATE INDEX "item_kulakan_idx" ON "item_kulakan" USING btree ("kulakan_id");-->
 CREATE INDEX "item_kulakan_produk_idx" ON "item_kulakan" USING btree ("toko_id","produk_id");--> statement-breakpoint
 CREATE INDEX "kulakan_tanggal_idx" ON "kulakan" USING btree ("toko_id","tanggal");--> statement-breakpoint
 CREATE INDEX "opname_tanggal_idx" ON "stok_opname" USING btree ("toko_id","tanggal");--> statement-breakpoint
-CREATE UNIQUE INDEX "pemasok_nama_unik" ON "pemasok" USING btree ("toko_id",lower("nama"));--> statement-breakpoint
+CREATE UNIQUE INDEX "pemasok_nama_unik" ON "pemasok" USING btree ("toko_id",lower(trim("nama")));--> statement-breakpoint
 ALTER TABLE "stok_mutasi" ADD CONSTRAINT "mutasi_opname_fk" FOREIGN KEY ("opname_id","toko_id") REFERENCES "public"."stok_opname"("id","toko_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 --> statement-breakpoint
 ALTER TABLE "pemasok" ADD CONSTRAINT "pemasok_no_wa_format" CHECK ("pemasok"."no_wa" IS NULL OR "pemasok"."no_wa" ~ '^\+[0-9]{8,15}$');
@@ -106,7 +107,9 @@ CREATE POLICY baca ON pemasok FOR SELECT USING (app_staff_scope(toko_id) OR app_
 CREATE POLICY buat ON pemasok FOR INSERT WITH CHECK (app_staff_scope(toko_id));
 CREATE POLICY ubah ON pemasok FOR UPDATE USING (app_staff_scope(toko_id)) WITH CHECK (app_staff_scope(toko_id));
 CREATE POLICY baca ON kulakan FOR SELECT USING (app_staff_scope(toko_id) OR app_support_access(toko_id));
-CREATE POLICY buat ON kulakan FOR INSERT WITH CHECK (app_staff_scope(toko_id) AND dicatat_oleh = app_user_id());
+-- A purchase starts uncancelled: it cannot be written already cancelled (that would keep its stock and expense with no way to reverse them).
+CREATE POLICY buat ON kulakan FOR INSERT WITH CHECK (
+  app_staff_scope(toko_id) AND dicatat_oleh = app_user_id() AND dibatalkan_pada IS NULL AND dibatalkan_oleh IS NULL);
 CREATE POLICY batal ON kulakan FOR UPDATE USING (app_staff_scope(toko_id)) WITH CHECK (app_staff_scope(toko_id) AND dibatalkan_oleh = app_user_id());
 CREATE POLICY baca ON item_kulakan FOR SELECT USING (app_staff_scope(toko_id) OR app_support_access(toko_id));
 CREATE POLICY buat ON item_kulakan FOR INSERT WITH CHECK (app_staff_scope(toko_id));
@@ -152,7 +155,7 @@ BEGIN
     RAISE EXCEPTION 'baris kulakan % tidak sama dengan mutasi stoknya', v_kulakan USING ERRCODE = '23514';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pengeluaran e WHERE e.id = k.pengeluaran_id AND e.toko_id = k.toko_id
-                   AND e.kategori = 'kulakan' AND e.jumlah = k.total AND e.tanggal = k.tanggal) THEN
+                   AND e.kategori = 'kulakan' AND e.jumlah = k.total AND e.tanggal = k.tanggal AND e.dibatalkan_pada IS NULL) THEN
     RAISE EXCEPTION 'pengeluaran kulakan % tidak sama dengan kulakannya', v_kulakan USING ERRCODE = '23514';
   END IF;
   RETURN NULL;
@@ -190,8 +193,12 @@ BEGIN
   RETURN CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
 END $$;
 CREATE TRIGGER opname_selesai_tetap BEFORE UPDATE ON stok_opname FOR EACH ROW EXECUTE FUNCTION opname_selesai_tetap();
-CREATE TRIGGER baris_opname_selesai_tetap BEFORE INSERT OR UPDATE ON baris_opname FOR EACH ROW EXECUTE FUNCTION opname_selesai_tetap();
+CREATE TRIGGER baris_opname_selesai_tetap BEFORE INSERT OR UPDATE OR DELETE ON baris_opname FOR EACH ROW EXECUTE FUNCTION opname_selesai_tetap();
 CREATE TRIGGER opname_tanpa_hapus BEFORE DELETE ON stok_opname FOR EACH ROW EXECUTE FUNCTION tolak_perubahan();
+CREATE TRIGGER baris_opname_tanpa_hapus BEFORE DELETE ON baris_opname FOR EACH ROW EXECUTE FUNCTION tolak_perubahan();
+CREATE TRIGGER kulakan_tanpa_truncate BEFORE TRUNCATE ON kulakan FOR EACH STATEMENT EXECUTE FUNCTION tolak_perubahan();
+CREATE TRIGGER item_kulakan_tanpa_truncate BEFORE TRUNCATE ON item_kulakan FOR EACH STATEMENT EXECUTE FUNCTION tolak_perubahan();
+CREATE TRIGGER opname_tanpa_truncate BEFORE TRUNCATE ON stok_opname FOR EACH STATEMENT EXECUTE FUNCTION tolak_perubahan();
 --> statement-breakpoint
 -- The count's lines are made from the books of that moment, so what was "recorded" cannot be typed in: it is filled in from the balance.
 CREATE FUNCTION baris_opname_isi() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -202,7 +209,7 @@ END $$;
 CREATE TRIGGER baris_opname_isi BEFORE INSERT ON baris_opname FOR EACH ROW EXECUTE FUNCTION baris_opname_isi();
 CREATE FUNCTION baris_opname_tercatat_tetap() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.jumlah_tercatat IS DISTINCT FROM OLD.jumlah_tercatat OR NEW.produk_id <> OLD.produk_id OR NEW.opname_id <> OLD.opname_id THEN
+  IF NEW.jumlah_tercatat IS DISTINCT FROM OLD.jumlah_tercatat OR NEW.produk_id <> OLD.produk_id OR NEW.opname_id <> OLD.opname_id OR NEW.toko_id <> OLD.toko_id THEN
     RAISE EXCEPTION 'hanya jumlah hitung yang boleh diubah' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;

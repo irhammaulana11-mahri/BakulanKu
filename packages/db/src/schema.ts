@@ -621,7 +621,7 @@ export const suppliers = pgTable('pemasok', {
   createdAt: createdAt(),
 }, (t) => [
   unique('pemasok_id_toko').on(t.id, t.storeId),
-  uniqueIndex('pemasok_nama_unik').on(t.storeId, sql`lower(${t.name})`),
+  uniqueIndex('pemasok_nama_unik').on(t.storeId, sql`lower(trim(${t.name}))`),
   check('pemasok_nama_diisi', sql`length(trim(${t.name})) BETWEEN 1 AND 100`),
 ]);
 
@@ -650,6 +650,7 @@ export const purchases = pgTable('kulakan', {
   foreignKey({ name: 'kulakan_pengeluaran_fk', columns: [t.expenseId, t.storeId], foreignColumns: [expenses.id, expenses.storeId] }),
   index('kulakan_tanggal_idx').on(t.storeId, t.date),
   check('kulakan_total_positif', sql`${t.total} > 0`),
+  check('kulakan_tanggal_wajar', sql`${t.date} > date '2000-01-01'`),
   check('kulakan_batal_berpasangan', sql`(${t.voidedAt} IS NULL) = (${t.voidedBy} IS NULL)`),
 ]);
 
