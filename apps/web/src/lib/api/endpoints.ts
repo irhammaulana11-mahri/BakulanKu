@@ -209,6 +209,11 @@ export const endpoints = {
   addPurchase: { method: 'POST', path: `${M}/purchases`, params: s.params.storeId, body: s.purchaseBody, response: s.purchase, idempotent: true },
   getPurchase: { method: 'GET', path: `${M}/purchases/:purchaseId`, params: s.params.storePurchase, response: s.purchase },
   voidPurchase: { method: 'POST', path: `${M}/purchases/:purchaseId/void`, params: s.params.storePurchase, body: s.reasonBody, response: s.purchase },
+  listStockTakes: { method: 'GET', path: `${M}/stock-takes`, params: s.params.storeId, query: s.dateRangeQuery, response: s.stockTakeList },
+  startStockTake: { method: 'POST', path: `${M}/stock-takes`, params: s.params.storeId, body: s.stockTakeBody, response: s.stockTake },
+  getStockTake: { method: 'GET', path: `${M}/stock-takes/:stockTakeId`, params: s.params.storeStockTake, response: s.stockTake },
+  countStockTake: { method: 'PATCH', path: `${M}/stock-takes/:stockTakeId/counts`, params: s.params.storeStockTake, body: s.stockTakeCountBody, response: s.stockTake },
+  finishStockTake: { method: 'POST', path: `${M}/stock-takes/:stockTakeId/finish`, params: s.params.storeStockTake, response: s.stockTake },
   getCashReport: {
     method: 'GET', path: `${M}/cash/report`, params: s.params.storeId, query: s.cashReportQuery, response: s.cashReport,
   },

@@ -139,6 +139,11 @@
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/products/{productId}/stock-movements` | Riwayat keluar masuk stok | `stok.lihat` |
 | `POST /v1/merchant/stores/{storeId}/stock-adjustments` | Barang masuk, rusak, atau hitung ulang satu produk (diaudit) | `stok.opname` |
+| `GET /v1/merchant/stores/{storeId}/stock-takes` | Daftar stok opname | `stok.opname` |
+| `POST /v1/merchant/stores/{storeId}/stock-takes` | Mulai stok opname: semua barang berstok dicatat jumlah di buku saat ini | `stok.opname` |
+| `GET /v1/merchant/stores/{storeId}/stock-takes/{stockTakeId}` | Rincian stok opname | `stok.opname` |
+| `PATCH /v1/merchant/stores/{storeId}/stock-takes/{stockTakeId}/counts` | Isi hasil hitung barang | `stok.opname` |
+| `POST /v1/merchant/stores/{storeId}/stock-takes/{stockTakeId}/finish` | Selesaikan stok opname: selisih tiap barang yang sudah dihitung dicatat sebagai penyesuaian, diaudit | `stok.opname` |
 
 ## Pengaturan toko
 
