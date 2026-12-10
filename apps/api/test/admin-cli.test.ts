@@ -102,7 +102,8 @@ describe('creating a platform admin', () => {
       stderr: expect.stringContaining('TOTP_ENCRYPTION_KEY'),
     });
     expect(await userWith('+6281234567005')).toBeUndefined();
-  });
+    // One tsx process: starting it alone takes a few seconds, but past the 20 s default when the whole workspace is tested at once.
+  }, 90_000);
 
   it('runs from the command line, shows the key once and never the number', async () => {
     const { stdout } = await run(['--', '--phone', '081234567004', '--name', 'Admin Empat']);
