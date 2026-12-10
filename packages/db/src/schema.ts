@@ -128,6 +128,15 @@ export const storeBankAccounts = pgTable('rekening_toko', {
   updatedAt: at('diubah_pada').notNull().defaultNow(),
 });
 
+/** Feature 7 (option A): the store's own static QRIS, shown to buyers who pay by QRIS. The money goes straight to the merchant. */
+export const storeQris = pgTable('qris_toko', {
+  storeId: uuid('toko_id').primaryKey().references(() => stores.id),
+  payload: text('payload').notNull(),
+  merchantName: text('nama_merchant').notNull(),
+  updatedBy: uuid('diubah_oleh').notNull().references(() => users.id),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+}, (t) => [check('qris_payload_panjang', sql`char_length(${t.payload}) between 40 and 600`)]);
+
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 /**

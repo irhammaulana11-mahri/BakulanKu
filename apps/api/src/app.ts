@@ -32,6 +32,7 @@ import { cashBookHandlers } from './routes/cash-book';
 import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
 import { bankAccountHandlers } from './routes/bank-account';
+import { qrisHandlers } from './routes/qris';
 import { waSettingsHandlers } from './routes/wa-settings';
 import { billingHandlers } from './routes/billing';
 import { storeSettingsHandlers } from './routes/store-settings';
@@ -178,6 +179,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...bankAccountHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...qrisHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...waSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()), seal: services.waSeal, test: services.waTest }),
     ...billingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

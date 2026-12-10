@@ -148,6 +148,13 @@
       "when": 1796889321465,
       "tag": "0020_multi_lapak",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796891145805,
+      "tag": "0021_qris_pedagang",
+      "breakpoints": true
     }
   ]
 }

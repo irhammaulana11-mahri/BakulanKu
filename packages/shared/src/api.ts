@@ -339,6 +339,8 @@ export const order = z.object({
   estimatedTotal: rupiahSchema, finalTotal: rupiahSchema.nullable(),
   /** Only set while the order is waiting to be picked up. */
   pickupCode: z.string().nullable(),
+  /** The store's own QRIS, as a way to pay at pickup once the price is settled (null if the store has none). The merchant confirms the payment. */
+  qris: z.object({ payload: z.string(), merchantName: z.string() }).nullable(),
   items: z.array(orderItem),
   history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: dateTime })),
   createdAt: dateTime,
@@ -350,7 +352,7 @@ export const merchantOrderItem = orderItem.extend({
   /** In base units, after other orders' reservations. Null if untracked or without `stok.lihat`. */
   availableStock: stockBalanceSchema.nullable(),
 });
-export const merchantOrder = order.extend({
+export const merchantOrder = order.omit({ qris: true }).extend({
   buyerPhone: z.string(), canAcceptDirectly: z.boolean(), items: z.array(merchantOrderItem),
 });
 export const orderCreated = z.object({ order, trackingToken: z.string() });
@@ -603,6 +605,15 @@ export const bankAccountBody = z.strictObject({
   accountNumber: z.string().regex(/^[0-9]{6,20}$/, 'Nomor rekening 6 sampai 20 angka, tanpa spasi atau tanda hubung'),
   accountHolder: z.string().trim().min(2).max(100),
 });
+
+/** The store's own static QRIS (feature 7, option A). The money goes straight to the merchant, who confirms the payment. */
+export const storeQris = z.object({
+  configured: z.boolean(),
+  merchantName: z.string().nullable(),
+  payload: z.string().nullable(),
+  updatedAt: dateTime.nullable(),
+});
+export const storeQrisBody = z.strictObject({ payload: z.string().trim().min(1).max(2000) });
 
 /**
  * The store's own WhatsApp sender (W-07d, stage 3c): a session on the platform's WAZAP server that belongs to the store.

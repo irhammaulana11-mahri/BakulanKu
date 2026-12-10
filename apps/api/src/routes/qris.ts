@@ -1,0 +1,60 @@
+/**
+ * Feature 7, option A: the store's own static QRIS. The merchant registered it with their bank or provider, the money goes
+ * straight to them, and nothing here talks to a payment provider. Changing it changes where buyers send money, so it is a
+ * sensitive action (rule 4): the guard asks for re-authentication and audits refusals, and every change is audited here.
+ * The audit row holds the merchant names only, never the code itself.
+ */
+import { schema as s, type Transaction } from '@bakulanku/db';
+import { checkStaticQris, QRIS_REFUSALS, type apiSchema } from '@bakulanku/shared';
+import { eq } from 'drizzle-orm';
+import type { z } from 'zod';
+import type { Handler } from './auth';
+import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
+
+type Body = z.infer<typeof apiSchema.storeQrisBody>;
+
+async function viewOf(tx: Transaction, storeId: string) {
+  const [row] = await tx.select().from(s.storeQris).where(eq(s.storeQris.storeId, storeId));
+  if (!row) return { configured: false, merchantName: null, payload: null, updatedAt: null };
+  return { configured: true, merchantName: row.merchantName, payload: row.payload, updatedAt: row.updatedAt.toISOString() };
+}
+
+export function qrisHandlers(deps: StoreDeps): Record<string, Handler> {
+  return {
+    [`GET ${M}/qris`]: (request, reply) => inStore(deps, request, reply, (tx) => viewOf(tx, context(request).store.storeId)),
+
+    [`PUT ${M}/qris`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const { store, userId } = context(request);
+      const check = checkStaticQris((request.body as Body).payload);
+      if (!check.ok) throw new Refused(400, 'qris_tidak_valid', QRIS_REFUSALS[check.reason]);
+      const payload = (request.body as Body).payload.trim();
+      const now = deps.now();
+      // Every change of one store is in line, so the "before" of the audit row is what this change really replaces.
+      await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
+      const [before] = await tx.select({ name: s.storeQris.merchantName }).from(s.storeQris).where(eq(s.storeQris.storeId, store.storeId));
+      await tx.insert(s.storeQris).values({ storeId: store.storeId, payload, merchantName: check.merchantName, updatedBy: userId, updatedAt: now })
+        .onConflictDoUpdate({ target: s.storeQris.storeId, set: { payload, merchantName: check.merchantName, updatedBy: userId, updatedAt: now } });
+      await tx.insert(s.auditLogs).values({
+        actorUserId: userId, actorRole: store.role, action: 'qris.diubah', category: 'keuangan', storeId: store.storeId,
+        objectType: 'qris_toko', objectId: store.storeId, detail: { firstTime: !before, nameBefore: before?.name ?? null, nameAfter: check.merchantName },
+      });
+      return viewOf(tx, store.storeId);
+    }),
+
+    [`DELETE ${M}/qris`]: async (request, reply) => {
+      const done = await inStore(deps, request, reply, async (tx) => {
+      const { store, userId } = context(request);
+      await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
+      const removed = await tx.delete(s.storeQris).where(eq(s.storeQris.storeId, store.storeId)).returning({ name: s.storeQris.merchantName });
+      if (removed.length) {
+        await tx.insert(s.auditLogs).values({
+          actorUserId: userId, actorRole: store.role, action: 'qris.dihapus', category: 'keuangan', storeId: store.storeId,
+          objectType: 'qris_toko', objectId: store.storeId, detail: { name: removed[0]!.name },
+        });
+      }
+      return true;
+      });
+      return done === true ? reply.status(204).send() : done;
+    },
+  };
+}
