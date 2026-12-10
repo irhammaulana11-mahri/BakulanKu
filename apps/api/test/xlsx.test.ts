@@ -11,7 +11,7 @@ describe('buildWorkbook', () => {
   });
 
   it('keeps text as text: a leading "=" is never a formula, markup is escaped, control characters are dropped', () => {
-    const sheet = unzip(buildWorkbook([{ name: 'A', rows: [['h'], ['=1+1 <b> & "q"\u0000\u0007']] }]))['xl/worksheets/sheet1.xml']!;
+    const sheet = unzip(buildWorkbook([{ name: 'A', rows: [['h'], ['+1'], ['-1'], ['@SUM(A1)'], ['\t=1'], ['=1+1 <b> & "q"\u0000\u0007']] }]))['xl/worksheets/sheet1.xml']!;
     expect(sheet).toContain('t="inlineStr"');
     expect(sheet).not.toContain('<f>');
     expect(sheet).toContain('=1+1 &lt;b&gt; &amp; &quot;q&quot;');

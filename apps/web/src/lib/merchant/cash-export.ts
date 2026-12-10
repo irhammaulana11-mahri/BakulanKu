@@ -20,14 +20,19 @@ export async function downloadCashExcel(storeId: string, range: { from: string; 
     return parsed.success ? parsed.data.error.message : FAILED;
   }
   const blob = await response.blob().catch(() => undefined);
-  if (!blob) return FAILED;
+  // An empty answer (a proxy page, a cut connection) is not a spreadsheet.
+  if (!blob || blob.size === 0) return FAILED;
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
-  link.href = url;
-  link.download = `kas-${range.from}-${range.to}.xlsx`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  try {
+    link.href = url;
+    link.download = `kas-${range.from}-${range.to}.xlsx`;
+    document.body.append(link);
+    link.click();
+  } finally {
+    link.remove();
+    // Some mobile browsers read the file after the click returns, so the address is released a little later.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
   return undefined;
 }

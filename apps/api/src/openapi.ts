@@ -13,7 +13,7 @@ export async function renderOpenApi(): Promise<string> {
   for (const route of contract.filter((r) => r.success.file)) {
     const operation = document.paths[route.url.replace(/:(\w+)/g, '{$1}')]?.[route.method.toLowerCase()];
     if (operation) {
-      operation.responses['200'] = {
+      operation.responses[String(route.success.status)] = {
         description: 'Berkas untuk diunduh',
         content: { [route.success.file!.contentType]: { schema: { type: 'string', format: 'binary' } } },
       };
