@@ -3,7 +3,7 @@
  * stopped: sign-up → approval → goods and prices → orders (weighed, packaged, substitute) → pickup → cash book.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN_PHONE, ADMIN_TOTP_KEY } from './environment';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_TOTP_KEY } from './environment';
 import { authenticatorCode, phone, signIn, whatsApp } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -84,10 +84,13 @@ test('a merchant signs up and the admin approves the stall', async () => {
   await merchant.getByRole('button', { name: 'Verifikasi' }).click();
   await expect(merchant.getByRole('heading', { name: 'Menunggu verifikasi' })).toBeVisible();
 
-  await signIn(admin, ADMIN_PHONE);
-  await admin.goto('/admin');
-  await admin.getByLabel('Kode dari aplikasi authenticator').fill(authenticatorCode(ADMIN_TOTP_KEY));
-  await admin.getByRole('button', { name: 'Buka halaman admin' }).click();
+  // The admin signs in with e-mail, password and authenticator code on its own page: no phone number, no WhatsApp code.
+  await admin.goto('/admin/masuk');
+  await admin.getByLabel('Surel').fill(ADMIN_EMAIL);
+  await admin.getByLabel('Kata sandi').fill(ADMIN_PASSWORD);
+  await admin.getByLabel('Kode authenticator').fill(authenticatorCode(ADMIN_TOTP_KEY));
+  await admin.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(admin).toHaveURL(/\/admin$/);
   await admin.getByRole('button', { name: new RegExp(STORE) }).click();
   await admin.getByLabel('Link toko').fill(SLUG);
   await admin.getByRole('button', { name: 'Setujui', exact: true }).click();

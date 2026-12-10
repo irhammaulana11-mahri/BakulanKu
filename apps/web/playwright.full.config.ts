@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { chromium, defineConfig } from '@playwright/test';
-import { ADMIN_PHONE, ADMIN_TOTP_KEY, OUTBOX } from './e2e-full/environment';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_PHONE, ADMIN_TOTP_KEY, OUTBOX } from './e2e-full/environment';
 
 const port = Number(process.env.E2E_FULL_PORT ?? 3200);
 const redis = new URL(process.env.TEST_REDIS_URL ?? 'redis://localhost:6379');
@@ -41,7 +41,7 @@ export default defineConfig({
       command: 'pnpm --filter @bakulanku/api exec tsx test/e2e-stack.ts',
       url: 'http://localhost:4000/health',
       env: {
-        REDIS_URL: redis.href, WA_OUTBOX_PATH: OUTBOX, E2E_ADMIN_PHONE: ADMIN_PHONE, E2E_ADMIN_TOTP_KEY: ADMIN_TOTP_KEY,
+        REDIS_URL: redis.href, WA_OUTBOX_PATH: OUTBOX, E2E_ADMIN_PHONE: ADMIN_PHONE, E2E_ADMIN_TOTP_KEY: ADMIN_TOTP_KEY, E2E_ADMIN_EMAIL: ADMIN_EMAIL, E2E_ADMIN_PASSWORD: ADMIN_PASSWORD,
         API_PORT: '4000', PUBLIC_WEB_URL: `http://localhost:${port}`,
       },
       reuseExistingServer: false,
