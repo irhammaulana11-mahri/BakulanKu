@@ -26,10 +26,16 @@ export interface BuyerOrderDeps {
 /** Pickup times a little in the past are a slow connection, not a mistake. */
 const PICKUP_GRACE_MS = 5 * 60_000;
 
+const QRIS_VISIBLE: readonly string[] = ['bayar_saat_ambil', 'disiapkan', 'siap_diambil'];
+
 async function viewOrder(tx: Transaction, orderId: string) {
   const [order] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
   if (!order) return null;
   const [store] = await tx.select({ name: s.stores.name }).from(s.stores).where(eq(s.stores.id, order.storeId));
+  // The merchant's own QRIS, as a way to pay at pickup, once the price is settled. The buyer already sees this order.
+  const qris = QRIS_VISIBLE.includes(order.status)
+    ? (await tx.execute<{ payload: string; nama_merchant: string }>(sql`select payload, nama_merchant from qris_toko_publik(${order.storeId})`)).rows[0] ?? null
+    : null;
   const items = await tx.select().from(s.orderItems).where(eq(s.orderItems.orderId, orderId))
     .orderBy(asc(s.orderItems.productName), asc(s.orderItems.id));
   const history = await tx.select().from(s.orderStatusHistory).where(eq(s.orderStatusHistory.orderId, orderId))
@@ -41,6 +47,7 @@ async function viewOrder(tx: Transaction, orderId: string) {
     pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
     estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
     pickupCode: order.status === 'siap_diambil' ? order.pickupCode : null,
+    qris: qris ? { payload: qris.payload, merchantName: qris.nama_merchant } : null,
     items: items.map((i) => ({
       id: i.id, productId: i.productId, unitId: i.unitId, productName: i.productName, unit: i.unit,
       requestedQuantity: trimDecimal(i.requestedQuantity), finalQuantity: quantity(i.finalQuantity),

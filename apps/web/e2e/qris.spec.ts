@@ -1,0 +1,86 @@
+/** Feature 7, option A: the merchant's own QRIS (set, refuse the wrong kind, remove) and what a buyer sees of it. */
+import { apiSchema, crc16 } from '@bakulanku/shared';
+import { expect, test, type Request } from '@playwright/test';
+import { ok, mockApi, uuid } from './mock-api';
+import { merchantRoutes, mockApi as mockMerchant, staff, storePath } from './support/merchant';
+
+const tlv = (tag: string, value: string) => `${tag}${String(value.length).padStart(2, '0')}${value}`;
+function qris(options: { initiation?: string; name?: string } = {}) {
+  const body = tlv('00', '01') + tlv('01', options.initiation ?? '11')
+    + tlv('26', tlv('00', 'ID.CO.QRIS.WWW') + tlv('01', 'ID1234567890') + tlv('02', '93600000000000000000'))
+    + tlv('52', '5411') + tlv('53', '360') + tlv('58', 'ID') + tlv('59', options.name ?? 'WARUNG BU SRI') + tlv('60', 'BANDUNG') + '6304';
+  return body + crc16(body);
+}
+const EMPTY = { configured: false, merchantName: null, payload: null, updatedAt: null };
+
+test('the owner pastes a QRIS, is shown its name, saves it, and can remove it', async ({ page }) => {
+  let sent: unknown;
+  let current: object = EMPTY;
+  await mockMerchant(page, merchantRoutes({
+    [`GET ${storePath('/qris')}`]: () => current,
+    [`PUT ${storePath('/qris')}`]: (request: Request) => {
+      sent = request.postDataJSON();
+      current = { configured: true, merchantName: 'WARUNG BU SRI', payload: qris(), updatedAt: '2026-12-10T03:00:00.000Z' };
+      return current;
+    },
+    [`DELETE ${storePath('/qris')}`]: () => { current = EMPTY; return { status: 204 }; },
+  }));
+  await page.goto('/pedagang/lainnya');
+  const section = page.getByRole('region', { name: 'QRIS toko' });
+  await expect(section.getByText('QRIS belum diisi.')).toBeVisible();
+  await section.getByRole('button', { name: 'Isi QRIS' }).click();
+
+  await section.getByLabel('Atau tempel kode QRIS').fill(qris({ initiation: '12' }));
+  await expect(section.getByText(/QRIS dengan nominal tertentu/)).toBeVisible();
+  await section.getByLabel('Atau tempel kode QRIS').fill('bukan qris');
+  await expect(section.getByText(/tidak terbaca/)).toBeVisible();
+  await section.getByLabel('Atau tempel kode QRIS').fill(qris());
+  await expect(section.getByText('Nama di QRIS ini: WARUNG BU SRI. Pastikan ini nama toko Anda.')).toBeVisible();
+  await section.getByRole('button', { name: 'Simpan QRIS' }).click();
+
+  await expect(section.getByRole('status').filter({ hasText: 'QRIS disimpan.' })).toBeVisible();
+  expect(sent).toEqual({ payload: qris() });
+  await expect(section.getByRole('img', { name: 'QRIS WARUNG BU SRI' })).toBeVisible();
+  await expect(section.getByText(/Belum ada konfirmasi otomatis/)).toBeVisible();
+
+  await section.getByRole('button', { name: 'Hapus QRIS' }).click();
+  await section.getByRole('button', { name: 'Ya, hapus' }).click();
+  await expect(section.getByText('QRIS dihapus. Pembeli tidak lagi melihatnya.')).toBeVisible();
+});
+
+test('an employee sees the QRIS but has no buttons to change it', async ({ page }) => {
+  await mockMerchant(page, merchantRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'toko.pengaturan']), [`GET ${storePath('/qris')}`]: () => EMPTY }));
+  await page.goto('/pedagang/lainnya');
+  await expect(page.getByRole('heading', { name: 'Lainnya' })).toBeVisible();
+  const section = page.getByRole('region', { name: 'QRIS toko' });
+  await expect(section.getByText('QRIS belum diisi.')).toBeVisible();
+  await expect(section.getByRole('button')).toHaveCount(0);
+});
+
+test('a buyer whose order has no QRIS to show does not see the card', async ({ page }) => {
+  const id = uuid(502);
+  const order = apiSchema.order.parse({
+    id, number: 'BK-2', status: 'baru', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
+    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null,
+    items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
+  });
+  await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
+  await page.goto(`/pesanan/${id}#t=token-rahasia-pembeli`);
+  await expect(page.getByText('Rp39.000').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mau bayar pakai QRIS?' })).toHaveCount(0);
+});
+
+test('a buyer with a settled order sees the store QRIS and the amount to type, without a claim of automatic confirmation', async ({ page }) => {
+  const id = uuid(501);
+  const order = apiSchema.order.parse({
+    id, number: 'BK-1', status: 'siap_diambil', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
+    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: 39000, pickupCode: '7391', qris: { payload: qris(), merchantName: 'WARUNG BU SRI' },
+    items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }, { status: 'siap_diambil', at: '2026-12-08T02:30:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
+  });
+  await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
+  await page.goto(`/pesanan/${id}#t=token-rahasia-pembeli`);
+  const card = page.getByRole('heading', { name: 'Mau bayar pakai QRIS?' }).locator('..');
+  await expect(card.getByRole('img', { name: 'QRIS WARUNG BU SRI' })).toBeVisible();
+  await expect(card.getByText(/ketik nominal Rp39\.000/)).toBeVisible();
+  await expect(card.getByText(/Pedagang yang memastikan uang masuk/)).toBeVisible();
+});

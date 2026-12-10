@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ChoiceChips } from '@/components/ui/form-controls';
 import { RupiahAmount } from '@/components/ui/rupiah-amount';
+import { QrCode } from '@/components/qr-code';
 import { Sheet } from '@/components/ui/sheet';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
@@ -288,6 +289,20 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             {order.note && <p>Catatan: {order.note}</p>}
           </div>
         </Card>
+
+        {order.qris && (
+          <Card>
+            <h2 className="text-lg font-extrabold">Mau bayar pakai QRIS?</h2>
+            <div className="mt-2 flex flex-col items-center gap-2">
+              <QrCode value={order.qris.payload} label={`QRIS ${order.qris.merchantName}`} />
+              <p className="font-semibold">{order.qris.merchantName}</p>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Pindai dengan aplikasi bank atau e-wallet, lalu ketik nominal {formatRupiah(shownTotal)}. Ini QRIS milik pedagang, uangnya langsung ke pedagang.
+              Pedagang yang memastikan uang masuk saat Anda mengambil pesanan. Bayar tunai juga tetap bisa.
+            </p>
+          </Card>
+        )}
 
         <section aria-labelledby="items-heading" className="flex flex-col gap-2.5">
           <h2 id="items-heading" className="text-lg font-extrabold">Rincian barang</h2>

@@ -41,9 +41,14 @@ export const helpPage: InfoPageContent = {
             ],
             [
               'Bagaimana cara membayar?',
-              <P key="a">
-                Bayar saat mengambil pesanan, tunai atau QRIS milik pedagang di lapak. Pembayaran QRIS di muka lewat BakulanKu belum tersedia.
-              </P>,
+              <>
+                <P>
+                  Bayar saat mengambil pesanan, tunai atau QRIS milik pedagang di lapak. Pembayaran QRIS di muka lewat BakulanKu belum tersedia.
+                </P>
+                <P>
+                  Pedagang bisa menaruh QRIS miliknya sendiri di BakulanKu, lalu pembeli memindainya saat pesanan siap. Uang langsung ke pedagang, dan pedagang yang memastikan uangnya masuk.
+                </P>
+              </>,
             ],
             [
               'Apa itu kode ambil?',

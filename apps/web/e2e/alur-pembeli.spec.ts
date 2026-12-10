@@ -93,7 +93,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
           note: body.note ?? null,
           estimatedTotal: 39_000,
           finalTotal: 39_000,
-          pickupCode: null,
+          pickupCode: null, qris: null,
           items: [
             {
               id: ID.item1, productId: ID.kopi, unitId: ID.kopiRenceng, productName: 'Kopi Kapal Api', unit: 'renceng',
@@ -144,7 +144,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     currentOrder = {
       ...currentOrder!,
       status: 'siap_diambil',
-      pickupCode: '7391',
+      pickupCode: '7391', qris: null,
       history: [
         ...currentOrder!.history,
         { status: 'disiapkan', at: '2026-12-08T01:05:00.000Z' },
@@ -159,7 +159,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     currentOrder = {
       ...currentOrder!,
       status: 'selesai',
-      pickupCode: null,
+      pickupCode: null, qris: null,
       history: [
         ...currentOrder!.history,
         { status: 'selesai', at: '2026-12-08T01:25:00.000Z' },
@@ -196,7 +196,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
           note: null,
           estimatedTotal: 29_000,
           finalTotal: null,
-          pickupCode: null,
+          pickupCode: null, qris: null,
           items: [
             {
               id: ID.item1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',
@@ -287,7 +287,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     currentOrder = {
       ...currentOrder!,
       status: 'siap_diambil',
-      pickupCode: '8420',
+      pickupCode: '8420', qris: null,
       history: [
         ...currentOrder!.history,
         { status: 'disiapkan', at: '2026-12-08T02:10:00.000Z' },
@@ -313,7 +313,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
       note: null,
       estimatedTotal: 14_000,
       finalTotal: 13_500,
-      pickupCode: null,
+      pickupCode: null, qris: null,
       items: [
         {
           id: ID.item2, productId: ID.kopi, unitId: ID.kopiRenceng, productName: 'Kopi Kapal Api', unit: 'renceng',
