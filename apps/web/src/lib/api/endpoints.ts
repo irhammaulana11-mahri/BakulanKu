@@ -100,6 +100,15 @@ export const endpoints = {
     method: 'PUT', path: '/v1/admin/settings', body: s.platformSettingsBody, response: s.platformSettings,
   },
 
+  /* platform WhatsApp gateways */
+  getWaGateways: { method: 'GET', path: '/v1/admin/wa-gateways', response: s.waGatewayList },
+  saveWaGateway: {
+    method: 'PUT', path: '/v1/admin/wa-gateways/:gatewayId', params: s.params.waGateway, body: s.waGatewayBody, response: s.waGatewayList,
+  },
+  testWaGateway: { method: 'POST', path: '/v1/admin/wa-gateways/:gatewayId/test', params: s.params.waGateway, response: s.waTestQueued },
+  activateWaGateway: { method: 'POST', path: '/v1/admin/wa-gateways/:gatewayId/activate', params: s.params.waGateway, response: s.waGatewayList },
+  deactivateWaGateways: { method: 'POST', path: '/v1/admin/wa-gateways/deactivate', response: s.waGatewayList },
+
   /* public catalogue and buyer orders */
   getStore: { method: 'GET', path: '/v1/stores/:slug', params: s.params.slug, response: s.publicStore },
   listStoreProducts: {

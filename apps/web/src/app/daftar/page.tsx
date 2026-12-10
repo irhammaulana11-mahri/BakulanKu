@@ -1,6 +1,8 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
+import Image from 'next/image';
+import Link from 'next/link';
 import { PublicHeader } from '@/components/public-header';
 import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
@@ -32,10 +34,11 @@ export default function Page() {
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-x-14 lg:gap-y-8">
             <div className="space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-1">
-              <p className="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
+              <p className="inline-flex items-center gap-2 rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
+                <Image src="/images/bakulanku-icon.png" alt="" width={16} height={16} className="shrink-0 rounded-xs" />
                 Pendaftaran 2 menit
               </p>
-              <h1 className="text-3xl font-extrabold leading-tight lg:text-4xl">Daftarkan lapak Anda</h1>
+              <h1 className="text-3xl font-extrabold leading-tight tracking-tight lg:text-4xl">Daftarkan lapak Anda</h1>
               <p className="text-lg text-muted-foreground">
                 Isi data lapak, lalu masukkan kode verifikasi yang dikirim ke WhatsApp Anda. Admin memeriksa paling lama 1 × 24 jam.
               </p>
@@ -43,6 +46,17 @@ export default function Page() {
 
             <Card className="rounded-2xl p-5 shadow-sm sm:p-8 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
               <SignUpFlow heading="h2" />
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">Sudah mendaftar sebelumnya?</p>
+                  <Link href="/masuk" prefetch={false} className="inline-flex min-h-12 items-center font-bold text-primary-strong underline underline-offset-4">
+                    Masuk ke toko Anda
+                  </Link>
+                </div>
+                <Link href="/bantuan" className="inline-flex min-h-12 items-center text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  Lihat panduan
+                </Link>
+              </div>
             </Card>
 
             <div className="space-y-6 lg:col-span-5 lg:col-start-1 lg:row-start-2">

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
-import { AdminShell } from '@/components/admin/admin-shell';
+import { AdminShell, type AdminNotifications } from '@/components/admin/admin-shell';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
@@ -15,13 +15,15 @@ import { ADMIN_LOGIN } from '@/lib/login';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
 import { TotpForm } from './totp-form';
+import { WaGateways } from './wa-gateways';
 
 const SECTIONS = {
-  summary: { href: '/admin/ringkasan', menu: 'Ringkasan' },
+  summary: { href: '/admin/ringkasan', menu: 'Dashboard' },
   registrations: { href: '/admin', menu: 'Verifikasi pedagang' },
   stores: { href: '/admin/toko', menu: 'Toko' },
   users: { href: '/admin/pengguna', menu: 'Pengguna' },
   audit: { href: '/admin/audit', menu: 'Catatan audit' },
+  whatsapp: { href: '/admin/whatsapp', menu: 'Pengaturan WhatsApp' },
   settings: { href: '/admin/pengaturan', menu: 'Pengaturan' },
 } as const;
 type Section = keyof typeof SECTIONS;
@@ -36,6 +38,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
   const [gate, setGate] = useState<Gate>({ state: 'checking' });
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState<string>();
+  const [notifications, setNotifications] = useState<AdminNotifications>();
 
   const check = useCallback(async () => {
     try {
@@ -48,6 +51,20 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
     }
   }, []);
   useEffect(() => void check(), [check]);
+
+  useEffect(() => {
+    if (gate.state !== 'admin') return;
+    let active = true;
+    api.request('getAdminSummary').then((summary) => {
+      if (!active) return;
+      setNotifications({
+        waitingRegistrations: summary.registrations.waiting,
+        trialsEndingSoon: summary.stores.trialsEndingIn7Days,
+        refusedToday: summary.audit.refusedToday,
+      });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [gate.state, section]);
   const accessLost = useCallback((error: unknown) =>
     setGate({ state: isLoginRequired(error) ? 'signed-out' : 'needs-code' }), []);
 
@@ -93,6 +110,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
     );
   } else if (gate.state === 'needs-code') content = <TotpForm onVerified={check} onAccessLost={accessLost} />;
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
+  else if (section === 'whatsapp') content = <WaGateways onAccessLost={accessLost} />;
   else if (section === 'stores') {
     content = detailId ? <StoreDetail storeId={detailId} onAccessLost={accessLost} /> : <StoreDirectory onAccessLost={accessLost} />;
   } else if (section === 'summary') {
@@ -104,20 +122,22 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
   }
   else content = <RegistrationQueue onAccessLost={accessLost} />;
 
-  const isQueue = gate.state === 'admin' && section !== 'settings' && !detailId;
+  const isWideContent = gate.state === 'admin';
   return (
     <AdminShell
       sections={SECTIONS}
       current={section}
       title={SECTIONS[section].menu}
+      breadcrumbDetail={detailId ? 'Detail' : undefined}
       showMenu={gate.state === 'admin'}
       canLogout={gate.state === 'admin' || gate.state === 'needs-code'}
       leaving={leaving}
       logoutError={logoutError}
       onLogout={logout}
+      notifications={notifications}
     >
-      {/* A table may use the whole width; forms and messages stay readable. */}
-      {isQueue ? content : <div className="max-w-xl">{content}</div>}
+      {/* Full-width workspace for tables and charts; forms stay readable. */}
+      {isWideContent ? content : <div className="max-w-2xl">{content}</div>}
     </AdminShell>
   );
 }

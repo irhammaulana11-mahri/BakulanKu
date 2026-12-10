@@ -8,8 +8,8 @@ import { formatRupiahInput, parseRupiahInput } from '@/lib/rupiah-input';
 import { cn } from '@/lib/utils';
 
 export const inputClass = cn(
-  'min-h-12 w-full min-w-0 rounded-lg border-2 border-muted-foreground bg-card px-3 text-base text-foreground placeholder:text-muted-foreground',
-  'focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+  'min-h-12 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground transition-colors',
+  'focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20',
   'disabled:opacity-50 aria-invalid:border-destructive',
 );
 
@@ -78,7 +78,7 @@ export function RupiahField({ label, value, onChange, hint, error, className }: 
   );
 }
 
-const stepClass = 'inline-flex size-12 shrink-0 items-center justify-center rounded-lg border-2 border-muted-foreground bg-card text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:opacity-40';
+const stepClass = 'inline-flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 aria-disabled:opacity-40';
 
 /** Amount that can be typed ("1,5") or stepped with − and +, by whole units unless `step` says otherwise. */
 export function AmountField({ label, value, onChange, unit, fractions, hint, error, className, step: size = '1' }: {

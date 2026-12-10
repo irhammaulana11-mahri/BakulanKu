@@ -31,9 +31,9 @@ const NONE = { appName: null, description: null, picEmail: null };
 test('opens from the admin menu and saves a number in +62 form', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin');
-  await page.getByRole('link', { name: 'Pengaturan' }).click();
+  await page.getByRole('link', { name: 'Pengaturan', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Pengaturan' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByLabel(FIELD)).toHaveValue('+6281234567890');
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/admin-pengaturan-360.png`, fullPage: true });

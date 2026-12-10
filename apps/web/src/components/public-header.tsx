@@ -1,5 +1,5 @@
-import { Store } from 'lucide-react';
 import Link from 'next/link';
+import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -8,13 +8,21 @@ import { Button } from '@/components/ui/button';
  */
 export function PublicHeader({ offer }: { offer: 'login' | 'register' | 'both' }) {
   return (
-    <header className="border-b bg-card">
+    <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-10">
-        <Link href="/" className="flex min-h-12 items-center gap-2 text-lg font-extrabold text-primary-strong">
-          <Store aria-hidden className="size-6" />
-          BakulanKu
+        <Link
+          href="/"
+          aria-label="BakulanKu — Beranda"
+          className="flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <BrandLogo />
         </Link>
         <div className="flex items-center gap-2">
+          {offer !== 'both' && (
+            <Button asChild variant="ghost" className="hidden sm:inline-flex">
+              <Link href="/bantuan">Bantuan</Link>
+            </Button>
+          )}
           {offer !== 'register' && (
             <Button asChild variant="ghost">
               <Link href="/masuk" prefetch={false}>Masuk</Link>

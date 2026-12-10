@@ -680,6 +680,36 @@ export const platformSettings = pgTable('pengaturan_platform', {
   check('pengaturan_email_valid', sql`${t.picEmail} ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' AND char_length(${t.picEmail}) <= 120`),
 ]);
 
+/**
+ * The WhatsApp gateways the platform can send through, one row per provider; at most one is active (none: the server's own
+ * `.env` setting sends). The API key is sealed like a store's (`sealed-key.ts`): the API cannot read it back, only the worker can.
+ * The status moves only by a test the worker runs, and any change of address, session or key puts the row back to `belum_diuji`
+ * and switches it off, so a gateway is active only after it passed a test with its current settings.
+ */
+export const waGateways = pgTable('gateway_wa', {
+  provider: text('penyedia').primaryKey(),
+  active: boolean('aktif').notNull().default(false),
+  baseUrl: text('alamat'),
+  sessionId: text('session_id'),
+  timeoutMs: integer('batas_waktu_ms').notNull().default(15000),
+  sealedKey: bytea('kunci_tersegel'),
+  keyVersion: integer('versi_kunci'),
+  status: text('status').notNull().default('belum_diuji'),
+  testedAt: at('diuji_pada'),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+  updatedBy: uuid('diubah_oleh').references(() => users.id),
+}, (t) => [
+  check('gateway_wa_penyedia', sql`${t.provider} IN ('wazap', 'cloud_api', 'outbox')`),
+  check('gateway_wa_alamat', sql`${t.baseUrl} ~ '^https?://[^[:space:]]{1,190}$'`),
+  check('gateway_wa_sesi', sql`${t.sessionId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+  check('gateway_wa_batas_waktu', sql`${t.timeoutMs} BETWEEN 1000 AND 60000`),
+  check('gateway_wa_status', sql`${t.status} IN ('belum_diuji', 'terhubung', 'gagal')`),
+  check('gateway_wa_kunci_lengkap', sql`(${t.sealedKey} IS NULL) = (${t.keyVersion} IS NULL) AND (${t.keyVersion} IS NULL OR ${t.keyVersion} > 0)`),
+  check('gateway_wa_aktif_lengkap', sql`NOT ${t.active} OR ${t.provider} = 'outbox'
+    OR (${t.provider} = 'wazap' AND ${t.baseUrl} IS NOT NULL AND ${t.sessionId} IS NOT NULL AND ${t.sealedKey} IS NOT NULL)`),
+  uniqueIndex('gateway_wa_satu_aktif').on(t.active).where(sql`aktif`),
+]);
+
 export const webhookEvents = pgTable('webhook_event', {
   provider: text('penyedia').notNull(),
   eventId: text('event_id').notNull(),

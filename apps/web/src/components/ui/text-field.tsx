@@ -10,10 +10,12 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'id'> & {
   error?: string;
   /** Adds "(boleh dikosongkan)" to the label. */
   optional?: boolean;
+  /** Subtle 1px border for dense toolbars/filters. */
+  subtle?: boolean;
 };
 
 /** Labelled input. Hint and error are tied to the input with aria-describedby. */
-export function TextField({ label, hint, error, optional = false, className, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, optional = false, subtle = false, className, ...props }: TextFieldProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -31,8 +33,9 @@ export function TextField({ label, hint, error, optional = false, className, ...
         aria-describedby={describedBy}
         className={cn(
           // 16px text stops mobile browsers zooming in on focus.
-          'min-h-12 w-full rounded-lg border-2 border-muted-foreground bg-card px-3 text-base text-foreground placeholder:text-muted-foreground',
-          'focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+          'min-h-12 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground transition-colors',
+          subtle && 'border-border',
+          'focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20',
           'disabled:opacity-50 aria-invalid:border-destructive',
         )}
         {...props}

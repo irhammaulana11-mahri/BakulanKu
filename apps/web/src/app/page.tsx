@@ -1,9 +1,11 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import {
-  Bell, Check, ClipboardList, Link2, Package, Scale, ShieldCheck, Smartphone, Store, Wallet, type LucideIcon,
+  ArrowRight, Bell, Check, ClipboardList, Link2, Package, Scale, ShieldCheck, Smartphone, Wallet, type LucideIcon,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BrandLogo } from '@/components/brand-logo';
 import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
 import { MarketIllustration } from '@/components/landing/market-illustration';
@@ -78,17 +80,21 @@ function SectionBand({
 export default function LandingPage() {
   return (
     <>
-      <header className="sticky top-0 z-20 border-b bg-card">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-10">
-          <Link href="/" className="flex min-h-12 items-center gap-2 text-lg font-extrabold text-primary-strong">
-            <Store aria-hidden className="size-6" />
-            BakulanKu
+      <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-10">
+          <Link
+            href="/"
+            aria-label="BakulanKu — Beranda"
+            className="flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <BrandLogo />
           </Link>
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-sm font-semibold text-muted-foreground md:flex">
+          <nav aria-label="Navigasi utama" className="hidden items-center gap-5 text-sm font-semibold text-muted-foreground md:flex">
             <a href="#cara-kerja" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Cara kerja</a>
             <a href="#fitur" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Fitur</a>
             <a href="#harga" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Harga</a>
             <a href="#tanya-jawab" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Tanya jawab</a>
+            <Link href="/bantuan" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Bantuan</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost">
@@ -102,28 +108,35 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="bg-background py-10 md:py-16 lg:py-24">
+        <section className="overflow-hidden bg-background py-10 md:py-16 lg:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-            <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-14">
+            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
-                <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong">
-                  <Store aria-hidden className="size-4" />
+                <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong shadow-xs">
+                  <Image src="/images/bakulanku-icon.png" alt="" width={18} height={18} className="shrink-0 rounded-xs" />
                   Untuk lapak pasar di Indonesia
                 </p>
-                <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl xl:text-6xl">
-                  Terima pesanan pasar, uang lapak tercatat rapi
+                <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
+                  Terima pesanan pasar,{' '}
+                  <span className="text-primary-strong">uang lapak tercatat rapi</span>
                 </h1>
-                <p className="mt-4 text-lg text-muted-foreground lg:text-xl">
-                  Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya masuk buku kas.
+                <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
+                  Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya langsung masuk buku kas.
                 </p>
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Button asChild size="lg" className="w-full sm:w-auto">
-                    <Link href="/daftar">Daftar Gratis</Link>
+                    <Link href="/daftar">
+                      Daftar Gratis
+                      <ArrowRight aria-hidden className="size-4" />
+                    </Link>
                   </Button>
                   <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
                     <Link href="/masuk" prefetch={false}>Sudah punya toko? Masuk</Link>
                   </Button>
                 </div>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Paket {PLAN_LABELS.pemula} gratis selamanya · Pembeli cukup buka link toko
+                </p>
               </div>
 
               <div className="lg:col-span-6">
@@ -131,16 +144,16 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <ul className="mt-10 grid gap-3 sm:grid-cols-3 lg:mt-16 lg:gap-6">
+            <ul className="mt-10 grid gap-3 sm:grid-cols-3 lg:mt-14 lg:gap-5">
               {HIGHLIGHTS.map(([Icon, title, text]) => (
                 <li key={title}>
-                  <Card className="flex h-full items-start gap-3 rounded-xl bg-card p-4">
+                  <Card className="flex h-full items-start gap-3 rounded-xl bg-card p-4 transition-colors duration-150 hover:border-primary/40 lg:p-5">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-strong">
                       <Icon aria-hidden className="size-5" />
                     </span>
                     <div>
                       <p className="font-bold">{title}</p>
-                      <p className="text-sm text-muted-foreground">{text}</p>
+                      <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{text}</p>
                     </div>
                   </Card>
                 </li>
@@ -207,7 +220,7 @@ export default function LandingPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
             {FEATURES.map(([Icon, title, text], index) => (
               <li key={title}>
-                <Card className="flex h-full flex-col gap-3 rounded-2xl bg-surface p-5">
+                <Card className="flex h-full flex-col gap-3 rounded-2xl bg-surface p-5 transition-all duration-150 hover:border-primary/40 hover:shadow-sm">
                   <span
                     className={`flex size-11 items-center justify-center rounded-xl ${
                       index % 2 === 0

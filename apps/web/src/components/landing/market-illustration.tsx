@@ -1,76 +1,189 @@
-import { Bell, CheckCircle2, Store, Wallet } from 'lucide-react';
+'use client';
+
+import { Bell, CheckCircle2, Link2, MessageCircle, Scale, Store, Wallet } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+interface FlowStep {
+  id: string;
+  tab: string;
+  badge: string;
+  tone: 'primary' | 'success';
+  title: string;
+  subtitle: string;
+  detailLabel: string;
+  detailValue: string;
+  amount: string;
+  footerText: string;
+}
+
+const STEPS: FlowStep[] = [
+  {
+    id: 'pesan',
+    tab: '1. Pesan',
+    badge: 'Link toko',
+    tone: 'primary',
+    title: 'Bu Sari memesan lewat link',
+    subtitle: 'bakulanku.id/lapak-pak-budi',
+    detailLabel: 'Cabai Merah Keriting · 2 kg',
+    detailValue: 'Boleh diganti bila habis',
+    amount: 'Estimasi Rp 90.000',
+    footerText: 'Pembeli memesan dari HP tanpa membuat akun',
+  },
+  {
+    id: 'timbang',
+    tab: '2. Timbang',
+    badge: 'Konfirmasi harga',
+    tone: 'primary',
+    title: 'Anda timbang & pastikan harga',
+    subtitle: 'Berat bersih setelah ditimbang: 2,1 kg',
+    detailLabel: 'Harga final hari ini',
+    detailValue: 'Total dikirim ke WhatsApp pembeli',
+    amount: 'Rp 94.500',
+    footerText: 'Harga barang timbang selalu sesuai kondisi pasar',
+  },
+  {
+    id: 'kas',
+    tab: '3. Siap & Kas',
+    badge: 'Masuk buku kas',
+    tone: 'success',
+    title: 'Siap diambil · Kode 482',
+    subtitle: 'Kabar & kode ambil terkirim ke WhatsApp',
+    detailLabel: 'Bayar saat ambil',
+    detailValue: 'Tercatat otomatis di buku kas',
+    amount: '+Rp 94.500',
+    footerText: 'Uang masuk lapak langsung rapi tanpa catat ulang',
+  },
+];
 
 /**
- * Lightweight inline SVG + HTML illustration for the landing hero.
- * Uses only semantic theme tokens from globals.css (no external images, no hex)
- * so LCP stays fast on weak mobile connections.
+ * Interactive 3-step micro-simulation for the landing hero.
+ * Demonstrates BakulanKu's real order-to-bookkeeping flow using lightweight CSS transitions,
+ * respecting prefers-reduced-motion and keeping LCP fast on mobile.
  */
 export function MarketIllustration() {
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActive((prev) => (prev + 1) % STEPS.length);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  const step = STEPS[active]!;
+
   return (
-    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-      {/* Soft organic backdrop */}
-      <div className="relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-        <svg
-          viewBox="0 0 420 260"
-          role="img"
-          aria-label="Ilustrasi lapak pasar BakulanKu dengan pedagang dan pembeli"
-          className="h-auto w-full"
-        >
-          {/* Warm background blobs */}
-          <circle cx="95" cy="120" r="82" className="fill-primary-soft" />
-          <circle cx="315" cy="135" r="90" className="fill-success-soft" />
-          <rect x="28" y="216" width="364" height="12" rx="6" className="fill-chip" />
+    <div
+      className="relative mx-auto w-full max-w-lg lg:max-w-none"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      {/* Subtle warm backdrop glow */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -inset-3 -z-10 rounded-3xl bg-primary-soft/45 blur-2xl"
+      />
 
-          {/* Market stall awning */}
-          <rect x="82" y="88" width="196" height="128" rx="12" className="fill-surface stroke-border" strokeWidth="2" />
-          <path d="M72 88 L288 88 L274 52 L86 52 Z" className="fill-primary" />
-          {/* Awning stripes */}
-          <path d="M118 52 L112 88 L142 88 L146 52 Z" className="fill-primary-foreground/25" />
-          <path d="M178 52 L176 88 L206 88 L206 52 Z" className="fill-primary-foreground/25" />
-          <path d="M238 52 L240 88 L270 88 L264 52 Z" className="fill-primary-foreground/25" />
+      <div className="overflow-hidden rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
+        {/* Step selector pills */}
+        <div role="group" aria-label="Simulasi alur BakulanKu" className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface p-1.5">
+          {STEPS.map((item, idx) => {
+            const selected = idx === active;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setActive(idx)}
+                className={`min-h-11 cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-all duration-200 sm:text-sm ${
+                  selected
+                    ? 'bg-card text-primary-strong shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {item.tab}
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Stall counter & produce baskets */}
-          <rect x="98" y="152" width="164" height="64" rx="8" className="fill-chip stroke-border" strokeWidth="2" />
-          <ellipse cx="136" cy="146" rx="22" ry="10" className="fill-success" />
-          <ellipse cx="182" cy="146" rx="22" ry="10" className="fill-primary" />
-          <ellipse cx="226" cy="146" rx="20" ry="9" className="fill-success-strong" />
-
-          {/* Cheerful merchant character */}
-          <circle cx="180" cy="116" r="14" className="fill-foreground" />
-          <path d="M158 152 C158 134, 202 134, 202 152 Z" className="fill-primary-strong" />
-
-          {/* Cheerful buyer with phone */}
-          <circle cx="332" cy="118" r="15" className="fill-foreground" />
-          <path d="M306 184 C306 144, 358 144, 358 184 L354 216 L310 216 Z" className="fill-success-strong" />
-          {/* Buyer phone */}
-          <rect x="286" y="146" width="22" height="36" rx="4" className="fill-card stroke-foreground" strokeWidth="2" />
-          <rect x="290" y="152" width="14" height="20" rx="2" className="fill-primary-soft" />
-        </svg>
-
-        {/* Floating status cards inspired by Tokopedia's clean UI callouts */}
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          <div className="flex items-center gap-3 rounded-xl border bg-surface p-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-strong">
-              <Bell aria-hidden className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold">Pesanan Bu Sari</p>
-              <p className="truncate text-xs text-muted-foreground">2 kg cabai · Konfirmasi harga</p>
+        {/* Simulated live product card */}
+        <div className="mt-4 rounded-2xl border bg-surface p-4 transition-all duration-300 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span
+                className={`flex size-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
+                  step.tone === 'success'
+                    ? 'bg-success-soft text-success-strong'
+                    : 'bg-primary-soft text-primary-strong'
+                }`}
+              >
+                {active === 0 && <Link2 aria-hidden className="size-5" />}
+                {active === 1 && <Scale aria-hidden className="size-5" />}
+                {active === 2 && <CheckCircle2 aria-hidden className="size-5" />}
+              </span>
+              <div>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    step.tone === 'success'
+                      ? 'bg-success-soft text-success-strong'
+                      : 'bg-primary-soft text-primary-strong'
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className={`size-1.5 rounded-full motion-safe:animate-pulse ${
+                      step.tone === 'success' ? 'bg-success-strong' : 'bg-primary-strong'
+                    }`}
+                  />
+                  {step.badge}
+                </span>
+                <p className="mt-1 text-base font-extrabold leading-snug text-foreground sm:text-lg">
+                  {step.title}
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border bg-surface p-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-strong">
-              <CheckCircle2 aria-hidden className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold">Siap diambil · 482</p>
-              <p className="truncate text-xs text-muted-foreground">Pembeli diberi tahu lewat WhatsApp</p>
+          <p className="mt-2 text-sm text-muted-foreground">{step.subtitle}</p>
+
+          {/* Order / Ledger summary row */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3.5">
+            <div>
+              <p className="text-sm font-bold text-foreground">{step.detailLabel}</p>
+              <p className="text-xs text-muted-foreground">{step.detailValue}</p>
             </div>
+            <p
+              className={`text-base font-extrabold tabular-nums sm:text-lg ${
+                step.tone === 'success' ? 'text-success-strong' : 'text-primary-strong'
+              }`}
+            >
+              {step.amount}
+            </p>
+          </div>
+
+          {/* Step progress dots + helper */}
+          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              {active === 2 ? (
+                <MessageCircle aria-hidden className="size-4 shrink-0 text-success-strong" />
+              ) : (
+                <Bell aria-hidden className="size-4 shrink-0 text-primary-strong" />
+              )}
+              <span>{step.footerText}</span>
+            </span>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+        {/* Bottom reassurance bar */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             <Store aria-hidden className="size-4 text-primary-strong" />
             Link toko langsung dari browser

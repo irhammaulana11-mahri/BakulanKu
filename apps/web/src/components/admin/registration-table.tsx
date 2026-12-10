@@ -1,5 +1,8 @@
+import { Eye } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { ResponseOf } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { GOODS_LABELS } from '@/lib/goods';
 
 type Registration = ResponseOf<'listRegistrations'>['items'][number];
@@ -10,50 +13,89 @@ interface Props {
   statusLabels: Record<Registration['status'], string>;
   formatTime: (iso: string) => string;
   onSelect: (item: Registration) => void;
+  header?: ReactNode;
+  footer?: ReactNode;
 }
 
 const TONES: Record<Registration['status'], Tone> = {
   menunggu_verifikasi: 'warning', menunggu_otp: 'neutral', disetujui: 'success', ditolak: 'outline',
 };
 
-/** The wide-screen form of the registration queue. The phone number stays in the detail, not in the table. */
-export function RegistrationTable({ items, statusLabels, formatTime, onSelect }: Props) {
-  const head = 'px-4 py-3 text-sm font-semibold text-muted-foreground';
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'TK';
+}
+
+/** Full-width Volt-style registration queue table with integrated footer slot. */
+export function RegistrationTable({ items, statusLabels, formatTime, onSelect, header, footer }: Props) {
+  const head = 'px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground';
   return (
-    <div className="mt-4 overflow-x-auto rounded-lg border bg-card">
-      <table className="w-full text-left">
-        <caption className="sr-only">Pendaftaran pedagang</caption>
-        <thead className="border-b">
-          <tr>
-            <th scope="col" className={head}>Toko</th>
-            <th scope="col" className={head}>Pendaftar</th>
-            <th scope="col" className={head}>Pasar</th>
-            <th scope="col" className={head}>Dagangan</th>
-            <th scope="col" className={head}>Status</th>
-            <th scope="col" className={head}>Daftar</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {items.map((item) => (
-            <tr key={item.id} className="hover:bg-accent">
-              <td className="px-2 py-1">
-                <button
-                  type="button"
-                  onClick={() => onSelect(item)}
-                  className="min-h-12 w-full rounded-md px-2 text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {item.storeName}
-                </button>
-              </td>
-              <td className="px-4 py-2">{item.name}</td>
-              <td className="px-4 py-2">{item.marketName}</td>
-              <td className="px-4 py-2">{GOODS_LABELS[item.goodsCategory]}</td>
-              <td className="px-4 py-2 whitespace-nowrap"><Badge tone={TONES[item.status]}>{statusLabels[item.status]}</Badge></td>
-              <td className="px-4 py-2 text-sm text-muted-foreground">{formatTime(item.createdAt)}</td>
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+      {header}
+      {items.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+          <caption className="sr-only">Pendaftaran pedagang</caption>
+          <thead className="border-b bg-surface">
+            <tr>
+              <th scope="col" className={head}>Toko</th>
+              <th scope="col" className={head}>Pendaftar</th>
+              <th scope="col" className={head}>Pasar</th>
+              <th scope="col" className={head}>Dagangan</th>
+              <th scope="col" className={head}>Status</th>
+              <th scope="col" className={head}>Daftar</th>
+              <th scope="col" className={`${head} text-right`}>Aksi</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {items.map((item) => (
+              <tr key={item.id} className="transition-colors hover:bg-surface/80">
+                <td className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(item)}
+                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong"
+                    >
+                      {initials(item.storeName)}
+                    </span>
+                    <span>{item.storeName}</span>
+                  </button>
+                </td>
+                <td className="px-4 py-3 text-sm font-medium">{item.name}</td>
+                <td className="px-4 py-3 text-sm text-muted-foreground">{item.marketName}</td>
+                <td className="px-4 py-3 text-sm">{GOODS_LABELS[item.goodsCategory]}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <Badge tone={TONES[item.status]}>{statusLabels[item.status]}</Badge>
+                </td>
+                <td className="px-4 py-3 text-sm tabular-nums text-muted-foreground">{formatTime(item.createdAt)}</td>
+                <td className="px-4 py-3 text-right">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Periksa ${item.storeName}`}
+                    title="Periksa"
+                    onClick={() => onSelect(item)}
+                    className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
+                  >
+                    <Eye aria-hidden className="size-4" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      )}
+      {footer}
     </div>
   );
 }

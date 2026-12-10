@@ -1,11 +1,36 @@
 'use client';
 
 import { PLAN_LABELS, STORE_ROLES, STORE_STATUSES, type Plan } from '@bakulanku/shared';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  CreditCard,
+  Crown,
+  Eye,
+  LifeBuoy,
+  Link2,
+  Lock,
+  MapPin,
+  Package,
+  Phone,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  ShoppingBag,
+  Store as StoreIcon,
+  User as UserIcon,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { AdminStatCard } from './stat-card';
 import { SubscriptionPanel } from './subscription-panel';
 import { SupportAccessPanel } from './support-access';
+import { TablePagination, useClientPagination } from './table-pagination';
+import { AdminTabs } from './tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select-field';
@@ -73,7 +98,7 @@ export function usePagedList<T extends { id: string | number }>(
   // `filterKey` stands for the filters: a change restarts the list.
   useEffect(() => void load(), [load, filterKey]);
   // A failed "Muat lagi" retries that page; a failed first load retries the first page.
-  return { items, cursor, loading, error, more: () => load(cursor ?? undefined), retry: () => load(cursor ?? undefined) };
+  return { items, cursor, loading, error, more: () => load(cursor ?? undefined), retry: () => load(cursor ?? undefined), reload: () => load() };
 }
 
 export function ListFooter({ list, empty, noun }: { list: ReturnType<typeof usePagedList<{ id: string | number }>>; empty: string; noun: string }) {
@@ -109,63 +134,114 @@ export function StoreDirectory({ onAccessLost }: Props) {
     `${search.q}|${status}|${plan}`,
     onAccessLost,
   );
+  const paged = useClientPagination(list.items, 10);
+  const activeCount = list.items.filter((s) => s.status === 'aktif').length;
+  const paidCount = list.items.filter((s) => s.plan !== 'pemula').length;
+
   return (
-    <>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
-        <TextField label="Cari toko" hint="Nama, link toko, atau nomor HP pemilik" type="search" autoComplete="off"
-          value={search.text} onChange={(event) => search.setText(event.target.value)} />
-        <SelectField label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="">Semua</option>
-          {STORE_STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
-        </SelectField>
-        <SelectField label="Paket" value={plan} onChange={(event) => setPlan(event.target.value)}>
-          <option value="">Semua</option>
-          {(Object.keys(PLAN_LABELS) as Plan[]).map((value) => <option key={value} value={value}>{PLAN_LABELS[value]}</option>)}
-        </SelectField>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStatCard icon={StoreIcon} label="Toko dimuat" value={list.items.length} hint="Sesuai filter saat ini" tone="primary" />
+        <AdminStatCard icon={CheckCircle2} label="Status aktif" value={activeCount} hint="Dari daftar dimuat" tone="success" />
+        <AdminStatCard icon={Crown} label="Paket berbayar" value={paidCount} hint="Pedagang & Juragan" tone="warning" />
       </div>
 
-      {wide ? list.items.length > 0 && (
-        <div className="mt-4 overflow-hidden rounded-lg border bg-card">
-          <table className="w-full text-left">
-            <caption className="sr-only">Daftar toko</caption>
-            <thead className="border-b"><tr>
-              {['Toko', 'Pemilik', 'Pasar', 'Paket', 'Status', 'Daftar'].map((name) => <th key={name} scope="col" className={head}>{name}</th>)}
-            </tr></thead>
-            <tbody className="divide-y">
-              {list.items.map((store) => (
-                <tr key={store.id} className="hover:bg-accent">
-                  <td className="px-4 py-1">
-                    <Link href={`/admin/toko/${store.id}`} className={link}>{store.name}</Link>
-                    <span className="block text-sm text-muted-foreground">/{store.slug}</span>
-                  </td>
-                  <td className="px-4 py-2">{store.owner ? <>{store.owner.name}<span className="block text-sm text-muted-foreground">{store.owner.phone}</span></> : '-'}</td>
-                  <td className="px-4 py-2">{store.marketName ?? '-'}</td>
-                  <td className="px-4 py-2"><Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge></td>
-                  <td className="px-4 py-2"><Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge></td>
-                  <td className="px-4 py-2 text-sm text-muted-foreground">{formatTime(store.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        <div className="grid items-end gap-3 border-b bg-card p-4 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
+          <TextField subtle label="Cari toko" placeholder="Nama, link toko, atau nomor HP pemilik" type="search" autoComplete="off"
+            value={search.text} onChange={(event) => { search.setText(event.target.value); paged.setPage(1); }} />
+          <SelectField subtle label="Status" value={status} onChange={(event) => { setStatus(event.target.value); paged.setPage(1); }}>
+            <option value="">Semua</option>
+            {STORE_STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
+          </SelectField>
+          <SelectField subtle label="Paket" value={plan} onChange={(event) => { setPlan(event.target.value); paged.setPage(1); }}>
+            <option value="">Semua</option>
+            {(Object.keys(PLAN_LABELS) as Plan[]).map((value) => <option key={value} value={value}>{PLAN_LABELS[value]}</option>)}
+          </SelectField>
+          <Button type="button" variant="ghost" loading={list.loading} onClick={list.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
+            <RefreshCw aria-hidden className="size-4" />
+            Segarkan
+          </Button>
         </div>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {list.items.map((store) => (
-            <li key={store.id}>
-              <Link href={`/admin/toko/${store.id}`} className="block min-h-14 rounded-lg border bg-card p-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
-                <span className="block truncate font-bold">{store.name}</span>
-                <span className="block truncate text-sm text-muted-foreground">{store.owner?.name ?? '-'} · {store.marketName ?? '-'}</span>
-                <span className="mt-1 flex gap-2">
-                  <Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge>
-                  <Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ListFooter list={list} empty="Tidak ada toko yang cocok." noun="toko" />
-    </>
+
+        {wide ? paged.pageItems.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <caption className="sr-only">Daftar toko</caption>
+              <thead className="border-b bg-surface"><tr>
+                {['Toko', 'Pemilik', 'Pasar', 'Paket', 'Status', 'Daftar'].map((name) => (
+                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
+                ))}
+                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+              </tr></thead>
+              <tbody className="divide-y">
+                {paged.pageItems.map((store) => (
+                  <tr key={store.id} className="transition-colors hover:bg-surface/80">
+                    <td className="px-4 py-2.5">
+                      <Link href={`/admin/toko/${store.id}`} className="flex items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
+                          {initials(store.name)}
+                        </span>
+                        <span>
+                          <span className="block">{store.name}</span>
+                          <span className="block text-xs font-normal text-muted-foreground">/{store.slug}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2.5 text-sm">{store.owner ? <>{store.owner.name}<span className="block text-xs text-muted-foreground">{store.owner.phone}</span></> : '-'}</td>
+                    <td className="px-4 py-2.5 text-sm">{store.marketName ?? '-'}</td>
+                    <td className="px-4 py-2.5"><Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge></td>
+                    <td className="px-4 py-2.5"><Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge></td>
+                    <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(store.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button asChild variant="ghost" size="icon" className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
+                        <Link href={`/admin/toko/${store.id}`} aria-label={`Detail ${store.name}`} title="Lihat detail">
+                          <Eye aria-hidden className="size-4" />
+                        </Link>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {paged.pageItems.map((store) => (
+              <li key={store.id}>
+                <Link href={`/admin/toko/${store.id}`} className="block min-h-14 p-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                  <span className="block truncate font-bold">{store.name}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{store.owner?.name ?? '-'} · {store.marketName ?? '-'}</span>
+                  <span className="mt-1.5 flex gap-2">
+                    <Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge>
+                    <Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {list.loading && list.items.length === 0 && <div className="p-4"><StatusBlock kind="loading" title="Memuat toko…" /></div>}
+        {!list.loading && list.error === undefined && list.items.length === 0 && <div className="p-4"><StatusBlock kind="empty" title="Tidak ada toko yang cocok." /></div>}
+        {list.error !== undefined && <div className="p-4"><ErrorBlock error={list.error} onRetry={list.retry} retrying={list.loading} /></div>}
+
+        <TablePagination
+          embedded
+          page={paged.page}
+          pageSize={paged.pageSize}
+          totalPages={paged.totalPages}
+          totalItems={paged.totalItems}
+          startIndex={paged.startIndex}
+          endIndex={paged.endIndex}
+          onPageChange={paged.setPage}
+          onPageSizeChange={paged.setPageSize}
+          hasMoreServer={Boolean(list.cursor && list.error === undefined)}
+          loadingMore={list.loading}
+          onLoadMoreServer={list.more}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -177,60 +253,101 @@ export function UserDirectory({ onAccessLost }: Props) {
     `${search.q}`,
     onAccessLost,
   );
-  return (
-    <>
-      <div className="lg:max-w-xl">
-        <TextField label="Cari pengguna" hint="Nama atau nomor HP" type="search" autoComplete="off"
-          value={search.text} onChange={(event) => search.setText(event.target.value)} />
-      </div>
-      {wide ? list.items.length > 0 && (
-        <div className="mt-4 overflow-hidden rounded-lg border bg-card">
-          <table className="w-full text-left">
-            <caption className="sr-only">Daftar pengguna</caption>
-            <thead className="border-b"><tr>
-              {['Nama', 'Nomor HP', 'Toko', 'Peran', 'Daftar'].map((name) => <th key={name} scope="col" className={head}>{name}</th>)}
-            </tr></thead>
-            <tbody className="divide-y">
-              {list.items.map((user) => (
-                <tr key={user.id} className="hover:bg-accent">
-                  <td className="px-4 py-1"><Link href={`/admin/pengguna/${user.id}`} className={link}>{user.name}</Link></td>
-                  <td className="px-4 py-2">{user.phone}</td>
-                  <td className="px-4 py-2">{user.storeCount}</td>
-                  <td className="px-4 py-2">{user.isPlatformAdmin ? <Badge tone="warning">Admin</Badge> : '-'}</td>
-                  <td className="px-4 py-2 text-sm text-muted-foreground">{formatTime(user.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {list.items.map((user) => (
-            <li key={user.id}>
-              <Link href={`/admin/pengguna/${user.id}`} className="block min-h-14 rounded-lg border bg-card p-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
-                <span className="block truncate font-bold">{user.name}</span>
-                <span className="block text-sm text-muted-foreground">{user.phone} · {user.storeCount} toko</span>
-                {user.isPlatformAdmin && <Badge tone="warning" className="mt-1">Admin</Badge>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ListFooter list={list} empty="Tidak ada pengguna yang cocok." noun="pengguna" />
-    </>
-  );
-}
+  const paged = useClientPagination(list.items, 10);
+  const adminCount = list.items.filter((u) => u.isPlatformAdmin).length;
+  const withStoreCount = list.items.filter((u) => u.storeCount > 0).length;
 
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="mt-4 grid gap-x-8 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-[max-content_minmax(0,1fr)]">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
-          <dd className="font-semibold break-words">{value}</dd>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStatCard icon={Users} label="Pengguna dimuat" value={list.items.length} hint="Sesuai pencarian" tone="primary" />
+        <AdminStatCard icon={StoreIcon} label="Punya toko" value={withStoreCount} hint="Pemilik atau staf toko" tone="success" />
+        <AdminStatCard icon={ShieldCheck} label="Admin platform" value={adminCount} hint="Dari daftar dimuat" tone="warning" />
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card p-4">
+          <div className="w-full lg:max-w-md">
+            <TextField subtle label="Cari pengguna" placeholder="Nama atau nomor HP" type="search" autoComplete="off"
+              value={search.text} onChange={(event) => { search.setText(event.target.value); paged.setPage(1); }} />
+          </div>
+          <Button type="button" variant="ghost" loading={list.loading} onClick={list.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
+            <RefreshCw aria-hidden className="size-4" />
+            Segarkan
+          </Button>
         </div>
-      ))}
-    </dl>
+
+        {wide ? paged.pageItems.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <caption className="sr-only">Daftar pengguna</caption>
+              <thead className="border-b bg-surface"><tr>
+                {['Nama', 'Nomor HP', 'Toko', 'Peran', 'Daftar'].map((name) => (
+                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
+                ))}
+                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+              </tr></thead>
+              <tbody className="divide-y">
+                {paged.pageItems.map((user) => (
+                  <tr key={user.id} className="transition-colors hover:bg-surface/80">
+                    <td className="px-4 py-2.5">
+                      <Link href={`/admin/pengguna/${user.id}`} className="flex items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
+                          {initials(user.name)}
+                        </span>
+                        <span>{user.name}</span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2.5 text-sm tabular-nums">{user.phone}</td>
+                    <td className="px-4 py-2.5 text-sm tabular-nums">{user.storeCount}</td>
+                    <td className="px-4 py-2.5">{user.isPlatformAdmin ? <Badge tone="warning">Admin</Badge> : '-'}</td>
+                    <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(user.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button asChild variant="ghost" size="icon" className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
+                        <Link href={`/admin/pengguna/${user.id}`} aria-label={`Detail ${user.name}`} title="Lihat detail">
+                          <Eye aria-hidden className="size-4" />
+                        </Link>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {paged.pageItems.map((user) => (
+              <li key={user.id}>
+                <Link href={`/admin/pengguna/${user.id}`} className="block min-h-14 p-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                  <span className="block truncate font-bold">{user.name}</span>
+                  <span className="block text-sm text-muted-foreground">{user.phone} · {user.storeCount} toko</span>
+                  {user.isPlatformAdmin && <Badge tone="warning" className="mt-1">Admin</Badge>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {list.loading && list.items.length === 0 && <div className="p-4"><StatusBlock kind="loading" title="Memuat pengguna…" /></div>}
+        {!list.loading && list.error === undefined && list.items.length === 0 && <div className="p-4"><StatusBlock kind="empty" title="Tidak ada pengguna yang cocok." /></div>}
+        {list.error !== undefined && <div className="p-4"><ErrorBlock error={list.error} onRetry={list.retry} retrying={list.loading} /></div>}
+
+        <TablePagination
+          embedded
+          page={paged.page}
+          pageSize={paged.pageSize}
+          totalPages={paged.totalPages}
+          totalItems={paged.totalItems}
+          startIndex={paged.startIndex}
+          endIndex={paged.endIndex}
+          onPageChange={paged.setPage}
+          onPageSizeChange={paged.setPageSize}
+          hasMoreServer={Boolean(list.cursor && list.error === undefined)}
+          loadingMore={list.loading}
+          onLoadMoreServer={list.more}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -241,32 +358,151 @@ function useDetail<T>(load: () => Promise<T>, key: string, onAccessLost: (error:
   return { ...state, lost };
 }
 
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'PG';
+}
+
 export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string }) {
   const { data, error, loading, reload, lost, setData } = useDetail(
     () => api.request('getAdminStore', { params: { targetStoreId: storeId } }), `store-${storeId}`, onAccessLost);
+  const [tab, setTab] = useState<'billing' | 'support'>('billing');
+
   if (data) {
+    const activePlan = data.effectivePlan ?? data.plan;
     return (
-      <>
-        <Button asChild variant="outline"><Link href="/admin/toko">Kembali ke daftar toko</Link></Button>
-        <h2 className="mt-4 text-xl font-extrabold">{data.name}</h2>
-        <Facts rows={[
-          ['Link toko', `/${data.slug}`],
-          ['Lapak', data.stall ?? '-'],
-          ['Pasar', data.marketName ?? '-'],
-          ['Status', STATUS_LABEL[data.status]],
-          ['Paket', planLine(data, formatTime)],
-          ['Pesanan online', data.acceptsOnlineOrders ? 'Diterima' : 'Tidak diterima'],
-          ['Pemilik', data.owner ? <Link href={`/admin/pengguna/${data.owner.id}`} className={link}>{data.owner.name} ({data.owner.phone})</Link> : '-'],
-          ['Anggota', `${data.memberCount} orang`],
-          ['Produk di katalog', `${data.productCount} produk`],
-          ['Terdaftar', formatTime(data.createdAt)],
-        ]} />
-        <Button asChild variant="outline" className="mt-4"><Link href={`/admin/audit?storeId=${data.id}`}>Lihat catatan audit toko ini</Link></Button>
-        <p className="mt-3 text-sm text-muted-foreground">Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</p>
-        <SubscriptionPanel storeId={data.id} onAccessLost={onAccessLost}
-          onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })} />
-        <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
-      </>
+      <div className="space-y-6">
+        {/* Top Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+            <Link href="/admin/toko">
+              <ArrowLeft aria-hidden className="size-4" />
+              Kembali ke daftar toko
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+            <Link href={`/admin/audit?storeId=${data.id}`}>
+              <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
+              Lihat catatan audit toko
+            </Link>
+          </Button>
+        </div>
+
+        {/* Store Profile Header Card */}
+        <section aria-label="Profil toko" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+          <div className="flex items-center gap-4">
+            <span
+              aria-hidden
+              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg font-extrabold text-primary-strong"
+            >
+              {initials(data.name)}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{data.name}</h2>
+                <Badge tone={data.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[data.status]}</Badge>
+                <Badge tone={PLAN_TONE[activePlan]}>{PLAN_LABELS[activePlan]}</Badge>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 3 Stat Cards */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <AdminStatCard icon={Users} label="Anggota lapak" value={`${data.memberCount} orang`} hint="Pemilik & karyawan" tone="primary" />
+          <AdminStatCard icon={Package} label="Produk di katalog" value={`${data.productCount} produk`} hint={data.acceptsOnlineOrders ? 'Pesanan online aktif' : 'Pesanan online nonaktif'} tone="success" />
+          <AdminStatCard icon={Crown} label="Paket berlaku" value={PLAN_LABELS[activePlan]} hint={planLine(data, formatTime)} tone="warning" />
+        </div>
+
+        {/* 2-Column Layout */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left: Store Info */}
+          <section aria-labelledby="store-info-heading" className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-card lg:col-span-5">
+            <div>
+              <h3 id="store-info-heading" className="text-base font-extrabold">Informasi Toko</h3>
+              <dl className="mt-4 divide-y">
+                <div className="flex items-center justify-between gap-3 py-3 first:pt-0">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Link2 aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Link toko
+                  </dt>
+                  <dd className="font-bold break-all">/{data.slug}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <MapPin aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Pasar &amp; Lapak
+                  </dt>
+                  <dd className="text-right font-semibold">{data.marketName ?? '-'}{data.stall ? ` (${data.stall})` : ''}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <UserIcon aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Pemilik
+                  </dt>
+                  <dd className="text-right font-semibold">
+                    {data.owner ? (
+                      <Link href={`/admin/pengguna/${data.owner.id}`} className="text-primary-strong underline-offset-4 hover:underline">
+                        {data.owner.name} ({data.owner.phone})
+                      </Link>
+                    ) : '-'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <ShoppingBag aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Pesanan online
+                  </dt>
+                  <dd className="font-semibold">{data.acceptsOnlineOrders ? 'Diterima' : 'Tidak diterima'}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3 last:pb-0">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Calendar aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Terdaftar
+                  </dt>
+                  <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+              <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+              <span>Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</span>
+            </div>
+          </section>
+
+          {/* Right: Tabbed Management Panels */}
+          <section aria-label="Pengelolaan toko" className="space-y-4 lg:col-span-7">
+            <AdminTabs
+              ariaLabel="Menu pengelolaan toko"
+              value={tab}
+              onChange={setTab}
+              items={[
+                { id: 'billing', label: 'Paket & Tagihan', icon: CreditCard },
+                { id: 'support', label: 'Akses Bantuan', icon: LifeBuoy },
+              ]}
+            />
+            <div className="rounded-2xl border bg-card p-5 shadow-card">
+              {tab === 'billing' ? (
+                <SubscriptionPanel
+                  storeId={data.id}
+                  onAccessLost={onAccessLost}
+                  onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
+                />
+              ) : (
+                <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
     );
   }
   if (error && !lost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
@@ -278,27 +514,119 @@ export function UserDetail({ userId, onAccessLost }: Props & { userId: string })
     () => api.request('getAdminUser', { params: { userId } }), `user-${userId}`, onAccessLost);
   if (data) {
     return (
-      <>
-        <Button asChild variant="outline"><Link href="/admin/pengguna">Kembali ke daftar pengguna</Link></Button>
-        <h2 className="mt-4 text-xl font-extrabold">{data.name}</h2>
-        <Facts rows={[
-          ['Nomor HP', data.phone],
-          ['Admin BakulanKu', data.isPlatformAdmin ? 'Ya' : 'Bukan'],
-          ['Terdaftar', formatTime(data.createdAt)],
-        ]} />
-        <h3 className="mt-6 text-lg font-bold">Toko</h3>
-        {data.memberships.length === 0 ? <p className="mt-2 text-muted-foreground">Belum terhubung ke toko mana pun.</p> : (
-          <ul className="mt-2 space-y-2">
-            {data.memberships.map((m) => (
-              <li key={`${m.storeId}-${m.role}`} className="flex items-center justify-between gap-3 rounded-lg border bg-card px-3">
-                <Link href={`/admin/toko/${m.storeId}`} className={link}>{m.storeName}</Link>
-                <Badge>{ROLE_LABEL[m.role]}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-3 text-sm text-muted-foreground">Nomor HP disamarkan. Membuka halaman ini tercatat di catatan audit.</p>
-      </>
+      <div className="space-y-6">
+        <div>
+          <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+            <Link href="/admin/pengguna">
+              <ArrowLeft aria-hidden className="size-4" />
+              Kembali ke daftar pengguna
+            </Link>
+          </Button>
+        </div>
+
+        {/* Profile Header Card */}
+        <section aria-label="Profil pengguna" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+          <div className="flex items-center gap-4">
+            <span
+              aria-hidden
+              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg font-extrabold text-primary-strong"
+            >
+              {initials(data.name)}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{data.name}</h2>
+                <Badge tone={data.isPlatformAdmin ? 'warning' : 'neutral'}>
+                  {data.isPlatformAdmin ? 'Admin BakulanKu' : 'Pengguna'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Terdaftar sejak {formatTime(data.createdAt)} · {data.memberships.length} toko terhubung
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 2-Column Detail Grid */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <section aria-labelledby="user-account-heading" className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-card lg:col-span-5">
+            <div>
+              <h3 id="user-account-heading" className="text-base font-extrabold">Informasi Akun</h3>
+              <dl className="mt-4 divide-y">
+                <div className="flex items-center justify-between gap-3 py-3 first:pt-0">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Phone aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Nomor HP
+                  </dt>
+                  <dd className="font-bold tabular-nums">{data.phone}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <ShieldCheck aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Admin BakulanKu
+                  </dt>
+                  <dd className="font-bold">{data.isPlatformAdmin ? 'Ya' : 'Bukan'}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3 last:pb-0">
+                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Calendar aria-hidden className="size-4 shrink-0 text-primary-strong" />
+                    Terdaftar
+                  </dt>
+                  <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+              <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+              <span>Nomor HP disamarkan demi privasi. Membuka halaman ini tercatat di catatan audit.</span>
+            </div>
+          </section>
+
+          <section aria-labelledby="user-stores-heading" className="rounded-2xl border bg-card p-5 shadow-card lg:col-span-7">
+            <div className="flex items-center justify-between gap-2 border-b pb-3.5">
+              <div className="flex items-center gap-2">
+                <StoreIcon aria-hidden className="size-4 text-primary-strong" />
+                <h3 id="user-stores-heading" className="text-base font-extrabold">Toko Terhubung</h3>
+              </div>
+              <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
+                {data.memberships.length}
+              </span>
+            </div>
+
+            {data.memberships.length === 0 ? (
+              <div className="mt-4">
+                <StatusBlock kind="empty" title="Belum terhubung ke toko mana pun." />
+              </div>
+            ) : (
+              <ul className="mt-3 divide-y">
+                {data.memberships.map((m) => (
+                  <li key={`${m.storeId}-${m.role}`}>
+                    <Link
+                      href={`/admin/toko/${m.storeId}`}
+                      className="flex min-h-14 items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"
+                        >
+                          <StoreIcon className="size-4" />
+                        </span>
+                        <span className="truncate font-bold">{m.storeName}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <Badge tone={m.role === 'pemilik' ? 'success' : 'neutral'}>{ROLE_LABEL[m.role]}</Badge>
+                        <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
     );
   }
   if (error && !lost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;

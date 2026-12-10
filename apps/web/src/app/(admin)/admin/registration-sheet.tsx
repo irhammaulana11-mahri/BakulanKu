@@ -2,6 +2,7 @@
 
 import { apiSchema } from '@bakulanku/shared';
 import { useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
@@ -33,6 +34,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   const [fieldError, setFieldError] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'approve' | 'reject' | null>(null);
 
   async function send(work: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -54,8 +56,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     const invalid = slugError(slug);
     setFieldError(invalid);
     if (invalid) return;
-    void send(() => api.request('approveRegistration', { params: { registrationId: id }, body: { slug } }),
-      `${storeName} disetujui.`);
+    setConfirmAction('approve');
   }
 
   function reject(event: FormEvent) {
@@ -63,8 +64,21 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     const parsed = apiSchema.reasonBody.safeParse({ reason });
     setFieldError(parsed.success ? undefined : 'Tulis alasannya, minimal 3 huruf.');
     if (!parsed.success) return;
-    void send(() => api.request('rejectRegistration', { params: { registrationId: id }, body: parsed.data }),
-      `${storeName} ditolak.`);
+    setConfirmAction('reject');
+  }
+
+  function executeConfirmed() {
+    if (confirmAction === 'approve') {
+      setConfirmAction(null);
+      void send(() => api.request('approveRegistration', { params: { registrationId: id }, body: { slug } }),
+        `${storeName} disetujui.`);
+    } else if (confirmAction === 'reject') {
+      const parsed = apiSchema.reasonBody.safeParse({ reason });
+      setConfirmAction(null);
+      if (!parsed.success) return;
+      void send(() => api.request('rejectRegistration', { params: { registrationId: id }, body: parsed.data }),
+        `${storeName} ditolak.`);
+    }
   }
 
   function switchTo(next: boolean) {
@@ -129,6 +143,21 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
           <Button type="button" variant="ghost" disabled={busy} onClick={() => switchTo(false)}>Batal</Button>
         </form>
       )}
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={confirmAction === 'approve' ? `Setujui ${storeName}?` : `Tolak pendaftaran ${storeName}?`}
+        description={
+          confirmAction === 'approve'
+            ? `Toko akan diaktifkan dengan alamat /${slug} dan notifikasi dikirim ke WhatsApp pendaftar.`
+            : 'Pendaftar akan menerima pesan penolakan beserta alasan yang Anda tulis lewat WhatsApp.'
+        }
+        confirmLabel={confirmAction === 'approve' ? 'Ya, setujui' : 'Ya, tolak'}
+        cancelLabel="Periksa lagi"
+        tone={confirmAction === 'reject' ? 'destructive' : 'default'}
+        loading={busy}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={executeConfirmed}
+      />
     </Sheet>
   );
 }
