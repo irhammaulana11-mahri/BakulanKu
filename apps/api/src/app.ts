@@ -206,7 +206,7 @@ export async function buildApp(options: AppOptions = {}) {
   });
 
   for (const route of routes) {
-    const response: Record<number, unknown> = {
+    const response: Record<number, unknown> = route.success.file ? {} : {
       [route.success.status]: route.success.schema ?? z.null().describe('Berhasil, tanpa isi'),
     };
     for (const status of ERROR_STATUSES) response[status] = apiSchema.errorSchema;

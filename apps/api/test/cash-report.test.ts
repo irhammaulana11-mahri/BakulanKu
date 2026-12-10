@@ -2,6 +2,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
+import { unzip } from './unzip';
 
 let h: Harness;
 type Store = Awaited<ReturnType<Harness['store']>>;
@@ -119,5 +120,54 @@ describe('who sees it', () => {
     const own = (await report(A, '?from=2026-12-05&to=2026-12-05')).json();
     expect(own.moneyIn).toBe(0);
     expect((await h.request('GET', `${U(B)}?from=2026-12-05&to=2026-12-05`, A.cookie)).statusCode).toBe(404);
+  });
+});
+
+describe('the Excel export', () => {
+  const download = (store: Store, query = '', cookie = store.cookie) => h.request('GET', `/v1/merchant/stores/${store.storeId}/cash/export${query}`, cookie);
+  const juragan = async () => { const s = await fresh(); await db().update(h.s.subscriptions).set({ plan: 'juragan' }).where(eq(h.s.subscriptions.storeId, s.storeId)); return s; };
+  const sheets = (res: { rawPayload: Buffer }) => unzip(res.rawPayload);
+
+  it('is a workbook with the summary, per-day, channel, kind and ledger sheets, and the numbers of the report', async () => {
+    const A = await juragan();
+    await moneyIn(A, 20_000, '2026-12-01'); await spend(A, 8_000, '2026-12-01');
+    const res = await download(A, '?from=2026-12-01&to=2026-12-06');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="kas-2026-12-01-2026-12-06.xlsx"');
+    expect(res.headers['cache-control']).toBe('no-store');
+    const files = sheets(res);
+    expect(files['xl/workbook.xml']).toMatch(/Ringkasan[\s\S]*Per hari[\s\S]*Cara bayar[\s\S]*Jenis pengeluaran[\s\S]*Buku kas/);
+    expect(files['xl/worksheets/sheet1.xml']).toContain('<v>20000</v>');
+    expect(files['xl/worksheets/sheet1.xml']).toContain('<v>12000</v>');
+    expect(files['xl/worksheets/sheet5.xml']).toContain('Pengeluaran');
+  });
+
+  it('holds nothing about buyers: no names, phone numbers, order ids or notes', async () => {
+    const A = await juragan();
+    const [order] = await db().insert(h.s.orders).values({ storeId: A.storeId, buyerName: 'Bu Rahasia', buyerPhone: '+6281299998888', source: 'web', status: 'selesai', estimatedTotal: 9_000, finalTotal: 9_000, trackingTokenHash: crypto.randomUUID() }).returning();
+    await db().insert(h.s.cashEntries).values({ storeId: A.storeId, direction: 'masuk', amount: 9_000, source: 'pesanan', channel: 'tunai', orderId: order!.id, description: 'Catatan Bu Rahasia 0812', date: '2026-12-02', recordedBy: A.owner.id });
+    const all = Object.values(sheets(await download(A, '?from=2026-12-01&to=2026-12-06'))).join('\n');
+    for (const secret of ['Rahasia', '99998888', order!.id, 'Catatan']) expect(all).not.toContain(secret);
+  });
+
+  it('is Juragan only: Pedagang and Pemula get 403 fitur_paket', async () => {
+    for (const plan of ['pedagang', 'pemula'] as const) {
+      const res = await download(await fresh(plan));
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe('fitur_paket');
+    }
+  });
+
+  it('needs kas.lihat_laporan, keeps stores apart, and takes the same period rules', async () => {
+    const A = await juragan();
+    const B = await juragan();
+    await moneyIn(B, 77_000, '2026-12-05');
+    const staff = await h.member(A.storeId, 'karyawan', { 'kas.lihat_laporan': true });
+    expect((await download(A, '', staff.cookie)).statusCode).toBe(403);
+    expect((await h.request('GET', `/v1/merchant/stores/${B.storeId}/cash/export`, A.cookie)).statusCode).toBe(404);
+    expect(sheets(await download(A, '?from=2026-12-05&to=2026-12-05'))['xl/worksheets/sheet1.xml']).not.toContain('77000');
+    expect((await download(A, '?from=2026-12-10&to=2026-12-01')).statusCode).toBe(400);
+    expect((await download(A, '?from=2025-01-01&to=2026-12-31')).json().error.code).toBe('rentang_terlalu_panjang');
   });
 });

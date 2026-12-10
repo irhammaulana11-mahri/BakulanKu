@@ -15,7 +15,7 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
-    points: ['Semua fitur Pedagang', 'Hingga 5 akun karyawan', 'Bantuan prioritas'],
+    points: ['Semua fitur Pedagang', 'Hingga 5 akun karyawan', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
   },
 ];
 
@@ -26,7 +26,6 @@ export const IN_DEVELOPMENT: readonly string[] = [
   'Bon pelanggan dan pengingat',
   'Kulakan dan harga pokok (HPP)',
   'Stok opname',
-  'Ekspor laporan ke Excel',
   'Lebih dari satu lapak',
 ];
 

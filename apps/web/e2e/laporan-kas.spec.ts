@@ -9,6 +9,7 @@ const REPORT = apiSchema.cashReport.parse({
   inByChannel: [{ channel: 'tunai', amount: 500_000 }, { channel: 'qris_di_lapak', amount: 150_000 }],
   outByCategory: [{ category: 'kulakan', amount: 350_000 }, { category: 'transport', amount: 60_000 }],
 });
+const FILE = Buffer.from('PK-fake-xlsx');
 const SUMMARY = apiSchema.cashSummary.parse({ date: '2026-12-10', moneyIn: 0, moneyOut: 0, net: 0, unpaidOrders: 0 });
 const base = {
   [`GET ${storePath('/cash/summary')}`]: () => SUMMARY,
@@ -62,4 +63,29 @@ test('Pemula sees what the plan gives, and an employee without the permission se
   await other.goto('/pedagang/kas');
   await expect(other.getByRole('button', { name: 'Catat pengeluaran' })).toBeVisible();
   await expect(other.getByRole('link', { name: 'Laporan bulanan' })).toHaveCount(0);
+});
+
+test('a Juragan store downloads the period as an Excel file; a Pedagang store is offered the upgrade instead', async ({ page }) => {
+  const calls = await mockApi(page, merchantRoutes({ ...base, 'GET /v1/me': () => me({ plan: 'juragan' }), [`GET ${storePath('/cash/report')}`]: () => REPORT }));
+  await page.route('**/api/v1/merchant/stores/*/cash/export*', (route) => route.fulfill({ status: 200, body: FILE, headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } }));
+  await page.goto('/pedagang/kas/laporan');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^kas-\d{4}-\d{2}-01-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  expect(calls.length).toBeGreaterThan(0);
+
+  const other = await page.context().newPage();
+  await mockApi(other, merchantRoutes({ ...base, [`GET ${storePath('/cash/report')}`]: () => REPORT }));
+  await other.goto('/pedagang/kas/laporan');
+  await expect(other.getByText('Fitur ini ada di paket Juragan')).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
+});
+
+test('a refused download shows the reason and keeps the report', async ({ page }) => {
+  await mockApi(page, merchantRoutes({ ...base, 'GET /v1/me': () => me({ plan: 'juragan' }), [`GET ${storePath('/cash/report')}`]: () => REPORT }));
+  await page.route('**/api/v1/merchant/stores/*/cash/export*', (route) => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: { code: 'terlalu_banyak_catatan', message: 'Catatan kas pada periode ini terlalu banyak untuk satu berkas. Pilih periode yang lebih pendek.' } }) }));
+  await page.goto('/pedagang/kas/laporan');
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'terlalu banyak' })).toBeVisible();
+  await expect(page.getByText('Selisih (uang masuk dikurangi uang keluar)')).toBeVisible();
 });
