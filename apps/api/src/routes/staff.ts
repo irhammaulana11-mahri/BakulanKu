@@ -37,10 +37,11 @@ const stored = (given: Grants): Grants =>
 
 async function memberOf(tx: Transaction, storeId: string, userId: string): Promise<Member | undefined> {
   const [row] = await tx.select({
-    userId: s.memberships.userId, name: s.users.name, phone: s.users.phone, grants: s.memberships.grants, createdAt: s.memberships.createdAt,
+    userId: s.memberships.userId, name: s.users.name, displayName: s.memberships.displayName, phone: s.users.phone, grants: s.memberships.grants, createdAt: s.memberships.createdAt,
   }).from(s.memberships).innerJoin(s.users, eq(s.users.id, s.memberships.userId))
     .where(and(eq(s.memberships.storeId, storeId), eq(s.memberships.userId, userId), eq(s.memberships.role, 'karyawan')));
-  return row && { userId: row.userId, name: row.name, phone: maskPhone(row.phone), grants: allSwitches(row.grants), createdAt: row.createdAt.toISOString() };
+  // What the owner typed, never the account's own name: that belongs to the person and would tell which numbers have accounts.
+  return row && { userId: row.userId, name: row.displayName ?? row.name, phone: maskPhone(row.phone), grants: allSwitches(row.grants), createdAt: row.createdAt.toISOString() };
 }
 
 export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
@@ -82,7 +83,7 @@ export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
         const [existing] = await tx.select({ role: s.memberships.role }).from(s.memberships)
           .where(and(eq(s.memberships.storeId, store.storeId), eq(s.memberships.userId, staffId)));
         if (existing) return refuse(409, NOT_ADDABLE, 'sudah_anggota');
-        await tx.insert(s.memberships).values({ userId: staffId, storeId: store.storeId, role: 'karyawan', grants: stored(body.grants ?? {}) });
+        await tx.insert(s.memberships).values({ userId: staffId, storeId: store.storeId, role: 'karyawan', displayName: body.name, grants: stored(body.grants ?? {}) });
         // Only now can the owner read that user (the policy follows the membership): an admin account is never an employee.
         const [account] = await tx.select({ admin: s.users.isPlatformAdmin }).from(s.users).where(eq(s.users.id, staffId));
         if (account?.admin) {
@@ -93,8 +94,7 @@ export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
           actorUserId: userId, actorRole: store.role, action: 'karyawan.ditambah', category: 'akun', storeId: store.storeId,
           objectType: 'pengguna', objectId: staffId, detail: { grants: stored(body.grants ?? {}) },
         });
-        // The name on an account that already existed is that person's own; answering with what the owner typed keeps it from being read by guessing numbers.
-        return { member: { ...(await memberOf(tx, store.storeId, staffId))!, name: body.name } };
+        return { member: (await memberOf(tx, store.storeId, staffId))! };
       });
       if (reply.sent) return reply;
       const result = outcome as { refused: { status: number; code: string; message: string } } | { member: Member };

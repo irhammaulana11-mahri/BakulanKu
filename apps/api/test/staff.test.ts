@@ -58,6 +58,9 @@ describe('adding', () => {
     expect(res.statusCode).toBe(201);
     expect(res.json().userId).toBe(person.id);
     expect(res.json().name).toBe('Nama Baru'); // never the account's own name: that would tell which numbers have accounts
+    const listed = (await h.request('GET', U(A.storeId), A.cookie)).json().items.find((i: { userId: string }) => i.userId === person.id);
+    expect(listed.name).toBe('Nama Baru'); // the list too, not only the answer
+    expect((await h.t.owner.db.select().from(h.s.users).where(eq(h.s.users.id, person.id)))[0]!.name).toBe('Nama Lama');
   });
 
   it.each([
