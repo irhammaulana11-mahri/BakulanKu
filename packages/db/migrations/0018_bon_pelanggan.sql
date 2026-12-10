@@ -40,6 +40,16 @@ ALTER TABLE "piutang" ALTER COLUMN "pelanggan_id" SET NOT NULL;--> statement-bre
 ALTER TABLE "piutang" DROP COLUMN "nama_pelanggan";--> statement-breakpoint
 ALTER TABLE "piutang" DROP COLUMN "no_wa";
 --> statement-breakpoint
+-- A reversal must also be for the same customer as the entry it mirrors, or two balances would move at once.
+CREATE OR REPLACE FUNCTION cek_pembalik_piutang() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM piutang p WHERE p.id = NEW.membalik_id AND p.toko_id = NEW.toko_id AND p.pelanggan_id = NEW.pelanggan_id
+                 AND p.jumlah = NEW.jumlah AND p.jenis <> NEW.jenis AND p.membalik_id IS NULL) THEN
+    RAISE EXCEPTION 'invalid reversal: it must mirror an original entry of the same store, customer and amount';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
 -- Feature 5 (customer credit). The old per-row name and number moved into `pelanggan`. `piutang` had no feature using it, so it is
 -- empty; the NOT NULL step above fails loudly if a database somehow holds rows (they would need a customer first).
 ALTER TABLE pelanggan ENABLE ROW LEVEL SECURITY;
@@ -59,7 +69,7 @@ CREATE TRIGGER pengingat_bon_tetap BEFORE UPDATE OR DELETE ON pengingat_bon FOR 
 CREATE TRIGGER pengingat_bon_tanpa_truncate BEFORE TRUNCATE ON pengingat_bon FOR EACH STATEMENT EXECUTE FUNCTION tolak_perubahan();
 --> statement-breakpoint
 -- Bon reminders. `pengingat_bon` has no grant and no policy: the API role cannot read or write it, only the two functions below can,
--- and only the worker's login (member of bakulanku_worker_fn) may run them. A cycle starts at the first debt after the balance was
+-- and only the worker's login (member of bakulanku_worker_fn) may run them. A cycle starts at the first standing debt after the balance was
 -- last zero or less; the balance is debts minus payments (a reversal is a row of the other kind). A customer is due when the bon is
 -- still open, reminders are on, there is a number, fewer than 3 went out in this cycle, and 3 days passed since the last one (or
 -- since the cycle started, for the first).
@@ -70,15 +80,18 @@ CREATE FUNCTION bon_perlu_diingatkan(p_sekarang timestamptz)
     SELECT p.toko_id, p.pelanggan_id, p.id, p.dibuat_pada, p.jenis, p.membalik_id,
            sum(CASE p.jenis WHEN 'utang' THEN p.jumlah ELSE -p.jumlah END) OVER w AS saldo
       FROM piutang p WINDOW w AS (PARTITION BY p.pelanggan_id ORDER BY p.dibuat_pada, p.id)
-  ), r2 AS (
-    SELECT r.*, lag(r.saldo) OVER (PARTITION BY r.pelanggan_id ORDER BY r.dibuat_pada, r.id) AS sebelum FROM r
+  ), nol AS (
+    SELECT pelanggan_id, max(dibuat_pada) AS terakhir FROM r WHERE saldo <= 0 GROUP BY pelanggan_id
   ), cur AS (
-    SELECT toko_id, pelanggan_id,
-           (array_agg(saldo ORDER BY dibuat_pada DESC, id DESC))[1] AS saldo,
-           max(dibuat_pada) FILTER (WHERE jenis = 'utang' AND membalik_id IS NULL AND coalesce(sebelum, 0) <= 0) AS siklus_mulai
-      FROM r2 GROUP BY toko_id, pelanggan_id
+    SELECT r.toko_id, r.pelanggan_id,
+           (array_agg(r.saldo ORDER BY r.dibuat_pada DESC, r.id DESC))[1] AS saldo,
+           min(r.dibuat_pada) FILTER (WHERE r.jenis = 'utang' AND r.membalik_id IS NULL
+                                        AND (nol.terakhir IS NULL OR r.dibuat_pada > nol.terakhir)
+                                        AND NOT EXISTS (SELECT 1 FROM piutang x WHERE x.membalik_id = r.id)) AS siklus_mulai
+      FROM r LEFT JOIN nol ON nol.pelanggan_id = r.pelanggan_id
+     GROUP BY r.toko_id, r.pelanggan_id, nol.terakhir
   )
-  SELECT c.toko_id, c.pelanggan_id, c.siklus_mulai, (n.jumlah + 1)::int, g.nama, g.no_wa, k.nama, c.saldo
+  SELECT c.toko_id, c.pelanggan_id, c.siklus_mulai, (n.jumlah + 1)::int, g.nama, g.no_wa, k.nama, c.saldo::bigint
     FROM cur c
     JOIN pelanggan g ON g.id = c.pelanggan_id AND g.toko_id = c.toko_id
     JOIN toko k ON k.id = c.toko_id
@@ -96,7 +109,7 @@ $$;
 -- Repeating it changes nothing.
 CREATE FUNCTION tandai_pengingat_bon(p_toko uuid, p_pelanggan uuid, p_siklus timestamptz, p_urutan int, p_hasil text, p_kapan timestamptz DEFAULT now()) RETURNS void
   LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  INSERT INTO pengingat_bon (toko_id, pelanggan_id, siklus_mulai, urutan, hasil, dikirim_pada) VALUES (p_toko, p_pelanggan, p_siklus, p_urutan, p_hasil, p_kapan)
+  INSERT INTO pengingat_bon (toko_id, pelanggan_id, siklus_mulai, urutan, hasil, dikirim_pada) VALUES (p_toko, p_pelanggan, p_siklus, p_urutan, p_hasil, coalesce(p_kapan, now()))
   ON CONFLICT DO NOTHING
 $$;
 --> statement-breakpoint

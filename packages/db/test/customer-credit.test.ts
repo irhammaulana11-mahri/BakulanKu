@@ -79,6 +79,13 @@ describe('the ledger', () => {
     await rejects(entry(A, c.id, 'bayar', 4_000, '2026-12-02T03:00:00Z', debt.id), /invalid reversal/);
     await entry(A, c.id, 'bayar', 5_000, '2026-12-02T03:00:00Z', debt.id);
   });
+
+  it('refuses a reversal written against another customer, even of the same store', async () => {
+    const one = await customer(A);
+    const other = await customer(A);
+    const debt = await entry(A, one.id, 'utang', 7_000, '2026-12-03T03:00:00Z');
+    await rejects(entry(A, other.id, 'bayar', 7_000, '2026-12-03T04:00:00Z', debt.id), /invalid reversal/);
+  });
 });
 
 describe('the reminder functions (worker only)', () => {
@@ -122,6 +129,15 @@ describe('the reminder functions (worker only)', () => {
     for (const x of [quiet, noNumber, inactive]) await entry(A, x.id, 'utang', 1_000, '2027-02-01T03:00:00Z');
     const ids = (await due('2027-03-30T00:00:00Z')).map((row) => row.pelanggan_id);
     for (const x of [quiet, noNumber, inactive]) expect(ids).not.toContain(x.id);
+  });
+
+  it('a cycle does not start from a debt that was reversed', async () => {
+    const c = await customer(A, { phone: `+62818${String(90_000_000 + n).slice(0, 8)}` });
+    const wrong = await entry(A, c.id, 'utang', 2_000, '2027-06-01T03:00:00Z');
+    await entry(A, c.id, 'utang', 3_000, '2027-06-10T03:00:00Z');
+    await entry(A, c.id, 'bayar', 2_000, '2027-06-11T03:00:00Z', wrong.id);
+    expect(await dueFor(c, '2027-06-12T00:00:00Z')).toEqual([]);
+    expect((await dueFor(c, '2027-06-13T03:00:01Z'))[0]).toMatchObject({ urutan: 1, saldo: '3000' });
   });
 
   it('a reversed debt is not owed, and only the worker login may run the functions', async () => {
