@@ -15,6 +15,7 @@ import { guardFor } from './guard';
 import { adminHandlers } from './routes/admin';
 import { adminAuditHandlers } from './routes/admin-audit';
 import { adminStoresHandlers } from './routes/admin-stores';
+import { staffHandlers } from './routes/staff';
 import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
 import { adminSummaryHandlers } from './routes/admin-summary';
@@ -181,6 +182,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...cashBookHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...staffHandlers({ db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl }),
     ...merchantOrderHandlers({
       db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl, gate: services.orders,
     }),

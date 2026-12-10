@@ -28999,11 +28999,11 @@
     },
     "/v1/merchant/stores/{storeId}/staff": {
       "get": {
-        "summary": "Daftar karyawan toko dan batas paketnya (tetap bisa dibaca setelah paket turun, supaya pemilik bisa mencabut)",
+        "summary": "Daftar karyawan toko dan batas paketnya (tetap bisa dibaca setelah paket turun, supaya pemilik bisa mencabut). Hanya membaca, jadi tanpa kode WhatsApp",
         "tags": [
           "Karyawan"
         ],
-        "description": "Izin: `karyawan.kelola`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).",
+        "description": "Izin: `toko.pengaturan`.",
         "parameters": [
           {
             "schema": {
@@ -30112,7 +30112,7 @@
         }
       },
       "delete": {
-        "summary": "Cabut karyawan: keanggotaan dihapus dan sesinya berakhir; riwayat pesanan, kas, dan audit tetap. Aksi sensitif: wajib kode WhatsApp dan diaudit",
+        "summary": "Cabut karyawan: keanggotaan di toko ini dihapus, jadi aksesnya hilang saat itu juga; riwayat pesanan, kas, dan audit tetap. Aksi sensitif: wajib kode WhatsApp dan diaudit",
         "tags": [
           "Karyawan"
         ],

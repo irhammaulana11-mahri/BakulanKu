@@ -158,10 +158,10 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
-| `GET /v1/merchant/stores/{storeId}/staff` | Daftar karyawan toko dan batas paketnya (tetap bisa dibaca setelah paket turun, supaya pemilik bisa mencabut) | `karyawan.kelola` |
+| `GET /v1/merchant/stores/{storeId}/staff` | Daftar karyawan toko dan batas paketnya (tetap bisa dibaca setelah paket turun, supaya pemilik bisa mencabut). Hanya membaca, jadi tanpa kode WhatsApp | `toko.pengaturan` |
 | `POST /v1/merchant/stores/{storeId}/staff` | Tambah karyawan dengan nomor WhatsApp. Aksi sensitif: wajib kode WhatsApp dan diaudit. 409 batas_karyawan bila melebihi paket; 409 nomor_tidak_bisa_ditambahkan bila nomor itu pemilik, admin, atau sudah karyawan | `karyawan.kelola` |
 | `PATCH /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Ubah izin karyawan (hanya izin yang boleh diberikan). Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
-| `DELETE /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Cabut karyawan: keanggotaan dihapus dan sesinya berakhir; riwayat pesanan, kas, dan audit tetap. Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
+| `DELETE /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Cabut karyawan: keanggotaan di toko ini dihapus, jadi aksesnya hilang saat itu juga; riwayat pesanan, kas, dan audit tetap. Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
 
 ## Harga harian
 

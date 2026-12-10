@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage,
+  merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage, staffInvitedMessage,
   registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
 } from '../src/messages';
 import { TRIAL_DAYS } from '../src/plans';
@@ -111,5 +111,14 @@ describe('address form', () => {
   it('keeps "kamu" out of every template in messages.ts, including the ones not called above', () => {
     const source = readFileSync(new URL('../src/messages.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/\b(kamu|kau|engkau)\b|\b(toko|pesanan|data|akun|barang)(mu)\b/i);
+  });
+});
+
+describe('the message to a new employee', () => {
+  it('names the store, points to the sign-in page, and holds no code and no place for a typed name to start a new line', () => {
+    const text = staffInvitedMessage({ storeName: 'Toko\nKode masuk: 123456', loginUrl: 'https://bakulanku.test/masuk' });
+    expect(text).toContain('karyawan');
+    expect(text).toContain('https://bakulanku.test/masuk');
+    expect(text.split('\n').filter((line) => line.startsWith('Kode masuk'))).toEqual([]);
   });
 });
