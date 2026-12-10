@@ -130,7 +130,7 @@ describe('bootstrap.sh, the install on an empty server', () => {
 
   it('makes a deploy key, never prints its private half, and waits until GitHub accepts the public half', () => {
     expect(boot).toMatch(/ssh-keygen -t ed25519 -N ''/);
-    expect(boot).toMatch(/until git ls-remote/);
+    expect(boot).toMatch(/while ! check=\$\(git ls-remote/);
     expect(boot).toMatch(/cat "\$DEPLOY_KEY\.pub"/);
     expect(boot).not.toMatch(/cat "\$DEPLOY_KEY"(?!\.)/);
   });
@@ -139,11 +139,15 @@ describe('bootstrap.sh, the install on an empty server', () => {
     expect(boot).toMatch(/pg_lsclusters --no-header/);
     expect(boot).toMatch(/export BK_DB_PORT=\$DB_PORT/);
     expect(setup).toMatch(/BK_DB_PORT=\$DB_PORT" > "\$ETC_DIR\/deploy\.conf"/);
-    expect(read('deploy/lib.sh')).toMatch(/\. "\$ETC_DIR\/deploy\.conf"/);
-    expect(read('deploy/lib.sh')).toMatch(/env PGPORT=\$DB_PORT/);
+    expect(read('deploy/lib.sh')).not.toMatch(/\. "\$ETC_DIR\/deploy\.conf"/);
+    expect(read('deploy/lib.sh')).toMatch(/\^\[0-9\]\{1,5\}\$/);
+    expect(setup).toMatch(/show server_version_num/);
+    expect(read('deploy/lib.sh')).toMatch(/env -u PGCLUSTER PGPORT=\$DB_PORT/);
   });
 
-  it('leaves a running Redis alone: no restart', () => {
+  it('asks before changing what other applications share, and never restarts Redis', () => {
+    expect(boot).toMatch(/Ubah ke noeviction\? \[y\/N\]/);
+    expect(boot).toMatch(/Lanjut mengganti\? \[y\/N\]/);
     expect(boot).not.toMatch(/systemctl restart redis/);
     expect(boot).toMatch(/redis-cli config set maxmemory-policy noeviction/);
   });

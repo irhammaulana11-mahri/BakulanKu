@@ -86,7 +86,13 @@ export BK_DB_PORT=$DB_PORT
 echo "PostgreSQL 16 di port $DB_PORT"
 
 say "Node 22"
-if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" != 22 ]; then
+current_node=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+if [ "$current_node" != 22 ]; then
+  if [ "$current_node" != 0 ]; then
+    echo "Node versi $current_node sudah terpasang untuk seluruh sistem; memasang Node 22 menggantinya untuk SEMUA aplikasi di server ini."
+    read -rp "Lanjut mengganti? [y/N] " yes
+    [[ $yes =~ ^[yY]$ ]] || die "dibatalkan: pasang Node 22 sendiri tanpa menggantikan yang ada, lalu jalankan ulang"
+  fi
   add_key https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg 6F71F525282841EEDAF851B42F59B5F99B1BE0B4
   echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
   apt-get update -qq
@@ -102,10 +108,17 @@ say "Redis"
 systemctl enable --now redis-server >/dev/null 2>&1 || systemctl enable --now redis >/dev/null 2>&1 || true
 redis-cli ping | grep -q PONG || die "Redis tidak menjawab (kata sandi? skrip ini mengasumsikan Redis lokal tanpa kata sandi)"
 if [ "$(redis-cli config get maxmemory-policy | tail -1)" != noeviction ]; then
+  echo "Redis di server ini memakai kebijakan memori '$(redis-cli config get maxmemory-policy | tail -1)'. Antrean BakulanKu butuh 'noeviction',"
+  echo "yang berlaku untuk SEMUA pengguna Redis ini; aplikasi lain yang mengandalkan penghapusan otomatis bisa mulai menerima galat memori penuh."
+  read -rp "Ubah ke noeviction? [y/N] " yes
+  [[ $yes =~ ^[yY]$ ]] || die "dibatalkan: pakai Redis tersendiri (port lain) lalu ubah REDIS_URL, atau setujui perubahan ini"
   redis-cli config set maxmemory-policy noeviction >/dev/null
-  sed -i '/^maxmemory-policy/d' /etc/redis/redis.conf
-  echo 'maxmemory-policy noeviction' >> /etc/redis/redis.conf
-  echo "PERINGATAN: kebijakan memori Redis diubah menjadi noeviction (berlaku untuk semua pengguna Redis di server ini)."
+  if [ -f /etc/redis/redis.conf ]; then
+    sed -i '/^maxmemory-policy/d' /etc/redis/redis.conf
+    echo 'maxmemory-policy noeviction' >> /etc/redis/redis.conf
+  else
+    echo "PERINGATAN: /etc/redis/redis.conf tidak ada; kebijakan hanya berlaku sampai Redis dimulai ulang. Tulis maxmemory-policy noeviction di konfigurasi Redis Anda."
+  fi
 fi
 systemctl enable --now nginx >/dev/null 2>&1; systemctl is-active --quiet nginx || die "nginx tidak menyala (port 80 dipakai layanan lain? lihat: journalctl -u nginx -n 20)"
 
@@ -125,9 +138,11 @@ if [ ! -d "$SRC_DIR/.git" ]; then
       echo
       echo "Kunci deploy dibuat. Kunci pribadinya tinggal di $DEPLOY_KEY (izin 600, hanya root) dan tidak ditampilkan."
     fi
-    export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-    until git ls-remote "$REPO" HEAD >/dev/null 2>&1; do
-      echo "Kunci publik di atas belum dipasang di GitHub (repo > Settings > Deploy keys, tanpa izin tulis)."
+    export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=10"
+    [ -f "$DEPLOY_KEY.pub" ] || ssh-keygen -y -f "$DEPLOY_KEY" > "$DEPLOY_KEY.pub"
+    while ! check=$(git ls-remote "$REPO" HEAD 2>&1); do
+      echo "GitHub belum menerima kunci ini: $(printf '%s' "$check" | tail -1)"
+      echo "Pasang kunci publik berikut di GitHub (repo > Settings > Deploy keys, tanpa izin tulis):"
       cat "$DEPLOY_KEY.pub"
       read -rp "Tekan Enter setelah dipasang (Ctrl+C untuk berhenti): " _
     done
