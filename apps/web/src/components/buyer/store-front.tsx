@@ -319,7 +319,7 @@ export function StoreFront({ slug }: { slug: string }) {
           <img src="/images/bakulanku-icon.png" alt="" width={18} height={18} decoding="async" className="rounded-xs" />
           <span>
             Lapak online di{' '}
-            <Link href="/" className="font-bold text-primary-strong underline-offset-4 hover:underline">
+            <Link href="/" className="inline-flex min-h-12 items-center font-bold text-primary-strong underline-offset-4 hover:underline">
               BakulanKu
             </Link>
           </span>
