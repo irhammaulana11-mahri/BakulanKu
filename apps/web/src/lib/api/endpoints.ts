@@ -202,6 +202,11 @@ export const endpoints = {
   },
   /** The answer is an Excel file, so it is fetched by `downloadCashExcel` and not by the api client; listed so the contract and this list stay one-to-one. */
   exportCashReport: { method: 'GET', path: `${M}/cash/export`, params: s.params.storeId, query: s.cashReportQuery },
+  listCustomers: { method: 'GET', path: `${M}/customers`, params: s.params.storeId, query: s.customerQuery, response: s.customerList },
+  addCustomer: { method: 'POST', path: `${M}/customers`, params: s.params.storeId, body: s.customerBody, response: s.customer },
+  getCustomer: { method: 'GET', path: `${M}/customers/:customerId`, params: s.params.storeCustomer, response: s.customer },
+  changeCustomer: { method: 'PATCH', path: `${M}/customers/:customerId`, params: s.params.storeCustomer, body: s.customerPatchBody, response: s.customer },
+  listCreditEntries: { method: 'GET', path: `${M}/customers/:customerId/entries`, params: s.params.storeCustomer, query: s.creditEntryQuery, response: s.creditEntryList },
   listSuppliers: { method: 'GET', path: `${M}/suppliers`, params: s.params.storeId, query: s.supplierQuery, response: s.supplierList },
   addSupplier: { method: 'POST', path: `${M}/suppliers`, params: s.params.storeId, body: s.supplierBody, response: s.supplier },
   changeSupplier: { method: 'PATCH', path: `${M}/suppliers/:supplierId`, params: s.params.storeSupplier, body: s.supplierPatchBody, response: s.supplier },

@@ -200,3 +200,13 @@
 | `POST /v1/merchant/stores/{storeId}/purchases` | Catat kulakan: stok masuk dengan modalnya, pengeluaran, dan kas dalam satu transaksi | `kulakan.catat` |
 | `GET /v1/merchant/stores/{storeId}/purchases/{purchaseId}` | Rincian kulakan | `kulakan.catat` |
 | `POST /v1/merchant/stores/{storeId}/purchases/{purchaseId}/void` | Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit) | `kulakan.batalkan` |
+
+## Bon
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/customers` | Daftar pelanggan bon dengan sisa utangnya | `bon.lihat` |
+| `POST /v1/merchant/stores/{storeId}/customers` | Tambah pelanggan bon | `bon.kelola` |
+| `GET /v1/merchant/stores/{storeId}/customers/{customerId}` | Rincian pelanggan bon | `bon.lihat` |
+| `PATCH /v1/merchant/stores/{storeId}/customers/{customerId}` | Ubah nama, nomor, batas bon, pengingat, atau nonaktifkan pelanggan | `bon.kelola` |
+| `GET /v1/merchant/stores/{storeId}/customers/{customerId}/entries` | Riwayat bon dan pembayaran satu pelanggan | `bon.lihat` |

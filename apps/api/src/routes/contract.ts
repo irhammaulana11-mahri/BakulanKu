@@ -267,6 +267,17 @@ export const contract: RouteContract[] = [
     feature: 'purchasing', params: s.params.storePurchase, success: ok(s.purchase) },
   { method: 'POST', url: `${M}/purchases/:purchaseId/void`, tag: 'Kulakan', summary: 'Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit)',
     auth: 'session', permission: 'kulakan.batalkan', feature: 'purchasing', params: s.params.storePurchase, body: s.reasonBody, success: ok(s.purchase) },
+  /* customer credit (feature 5) */
+  { method: 'GET', url: `${M}/customers`, tag: 'Bon', summary: 'Daftar pelanggan bon dengan sisa utangnya', auth: 'session', permission: 'bon.lihat',
+    feature: 'customer_credit', params: s.params.storeId, query: s.customerQuery, success: ok(s.customerList) },
+  { method: 'POST', url: `${M}/customers`, tag: 'Bon', summary: 'Tambah pelanggan bon', auth: 'session', permission: 'bon.kelola',
+    feature: 'customer_credit', params: s.params.storeId, body: s.customerBody, success: created(s.customer) },
+  { method: 'GET', url: `${M}/customers/:customerId`, tag: 'Bon', summary: 'Rincian pelanggan bon', auth: 'session', permission: 'bon.lihat',
+    feature: 'customer_credit', params: s.params.storeCustomer, success: ok(s.customer) },
+  { method: 'PATCH', url: `${M}/customers/:customerId`, tag: 'Bon', summary: 'Ubah nama, nomor, batas bon, pengingat, atau nonaktifkan pelanggan', auth: 'session',
+    permission: 'bon.kelola', feature: 'customer_credit', params: s.params.storeCustomer, body: s.customerPatchBody, success: ok(s.customer) },
+  { method: 'GET', url: `${M}/customers/:customerId/entries`, tag: 'Bon', summary: 'Riwayat bon dan pembayaran satu pelanggan', auth: 'session', permission: 'bon.lihat',
+    feature: 'customer_credit', params: s.params.storeCustomer, query: s.creditEntryQuery, success: ok(s.creditEntryList) },
   /* stock count (feature 4) */
   { method: 'GET', url: `${M}/stock-takes`, tag: 'Stok', summary: 'Daftar stok opname', auth: 'session', permission: 'stok.opname',
     feature: 'stock_opname', params: s.params.storeId, query: s.dateRangeQuery, success: ok(s.stockTakeList) },
