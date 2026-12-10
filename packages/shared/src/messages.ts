@@ -35,6 +35,11 @@ export const registrationOtpMessage = (code: string, minutes: number) =>
 export const reauthOtpMessage = (code: string, minutes: number) =>
   `Kode konfirmasi aksi di BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
 
+/** Sent when the owner adds an employee. No code: the employee asks for one at the sign-in page. */
+export const staffInvitedMessage = ({ storeName, loginUrl }: { storeName: string; loginUrl: string }) =>
+  `Anda ditambahkan sebagai karyawan di ${inline(storeName)} lewat BakulanKu.\n\n` +
+  `Masuk dengan nomor WhatsApp ini di ${loginUrl}. Kode masuk akan dikirim ke nomor ini.`;
+
 export const orderReceivedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
   `Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.\n\n` +
   'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.';
