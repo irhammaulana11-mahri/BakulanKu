@@ -3,6 +3,9 @@
 #
 #   sudo ./bootstrap.sh bakulanku.contoh.id
 #
+# Aman di server yang sudah dipakai aplikasi lain: PostgreSQL 16 dipasang berdampingan (port lain bila 5432 terpakai),
+# Redis dan Node yang sudah sesuai tidak diubah, Redis tidak di-restart.
+#
 # Urutannya: paket sistem (PostgreSQL 16, Redis, nginx, Node 22) -> kode dari GitHub -> setup.sh -> isi akses WAZAP
 # -> update.sh (build, migrasi, nyalakan, periksa) -> admin dan pasar pertama. Aman dijalankan ulang: langkah yang
 # sudah selesai dilewati, dan kalau berhenti di tengah jalan jalankan lagi perintah yang sama.
@@ -60,7 +63,11 @@ apt-get install -y -qq ca-certificates curl gnupg git rsync openssl iproute2 ngi
 install -d -m 755 /usr/share/keyrings
 
 say "PostgreSQL 16"
-if ! command -v psql >/dev/null || [ "$(psql --version | awk '{print $3}' | cut -d. -f1)" != 16 ]; then
+# Klaster 16 yang sudah ada dipakai apa adanya. Kalau belum ada, paket 16 dipasang berdampingan: kalau versi lain sudah
+# memakai 5432, Debian/Ubuntu memberi klaster 16 port berikutnya (biasanya 5433) dan klaster lama tidak disentuh.
+cluster16_port() { pg_lsclusters --no-header 2>/dev/null | awk '$1==16 && $4=="online"{print $3; exit}'; }
+DB_PORT=$(cluster16_port || true)
+if [ -z "$DB_PORT" ]; then
   if ! apt-cache policy postgresql-16 | grep -q 'Candidate: [0-9]'; then
     # Sumber resmi PostgreSQL untuk rilis yang belum membawa versi 16.
     add_key https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.gpg B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
@@ -69,10 +76,14 @@ if ! command -v psql >/dev/null || [ "$(psql --version | awk '{print $3}' | cut 
     apt-get update -qq
   fi
   apt-get install -y -qq postgresql-16 postgresql-client-16 >/dev/null
+  systemctl enable --now postgresql >/dev/null 2>&1 || true
+  DB_PORT=$(cluster16_port || true)
 fi
-systemctl enable --now postgresql >/dev/null 2>&1 || true
+[ -n "$DB_PORT" ] || die "tidak ada klaster PostgreSQL 16 yang menyala (lihat: pg_lsclusters)"
+export BK_DB_PORT=$DB_PORT
 [ "$(runuser -u postgres -- psql -p "$DB_PORT" -tAc 'show server_version_num' | cut -c1-2)" = 16 ] \
-  || die "PostgreSQL yang menyala bukan versi 16 (cek: pg_lsclusters). Hentikan klaster lama atau jalankan ulang dengan BK_DB_PORT=<port klaster 16>"
+  || die "port $DB_PORT bukan PostgreSQL 16"
+echo "PostgreSQL 16 di port $DB_PORT"
 
 say "Node 22"
 if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" != 22 ]; then
@@ -86,14 +97,16 @@ node_path=$(command -v node)
 [ "$(node -p 'process.versions.node.split(".")[0]')" = 22 ] || die "Node 22 tidak terpasang"
 
 say "Redis"
-# Antrean pesan WhatsApp tidak boleh kehilangan job karena memori penuh.
-if ! grep -qE '^maxmemory-policy[[:space:]]+noeviction' /etc/redis/redis.conf; then
+# Antrean pesan WhatsApp tidak boleh kehilangan job karena memori penuh. Kalau Redis sudah noeviction, tidak ada yang diubah
+# dan Redis tidak di-restart (server ini bisa dipakai aplikasi lain). Kalau belum, kebijakan diubah lewat perintah, tanpa restart.
+systemctl enable --now redis-server >/dev/null 2>&1 || systemctl enable --now redis >/dev/null 2>&1 || true
+redis-cli ping | grep -q PONG || die "Redis tidak menjawab (kata sandi? skrip ini mengasumsikan Redis lokal tanpa kata sandi)"
+if [ "$(redis-cli config get maxmemory-policy | tail -1)" != noeviction ]; then
+  redis-cli config set maxmemory-policy noeviction >/dev/null
   sed -i '/^maxmemory-policy/d' /etc/redis/redis.conf
   echo 'maxmemory-policy noeviction' >> /etc/redis/redis.conf
+  echo "PERINGATAN: kebijakan memori Redis diubah menjadi noeviction (berlaku untuk semua pengguna Redis di server ini)."
 fi
-systemctl enable --now redis-server >/dev/null 2>&1 || systemctl enable --now redis >/dev/null 2>&1 || true
-systemctl restart redis-server >/dev/null 2>&1 || systemctl restart redis >/dev/null 2>&1 || true
-redis-cli ping | grep -q PONG || die "Redis tidak menjawab"
 systemctl enable --now nginx >/dev/null 2>&1; systemctl is-active --quiet nginx || die "nginx tidak menyala (port 80 dipakai layanan lain? lihat: journalctl -u nginx -n 20)"
 
 # --- 2. Folder data --------------------------------------------------------------------------------
@@ -110,14 +123,14 @@ if [ ! -d "$SRC_DIR/.git" ]; then
       install -d -m 700 /root/.ssh
       ssh-keygen -t ed25519 -N '' -C "bakulanku-deploy@$(hostname)" -f "$DEPLOY_KEY" >/dev/null
       echo
-      echo "Kunci deploy dibuat. Pasang kunci PUBLIK ini di GitHub (repo > Settings > Deploy keys, hanya baca):"
-      echo
-      cat "$DEPLOY_KEY.pub"
-      echo
-      echo "Setelah itu jalankan lagi perintah yang sama."
-      exit 2
+      echo "Kunci deploy dibuat. Kunci pribadinya tinggal di $DEPLOY_KEY (izin 600, hanya root) dan tidak ditampilkan."
     fi
     export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+    until git ls-remote "$REPO" HEAD >/dev/null 2>&1; do
+      echo "Kunci publik di atas belum dipasang di GitHub (repo > Settings > Deploy keys, tanpa izin tulis)."
+      cat "$DEPLOY_KEY.pub"
+      read -rp "Tekan Enter setelah dipasang (Ctrl+C untuk berhenti): " _
+    done
   fi
   git clone --branch "$BRANCH" "$REPO" "$SRC_DIR" || die "git clone gagal. Kalau memakai kunci deploy: sudah dipasang di GitHub?"
   # Kunci hanya dipakai saat pull berikutnya oleh root; simpan di konfigurasi git repo ini saja.

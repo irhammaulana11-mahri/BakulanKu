@@ -16,11 +16,15 @@ APP_USER=bakulanku
 # The worker runs as its own user, so the API (another user) cannot read its environment through /proc.
 WORKER_USER=bakulanku-worker
 BUILD_USER=bakulanku-build
+# The PostgreSQL port is kept by setup.sh in deploy.conf (no secrets), so timers and later scripts find the same cluster
+# when PostgreSQL 16 runs beside another version on a port other than 5432.
+[ -r "$ETC_DIR/deploy.conf" ] && . "$ETC_DIR/deploy.conf"
 DB_PORT=${BK_DB_PORT:-5432}
 API_PORT=4000
 WEB_PORT=3200
 # How to become the PostgreSQL superuser.
-PG_AS=${BK_PG_AS-runuser -u postgres --}
+# PGPORT also makes Debian's pg_wrapper pick the client of that cluster's version (a dump must be read by the same major version).
+PG_AS=${BK_PG_AS-runuser -u postgres -- env PGPORT=$DB_PORT}
 
 die() { echo "GAGAL: $*" >&2; exit 1; }
 need_root() { [ "$(id -u)" = 0 ] || die "jalankan dengan sudo"; }

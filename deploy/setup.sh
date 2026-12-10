@@ -46,6 +46,7 @@ install -d -m 755 "$DATA_DIR"
 install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
 install -d -m 700 "$DATA_DIR/backup" "$DATA_DIR/backup/db" "$DATA_DIR/backup/config"
 install -d -m 700 "$ETC_DIR"
+echo "BK_DB_PORT=$DB_PORT" > "$ETC_DIR/deploy.conf"
 
 # --- Database ---------------------------------------------------------------------------------------
 secret() { openssl rand -hex 32; }
