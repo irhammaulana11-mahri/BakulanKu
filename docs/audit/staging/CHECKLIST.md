@@ -1,6 +1,6 @@
 # W-02: daftar periksa server staging
 
-Disusun BK-BE (Claude Code), 8 Desember 2026. **Dijalankan oleh Product Owner** di server; agen tidak memegang akses server atau secret produksi (CLAUDE.md #8). Sumber langkah: `deploy/README.md`. T29 baru boleh ditandai selesai setelah seluruh daftar ini terisi dengan bukti.
+Disusun BK-BE (Claude Code), 8 Desember 2026; diperbarui 10 Desember 2026 (PostgreSQL, migrasi 0000–0016, WhatsApp per lapak, hasil pra-periksa server). **Dijalankan oleh Product Owner** di server; agen tidak memegang akses server atau secret produksi (CLAUDE.md #8). Sumber langkah: `deploy/README.md`. T29 baru boleh ditandai selesai setelah seluruh daftar ini terisi dengan bukti.
 
 Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi kolom *Hasil* dan *Bukti* (keluaran perintah, **tanpa** secret, nomor HP penuh, atau kunci). Jangan tempel isi `/etc/bakulanku/*.env`.
 
@@ -13,6 +13,35 @@ Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi k
 | Hostname staging | |
 | Versi Node / PostgreSQL / Redis / nginx | |
 
+## 0. Pra-periksa server (10 Des 2026, dijalankan PO, hanya membaca)
+
+Server staging adalah komputer yang sama dengan WAZAP dan aplikasi lain (`antrian`, `bimbel`, `default`, `wazap` di nginx), jadi **bukan server kosong**. Pakai jalur `deploy/README.md` (clone, `setup.sh`, `update.sh`); jangan `bootstrap.sh`, karena skrip itu memasang paket sistem dan me-restart Redis.
+
+| Hal | Hasil pra-periksa | Penilaian |
+|---|---|---|
+| OS | Ubuntu 26.04.1 LTS | Didukung (Ubuntu) |
+| `/srv/data` | partisi sendiri `sda1` 458G, kosong 434G, ter-mount | Lulus (syarat A2) |
+| Node | `/usr/bin/node` v22.23.4 | Lulus (A1) |
+| Redis | menjawab tanpa password, `maxmemory-policy noeviction`, keyspace kosong, hanya `127.0.0.1` | Lulus; WAZAP tampaknya tidak memakai Redis ini. `REDIS_URL` memakai database nomor 3 |
+| Port 80 / 4000 / 3200 | hanya 80 (nginx) terpakai; 4000 dan 3200 kosong | Lulus |
+| nginx | `nginx -t` sehat | Lulus |
+| Alat (`rsync openssl nginx psql redis-cli curl npm git ss`) | tidak ada yang kurang | Lulus |
+| RAM / disk | 30 GiB (25 GiB tersedia), `/` kosong 405G | Lulus untuk build Next.js |
+| Cloudflare Tunnel | `cloudflared.service` berjalan | Perlu hostname baru (B5) |
+| `/root/.ssh` | hanya `authorized_keys` dan `known_hosts` | **Belum ada deploy key** (A4) |
+| **PostgreSQL** | **klaster 18 (port 5432), bukan 16** | **Perlu keputusan PO, lihat di bawah** |
+| Role dan database `bakulanku*` | belum terjawab (sudo meminta kata sandi) | Ulangi dengan `sudo -u postgres psql ...` |
+
+**Keputusan PO: PostgreSQL.** Proyek ini dibangun dan diuji di PostgreSQL 16 (CLAUDE.md), sedangkan server memakai 18 untuk aplikasi lain. Pilihan:
+1. **PostgreSQL 16 berdampingan** di port lain (mis. 5433), lalu `BK_DB_PORT=5433 sudo -E deploy/setup.sh <host>`. Tidak menyentuh klaster 18. Perlu paket `postgresql-16` tersedia untuk Ubuntu 26.04 (cek `apt-cache policy postgresql-16`; bila tidak, sumber PGDG).
+2. **Memakai klaster 18.** Migrasi, RLS, trigger dan seluruh tes belum pernah dijalankan di 18; lakukan hanya setelah `pnpm test` dan `pnpm test:e2e:full` dijalankan terhadap PostgreSQL 18 dan lulus. Backup memakai `pg_dump`/`pg_restore` dan `restore-test.sh` harus lulus di versi yang sama.
+
+Rekomendasi: pilihan 1. Catat pilihan dan alasannya di bawah:
+
+| Keputusan | Tanggal | PO |
+|---|---|---|
+| PostgreSQL untuk staging: | | |
+
 ## A. Prasyarat
 
 | # | Periksa | Hasil | Bukti |
@@ -20,7 +49,10 @@ Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi k
 | A1 | `which node` bukan di `/home` atau `/root`; Node 22 | | |
 | A2 | `/srv/data` ter-mount dari drive kedua (`findmnt /srv/data`) | | |
 | A3 | WAZAP: satu sesi `CONNECTED` dan satu API key scope `messages:send` (jangan catat key) | | |
-| A4 | Deploy key GitHub hanya-baca terpasang untuk `root` | | |
+| A4 | Deploy key GitHub hanya-baca terpasang untuk `root` (`ssh-keygen -t ed25519 -f /root/.ssh/bakulanku_deploy`, kunci publik ditambahkan di GitHub, repo Settings, Deploy keys, tanpa izin tulis) | | |
+| A5 | Hostname staging ditentukan, dan ada izin menambah public hostname di Cloudflare Tunnel yang berjalan | | |
+| A6 | Pilihan PostgreSQL (bagian 0) diputuskan; `psql --version` dan `pg_lsclusters` dicatat | | |
+| A7 | Role dan database `bakulanku*` belum ada (`setup.sh` berhenti bila sudah ada) | | |
 
 ## B. Pemasangan
 
@@ -28,7 +60,8 @@ Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi k
 |---|---|---|---|
 | B1 | `setup.sh <host>` selesai, atau berhenti sebelum mengubah apa pun dengan alasan jelas | | |
 | B2 | `app.env` terisi (WA token, session id, `ALERT_PHONE`); izin berkas `600`, pemilik root | | `ls -l /etc/bakulanku` |
-| B3 | `update.sh` selesai: build, migrasi `0000`–`0009`, layanan menyala | | |
+| B3 | `update.sh` selesai: build, migrasi `0000`–`0016` (`select count(*) from drizzle.__drizzle_migrations` sesuai jumlah berkas di `packages/db/migrations`), layanan menyala | | |
+| B3a | Server baru lewat `setup.sh` sudah membuat login worker dan pasangan kunci WhatsApp lapak (`/etc/bakulanku/worker.env` berisi `WORKER_DATABASE_URL` dan `WA_SEAL_PRIVATE_KEYS`; `app.env` berisi `WA_SEAL_PUBLIC_KEY`). `add-worker-role.sh` dan `add-wa-seal-keys.sh` hanya untuk server lama. Jangan tempel isinya | | `ls -l /etc/bakulanku` |
 | B4 | `systemctl status 'bakulanku-*'`: api, web, worker `active` | | |
 | B5 | Cloudflare Tunnel hostname dan **Always Use HTTPS** aktif | | |
 | B6 | Admin dibuat (`admin.sh buat-admin`), kunci authenticator disimpan aman; pasar dibuat | | |
@@ -55,6 +88,9 @@ Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi k
 | D6 | Cookie sesi `__Host-bk_session`: `HttpOnly; Secure; SameSite=Lax` (DevTools) | | |
 | D7 | Port 3200 dan 4000 hanya `127.0.0.1` (`ss -ltn`) | | |
 | D8 | Log tidak memuat nomor HP, OTP, atau token (`journalctl -u bakulanku-api -n 200` dicek manual) | | |
+| D10 | WhatsApp lapak: pemilik toko memasang sesi WAZAP tokonya di Lainnya (kode WhatsApp segar), menekan **Uji kirim ke nomor saya**, pesan uji tiba, status menjadi Tersambung; lalu pesanan baru memberi pembeli pesan dari nomor toko. Lepas sesi mengembalikan ke nomor BakulanKu | | |
+| D11 | Worker memakai login sendiri: `systemctl show bakulanku-worker -p User` berbeda dari API, dan `sudo -u bakulanku cat /etc/bakulanku/worker.env` ditolak | | |
+| D12 | Pengingat tagihan (pukul 09.00 WIB): satu tagihan uji lewat jatuh tempo menghasilkan satu pesan berisi tautan Langganan, tanpa nomor rekening, dan tidak terkirim dua kali pada hari yang sama | | |
 | D9 | Mengubah rilis: `update.sh` gagal sengaja (mis. build rusak di cabang uji) membiarkan rilis lama berjalan | opsional | |
 
 ## E. Keputusan
