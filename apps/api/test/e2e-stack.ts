@@ -49,6 +49,8 @@ const env = {
   TOTP_ENCRYPTION_KEY: totpSecret,
   WA_PROVIDER: 'outbox',
 };
+// The worker has a login of its own, as on the server: only it may open a store's WhatsApp session.
+const workerEnv = { ...env, WORKER_DATABASE_URL: (t.worker.pool.options as { connectionString: string }).connectionString };
 const children: ChildProcess[] = [];
 let stopping = false;
 
@@ -72,7 +74,7 @@ async function stop(code: number) {
 for (const [app, entry] of [['worker', 'src/main.ts'], ['api', 'src/server.ts']] as const) {
   // The API's tsx runs both, so no extra process sits between us and the server we have to stop.
   const child = spawn(process.execPath, ['--import', 'tsx', path.join(root, 'apps', app, entry)],
-    { cwd: path.join(root, 'apps/api'), env, stdio: ['ignore', 'ignore', 'inherit'] });
+    { cwd: path.join(root, 'apps/api'), env: app === 'worker' ? workerEnv : env, stdio: ['ignore', 'ignore', 'inherit'] });
   child.once('exit', (code) => {
     if (!stopping) void stop(code || 1);
   });
