@@ -52,6 +52,7 @@ export const params = {
   storeCategory: z.object({ storeId: id, categoryId: id }),
   storeSupplier: z.object({ storeId: id, supplierId: id }),
   storePurchase: z.object({ storeId: id, purchaseId: id }),
+  storeStockTake: z.object({ storeId: id, stockTakeId: id }),
   storeOrderItem: z.object({ storeId: id, orderId: id, itemId: id }),
 };
 
@@ -503,6 +504,29 @@ export const purchaseSummary = z.object({
   id, date, total: rupiahSchema, supplierName: z.string().nullable(), itemCount: z.int(), voidedAt: dateTime.nullable(),
 });
 export const purchaseList = list(purchaseSummary);
+
+/* ---------- stock count ("stok opname", feature 4) ---------- */
+export const stockTakeBody = z.strictObject({ note: note.optional() });
+/** What was physically counted; a product not mentioned is left as it was. */
+export const stockTakeCountBody = z.strictObject({
+  counts: z.array(z.strictObject({ productId: id, counted: stockQuantitySchema })).min(1).max(100)
+    .refine((rows) => distinct(rows.map((row) => row.productId)), 'Satu barang hanya boleh sekali'),
+});
+export const stockTakeLine = z.object({
+  productId: id, productName: z.string(), unit: z.string(),
+  /** What the books said when the count started. */
+  recorded: stockBalanceSchema, counted: stockBalanceSchema.nullable(),
+  /** Counted minus recorded; null until counted. */
+  difference: stockBalanceSchema.nullable(),
+  /** What finishing really changed in stock (sales during the count are taken into account); null until finished. */
+  adjustment: stockBalanceSchema.nullable(),
+});
+export const stockTakeSummary = z.object({
+  id, date, status: z.enum(['berjalan', 'selesai']), note: z.string().nullable(), recordedByName: z.string().nullable(),
+  lineCount: z.int(), countedCount: z.int(), finishedAt: dateTime.nullable(),
+});
+export const stockTake = stockTakeSummary.extend({ lines: z.array(stockTakeLine) });
+export const stockTakeList = list(stockTakeSummary);
 
 /* ---------- store settings ---------- */
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam ditulis seperti 05:30');
