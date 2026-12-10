@@ -12,7 +12,7 @@ import {
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
 import { ORDER_STATUSES } from './order-status';
-import { PERMISSIONS, STORE_ROLES } from './permissions';
+import { GRANTABLE_PERMISSIONS, PERMISSIONS, STORE_ROLES } from './permissions';
 import { phoneSchema } from './phone';
 import { PLANS } from './plans';
 import { PRODUCT_KINDS } from './product';
@@ -44,6 +44,7 @@ export const params = {
   adminStoreId: z.object({ targetStoreId: id }),
   adminUserId: z.object({ userId: id }),
   storeId: z.object({ storeId: id }),
+  storeStaff: z.object({ storeId: id, staffUserId: id }),
   storeOrder: z.object({ storeId: id, orderId: id }),
   storeProduct: z.object({ storeId: id, productId: id }),
   storeExpense: z.object({ storeId: id, expenseId: id }),
@@ -514,6 +515,32 @@ export const waSettingsBody = z.strictObject({
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });
+
+/* ---------- staff accounts (employees) ---------- */
+/**
+ * An employee signs in with a WhatsApp code like everyone else. What they may do is the fixed everyday set plus the permissions
+ * the owner switches on here (`GRANTABLE_PERMISSIONS`); nothing else can be granted. Only the owner manages employees (`karyawan.kelola`:
+ * a fresh WhatsApp code is required and refused attempts are audited). The phone number is masked in every answer.
+ */
+export const staffGrants = z.strictObject(Object.fromEntries(GRANTABLE_PERMISSIONS.map((permission) => [permission, z.boolean().optional()])) as
+  Record<(typeof GRANTABLE_PERMISSIONS)[number], z.ZodOptional<z.ZodBoolean>>);
+export const staffMember = z.object({
+  userId: id, name: z.string(), phone: maskedPhone,
+  /** Every grantable permission, on or off, so a screen can show all switches. */
+  grants: z.record(z.enum(GRANTABLE_PERMISSIONS), z.boolean()),
+  createdAt: dateTime,
+});
+export const staffList = z.object({
+  items: z.array(staffMember),
+  /** How many employees the plan allows now (0 on Pemula), so a screen can say "1 dari 1". */
+  limit: z.int().min(0),
+});
+export const staffCreateBody = z.strictObject({
+  name: z.string().trim().min(2).max(100),
+  phone: phoneSchema,
+  grants: staffGrants.optional(),
+});
+export const staffUpdateBody = z.strictObject({ grants: staffGrants });
 
 /* ---------- plan prices, platform bank account and manual invoices (W-07d, stage 3b) ---------- */
 /**

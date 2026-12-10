@@ -154,6 +154,15 @@
 | `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
 
+## Karyawan
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/staff` | Daftar karyawan toko dan batas paketnya (tetap bisa dibaca setelah paket turun, supaya pemilik bisa mencabut) | `karyawan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/staff` | Tambah karyawan dengan nomor WhatsApp. Aksi sensitif: wajib kode WhatsApp dan diaudit. 409 batas_karyawan bila melebihi paket; 409 nomor_tidak_bisa_ditambahkan bila nomor itu pemilik, admin, atau sudah karyawan | `karyawan.kelola` |
+| `PATCH /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Ubah izin karyawan (hanya izin yang boleh diberikan). Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
+| `DELETE /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Cabut karyawan: keanggotaan dihapus dan sesinya berakhir; riwayat pesanan, kas, dan audit tetap. Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
+
 ## Harga harian
 
 | Endpoint | Kegunaan | Akses |
