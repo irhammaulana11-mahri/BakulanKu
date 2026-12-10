@@ -20,6 +20,7 @@ export function SignOut() {
     setError(undefined);
     try {
       await api.request(how);
+      try { window.localStorage.removeItem('bk_lapak'); } catch { /* nothing to clear */ }
       router.push(LOGIN);
     } catch (failure) {
       // Already signed out is what was asked for.

@@ -40,7 +40,7 @@ test('adding a stall checks the form, then sends it', async ({ page }) => {
   await page.getByRole('button', { name: 'Tambah lapak' }).click();
   const sheet = page.getByRole('dialog', { name: 'Tambah lapak' });
   await sheet.getByRole('button', { name: 'Simpan lapak' }).click();
-  await expect(sheet.getByText('Isi nama lapak.')).toBeVisible();
+  await expect(sheet.getByText('Isi nama lapak, paling sedikit 2 huruf.')).toBeVisible();
   await expect(sheet.getByText('Pilih pasar.')).toBeVisible();
   await sheet.getByLabel('Nama lapak').fill('Lapak Dua');
   await sheet.getByLabel('Pasar').selectOption({ label: 'Pasar Baru, Kota' });

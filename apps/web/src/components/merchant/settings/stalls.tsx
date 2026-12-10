@@ -2,7 +2,8 @@
 
 import { GOODS_CATEGORIES, canUse, normalizePhone, phoneSchema } from '@bakulanku/shared';
 import { Plus } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/form-controls';
@@ -26,18 +27,20 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
   const [submitting, setSubmitting] = useState(false);
   const markets = useLoad((signal) => api.request('listMarkets', { signal }), open ? 'markets' : null);
 
+  const submittingRef = useRef(false);
   useEffect(() => { if (open) { setForm(blank()); setErrors({}); setSubmitError(null); } }, [open]);
   const set = (key: keyof Form) => (value: string) => { setForm((prev) => ({ ...prev, [key]: value })); setSubmitError(null); };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: Partial<Record<keyof Form, string>> = {};
-    if (!form.name.trim()) found.name = 'Isi nama lapak.';
+    if (form.name.trim().length < 2) found.name = 'Isi nama lapak, paling sedikit 2 huruf.';
     if (!form.marketId) found.marketId = 'Pilih pasar.';
     if (!form.goodsCategory) found.goodsCategory = 'Pilih jenis dagangan.';
     if (form.phone.trim() && !phoneSchema.safeParse(form.phone).success) found.phone = 'Nomor WhatsApp tidak valid. Contoh: 081234567890.';
     setErrors(found);
-    if (Object.keys(found).length || submitting) return;
+    if (Object.keys(found).length || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -51,6 +54,7 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
     } catch (error) {
       setSubmitError(error);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -60,13 +64,12 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
       description="Lapak baru mulai kosong: barang, stok, kas, dan karyawannya sendiri. Paket Juragan Anda berlaku untuk semua lapak."
       footer={<Button type="submit" form={formId} size="lg" className="w-full" loading={submitting}>Simpan lapak</Button>}>
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <TextField label="Nama lapak" placeholder="Contoh: Sayur Bu Sri 2" value={form.name} error={errors.name} maxLength={100} onChange={(e) => set('name')(e.target.value)} />
-        <SelectField label="Pasar" value={form.marketId} onChange={set('marketId')}
+        <TextField label="Nama lapak" placeholder="Contoh: Sayur Bu Sri 2" value={form.name} error={errors.name} maxLength={80} onChange={(e) => set('name')(e.target.value)} />
+        {markets.error ? <ErrorBlock error={markets.error} onRetry={markets.reload} retrying={markets.loading} /> : null}
+        <SelectField label="Pasar" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
           options={[{ value: '', label: markets.data ? 'Pilih pasar…' : 'Memuat pasar…' }, ...(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))]} />
-        {errors.marketId ? <FormError message={errors.marketId} /> : null}
-        <SelectField label="Jenis dagangan" value={form.goodsCategory} onChange={set('goodsCategory')}
+        <SelectField label="Jenis dagangan" value={form.goodsCategory} onChange={set('goodsCategory')} error={errors.goodsCategory}
           options={[{ value: '', label: 'Pilih jenis dagangan' }, ...GOODS_CATEGORIES.map((c) => ({ value: c, label: GOODS_LABELS[c] }))]} />
-        {errors.goodsCategory ? <FormError message={errors.goodsCategory} /> : null}
         <TextField label="Nomor los" optional placeholder="Contoh: B-12" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />
         <TextField label="Nomor WhatsApp lapak" optional type="tel" inputMode="tel" autoComplete="off" placeholder="Kosong berarti nomor lapak utama" value={form.phone} error={errors.phone}
           onChange={(e) => set('phone')(e.target.value)} />
@@ -104,7 +107,8 @@ export function StallsSection() {
       {mayAdd && !inPlan ? <UpgradeHint feature="multi_stall" title="Lebih dari satu lapak">Kelola sampai 3 lapak dengan satu langganan.</UpgradeHint> : null}
       {mayAdd && inPlan ? (
         <>
-          <Button type="button" size="lg" variant="outline" disabled={full} onClick={() => setAdding(true)}><Plus aria-hidden />Tambah lapak</Button>
+          <Button type="button" size="lg" variant="outline" disabled={full || list.loading || Boolean(list.error)} onClick={() => setAdding(true)}><Plus aria-hidden />Tambah lapak</Button>
+          {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} /> : null}
           {full ? <p className="text-sm text-muted-foreground">Paket Anda sampai {list.data!.limit} lapak, dan semuanya sudah terpakai.</p> : null}
         </>
       ) : null}
