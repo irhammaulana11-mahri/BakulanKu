@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
 import { MarketIllustration } from '@/components/landing/market-illustration';
+import { PlanComparison } from '@/components/landing/plan-comparison';
 import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
 import { SignUpByWhatsApp } from '@/components/support/support-contact';
@@ -66,11 +67,11 @@ function SectionBand({
   return (
     <section
       id={id}
-      className={`scroll-mt-20 border-t py-12 md:py-16 ${surface === 'card' ? 'bg-card' : 'bg-background'}`}
+      className={`scroll-mt-20 border-t py-12 md:py-16 lg:py-24 ${surface === 'card' ? 'bg-card' : 'bg-background'}`}
     >
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="mb-8 max-w-2xl md:mx-auto md:text-center">
-          <h2 className="text-2xl font-extrabold md:text-3xl">{title}</h2>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        <div className="mb-8 max-w-2xl md:mx-auto md:text-center lg:mb-12 lg:max-w-3xl">
+          <h2 className="text-2xl font-extrabold md:text-3xl lg:text-4xl">{title}</h2>
           {subtitle && <p className="mt-2 text-muted-foreground">{subtitle}</p>}
         </div>
         {children}
@@ -83,7 +84,7 @@ export default function LandingPage() {
   return (
     <>
       <header className="sticky top-0 z-20 border-b bg-card">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-10">
           <Link href="/" className="flex min-h-12 items-center gap-2 text-lg font-extrabold text-primary-strong">
             <Store aria-hidden className="size-6" />
             BakulanKu
@@ -106,18 +107,18 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="bg-background py-10 md:py-16">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        <section className="bg-background py-10 md:py-16 lg:py-24">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+            <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-14">
               <div className="lg:col-span-6">
                 <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong">
                   <Store aria-hidden className="size-4" />
                   Untuk lapak pasar di Indonesia
                 </p>
-                <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">
+                <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl xl:text-6xl">
                   Terima pesanan pasar, uang lapak tercatat rapi
                 </h1>
-                <p className="mt-4 text-lg text-muted-foreground">
+                <p className="mt-4 text-lg text-muted-foreground lg:text-xl">
                   Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya masuk buku kas.
                 </p>
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -135,7 +136,7 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <ul className="mt-10 grid gap-3 sm:grid-cols-3">
+            <ul className="mt-10 grid gap-3 sm:grid-cols-3 lg:mt-16 lg:gap-6">
               {HIGHLIGHTS.map(([Icon, title, text]) => (
                 <li key={title}>
                   <Card className="flex h-full items-start gap-3 rounded-xl bg-card p-4">
@@ -158,7 +159,7 @@ export default function LandingPage() {
           subtitle="Dibuat khusus untuk alur jualan pasar yang serba cepat dan harganya dinamis."
           surface="card"
         >
-          <ul className="grid gap-4 md:grid-cols-3">
+          <ul className="grid gap-4 md:grid-cols-3 lg:gap-6">
             {PROBLEMS.map(([problem, solution]) => (
               <li key={problem}>
                 <Card className="flex h-full flex-col justify-between gap-4 rounded-2xl bg-surface p-5">
@@ -185,7 +186,7 @@ export default function LandingPage() {
           title="3 langkah mulai"
           subtitle="Tidak perlu alat tambahan. Cukup HP dengan WhatsApp yang sudah Anda pakai sehari-hari."
         >
-          <ol className="grid gap-4 md:grid-cols-3">
+          <ol className="grid gap-4 md:grid-cols-3 lg:gap-6">
             {STEPS.map(([title, text], index) => (
               <li key={title}>
                 <Card className="flex h-full gap-4 rounded-2xl p-5 md:flex-col">
@@ -208,7 +209,7 @@ export default function LandingPage() {
           subtitle="Semua yang dibutuhkan untuk merapikan pesanan dan catatan kas harian lapak Anda."
           surface="card"
         >
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
             {FEATURES.map(([Icon, title, text], index) => (
               <li key={title}>
                 <Card className="flex h-full flex-col gap-3 rounded-2xl bg-surface p-5">
@@ -236,7 +237,8 @@ export default function LandingPage() {
           title="Harga"
           subtitle={`Mulai gratis dengan paket ${PLAN_LABELS.pemula}, atau coba fitur ${PLAN_LABELS.pedagang} selama ${TRIAL_DAYS} hari.`}
         >
-          <div className="grid gap-4 md:grid-cols-3">
+          {/* Phone: one card per plan. Tablet and wider: the plans side by side in one table (PlanComparison). */}
+          <div className="grid gap-4 md:hidden">
             {PLAN_OFFERS.map(({ plan, price, period, points }) => {
               const featured = plan === 'pedagang';
               return (
@@ -275,6 +277,7 @@ export default function LandingPage() {
               );
             })}
           </div>
+          <PlanComparison />
           {/* Features that are not available yet stay in their own block (rule 16). */}
           <div className="mx-auto mt-6 max-w-3xl">
             <InDevelopment items={IN_DEVELOPMENT} />
