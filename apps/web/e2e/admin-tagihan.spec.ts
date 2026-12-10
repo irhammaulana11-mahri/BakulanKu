@@ -168,9 +168,16 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await bank.getByLabel('Nomor rekening').fill('7777 0000-1111');
       await bank.getByLabel('Atas nama').fill('PT Baru');
       await WHY(bank);
+      // Without a fresh authenticator code nothing is sent.
+      await bank.getByRole('button', { name: 'Simpan rekening' }).click();
+      await expect(bank.getByText('Masukkan kode authenticator yang baru (6 angka)')).toBeVisible();
+      expect(calls.some((c) => c.key === 'PUT /v1/admin/platform/bank-account')).toBe(false);
+      await bank.getByLabel('Kode authenticator yang baru').fill('482 913');
       await bank.getByRole('button', { name: 'Simpan rekening' }).click();
       await expect(bank.getByText('Rekening tersimpan dan tercatat di audit.')).toBeVisible();
-      expect(calls.find((c) => c.key === 'PUT /v1/admin/platform/bank-account')!.body).toMatchObject({ accountNumber: '777700001111', accountHolder: 'PT Baru' });
+      expect(calls.find((c) => c.key === 'PUT /v1/admin/platform/bank-account')!.body).toMatchObject({ accountNumber: '777700001111', accountHolder: 'PT Baru', totpCode: '482913' });
+      // The code is used up: the field is empty again.
+      await expect(bank.getByLabel('Kode authenticator yang baru')).toHaveValue('');
       await expect(page.getByText('777700001111')).toHaveCount(0);
     });
 
@@ -219,9 +226,11 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await bank.getByLabel('Bank').selectOption('BCA');
       await bank.getByLabel('Nomor rekening').fill('5550123456');
       await bank.getByLabel('Atas nama').fill('PT Contoh');
+      await bank.getByLabel('Kode authenticator yang baru').fill('482913');
       await WHY(bank);
       await bank.getByRole('button', { name: 'Simpan rekening' }).click();
       await expect(bank.getByText('Terjadi masalah')).toBeVisible();
+      await expect(bank.getByLabel('Kode authenticator yang baru')).toHaveValue('');
       await expect(bank.getByLabel('Nomor rekening')).toHaveValue('5550123456');
       await expect(bank.getByText('Rekening tersimpan')).toHaveCount(0);
     });

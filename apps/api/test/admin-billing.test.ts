@@ -7,6 +7,7 @@ import { createStoreWithData, createUser } from '../../../packages/db/test/fixtu
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
 import { buildApp } from '../src/app';
 import { createOtpService } from '../src/otp';
+import { createTotpGate, setTotpKey, totpCode } from '../src/totp';
 import { contract } from '../src/routes/contract';
 import { createSession } from '../src/session';
 import { proveAdmin } from './proven-admin';
@@ -20,6 +21,18 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 const cookies: Record<string, string> = {};
 const stores: Record<string, string> = {};
 let ip = 0;
+const TOTP_SECRET = 'test-totp-secret-that-is-long-enough-123456';
+let adminKey: Buffer;
+/**
+ * A code works once and only moves forward. Tests that want a fresh code first forget the last used step, so the clock
+ * (which other tests depend on for dates) never has to move.
+ */
+let adminId = '';
+const codeNow = () => totpCode(adminKey, Math.floor(clock.now.getTime() / 30_000));
+const atNextStep = async <T>(work: (code: string) => Promise<T>): Promise<T> => {
+  await t.owner.db.update(s.adminTotp).set({ lastStep: null }).where(eq(s.adminTotp.userId, adminId));
+  return work(codeNow());
+};
 
 const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, cookie?: string, payload?: object) =>
@@ -33,8 +46,8 @@ const pay = (storeId: string, invoiceId: string, payload: object = {}) =>
 const cancel = (storeId: string, invoiceId: string) =>
   call('POST', `/v1/admin/stores/${storeId}/invoices/${invoiceId}/cancel`, A(), WHY);
 const setPrices = (items: object[], payload: object = {}) => call('PUT', '/v1/admin/platform/prices', A(), { items, ...WHY, ...payload });
-const setAccount = (payload: object = {}) =>
-  call('PUT', '/v1/admin/platform/bank-account', A(), { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh', ...WHY, ...payload });
+const setAccount = (payload: object = {}) => atNextStep((code) =>
+  call('PUT', '/v1/admin/platform/bank-account', A(), { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh', totpCode: code, ...WHY, ...payload }));
 const billing = (storeId: string, cookie = cookies.owner!) => call('GET', `/v1/merchant/stores/${storeId}/billing`, cookie);
 const sub = async (storeId: string) => (await t.owner.db.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, storeId)))[0]!;
 const invoicesOf = (storeId: string) => t.owner.db.select().from(s.invoices).where(eq(s.invoices.storeId, storeId));
@@ -43,10 +56,11 @@ const audits = (action: string) => t.owner.db.select().from(s.auditLogs).where(e
 beforeAll(async () => {
   t = await createTestDatabase();
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: r.prefix, deliver: async () => {} });
-  app = await buildApp({ services: { db: t.app.db, otp, now: () => clock.now, webUrl: WEB, notify: async () => {} }, allowedOrigins: [WEB], routes: [...contract] });
+  app = await buildApp({ services: { db: t.app.db, otp, totp: createTotpGate({ redis: r.redis, secret: TOTP_SECRET, keyPrefix: `${r.prefix}totp:` }), now: () => clock.now, webUrl: WEB, notify: async () => {} }, allowedOrigins: [WEB], routes: [...contract] });
   await app.ready();
   const market = (await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning())[0]!;
-  const adminId = (await createUser(t.owner.db, 'Admin', true)).id;
+  adminId = (await createUser(t.owner.db, 'Admin', true)).id;
+  adminKey = await setTotpKey(t.owner.db, TOTP_SECRET, adminId);
   cookies.admin = await proveAdmin(t, await cookieFor(adminId), clock.now);
   cookies.stale = await cookieFor(adminId);
   for (const name of ['a', 'b', 'c', 'd', 'e', 'f']) {
@@ -70,7 +84,7 @@ describe('only an admin who proved themselves', () => {
     ['GET', '/v1/admin/platform/prices', undefined],
     ['PUT', '/v1/admin/platform/prices', { items: [{ plan: 'pedagang', cycle: 'bulanan', amount: 1 }], ...WHY }],
     ['GET', '/v1/admin/platform/bank-account', undefined],
-    ['PUT', '/v1/admin/platform/bank-account', { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT X', ...WHY }],
+    ['PUT', '/v1/admin/platform/bank-account', { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT X', totpCode: '123456', ...WHY }],
     ['POST', '/v1/admin/stores/00000000-0000-4000-8000-000000000001/invoices', { plan: 'pedagang', cycle: 'bulanan', periodStart: '2027-01-01', ...WHY }],
     ['POST', '/v1/admin/stores/00000000-0000-4000-8000-000000000001/invoices/00000000-0000-4000-8000-000000000002/mark-paid', { reference: 'x', ...WHY }],
     ['POST', '/v1/admin/stores/00000000-0000-4000-8000-000000000001/invoices/00000000-0000-4000-8000-000000000002/cancel', WHY],
@@ -146,6 +160,39 @@ describe('the platform bank account', () => {
     expect(JSON.stringify(row)).not.toContain('5550123456');
     expect(row!.detail).toMatchObject({ firstTime: true, lastFourAfter: '3456' });
     expect(JSON.stringify((await call('GET', '/v1/admin/platform/bank-account', A())).json())).not.toContain('5550123456');
+  });
+
+  it('needs a fresh authenticator code for this change, not only the one from signing in', async () => {
+    const before = (await audits('platform.rekening_diubah')).length;
+    const missing = await call('PUT', '/v1/admin/platform/bank-account', A(), { bankName: 'BCA', accountNumber: '9990001111', accountHolder: 'PT Lain', ...WHY });
+    expect(missing.statusCode).toBe(400);
+    const wrong = await setAccount({ accountNumber: '9990001111', totpCode: '000000' });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.json().error.code).toBe('kode_salah');
+    expect(JSON.stringify((await call('GET', '/v1/admin/platform/bank-account', A())).json())).not.toContain('1111');
+    const audit = await audits('platform.rekening_diubah');
+    expect(audit).toHaveLength(before + 1);
+    expect(audit[0]).toMatchObject({ result: 'ditolak' });
+    expect(JSON.stringify(audit[0])).not.toMatch(/000000|9990001111/);
+  });
+
+  it('accepts a code once only, and the same code cannot confirm a second change', async () => {
+    let used = '';
+    const first = await atNextStep((code) => { used = code; return call('PUT', '/v1/admin/platform/bank-account', A(), { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh', totpCode: code, ...WHY }); });
+    expect(first.statusCode).toBe(200);
+    // The same code, in the same 30 seconds.
+    const again = await call('PUT', '/v1/admin/platform/bank-account', A(), { bankName: 'BRI', accountNumber: '777700001111', accountHolder: 'PT Contoh', totpCode: used, ...WHY });
+    expect(again.statusCode).toBe(400);
+    expect(again.json().error.code).toBe('kode_salah');
+    expect(JSON.stringify((await call('GET', '/v1/admin/platform/bank-account', A())).json())).toContain('BCA');
+  });
+
+  it('counts wrong codes with the sign-in limit and stops guessing', async () => {
+    let last = 0;
+    for (let tries = 0; tries < 8; tries += 1) last = (await setAccount({ totpCode: '111111' })).statusCode;
+    expect(last).toBe(429);
+    expect((await setAccount()).statusCode).toBe(429);
+    await r.redis.del(...(await r.redis.keys(`${r.prefix}totp:*`)));
   });
 
   it('refuses a number with spaces, a bank off the list, and a missing ticket', async () => {

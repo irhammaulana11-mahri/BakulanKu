@@ -40,9 +40,11 @@ export function priceBody(form: PriceForm, current: PriceList, why: Why): { body
 }
 
 /* ---------- the platform bank account ---------- */
-export function platformAccountBody(form: BankForm, why: Why): { body: RequestInput<'changePlatformBankAccount'>['body'] } | { error: string } {
+export function platformAccountBody(form: BankForm, why: Why, totpCode: string): { body: RequestInput<'changePlatformBankAccount'>['body'] } | { error: string } {
   const result = bankBody(form);
-  return 'error' in result ? result : { body: { ...result.body, ...whyBody(why) } };
+  if ('error' in result) return result;
+  if (!/^\d{6}$/.test(totpCode)) return { error: 'Masukkan kode authenticator yang baru (6 angka)' };
+  return { body: { ...result.body, totpCode, ...whyBody(why) } };
 }
 
 /* ---------- invoices ---------- */

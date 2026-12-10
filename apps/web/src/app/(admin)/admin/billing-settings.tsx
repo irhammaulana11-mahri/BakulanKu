@@ -10,6 +10,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
+import { digitsOnly } from '@/lib/login';
 import { lineKey, platformAccountBody, priceBody, priceFormOf, priceText, whyErrors, type PriceForm, type Why } from '@/lib/admin/billing';
 import { CYCLE_LABELS } from '@/lib/admin/subscription-form';
 import { emptyBankForm, formOf, type BankForm } from '@/lib/store/bank-account';
@@ -76,6 +77,7 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
   const [account, setAccount] = useState(initial);
   const [form, setForm] = useState<BankForm>(() => (initial.configured ? formOf(initial) : emptyBankForm));
   const [why, setWhy] = useState<Why>(NO_WHY);
+  const [code, setCode] = useState('');
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
@@ -89,11 +91,13 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
     setError(undefined);
     const found = whyErrors(why);
     setErrors(found);
-    const result = platformAccountBody(form, why);
+    const result = platformAccountBody(form, why, code);
     if (found.ticket || found.reason) return;
     if ('error' in result) return setError(result.error);
     setSaving(true);
     setError(undefined);
+    // A code works once: whatever the answer, the next try needs the next one.
+    setCode('');
     try {
       const next = await api.request('changePlatformBankAccount', { body: result.body });
       setAccount(next);
@@ -122,6 +126,9 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
         onChange={(event) => set({ accountNumber: event.target.value })} />
       <TextField label="Atas nama" autoComplete="off" disabled={saving} value={form.accountHolder} onChange={(event) => set({ accountHolder: event.target.value })} />
       <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
+      <TextField label="Kode authenticator yang baru" inputMode="numeric" autoComplete="one-time-code" disabled={saving} value={code}
+        hint="6 angka dari aplikasi authenticator. Rekening ini tujuan transfer langganan, jadi perubahannya butuh kode baru, bukan hanya sesi admin. Tiap kode hanya berlaku sekali."
+        onChange={(event) => { setCode(digitsOnly(event.target.value)); setError(undefined); }} />
       <p className="text-sm text-muted-foreground">
         Pemilik toko melihat rekening ini hanya saat tokonya punya tagihan yang belum dibayar. Pengingat lewat WhatsApp tidak memuat nomor rekening.
       </p>
