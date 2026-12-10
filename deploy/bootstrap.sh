@@ -14,7 +14,6 @@
 # Pilihan lewat variabel lingkungan (semuanya opsional):
 #   BK_REPO               alamat git (default: git@github.com:irhammaulana11-mahri/BakulanKu.git)
 #   BK_BRANCH             cabang yang dipasang (default: main)
-#   BK_ALLOW_DATA_ON_ROOT_DISK=1   izinkan /srv/data di disk utama (backup tidak aman dari rusaknya disk itu)
 #   BK_REDIS_DB           nomor database Redis (default 3)
 set -euo pipefail
 
@@ -24,6 +23,8 @@ BASE_DIR=${BK_BASE_DIR:-/opt/bakulanku}
 SRC_DIR=$BASE_DIR/src
 ETC_DIR=${BK_ETC_DIR:-/etc/bakulanku}
 DEPLOY_KEY=/root/.ssh/bakulanku_deploy
+DB_PORT=${BK_DB_PORT:-5432}
+DB_NAME=${BK_DB_NAME:-bakulanku}
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { echo "GAGAL: $*" >&2; exit 1; }
@@ -40,17 +41,29 @@ case ${ID:-} in ubuntu|debian) ;; *) die "hanya Ubuntu atau Debian (ini: ${ID:-t
 command -v apt-get >/dev/null || die "apt-get tidak ada"
 export DEBIAN_FRONTEND=noninteractive
 
+# Kunci repositori: diunduh, lalu sidik jarinya harus sama dengan yang tertulis di sini, kalau tidak pemasangan berhenti.
+add_key() { # url tujuan sidik-jari
+  local url=$1 dest=$2 fingerprint=$3 tmp
+  tmp=$(mktemp)
+  curl -fsSL "$url" -o "$tmp" || { rm -f "$tmp"; die "gagal mengunduh kunci $url"; }
+  gpg --show-keys --with-colons "$tmp" | awk -F: '$1=="fpr"{print $10}' | grep -qx "$fingerprint" \
+    || { rm -f "$tmp"; die "sidik jari kunci dari $url tidak cocok ($fingerprint); pemasangan dihentikan"; }
+  gpg --dearmor --yes -o "$dest" < "$tmp"
+  rm -f "$tmp"
+}
+
 # --- 1. Paket sistem -------------------------------------------------------------------------------
 say "Paket dasar"
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg git rsync openssl iproute2 nginx redis-server build-essential >/dev/null
 
+install -d -m 755 /usr/share/keyrings
+
 say "PostgreSQL 16"
 if ! command -v psql >/dev/null || [ "$(psql --version | awk '{print $3}' | cut -d. -f1)" != 16 ]; then
   if ! apt-cache policy postgresql-16 | grep -q 'Candidate: [0-9]'; then
     # Sumber resmi PostgreSQL untuk rilis yang belum membawa versi 16.
-    install -d -m 755 /usr/share/keyrings
-    curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor --yes -o /usr/share/keyrings/postgresql.gpg
+    add_key https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.gpg B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
     echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
       > /etc/apt/sources.list.d/pgdg.list
     apt-get update -qq
@@ -58,12 +71,12 @@ if ! command -v psql >/dev/null || [ "$(psql --version | awk '{print $3}' | cut 
   apt-get install -y -qq postgresql-16 postgresql-client-16 >/dev/null
 fi
 systemctl enable --now postgresql >/dev/null 2>&1 || true
-[ "$(runuser -u postgres -- psql -tAc 'show server_version_num' | cut -c1-2)" = 16 ] \
-  || die "PostgreSQL yang menyala bukan versi 16 (cek: pg_lsclusters). Hentikan klaster lama atau pakai port lain: BK_DB_PORT"
+[ "$(runuser -u postgres -- psql -p "$DB_PORT" -tAc 'show server_version_num' | cut -c1-2)" = 16 ] \
+  || die "PostgreSQL yang menyala bukan versi 16 (cek: pg_lsclusters). Hentikan klaster lama atau jalankan ulang dengan BK_DB_PORT=<port klaster 16>"
 
 say "Node 22"
 if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" != 22 ]; then
-  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/nodesource.gpg
+  add_key https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg 6F71F525282841EEDAF851B42F59B5F99B1BE0B4
   echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
   apt-get update -qq
   apt-get install -y -qq nodejs >/dev/null
@@ -81,15 +94,12 @@ fi
 systemctl enable --now redis-server >/dev/null 2>&1 || systemctl enable --now redis >/dev/null 2>&1 || true
 systemctl restart redis-server >/dev/null 2>&1 || systemctl restart redis >/dev/null 2>&1 || true
 redis-cli ping | grep -q PONG || die "Redis tidak menjawab"
-systemctl enable --now nginx >/dev/null 2>&1 || true
+systemctl enable --now nginx >/dev/null 2>&1; systemctl is-active --quiet nginx || die "nginx tidak menyala (port 80 dipakai layanan lain? lihat: journalctl -u nginx -n 20)"
 
 # --- 2. Folder data --------------------------------------------------------------------------------
 say "Folder data /srv/data"
-if ! mountpoint -q /srv/data; then
-  [ "${BK_ALLOW_DATA_ON_ROOT_DISK:-}" = 1 ] || die "/srv/data bukan drive tersendiri. Pasang drive kedua di sana (backup tidak aman di disk utama), atau jalankan ulang dengan BK_ALLOW_DATA_ON_ROOT_DISK=1 kalau memang disengaja."
-  install -d -m 755 /srv/data
-  echo "PERINGATAN: /srv/data ada di disk utama; backup ikut hilang kalau disk ini rusak. Salin backup ke tempat lain."
-fi
+# Backup (backup.sh dan timernya) menolak /srv/data yang bukan drive tersendiri: backup di disk yang sama tidak menyelamatkan apa pun.
+mountpoint -q /srv/data || die "/srv/data bukan drive tersendiri. Pasang drive kedua di sana (fstab), lalu jalankan ulang perintah ini."
 
 # --- 3. Kode ---------------------------------------------------------------------------------------
 say "Kode dari GitHub"
@@ -113,7 +123,8 @@ if [ ! -d "$SRC_DIR/.git" ]; then
   # Kunci hanya dipakai saat pull berikutnya oleh root; simpan di konfigurasi git repo ini saja.
   [ -z "${GIT_SSH_COMMAND:-}" ] || git -C "$SRC_DIR" config core.sshCommand "$GIT_SSH_COMMAND"
 else
-  git -C "$SRC_DIR" pull --ff-only || echo "PERINGATAN: git pull gagal; memakai kode yang sudah ada."
+  git -C "$SRC_DIR" fetch origin "$BRANCH" && git -C "$SRC_DIR" checkout -q "$BRANCH" && git -C "$SRC_DIR" merge --ff-only "origin/$BRANCH" \
+    || die "kode di $SRC_DIR tidak bisa dimutakhirkan ke $BRANCH (jaringan, kunci deploy, atau riwayat berbeda)"
 fi
 chown -R root:root "$SRC_DIR"
 
@@ -122,7 +133,7 @@ if [ -e "$ETC_DIR/app.env" ]; then
   say "setup.sh sudah pernah dijalankan: dilewati"
 else
   say "setup.sh (pengguna, database, rahasia, layanan, nginx)"
-  BK_REDIS_DB=${BK_REDIS_DB:-3} BK_ALLOW_DATA_ON_ROOT_DISK=${BK_ALLOW_DATA_ON_ROOT_DISK:-} "$SRC_DIR/deploy/setup.sh" "$DOMAIN"
+  BK_REDIS_DB=${BK_REDIS_DB:-3} "$SRC_DIR/deploy/setup.sh" "$DOMAIN"
 fi
 
 # --- 5. Akses WAZAP --------------------------------------------------------------------------------
@@ -130,8 +141,10 @@ fi
 set_env() { # nama nilai
   local name=$1 value=$2
   grep -q "^$name=" "$ETC_DIR/app.env" || die "$name tidak ada di $ETC_DIR/app.env"
-  # Pengganti lewat awk (bukan sed), supaya karakter di nilai tidak diartikan sebagai perintah.
-  awk -v n="$name" -v v="$value" 'BEGIN{FS=OFS="="} $1==n {print n "=" v; next} {print}' "$ETC_DIR/app.env" > "$ETC_DIR/app.env.new"
+  # Berkas baru dibuat tertutup sejak awal. Nilai lewat lingkungan, bukan argumen: tidak terbaca di daftar proses
+  # dan garis miring terbalik tidak diartikan.
+  ( umask 077
+    NEW_VALUE=$value awk -v n="$name" 'BEGIN{FS=OFS="="} $1==n {print n "=" ENVIRON["NEW_VALUE"]; next} {print}' "$ETC_DIR/app.env" > "$ETC_DIR/app.env.new" )
   chmod --reference="$ETC_DIR/app.env" "$ETC_DIR/app.env.new"
   chown --reference="$ETC_DIR/app.env" "$ETC_DIR/app.env.new"
   mv "$ETC_DIR/app.env.new" "$ETC_DIR/app.env"
@@ -159,24 +172,26 @@ say "update.sh (build, backup, migrasi, nyalakan, periksa)"
 
 # --- 7. Admin dan pasar pertama --------------------------------------------------------------------
 say "Admin dan pasar pertama"
-admins=$(runuser -u postgres -- psql -d "${BK_DB_NAME:-bakulanku}" -tAc "select count(*) from pengguna where admin_platform" 2>/dev/null || echo 0)
+admins=$(runuser -u postgres -- psql -p "$DB_PORT" -d "$DB_NAME" -tAc "select count(*) from pengguna where admin_platform")
 if [ "${admins:-0}" = 0 ]; then
   read -rp "Buat admin platform sekarang? [y/N] " yes
   if [[ $yes =~ ^[yY]$ ]]; then
     read -rp "Nomor HP admin (08...): " phone
     read -rp "Nama admin: " name
     [[ $phone =~ ^(\+62|62|0)8[0-9]{8,12}$ ]] || die "nomor HP tidak dikenal"
+    [ -n "$name" ] || die "nama admin tidak boleh kosong"
     echo "Kunci authenticator ditampilkan SEKALI. Catat sekarang."
     "$SRC_DIR/deploy/admin.sh" buat-admin --phone "$phone" --name "$name"
   fi
 else
   echo "Admin sudah ada: dilewati."
 fi
-markets=$(runuser -u postgres -- psql -d "${BK_DB_NAME:-bakulanku}" -tAc "select count(*) from pasar" 2>/dev/null || echo 0)
+markets=$(runuser -u postgres -- psql -p "$DB_PORT" -d "$DB_NAME" -tAc "select count(*) from pasar")
 if [ "${markets:-0}" = 0 ]; then
   read -rp "Nama pasar pertama (kosong = lewati; tanpa pasar pedagang tidak bisa mendaftar): " market
   if [ -n "$market" ]; then
     read -rp "Kota: " city
+    [ -n "$city" ] || die "kota tidak boleh kosong"
     "$SRC_DIR/deploy/admin.sh" pasar "$market" "$city"
   fi
 fi

@@ -14,7 +14,7 @@ for tool in rsync openssl nginx psql redis-cli curl npm git ss; do command -v $t
 node_path=$(command -v node) || die "node belum terpasang"
 [[ $node_path != /home/* && $node_path != /root/* ]] || die "node harus terpasang untuk seluruh sistem, bukan di $node_path"
 [ "$(node -p 'process.versions.node.split(".")[0]')" = 22 ] || die "butuh Node 22"
-mountpoint -q /srv/data || [ "${BK_ALLOW_DATA_ON_ROOT_DISK:-}" = 1 ] || die "/srv/data tidak ter-mount; backup tidak boleh jatuh ke disk utama (BK_ALLOW_DATA_ON_ROOT_DISK=1 kalau memang disengaja)"
+mountpoint -q /srv/data || die "/srv/data tidak ter-mount; backup tidak boleh jatuh ke disk utama"
 [ ! -e "$ETC_DIR/app.env" ] || die "$ETC_DIR/app.env sudah ada: setup sudah pernah dijalankan"
 for port in $API_PORT $WEB_PORT; do
   ! ss -ltn | awk '{print $4}' | grep -q ":$port$" || die "port $port sudah dipakai"
