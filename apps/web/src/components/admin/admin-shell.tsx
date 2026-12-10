@@ -7,15 +7,14 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
-  Menu,
   MessageCircle,
   Settings,
   ShieldAlert,
   ShieldCheck,
   Store,
+  User,
   UserCheck,
   Users,
-  X,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -85,7 +84,6 @@ export function AdminShell({
 }: Props) {
   const wide = useWide();
   const sidebar = wide && showMenu;
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<'notif' | 'profile' | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
@@ -139,7 +137,7 @@ export function AdminShell({
         <Link
           href="/admin/ringkasan"
           onClick={onNavigate}
-          className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <BrandLogo tone="dark" />
         </Link>
@@ -162,52 +160,18 @@ export function AdminShell({
   return (
     <div className={sidebar ? 'grid min-h-dvh grid-cols-[16.5rem_minmax(0,1fr)] bg-background' : 'flex min-h-dvh flex-col bg-background'}>
       {sidebar && (
-        <aside className="sticky top-0 h-dvh shrink-0 overflow-y-auto border-r border-foreground/10">
+        <aside aria-label="Navigasi samping admin" className="sticky top-0 h-dvh shrink-0 overflow-y-auto border-r border-foreground/10">
           {sidebarContent()}
         </aside>
-      )}
-
-      {/* Mobile / Tablet Slide-over Drawer */}
-      {showMenu && !sidebar && drawerOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            aria-hidden
-            onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 bg-foreground/50 backdrop-blur-xs"
-          />
-          <aside className="relative z-50 flex h-full w-72 max-w-[85vw] flex-col shadow-xl">
-            <button
-              type="button"
-              aria-label="Tutup menu"
-              onClick={() => setDrawerOpen(false)}
-              className="absolute top-3.5 right-3 z-10 flex size-10 cursor-pointer items-center justify-center rounded-lg text-background/80 hover:bg-background/10 hover:text-background"
-            >
-              <X aria-hidden className="size-5" />
-            </button>
-            {sidebarContent(() => setDrawerOpen(false))}
-          </aside>
-        </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Navbar */}
         <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
-          <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
-              {showMenu && !sidebar && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Buka menu admin"
-                  onClick={() => setDrawerOpen(true)}
-                  className="text-foreground hover:bg-surface"
-                >
-                  <Menu aria-hidden className="size-5" />
-                </Button>
-              )}
               {!sidebar && (
-                <Link href="/admin/ringkasan" className="rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
                   <BrandLogo />
                 </Link>
               )}
@@ -229,9 +193,9 @@ export function AdminShell({
                     size="icon"
                     onClick={() => setOpenMenu((m) => (m === 'notif' ? null : 'notif'))}
                     aria-expanded={openMenu === 'notif'}
-                    aria-label={`Notifikasi admin (${totalAlerts})`}
+                    aria-label={`${totalAlerts > 99 ? '99+' : totalAlerts} notifikasi admin`}
                     title="Notifikasi"
-                    className="relative size-11 rounded-xl text-foreground hover:bg-surface"
+                    className="relative size-12 rounded-xl text-foreground hover:bg-surface"
                   >
                     <Bell aria-hidden className="size-5 text-primary-strong" />
                     {totalAlerts > 0 && (
@@ -262,7 +226,7 @@ export function AdminShell({
                           <Link
                             href="/admin"
                             onClick={() => setOpenMenu(null)}
-                            className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
                             <span className="font-medium">Pendaftaran menunggu</span>
                             <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-extrabold tabular-nums text-primary-strong">
@@ -274,7 +238,7 @@ export function AdminShell({
                           <Link
                             href="/admin/toko"
                             onClick={() => setOpenMenu(null)}
-                            className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
                             <span className="font-medium">Masa coba berakhir (7 hari)</span>
                             <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
@@ -286,7 +250,7 @@ export function AdminShell({
                           <Link
                             href="/admin/audit"
                             onClick={() => setOpenMenu(null)}
-                            className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
                             <span className="font-medium">Percobaan ditolak hari ini</span>
                             <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
@@ -311,14 +275,9 @@ export function AdminShell({
                     aria-expanded={openMenu === 'profile'}
                     aria-label="Menu profil admin"
                     title="Profil Admin"
-                    className="size-11 rounded-xl p-0 hover:bg-surface"
+                    className="size-12 rounded-xl p-0 hover:bg-surface"
                   >
-                    <span
-                      aria-hidden
-                      className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground"
-                    >
-                      AD
-                    </span>
+                    <User aria-hidden className="size-5" />
                   </Button>
 
                   {openMenu === 'profile' && (
@@ -335,7 +294,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin/ringkasan"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <LayoutDashboard aria-hidden className="size-4 text-primary-strong" />
                         Dashboard
@@ -344,7 +303,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <UserCheck aria-hidden className="size-4 text-primary-strong" />
                         Verifikasi Pedagang
@@ -353,7 +312,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin/pengaturan"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <Settings aria-hidden className="size-4 text-primary-strong" />
                         Pengaturan
@@ -362,7 +321,7 @@ export function AdminShell({
                         role="menuitem"
                         href="/admin/audit"
                         onClick={() => setOpenMenu(null)}
-                        className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
                         <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
                         Catatan Audit
@@ -375,7 +334,7 @@ export function AdminShell({
                             setOpenMenu(null);
                             setConfirmLogout(true);
                           }}
-                          className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border-t px-3 py-2 text-left text-sm font-bold text-destructive hover:bg-primary-soft/40"
+                          className="mt-1 flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border-t px-3 py-2 text-left text-sm font-bold text-destructive hover:bg-primary-soft/40"
                         >
                           <LogOut aria-hidden className="size-4" />
                           Keluar
@@ -394,6 +353,27 @@ export function AdminShell({
               )}
             </div>
           </div>
+          {showMenu && !sidebar && (
+            <nav aria-label="Menu admin" className="flex flex-wrap gap-1.5 border-t px-4 py-2 sm:px-6">
+              {Object.entries(sections).map(([key, { href, menu }]) => {
+                const active = key === current;
+                return (
+                  <Link
+                    key={key}
+                    href={href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`inline-flex min-h-12 items-center rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      active
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-surface text-foreground hover:bg-primary-soft/60'
+                    }`}
+                  >
+                    {menu}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
         </header>
 
         {/* Fluid Main Content */}
@@ -404,14 +384,14 @@ export function AdminShell({
               <div className="space-y-2">
                 {showMenu && (
                   <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <Link href="/admin/ringkasan" className="inline-flex items-center gap-1 hover:text-foreground">
+                    <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center gap-1 hover:text-foreground">
                       <Home aria-hidden className="size-3.5" />
                       <span>Admin</span>
                     </Link>
                     <ChevronRight aria-hidden className="size-3.5" />
                     {breadcrumbDetail && currentSection ? (
                       <>
-                        <Link href={currentSection.href} className="hover:text-foreground">
+                        <Link href={currentSection.href} className="inline-flex min-h-12 items-center hover:text-foreground">
                           {headingTitle}
                         </Link>
                         <ChevronRight aria-hidden className="size-3.5" />
@@ -449,11 +429,11 @@ export function AdminShell({
           <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
             <p>© {new Date().getFullYear()} BakulanKu · Panel Pengelola Platform</p>
             {showMenu && (
-              <nav aria-label="Tautan cepat admin" className="flex flex-wrap items-center gap-4">
-                <Link href="/admin/ringkasan" className="hover:text-foreground hover:underline">Dashboard</Link>
-                <Link href="/admin" className="hover:text-foreground hover:underline">Verifikasi</Link>
-                <Link href="/admin/toko" className="hover:text-foreground hover:underline">Toko</Link>
-                <Link href="/admin/audit" className="hover:text-foreground hover:underline">Audit</Link>
+              <nav aria-label="Tautan cepat admin" className="flex flex-wrap items-center gap-2">
+                <Link href="/admin/ringkasan" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Dashboard</Link>
+                <Link href="/admin" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Verifikasi</Link>
+                <Link href="/admin/toko" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Toko</Link>
+                <Link href="/admin/audit" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Audit</Link>
               </nav>
             )}
           </div>

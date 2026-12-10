@@ -94,7 +94,7 @@ function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPri
         )}
       </form>
 
-      <aside className="space-y-4 lg:col-span-5">
+      <aside aria-label="Ringkasan harga berlaku" className="space-y-4 lg:col-span-5">
         <div className="rounded-2xl border bg-surface p-5">
           <div className="flex items-center gap-2">
             <CreditCard aria-hidden className="size-4 text-primary-strong" />
@@ -209,7 +209,7 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
         )}
       </form>
 
-      <aside className="space-y-4 lg:col-span-5">
+      <aside aria-label="Rekening penerima aktif" className="space-y-4 lg:col-span-5">
         <div className="rounded-2xl border bg-surface p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

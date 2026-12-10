@@ -52,7 +52,7 @@ export function AdminStatCard({
           {href && actionLabel && (
             <Link
               href={href}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 text-xs font-bold text-primary-strong underline-offset-4 hover:underline"
+              className="inline-flex min-h-12 shrink-0 items-center gap-1 text-xs font-bold text-primary-strong underline-offset-4 hover:underline"
             >
               {actionLabel}
               <ArrowRight aria-hidden className="size-3.5" />

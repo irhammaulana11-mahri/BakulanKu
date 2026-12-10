@@ -81,10 +81,12 @@ test('saves the first setup, tests it, switches it on, and goes back to the serv
   await expect(page.getByText(/Lolos uji\. Cek WhatsApp Anda/)).toBeVisible({ timeout: 10_000 });
   await expect(use).toBeEnabled();
   await use.click();
+  await page.getByRole('button', { name: 'Ya, aktifkan' }).click();
   await expect(page.getByText('Sekarang memakai: Wazap')).toBeVisible();
   await expect(page.getByText('Dipakai sekarang')).toBeVisible();
 
   await page.getByRole('button', { name: 'Kembali ke pengaturan bawaan server' }).click();
+  await page.getByRole('button', { name: 'Ya, kembalikan' }).click();
   await expect(page.getByText('Sekarang memakai pengaturan bawaan server')).toBeVisible();
 });
 

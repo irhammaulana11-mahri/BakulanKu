@@ -43,7 +43,7 @@ test('lists the queue, filters by status and loads the next page', async ({ page
   await expect(page.getByRole('button', { name: 'Muat lagi' })).toBeHidden();
   expect(calls.at(-1)?.url.searchParams.get('cursor')).toBe(second.id);
 
-  await page.getByRole('button', { name: 'Ditolak' }).click();
+  await page.getByRole('tab', { name: /Ditolak/ }).click();
   await expect(page.getByText('Belum ada pendaftaran di sini.')).toBeVisible();
 });
 

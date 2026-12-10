@@ -60,7 +60,7 @@ export function ConfirmDialog({
           aria-label="Tutup dialog"
           disabled={loading}
           onClick={onCancel}
-          className="absolute top-4 right-4 flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50"
+          className="absolute top-4 right-4 flex size-12 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50"
         >
           <X aria-hidden className="size-4" />
         </button>

@@ -148,7 +148,7 @@ function PlanDistributionChart({ byPlan, total }: { byPlan: Record<Plan, number>
           <h2 id="chart-paket" className="text-lg font-extrabold">Distribusi Paket Toko</h2>
           <p className="text-xs text-muted-foreground">Proporsi toko berdasarkan paket langganan</p>
         </div>
-        <Link href="/admin/toko" className="text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
+        <Link href="/admin/toko" className="inline-flex min-h-12 items-center text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
           Daftar toko
         </Link>
       </div>
@@ -241,12 +241,18 @@ function ActivityBarChart({
                 <span className="font-medium text-foreground">{label}</span>
                 <span className="font-extrabold tabular-nums">{value.toLocaleString('id-ID')}</span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${barClass}`}
-                  style={{ width: `${widthPct}%` }}
-                />
-              </div>
+              <progress
+                aria-label={label}
+                value={widthPct}
+                max={100}
+                className={`block h-2.5 w-full appearance-none overflow-hidden rounded-full bg-surface [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-surface [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-all [&::-webkit-progress-value]:duration-300 [&::-moz-progress-bar]:rounded-full ${
+                  barClass === 'bg-success'
+                    ? '[&::-webkit-progress-value]:bg-success [&::-moz-progress-bar]:bg-success'
+                    : barClass === 'bg-danger'
+                      ? '[&::-webkit-progress-value]:bg-danger [&::-moz-progress-bar]:bg-danger'
+                      : '[&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary'
+                }`}
+              />
             </li>
           );
         })}
@@ -280,7 +286,7 @@ function StoreHealthWidget({ stores }: { stores: Summary['stores'] }) {
         </ul>
       </div>
       <div className="mt-4 border-t pt-3 text-right">
-        <Link href="/admin/toko" className="text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
+        <Link href="/admin/toko" className="inline-flex min-h-12 items-center text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
           Kelola seluruh toko →
         </Link>
       </div>
