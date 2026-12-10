@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { BrandLogo } from '@/components/brand-logo';
+import { BrandIcon, BrandLogo } from '@/components/brand-logo';
 import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
 import { MarketIllustration } from '@/components/landing/market-illustration';
@@ -112,7 +112,7 @@ export default function LandingPage() {
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
                 <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong shadow-xs">
-                  <img src="/images/bakulanku-icon.png" alt="" width={18} height={18} decoding="async" className="shrink-0 rounded-xs" />
+                  <BrandIcon size={18} />
                   Untuk lapak pasar di Indonesia
                 </p>
                 <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">

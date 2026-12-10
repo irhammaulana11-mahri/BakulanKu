@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BrandIcon } from '@/components/brand-logo';
 import { FooterAppName, FooterContact, FooterCopyright, FooterDescription } from '@/components/support/footer-profile';
 import { INFO_LINKS } from '@/lib/info';
 
@@ -36,14 +37,7 @@ export function SiteFooter({ current }: { current?: string }) {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.3fr] lg:gap-10 xl:gap-12">
           <div>
             <Link href="/" className="inline-flex min-h-12 items-center gap-2.5 text-2xl font-extrabold tracking-tight">
-              <img
-                src="/images/bakulanku-icon.png"
-                alt=""
-                width={34}
-                height={34}
-                decoding="async"
-                className="shrink-0 rounded-lg"
-              />
+              <BrandIcon size={34} className="shrink-0 rounded-lg" />
               <FooterAppName />
             </Link>
             <p className="mt-3 max-w-xs leading-relaxed text-background/80">

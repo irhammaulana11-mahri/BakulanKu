@@ -1,4 +1,22 @@
 /**
+ * Static brand icon rendered as <img> instead of next/image because next/image injects
+ * inline `style="color:transparent"`, which violates the strict `style-src-attr` CSP.
+ */
+export function BrandIcon({ size = 18, className = 'shrink-0 rounded-xs' }: { size?: number; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/images/bakulanku-icon.png"
+      alt=""
+      width={size}
+      height={size}
+      decoding="async"
+      className={className}
+    />
+  );
+}
+
+/**
  * BakulanKu brand mark + wordmark.
  * Uses the generated app icon asset for the emblem and semantic theme tokens for the wordmark
  * so it adapts cleanly to both light headers and dark footers.
@@ -17,14 +35,7 @@ export function BrandLogo({
 
   return (
     <span className="inline-flex items-center gap-2.5">
-      <img
-        src="/images/bakulanku-icon.png"
-        alt=""
-        width={iconSize}
-        height={iconSize}
-        decoding="async"
-        className="shrink-0 rounded-lg shadow-xs"
-      />
+      <BrandIcon size={iconSize} className="shrink-0 rounded-lg shadow-xs" />
       <span className={`font-extrabold tracking-tight ${textClass}`}>
         <span className={primaryText}>Bakulan</span>
         <span className={accentText}>Ku</span>

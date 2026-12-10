@@ -1,6 +1,7 @@
 import { KeyRound, MessageCircle, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BrandIcon } from '@/components/brand-logo';
 import { PublicHeader } from '@/components/public-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Card } from '@/components/ui/card';
@@ -27,7 +28,7 @@ export default function LoginPage() {
           <div className="space-y-6 lg:col-span-6">
             <div className="space-y-3">
               <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-bold text-primary-strong">
-                <img src="/images/bakulanku-icon.png" alt="" width={16} height={16} decoding="async" className="shrink-0 rounded-xs" />
+                <BrandIcon size={16} />
                 Masuk lewat WhatsApp
               </p>
               <h1 className="text-3xl font-extrabold leading-tight tracking-tight lg:text-4xl">Masuk ke BakulanKu</h1>

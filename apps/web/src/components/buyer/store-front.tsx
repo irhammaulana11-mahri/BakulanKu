@@ -3,6 +3,7 @@
 import { formatRupiah, type Quantity } from '@bakulanku/shared';
 import { Clock, MapPin, MessageCircle, ShoppingBag, Store } from 'lucide-react';
 import Link from 'next/link';
+import { BrandIcon } from '@/components/brand-logo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
@@ -316,7 +317,7 @@ export function StoreFront({ slug }: { slug: string }) {
         </section>
 
         <footer className="mt-8 flex items-center justify-center gap-2 border-t pt-5 text-xs text-muted-foreground">
-          <img src="/images/bakulanku-icon.png" alt="" width={18} height={18} decoding="async" className="rounded-xs" />
+          <BrandIcon size={18} className="rounded-xs" />
           <span>
             Lapak online di{' '}
             <Link href="/" className="inline-flex min-h-12 items-center font-bold text-primary-strong underline-offset-4 hover:underline">
