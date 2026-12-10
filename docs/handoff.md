@@ -335,3 +335,8 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - "Lebih dari satu lapak" keluar dari Dalam Pengembangan; Juragan: "Sampai 3 lapak dengan satu langganan", "Hingga 5 akun karyawan per lapak". Tersisa di Dalam Pengembangan hanya QRIS.
 - Belum: tampilan laporan gabungan antar lapak (disepakati menyusul), salin katalog antar lapak, respons admin 409 untuk langganan lapak tambahan.
 - Sebelum migrasi 0020 dijalankan di server: periksa tidak ada akun karyawan di lebih dari satu toko.
+
+## Keputusan PO 10 Des 2026: QRIS didaftar sendiri oleh tiap pedagang
+- Setiap pedagang mendaftarkan QRIS merchant miliknya sendiri (lewat bank atau PJP pilihannya). Uang masuk langsung ke rekening pedagang; BakulanKu tidak memegang dana dan tidak menjadi pihak pembayaran. Jadi tidak ada akun Xendit/sub-akun platform dan pertanyaan izin menahan dana tidak berlaku.
+- Belum ada kode. Menunggu PO memilih bentuknya (lihat usulan A dan B di percakapan: A = QRIS statis milik pedagang ditampilkan ke pembeli dan pedagang menandai lunas, tanpa integrasi pembayaran; B = QRIS dinamis per pedagang dengan verifikasi otomatis, butuh integrasi penyedia per pedagang dan persetujuan eksplisit untuk kode pembayaran/webhook).
+- "QRIS di muka" tetap di Dalam Pengembangan sampai ada yang rilis.
