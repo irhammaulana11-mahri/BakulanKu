@@ -45,7 +45,7 @@ interface LooseInput {
 
 const TIMEOUT_REASON = Symbol('timeout');
 /** Calls whose 401 is part of their own screen (login, loading who is signed in, signing out), not a session that ended. */
-const OWN_SIGN_IN_SCREEN = new Set<EndpointName>(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp']);
+const OWN_SIGN_IN_SCREEN = new Set<EndpointName>(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp', 'adminLogin']);
 
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();

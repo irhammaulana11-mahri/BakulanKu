@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
 import { checkScreen } from './checks';
-import { OTP_SENT, mockApi, ok, uuid } from './mock-api';
+import { mockApi, ok, refused, uuid } from './mock-api';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -10,9 +10,9 @@ const merchant = { ...admin, id: uuid(2), name: 'Pedagang', isPlatformAdmin: fal
 
 async function signIn(page: import('@playwright/test').Page, path: string) {
   await page.goto(path);
-  await page.getByLabel('Nomor WhatsApp').fill('0812 0000 0001');
-  await page.getByRole('button', { name: 'Kirim kode' }).click();
-  await page.getByLabel('Kode 6 angka').fill('222222');
+  await page.getByLabel('Surel').fill('admin@contoh.id');
+  await page.getByLabel('Kata sandi').fill('kuda-hijau-menyeberang-jalan');
+  await page.getByLabel('Kode authenticator').fill('222222');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
 }
 
@@ -28,18 +28,38 @@ test('the admin has a sign-in page of its own, with nothing for merchants or buy
 
 test('signs in and goes to the page that was asked for under /admin', async ({ page }) => {
   await mockApi(page, {
-    'POST /v1/auth/otp/request': () => ok(apiSchema.otpSent, OTP_SENT),
-    'POST /v1/auth/otp/verify': () => ok(apiSchema.sessionResponse, { user: admin }),
+    'POST /v1/admin/auth/login': () => ok(apiSchema.sessionResponse, { user: admin }),
     'GET /v1/me': () => ok(apiSchema.meResponse, { user: admin, stores: [] }),
   });
   await signIn(page, '/admin/masuk?next=/admin/audit');
   await expect(page).toHaveURL(/\/admin\/audit$/);
 });
 
+test('has no phone number or WhatsApp code on it, and says nothing specific when the sign-in is refused', async ({ page }) => {
+  let sent: unknown;
+  await mockApi(page, {
+    'POST /v1/admin/auth/login': (request) => { sent = request.postDataJSON(); return refused(401, 'login_gagal', 'Surel, kata sandi, atau kode salah. Setelah 5 kali salah berturut-turut, akun terkunci 15 menit.'); },
+  });
+  await page.goto('/admin/masuk');
+  await expect(page.getByLabel('Nomor WhatsApp')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page.getByText('Isi surel, kata sandi, dan kode 6 angka')).toBeVisible();
+  expect(sent).toBeUndefined();
+  await page.getByLabel('Surel').fill('Admin@Contoh.id');
+  await page.getByLabel('Kata sandi').fill('kuda-hijau-menyeberang-jalan');
+  await page.getByLabel('Kode authenticator').fill('ab12');
+  await expect(page.getByLabel('Kode authenticator')).toHaveValue('12');
+  await page.getByLabel('Kode authenticator').fill('123456');
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page.getByText(/Surel, kata sandi, atau kode salah/)).toBeVisible();
+  expect(sent).toEqual({ email: 'Admin@Contoh.id', password: 'kuda-hijau-menyeberang-jalan', code: '123456' });
+  await expect(page.getByLabel('Kata sandi')).toHaveValue('');
+  await expect(page.getByLabel('Kode authenticator')).toHaveValue('');
+});
+
 test('never follows a link out of /admin, and a person who is not an admin meets the admin gate', async ({ page }) => {
   await mockApi(page, {
-    'POST /v1/auth/otp/request': () => ok(apiSchema.otpSent, OTP_SENT),
-    'POST /v1/auth/otp/verify': () => ok(apiSchema.sessionResponse, { user: merchant }),
+    'POST /v1/admin/auth/login': () => ok(apiSchema.sessionResponse, { user: merchant }),
     'GET /v1/me': () => ok(apiSchema.meResponse, { user: merchant, stores: [] }),
   });
   await signIn(page, '/admin/masuk?next=/pedagang/pesanan');
