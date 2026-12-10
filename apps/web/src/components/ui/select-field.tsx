@@ -2,10 +2,10 @@ import { ChevronDown, CircleAlert } from 'lucide-react';
 import { useId, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
-type SelectFieldProps = Omit<ComponentProps<'select'>, 'id'> & { label: string; error?: string };
+type SelectFieldProps = Omit<ComponentProps<'select'>, 'id'> & { label: string; error?: string; subtle?: boolean };
 
 /** Labelled native <select>: the phone's own picker, no JavaScript to load. */
-export function SelectField({ label, error, children, className, ...props }: SelectFieldProps) {
+export function SelectField({ label, error, subtle = false, children, className, ...props }: SelectFieldProps) {
   const id = useId();
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -15,7 +15,10 @@ export function SelectField({ label, error, children, className, ...props }: Sel
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="min-h-12 w-full appearance-none rounded-lg border-2 border-muted-foreground bg-card pr-10 pl-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive"
+          className={cn(
+            'min-h-12 w-full appearance-none rounded-lg border border-border bg-card pr-10 pl-3 text-base text-foreground transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 disabled:opacity-50 aria-invalid:border-destructive',
+            subtle && 'border-border',
+          )}
           {...props}
         >
           {children}

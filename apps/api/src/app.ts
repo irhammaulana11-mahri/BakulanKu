@@ -34,6 +34,7 @@ import { catalogHandlers } from './routes/catalog';
 import { expenseHandlers } from './routes/expenses';
 import { bankAccountHandlers } from './routes/bank-account';
 import { qrisHandlers } from './routes/qris';
+import { waGatewayHandlers } from './routes/wa-gateway';
 import { waSettingsHandlers } from './routes/wa-settings';
 import { billingHandlers } from './routes/billing';
 import { storeSettingsHandlers } from './routes/store-settings';
@@ -183,6 +184,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...bankAccountHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...qrisHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...waSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()), seal: services.waSeal, test: services.waTest }),
+    ...waGatewayHandlers({ db: services.db, now: services.now ?? (() => new Date()), seal: services.waSeal, test: services.waTest, production: services.production ?? false }),
     ...billingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

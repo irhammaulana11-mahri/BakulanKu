@@ -29,6 +29,8 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
       cooling.set(storeId, clock.now.getTime() + 60_000);
       return true;
     },
+    enqueueGateway: async () => {},
+    allowGateway: async () => true,
   };
   const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB, waSeal: options.waSeal, waTest, db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB], routes: options.routes });
   await app.ready();

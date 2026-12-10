@@ -176,6 +176,13 @@
       "when": 1796902905716,
       "tag": "0024_profil_footer",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796909251603,
+      "tag": "0025_gateway_wa",
+      "breakpoints": true
     }
   ]
 }

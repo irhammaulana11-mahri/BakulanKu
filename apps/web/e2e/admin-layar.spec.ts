@@ -50,7 +50,7 @@ for (const size of SIZES) {
       await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
 
       await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(1);
-      await expect(page.getByRole('link', { name: 'Pengaturan' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Keluar' })).toHaveCount(1);
       if (wide) {
         await expect(page.getByRole('complementary')).toBeVisible();

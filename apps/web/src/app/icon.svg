@@ -1,3 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#b5562e"/>
-<path fill="#f6f1e7" d="M128 136h256l24 72a38 38 0 0 1-76 0a38 38 0 0 1-76 0a38 38 0 0 1-76 0a38 38 0 0 1-76 0z"/>
-<path fill="#f6f1e7" d="M136 304h240v28h-20v52h-24v-52H180v52h-24v-52h-20z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#b5562e"/>
+  <!-- Striped market stall awning -->
+  <path fill="#f6f1e7" d="M132 82h248l42 96a38 38 0 0 1-76 0a38 38 0 0 1-76 0a38 38 0 0 1-76 0a38 38 0 0 1-76 0Z"/>
+  <path fill="#8f3f1e" d="M194 82h62v96a38 38 0 0 1-76 0l14-96Zm124 0h62l14 96a38 38 0 0 1-76 0V82Z"/>
+  <!-- Stall pillars -->
+  <rect x="150" y="206" width="22" height="74" fill="#f6f1e7"/>
+  <rect x="340" y="206" width="22" height="74" fill="#f6f1e7"/>
+  <!-- Olive leaf accent -->
+  <path fill="#5c6b3a" d="M292 284c0-26 22-46 50-46c2 26-18 46-50 46Z"/>
+  <!-- Market basket -->
+  <rect x="114" y="276" width="284" height="34" rx="17" fill="#f6f1e7"/>
+  <path fill="none" stroke="#f6f1e7" stroke-width="22" stroke-linejoin="round" d="M138 308h236l-24 94a24 24 0 0 1-23 18H185a24 24 0 0 1-23-18l-24-94Z"/>
+  <path stroke="#f6f1e7" stroke-width="18" d="M206 310l12 106M306 310l-12 106M152 358h208"/>
+</svg>

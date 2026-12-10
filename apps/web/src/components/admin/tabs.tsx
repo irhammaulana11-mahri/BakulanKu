@@ -1,0 +1,63 @@
+'use client';
+
+import type { LucideIcon } from 'lucide-react';
+
+export interface AdminTabItem<T extends string> {
+  id: T;
+  label: string;
+  icon?: LucideIcon;
+  badge?: number;
+}
+
+/**
+ * Reusable accessible tab bar for switching between sub-views/menus on the same admin page.
+ */
+export function AdminTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  items: AdminTabItem<T>[];
+  value: T;
+  onChange: (next: T) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
+    >
+      {items.map(({ id, label, icon: Icon, badge }) => {
+        const active = id === value;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(id)}
+            className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
+              active
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:bg-surface hover:text-foreground'
+            }`}
+          >
+            {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+            <span className="truncate">{label}</span>
+            {badge !== undefined && (
+              <span
+                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                  active ? 'bg-primary-foreground text-primary-strong' : 'bg-chip text-foreground'
+                }`}
+              >
+                {badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

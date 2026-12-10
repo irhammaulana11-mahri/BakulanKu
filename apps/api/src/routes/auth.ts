@@ -30,6 +30,8 @@ export interface Services {
   webUrl?: string;
   /** The public key and version the store WhatsApp keys are sealed with; without it they cannot be set. */
   waSeal?: { publicKey: string; version: number };
+  /** True on a production server: development-only WhatsApp gateways (outbox) are refused. */
+  production?: boolean;
   /** Queue and limit for the test message of a store's own WhatsApp session; without it the test route answers 503. */
   waTest?: WaTestService;
 }

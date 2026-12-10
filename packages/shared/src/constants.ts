@@ -22,6 +22,17 @@ export const BANK_NAMES = [
 ] as const;
 /** Where a store's own WhatsApp session stands. `belum_diuji` until the worker has sent a test message. */
 export const WA_SESSION_STATUSES = ['belum_diuji', 'terhubung', 'gagal'] as const;
+/**
+ * The gateways the platform can send WhatsApp through (admin page "Pengaturan WhatsApp"). `available`: can be set up and used now.
+ * `devOnly`: writes messages to a local file, so a production server refuses it. A new gateway is one more entry here, a new adapter
+ * in `packages/wa`, and one more value in the database check `gateway_wa_penyedia`.
+ */
+export const WA_GATEWAYS = [
+  { id: 'wazap', available: true, devOnly: false },
+  { id: 'cloud_api', available: false, devOnly: false },
+  { id: 'outbox', available: true, devOnly: true },
+] as const;
+export const WA_GATEWAY_IDS = ['wazap', 'cloud_api', 'outbox'] as const;
 /** Plans that are paid for: an invoice or a price exists only for these (Pemula is free). */
 export const PAID_PLANS = ['pedagang', 'juragan'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
@@ -44,6 +55,7 @@ export const NOTIFICATION_JOB_OPTIONS = {
 
 /** BullMQ queue for the test message of a store's own WhatsApp session (W-07d 3c). The worker drains it. */
 export const WA_TEST_QUEUE = 'wa-uji';
+export const WA_GATEWAY_TEST_COOLDOWN_SECONDS = 60;
 /** One try only: the owner sees the result in the status and starts another test if wanted. */
 export const WA_TEST_JOB_OPTIONS = { attempts: 1, removeOnComplete: true, removeOnFail: { age: 600 } } as const;
 

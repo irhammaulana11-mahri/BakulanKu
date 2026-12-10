@@ -2,6 +2,7 @@
 
 import { formatRupiah, type Quantity } from '@bakulanku/shared';
 import { Clock, MapPin, MessageCircle, ShoppingBag, Store } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -249,6 +250,7 @@ export function StoreFront({ slug }: { slug: string }) {
           </div>
 
           <TextField
+            subtle
             label="Cari barang"
             type="search"
             placeholder="Cari cabai, kopi, beras..."
@@ -314,8 +316,18 @@ export function StoreFront({ slug }: { slug: string }) {
           )}
         </section>
 
+        <footer className="mt-8 flex items-center justify-center gap-2 border-t pt-5 text-xs text-muted-foreground">
+          <Image src="/images/bakulanku-icon.png" alt="" width={18} height={18} className="rounded-xs" />
+          <span>
+            Lapak online di{' '}
+            <Link href="/" className="font-bold text-primary-strong underline-offset-4 hover:underline">
+              BakulanKu
+            </Link>
+          </span>
+        </footer>
+
         {summary.lineCount > 0 && (
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur">
             <div className="mx-auto max-w-md">
               <Button
                 type="button"

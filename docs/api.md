@@ -88,6 +88,11 @@
 | `GET /v1/support-contact` | Kontak bantuan dan profil footer (publik) | publik |
 | `GET /v1/admin/settings` | Pengaturan platform | admin |
 | `PUT /v1/admin/settings` | Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit) | admin |
+| `GET /v1/admin/wa-gateways` | Daftar gateway WhatsApp platform dan status ujinya | admin |
+| `PUT /v1/admin/wa-gateways/{gatewayId}` | Simpan alamat, ID sesi, dan kunci gateway (kunci disegel, tidak bisa dibaca lagi; perubahan mematikan gateway sampai diuji ulang; diaudit) | admin |
+| `POST /v1/admin/wa-gateways/{gatewayId}/test` | Uji gateway: worker mengirim satu pesan ke nomor admin sendiri | admin |
+| `POST /v1/admin/wa-gateways/{gatewayId}/activate` | Pakai gateway ini untuk semua pesan WhatsApp (hanya setelah lolos uji; diaudit) | admin |
+| `POST /v1/admin/wa-gateways/deactivate` | Matikan gateway aktif: pesan kembali lewat pengaturan bawaan server (diaudit) | admin |
 
 ## Toko publik
 

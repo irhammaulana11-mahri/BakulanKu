@@ -18,12 +18,14 @@ export class StoreSenderConfigurationError extends Error {
 
 interface SessionRow { session_id: string; kunci_tersegel: Buffer; versi_kunci: number; status: string; diubah_pada: Date | string }
 
+type WazapAddress = { baseUrl: string; timeoutMs: number };
+
 export interface StoreSenderDeps {
   db: Database;
   /** Private keys by version. */
   privateKeys: Record<number, string>;
   /** The platform's WAZAP address. Absent when the platform sends through something else: stores' sessions are then unusable. */
-  wazap?: { baseUrl: string; timeoutMs: number };
+  wazap?: WazapAddress | (() => Promise<WazapAddress | undefined>);
   /** Replaced in tests. */
   buildSender?: (options: { baseUrl: string; apiKey: string; sessionId: string; timeoutMs: number }) => WhatsAppSender;
 }
@@ -54,7 +56,9 @@ export function createStoreSenders(deps: StoreSenderDeps) {
       if (!row) return undefined;
       // A session that has not passed a test is not used for messages, so its key is not even opened.
       if (connectedOnly && row.status !== 'terhubung') return undefined;
-      if (!deps.wazap) throw new StoreSenderConfigurationError('Stores own WhatsApp sessions need WA_PROVIDER=wazap');
+      // The address may change while the worker runs (the admin page), so a function is asked for each message.
+      const wazap = typeof deps.wazap === 'function' ? await deps.wazap() : deps.wazap;
+      if (!wazap) throw new StoreSenderConfigurationError('Stores own WhatsApp sessions need WA_PROVIDER=wazap');
       const privateKey = deps.privateKeys[row.versi_kunci];
       if (!privateKey) throw new StoreSenderConfigurationError(`No private key for sealing version ${row.versi_kunci}`);
       let apiKey: string;
@@ -64,7 +68,7 @@ export function createStoreSenders(deps: StoreSenderDeps) {
         if (error instanceof SealError) throw new StoreSenderConfigurationError('A sealed WhatsApp key could not be opened');
         throw error;
       }
-      const sender = build({ baseUrl: deps.wazap.baseUrl, apiKey, sessionId: row.session_id, timeoutMs: deps.wazap.timeoutMs });
+      const sender = build({ baseUrl: wazap.baseUrl, apiKey, sessionId: row.session_id, timeoutMs: wazap.timeoutMs });
       return {
         sender, status: row.status,
         markFailed: () => record(storeId, 'gagal', row.diubah_pada),

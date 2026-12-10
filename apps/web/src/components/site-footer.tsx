@@ -1,4 +1,4 @@
-import { Store } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { FooterAppName, FooterContact, FooterCopyright, FooterDescription } from '@/components/support/footer-profile';
 import { INFO_LINKS } from '@/lib/info';
@@ -36,8 +36,14 @@ export function SiteFooter({ current }: { current?: string }) {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.3fr] lg:gap-10 xl:gap-12">
           <div>
-            <Link href="/" className="inline-flex min-h-12 items-center gap-2 text-2xl font-extrabold">
-              <Store aria-hidden className="size-7" />
+            <Link href="/" className="inline-flex min-h-12 items-center gap-2.5 text-2xl font-extrabold tracking-tight">
+              <Image
+                src="/images/bakulanku-icon.png"
+                alt=""
+                width={34}
+                height={34}
+                className="shrink-0 rounded-lg"
+              />
               <FooterAppName />
             </Link>
             <p className="mt-3 max-w-xs leading-relaxed text-background/80">

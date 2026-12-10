@@ -1,11 +1,25 @@
 'use client';
 
 import type { REGISTRATION_STATUSES } from '@bakulanku/shared';
-import { ChevronRight } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  KeyRound,
+  RefreshCw,
+  UserCheck,
+  XCircle,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RegistrationTable } from '@/components/admin/registration-table';
+import { AdminStatCard } from '@/components/admin/stat-card';
+import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
@@ -15,12 +29,14 @@ import { RegistrationSheet } from './registration-sheet';
 
 export type Registration = ResponseOf<'listRegistrations'>['items'][number];
 type Status = (typeof REGISTRATION_STATUSES)[number];
+type SummaryData = ResponseOf<'getAdminSummary'>;
 
 const FILTERS: Status[] = ['menunggu_verifikasi', 'menunggu_otp', 'disetujui', 'ditolak'];
 
 export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const [status, setStatus] = useState<Status>('menunggu_verifikasi');
   const [items, setItems] = useState<Registration[]>([]);
+  const [summary, setSummary] = useState<SummaryData>();
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
@@ -29,6 +45,12 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
   const wide = useWide();
   // Only the answer to the latest request may change the list (the filter can be tapped quickly).
   const latest = useRef(0);
+
+  const loadSummary = useCallback(() => {
+    api.request('getAdminSummary').then((data) => {
+      setSummary(data);
+    }).catch(() => {});
+  }, []);
 
   const load = useCallback(async (filter: Status, after?: string) => {
     const ticket = ++latest.current;
@@ -52,12 +74,16 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
     }
   }, [onAccessLost]);
 
-  useEffect(() => void load(status), [load, status]);
+  useEffect(() => {
+    void load(status);
+    loadSummary();
+  }, [load, loadSummary, status]);
 
   /** The decision was made, here or elsewhere: say so and bring the list up to date. */
   function decided(message: string, id?: string) {
     setSelected(undefined);
     setNotice(message);
+    loadSummary();
     if (id) setItems((current) => current.filter((item) => item.id !== id));
     else void load(status);
   }
@@ -67,71 +93,199 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
     if (!loading && error === undefined && items.length === 0 && cursor) void load(status);
   }, [loading, error, items.length, cursor, load, status]);
 
+  const stats = summary?.registrations;
+  const paged = useClientPagination(items, 10);
+
+  const filterBadge = (filter: Status): number | undefined => {
+    if (!stats) return undefined;
+    if (filter === 'menunggu_verifikasi') return stats.waiting;
+    if (filter === 'menunggu_otp') return stats.waitingForCode;
+    return undefined;
+  };
+
   return (
-    <>
-      <div role="group" aria-label="Saring menurut status" className="grid grid-cols-2 gap-2 lg:max-w-2xl lg:grid-cols-4">
-        {FILTERS.map((filter) => (
-          <Button
-            key={filter}
-            variant={filter === status ? 'default' : 'outline'}
-            aria-pressed={filter === status}
-            className="px-2 text-sm"
-            onClick={() => {
-              setNotice('');
-              setStatus(filter);
-            }}
-          >
-            {STATUS_LABELS[filter]}
+    <div className="space-y-6">
+      {/* Top Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
+        <p className="inline-flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
+          <Clock aria-hidden className="size-4 shrink-0 text-primary-strong" />
+          <span>
+            {summary
+              ? `Pembaruan terakhir ${formatTime(summary.generatedAt)}`
+              : 'Memuat antrean verifikasi…'}
+          </span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="ghost" className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface">
+            <Link href="/admin/ringkasan">
+              Buka Dashboard
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
           </Button>
-        ))}
+          <Button
+            type="button"
+            variant="default"
+            loading={loading}
+            onClick={() => {
+              void load(status);
+              loadSummary();
+            }}
+            className="gap-2 text-sm"
+          >
+            <RefreshCw aria-hidden className="size-4" />
+            Segarkan
+          </Button>
+        </div>
       </div>
 
-      <p role="status" className="mt-4 rounded-lg border-2 border-success bg-card p-3 font-semibold empty:hidden">{notice}</p>
-
-      {wide ? (
-        items.length > 0 && (
-          <RegistrationTable
-            items={items}
-            statusLabels={STATUS_LABELS}
-            formatTime={formatTime}
-            onSelect={(item) => {
-              setNotice('');
-              setSelected(item);
-            }}
+      {/* 4 KPI Metric Widgets */}
+      {stats && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <AdminStatCard
+            icon={UserCheck}
+            label="Perlu diperiksa"
+            value={stats.waiting}
+            hint={stats.oldestWaitingAt ? `Tertua ${formatTime(stats.oldestWaitingAt)}` : 'Antrean kosong'}
+            tone={stats.waiting > 0 ? 'warning' : 'success'}
           />
-        )
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => {
+          <AdminStatCard
+            icon={KeyRound}
+            label="Belum isi kode"
+            value={stats.waitingForCode}
+            hint="Menunggu verifikasi WhatsApp"
+            tone="neutral"
+          />
+          <AdminStatCard
+            icon={CheckCircle2}
+            label="Disetujui hari ini"
+            value={stats.decidedToday.approved}
+            hint="Lapak siap berjualan"
+            tone="success"
+          />
+          <AdminStatCard
+            icon={XCircle}
+            label="Ditolak hari ini"
+            value={stats.decidedToday.rejected}
+            hint="Tidak memenuhi syarat"
+            tone="primary"
+          />
+        </div>
+      )}
+
+      {/* Unified Queue Card */}
+      <section aria-labelledby="queue-heading" className="space-y-4">
+        <p role="status" className="rounded-xl border-2 border-success bg-card p-3 font-semibold empty:hidden">{notice}</p>
+
+        {(() => {
+          const tableHeader = (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card p-4">
+              <div>
+                <h2 id="queue-heading" className="text-lg font-extrabold">Daftar Pendaftaran Pedagang</h2>
+                <p className="text-xs text-muted-foreground">Pilih baris atau toko untuk memeriksa data dan mengambil keputusan</p>
+              </div>
+
+              <AdminTabs
+                ariaLabel="Saring menurut status"
+                value={status}
+                onChange={(next) => {
+                  setNotice('');
+                  setStatus(next);
+                  paged.setPage(1);
+                }}
+                items={FILTERS.map((filter) => ({
+                  id: filter,
+                  label: STATUS_LABELS[filter],
+                  badge: filterBadge(filter),
+                }))}
+              />
+            </div>
+          );
+
+          const statusBlocks = (
+            <>
+              {loading && items.length === 0 && <div className="p-4"><StatusBlock kind="loading" title="Memuat pendaftaran…" /></div>}
+              {!loading && error === undefined && items.length === 0 && !cursor && (
+                <div className="p-4"><StatusBlock kind="empty" title="Belum ada pendaftaran di sini." /></div>
+              )}
+              {error !== undefined && <div className="p-4"><ErrorBlock error={error} onRetry={() => load(status, cursor ?? undefined)} /></div>}
+            </>
+          );
+
+          const pagination = (
+            <TablePagination
+              embedded
+              page={paged.page}
+              pageSize={paged.pageSize}
+              totalPages={paged.totalPages}
+              totalItems={paged.totalItems}
+              startIndex={paged.startIndex}
+              endIndex={paged.endIndex}
+              onPageChange={paged.setPage}
+              onPageSizeChange={paged.setPageSize}
+              hasMoreServer={Boolean(cursor && error === undefined)}
+              loadingMore={loading}
+              onLoadMoreServer={() => cursor && void load(status, cursor)}
+            />
+          );
+
+          if (wide) {
+            return (
+              <RegistrationTable
+                items={paged.pageItems}
+                statusLabels={STATUS_LABELS}
+                formatTime={formatTime}
+                onSelect={(item) => {
                   setNotice('');
                   setSelected(item);
                 }}
-                className="flex min-h-14 w-full items-center gap-3 rounded-lg border bg-card p-3 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold">{item.storeName}</span>
-                  <span className="block truncate text-sm text-muted-foreground">{item.name} · {item.marketName}</span>
-                  <span className="block text-sm text-muted-foreground">Daftar {formatTime(item.createdAt)}</span>
-                </span>
-                <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                header={tableHeader}
+                footer={
+                  <>
+                    {statusBlocks}
+                    {pagination}
+                  </>
+                }
+              />
+            );
+          }
 
-      {loading && items.length === 0 && <StatusBlock kind="loading" title="Memuat pendaftaran…" />}
-      {!loading && error === undefined && items.length === 0 && !cursor && (
-        <StatusBlock kind="empty" title="Belum ada pendaftaran di sini." />
-      )}
-      {error !== undefined && <ErrorBlock error={error} onRetry={() => load(status, cursor ?? undefined)} />}
-      {cursor && error === undefined && items.length > 0 && (
-        <Button variant="outline" className="mt-3 w-full" loading={loading} onClick={() => load(status, cursor)}>Muat lagi</Button>
-      )}
+          return (
+            <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+              {tableHeader}
+              {paged.pageItems.length > 0 && (
+                <ul className="divide-y">
+                  {paged.pageItems.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotice('');
+                          setSelected(item);
+                        }}
+                        className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-4 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-bold">{item.storeName}</span>
+                            <Badge tone={item.status === 'disetujui' ? 'success' : item.status === 'menunggu_verifikasi' ? 'warning' : 'neutral'}>
+                              {STATUS_LABELS[item.status]}
+                            </Badge>
+                          </span>
+                          <span className="block truncate text-sm text-muted-foreground">{item.name} · {item.marketName}</span>
+                          <span className="block text-xs text-muted-foreground">Daftar {formatTime(item.createdAt)}</span>
+                        </span>
+                        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {statusBlocks}
+              {pagination}
+            </div>
+          );
+        })()}
+      </section>
 
       {selected && (
         <RegistrationSheet
@@ -142,6 +296,6 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
           onAccessLost={onAccessLost}
         />
       )}
-    </>
+    </div>
   );
 }

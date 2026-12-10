@@ -7,6 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
+  WA_GATEWAY_IDS,
   WA_SESSION_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
@@ -44,6 +45,7 @@ export const params = {
   adminStoreId: z.object({ targetStoreId: id }),
   adminUserId: z.object({ userId: id }),
   storeId: z.object({ storeId: id }),
+  waGateway: z.object({ gatewayId: z.enum(WA_GATEWAY_IDS) }),
   storeStaff: z.object({ storeId: id, staffUserId: id }),
   storeOrder: z.object({ storeId: id, orderId: id }),
   storeProduct: z.object({ storeId: id, productId: id }),
@@ -654,6 +656,44 @@ export const waSettingsBody = z.strictObject({
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });
+
+/* ---------- platform WhatsApp gateways (admin) ---------- */
+/**
+ * The API key is never sent back: the page sees only whether one is set. `status` is moved by a test the worker runs (the only part
+ * that opens the sealed key); changing the address, session, timeout or key puts it back to `belum_diuji` and switches the gateway off.
+ * `active` is the one gateway the platform sends through; none active means the server's own `.env` setting sends.
+ */
+export const waGateway = z.object({
+  id: z.enum(WA_GATEWAY_IDS),
+  available: z.boolean(),
+  devOnly: z.boolean(),
+  configured: z.boolean(),
+  baseUrl: z.string().nullable(),
+  sessionId: z.string().nullable(),
+  timeoutMs: z.number().int().nullable(),
+  keySet: z.boolean(),
+  status: z.enum(WA_SESSION_STATUSES).nullable(),
+  testedAt: dateTime.nullable(),
+  active: z.boolean(),
+});
+export const waGatewayList = z.object({ activeId: z.enum(WA_GATEWAY_IDS).nullable(), gateways: z.array(waGateway) });
+/** https only, no credentials in the address, and no bare IP or local name: the server calls this address. */
+const gatewayUrl = z.string().trim().max(190).superRefine((value, ctx) => {
+  let url: URL;
+  try { url = new URL(value); } catch { ctx.addIssue({ code: 'custom', message: 'Alamat tidak valid' }); return; }
+  const host = url.hostname;
+  const bareIp = /^[\d.]+$/.test(host) || host.includes(':');
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || bareIp || host === 'localhost' || !host.includes('.')) {
+    ctx.addIssue({ code: 'custom', message: 'Alamat harus diawali https:// dan berupa nama situs, tanpa kata sandi' });
+  }
+});
+export const waGatewayBody = z.strictObject({
+  baseUrl: gatewayUrl,
+  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
+  // Left out means the key stays as it is; the first setup needs one.
+  apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi').optional(),
+  timeoutMs: z.number().int().min(1000).max(60000).default(15000),
+});
 
 /* ---------- further stalls (feature 6) ---------- */
 export const stallBody = z.strictObject({

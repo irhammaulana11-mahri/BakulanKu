@@ -143,6 +143,18 @@ export const contract: RouteContract[] = [
   { method: 'PUT', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit)',
     auth: 'admin', body: s.platformSettingsBody, success: ok(s.platformSettings) },
 
+  /* platform WhatsApp gateways */
+  { method: 'GET', url: '/v1/admin/wa-gateways', tag: 'Pengaturan platform', summary: 'Daftar gateway WhatsApp platform dan status ujinya', auth: 'admin',
+    success: ok(s.waGatewayList) },
+  { method: 'PUT', url: '/v1/admin/wa-gateways/:gatewayId', tag: 'Pengaturan platform', summary: 'Simpan alamat, ID sesi, dan kunci gateway (kunci disegel, tidak bisa dibaca lagi; perubahan mematikan gateway sampai diuji ulang; diaudit)',
+    auth: 'admin', params: s.params.waGateway, body: s.waGatewayBody, success: ok(s.waGatewayList), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/wa-gateways/:gatewayId/test', tag: 'Pengaturan platform', summary: 'Uji gateway: worker mengirim satu pesan ke nomor admin sendiri',
+    auth: 'admin', params: s.params.waGateway, success: accepted(s.waTestQueued), rateLimit: { max: 5, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/wa-gateways/:gatewayId/activate', tag: 'Pengaturan platform', summary: 'Pakai gateway ini untuk semua pesan WhatsApp (hanya setelah lolos uji; diaudit)',
+    auth: 'admin', params: s.params.waGateway, success: ok(s.waGatewayList), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/wa-gateways/deactivate', tag: 'Pengaturan platform', summary: 'Matikan gateway aktif: pesan kembali lewat pengaturan bawaan server (diaudit)',
+    auth: 'admin', success: ok(s.waGatewayList), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+
   /* public catalogue and buyer orders */
   { method: 'GET', url: '/v1/stores/:slug', tag: 'Toko publik', summary: 'Profil toko', auth: 'public',
     params: s.params.slug, success: ok(s.publicStore) },
