@@ -33,15 +33,18 @@ export type QrisCheck = { ok: true; merchantName: string } | { ok: false; reason
 /** Checks a pasted or scanned payload. A dynamic one (point of initiation 12) or one with an amount (tag 54) is refused. */
 export function checkStaticQris(raw: string): QrisCheck {
   const payload = raw.trim();
-  if (payload.length < 40 || payload.length > QRIS_MAX_LENGTH || !payload.startsWith('000201')) return { ok: false, reason: 'bentuk' };
+  if (payload.length < 40 || payload.length > QRIS_MAX_LENGTH || !/^[\x20-\x7E]+$/.test(payload) || !payload.startsWith('000201')) return { ok: false, reason: 'bentuk' };
   const all = fields(payload);
   if (!all) return { ok: false, reason: 'bentuk' };
   const crc = all.get('63');
   if (!crc || crc.length !== 4 || !payload.endsWith(`6304${crc}`)) return { ok: false, reason: 'bentuk' };
   if (crc16(payload.slice(0, -4)) !== crc.toUpperCase()) return { ok: false, reason: 'checksum' };
   if (all.get('01') !== '11' || all.has('54')) return { ok: false, reason: 'dinamis' };
-  // Indonesian QRIS: country ID and a merchant account template (26 to 51) that mentions the national scheme.
-  if (all.get('58') !== 'ID' || !/QRIS|ID\.CO\.QRIS|WWW\.COM|CO\.ID/i.test(payload)) return { ok: false, reason: 'bukan_qris' };
+  // Indonesian QRIS: country ID, currency rupiah, and a merchant account template (tags 26 to 51) of the national scheme.
+  const templates = [...all].filter(([tag]) => Number(tag) >= 26 && Number(tag) <= 51).map(([, value]) => value);
+  if (all.get('58') !== 'ID' || all.get('53') !== '360' || !templates.some((value) => /QRIS|CO\.ID/i.test(value))) {
+    return { ok: false, reason: 'bukan_qris' };
+  }
   const merchantName = (all.get('59') ?? '').trim();
   if (!merchantName) return { ok: false, reason: 'bentuk' };
   return { ok: true, merchantName: merchantName.slice(0, 25) };

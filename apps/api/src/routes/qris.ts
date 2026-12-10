@@ -8,6 +8,7 @@ import { schema as s, type Transaction } from '@bakulanku/db';
 import { checkStaticQris, QRIS_REFUSALS, type apiSchema } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
+import { sessionIsLive } from '../session';
 import type { Handler } from './auth';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
@@ -31,6 +32,8 @@ export function qrisHandlers(deps: StoreDeps): Record<string, Handler> {
       const now = deps.now();
       // Every change of one store is in line, so the "before" of the audit row is what this change really replaces.
       await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
+      // The guard checked the session before this transaction; check again now that we hold the lock.
+      if (!(await sessionIsLive(tx, request.session!, deps.now()))) throw new Refused(401, 'perlu_masuk', 'Sesi Anda sudah berakhir. Silakan masuk lagi.');
       const [before] = await tx.select({ name: s.storeQris.merchantName }).from(s.storeQris).where(eq(s.storeQris.storeId, store.storeId));
       await tx.insert(s.storeQris).values({ storeId: store.storeId, payload, merchantName: check.merchantName, updatedBy: userId, updatedAt: now })
         .onConflictDoUpdate({ target: s.storeQris.storeId, set: { payload, merchantName: check.merchantName, updatedBy: userId, updatedAt: now } });
@@ -43,16 +46,18 @@ export function qrisHandlers(deps: StoreDeps): Record<string, Handler> {
 
     [`DELETE ${M}/qris`]: async (request, reply) => {
       const done = await inStore(deps, request, reply, async (tx) => {
-      const { store, userId } = context(request);
-      await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
-      const removed = await tx.delete(s.storeQris).where(eq(s.storeQris.storeId, store.storeId)).returning({ name: s.storeQris.merchantName });
-      if (removed.length) {
-        await tx.insert(s.auditLogs).values({
-          actorUserId: userId, actorRole: store.role, action: 'qris.dihapus', category: 'keuangan', storeId: store.storeId,
-          objectType: 'qris_toko', objectId: store.storeId, detail: { name: removed[0]!.name },
-        });
-      }
-      return true;
+        const { store, userId } = context(request);
+        await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
+        // The guard checked the session before this transaction; check again now that we hold the lock.
+          if (!(await sessionIsLive(tx, request.session!, deps.now()))) throw new Refused(401, 'perlu_masuk', 'Sesi Anda sudah berakhir. Silakan masuk lagi.');
+        const removed = await tx.delete(s.storeQris).where(eq(s.storeQris.storeId, store.storeId)).returning({ name: s.storeQris.merchantName });
+        if (removed.length) {
+          await tx.insert(s.auditLogs).values({
+            actorUserId: userId, actorRole: store.role, action: 'qris.dihapus', category: 'keuangan', storeId: store.storeId,
+            objectType: 'qris_toko', objectId: store.storeId, detail: { name: removed[0]!.name },
+          });
+        }
+        return true;
       });
       return done === true ? reply.status(204).send() : done;
     },

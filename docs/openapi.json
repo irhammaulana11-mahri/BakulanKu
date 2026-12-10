@@ -27767,11 +27767,11 @@
     },
     "/v1/merchant/stores/{storeId}/qris": {
       "get": {
-        "summary": "QRIS statis milik toko (hanya pemilik)",
+        "summary": "QRIS statis milik toko (kodenya juga terlihat pembeli yang memesan)",
         "tags": [
           "Pengaturan toko"
         ],
-        "description": "Izin: `rekening.ubah`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).",
+        "description": "Izin: `toko.pengaturan`.",
         "parameters": [
           {
             "schema": {

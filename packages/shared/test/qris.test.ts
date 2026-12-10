@@ -24,6 +24,12 @@ describe('checkStaticQris', () => {
     expect(checkStaticQris('https://contoh.id/bayar')).toEqual({ ok: false, reason: 'bentuk' });
     expect(checkStaticQris('')).toEqual({ ok: false, reason: 'bentuk' });
   });
+  it('refuses a payload that only mentions QRIS outside a merchant account template, or has no rupiah currency', () => {
+    const body = tlv('00', '01') + tlv('01', '11') + tlv('53', '360') + tlv('58', 'ID') + tlv('59', 'QRIS CO.ID WARUNG') + tlv('60', 'BANDUNG') + '6304';
+    expect(checkStaticQris(body + crc16(body))).toEqual({ ok: false, reason: 'bukan_qris' });
+    const noCurrency = tlv('00', '01') + tlv('01', '11') + tlv('26', tlv('00', 'ID.CO.QRIS.WWW') + tlv('01', 'ID1234567890')) + tlv('58', 'ID') + tlv('59', 'WARUNG') + '6304';
+    expect(checkStaticQris(noCurrency + crc16(noCurrency))).toEqual({ ok: false, reason: 'bukan_qris' });
+  });
   it('refuses a payload that is too long', () => {
     expect(checkStaticQris(`${build()}${'0'.repeat(700)}`)).toEqual({ ok: false, reason: 'bentuk' });
   });

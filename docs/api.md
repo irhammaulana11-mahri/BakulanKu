@@ -153,7 +153,7 @@
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
-| `GET /v1/merchant/stores/{storeId}/qris` | QRIS statis milik toko (hanya pemilik) | `rekening.ubah` |
+| `GET /v1/merchant/stores/{storeId}/qris` | QRIS statis milik toko (kodenya juga terlihat pembeli yang memesan) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/qris` | Simpan QRIS statis toko. Aksi sensitif: autentikasi ulang dan diaudit. Kode dinamis atau bernominal ditolak | `rekening.ubah` |
 | `DELETE /v1/merchant/stores/{storeId}/qris` | Hapus QRIS toko (aksi sensitif, diaudit) | `rekening.ubah` |
 | `GET /v1/merchant/stores/{storeId}/wa-settings` | WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan) | `toko.pengaturan` |

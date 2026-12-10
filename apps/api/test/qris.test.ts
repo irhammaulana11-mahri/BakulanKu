@@ -59,6 +59,19 @@ describe('owner', () => {
   });
 });
 
+describe('details', () => {
+  it('removing when there is nothing is fine and leaves no audit row', async () => {
+    const C = await h.store('qris-e');
+    await h.t.owner.db.delete(h.s.storeQris).where(eq(h.s.storeQris.storeId, C.storeId));
+    expect((await h.request('DELETE', M(C.storeId), C.cookie)).statusCode).toBe(204);
+    expect((await audits(C)).filter((a) => a.action === 'qris.dihapus')).toHaveLength(0);
+  });
+  it('refuses a payload that only says QRIS in its name', async () => {
+    const body = tlv('00', '01') + tlv('01', '11') + tlv('53', '360') + tlv('58', 'ID') + tlv('59', 'QRIS CO.ID') + tlv('60', 'BANDUNG') + '6304';
+    expect((await put(body + crc16(body))).statusCode).toBe(400);
+  });
+});
+
 describe('who may', () => {
   it('refuses an employee and audits the attempt, and keeps stores apart', async () => {
     const staff = await h.member(B.storeId, 'karyawan', { 'toko.pengaturan': true });
@@ -93,7 +106,9 @@ describe('buyer', () => {
       return { id: made!.id, token: `tok-${store.storeId}-${status}` };
     };
     const view = async (o: { id: string; token: string }) => (await h.app.inject({ method: 'GET', url: `/v1/orders/${o.id}`, headers: { 'x-order-token': o.token } })).json();
-    expect((await view(await place(C, 'bayar_saat_ambil'))).qris).toEqual({ payload: qris({ name: 'TOKO C' }), merchantName: 'TOKO C' });
+    for (const status of ['bayar_saat_ambil', 'disiapkan', 'siap_diambil']) {
+      expect((await view(await place(C, status))).qris).toEqual({ payload: qris({ name: 'TOKO C' }), merchantName: 'TOKO C' });
+    }
     expect((await view(await place(C, 'baru'))).qris).toBeNull();
     expect((await view(await place(C, 'selesai'))).qris).toBeNull();
     expect((await view(await place(D, 'siap_diambil'))).qris).toBeNull();

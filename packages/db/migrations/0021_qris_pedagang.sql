@@ -21,7 +21,7 @@ CREATE POLICY ubah ON qris_toko FOR UPDATE USING (app_owner_scope(toko_id));
 CREATE POLICY hapus ON qris_toko FOR DELETE USING (app_owner_scope(toko_id));
 CREATE FUNCTION qris_toko_publik(p_toko uuid) RETURNS TABLE (payload text, nama_merchant text)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT q.payload, q.nama_merchant FROM qris_toko q WHERE q.toko_id = p_toko
+  SELECT q.payload, q.nama_merchant FROM qris_toko q JOIN toko t ON t.id = q.toko_id AND t.status = 'aktif' WHERE q.toko_id = p_toko
 $$;
 REVOKE ALL ON FUNCTION qris_toko_publik(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION qris_toko_publik(uuid) TO bakulanku_app;
