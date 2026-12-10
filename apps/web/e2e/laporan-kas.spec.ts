@@ -52,11 +52,11 @@ test('an empty period says so, and a failure shows a retry', async ({ page }) =>
   await expect(page.getByText('Belum ada uang masuk atau keluar')).toBeVisible();
 });
 
-test('Pemula sees what the plan gives, and an employee without the permission sees no link', async ({ page }) => {
+test('Pemula reads the report too, and an employee without the permission sees no link', async ({ page }) => {
   const calls = await mockApi(page, merchantRoutes({ ...base, 'GET /v1/me': () => me({ plan: 'pemula' }) }));
   await page.goto('/pedagang/kas/laporan');
-  await expect(page.getByText('Fitur ini ada di paket Pedagang')).toBeVisible();
-  expect(calls.filter((c) => c.path.endsWith('/cash/report'))).toHaveLength(0);
+  await expect(page.getByText('Fitur ini ada di paket Pedagang')).toHaveCount(0);
+  await expect.poll(() => calls.filter((c) => c.path.endsWith('/cash/report')).length).toBeGreaterThan(0);
 
   const other = await page.context().newPage();
   await mockApi(other, merchantRoutes({ ...base, 'GET /v1/me': () => staff(['pesanan.lihat', 'pengeluaran.catat']) }));

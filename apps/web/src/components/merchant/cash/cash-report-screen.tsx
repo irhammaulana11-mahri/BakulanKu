@@ -122,8 +122,6 @@ export function CashReportScreen() {
       <PageHeader title="Laporan kas" subtitle={store.name} backHref="/pedagang/kas" />
       {!allowed ? (
         <StatusBlock kind="empty" title="Akses laporan dibatasi" description="Anda belum punya izin melihat laporan kas. Hubungi pemilik lapak." />
-      ) : !canUse('profit_report', storePlan(store)) ? (
-        <UpgradeHint feature="profit_report" title="Laporan uang masuk dan keluar">Lihat uang masuk dan keluar per bulan, per hari, dan menurut jenisnya.</UpgradeHint>
       ) : (
         <>
           <ChoiceChips legend="Periode" name="report-period" options={REPORT_PERIODS} value={period} onChange={setPeriod} />

@@ -7,6 +7,7 @@ export const PERMISSIONS = [
   'produk.lihat', 'produk.ubah',
   'stok.lihat', 'stok.opname',
   'pengeluaran.catat',
+  'kulakan.catat', 'kulakan.batalkan',
   'kas.lihat_laporan', 'kas.koreksi',
   'bon.lihat', 'bon.kelola',
   'karyawan.kelola', 'rekening.ubah', 'toko.pengaturan', 'langganan.kelola', 'wa.ubah',
@@ -15,7 +16,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 /** Permissions the owner can switch on or off per employee. */
 export const GRANTABLE_PERMISSIONS = [
-  'pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat',
+  'pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat', 'kulakan.catat',
 ] as const satisfies readonly Permission[];
 
 /**
@@ -27,6 +28,8 @@ export const SENSITIVE_PERMISSIONS = {
   'kas.koreksi': 'keuangan',
   'rekening.ubah': 'keuangan',
   'stok.opname': 'keuangan',
+  // Cancelling a purchase reverses its stock, its expense and its cash entry.
+  'kulakan.batalkan': 'keuangan',
   'karyawan.kelola': 'akun',
   // The store's own WhatsApp session key (W-07d 3c): setting or releasing it changes who sends the store's messages.
   'wa.ubah': 'pengaturan',

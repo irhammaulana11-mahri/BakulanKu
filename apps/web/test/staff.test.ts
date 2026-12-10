@@ -6,7 +6,7 @@ const form = { ...emptyStaffForm(), name: '  Rina   Sari ', phone: '0812 3456-78
 describe('staffBody', () => {
   it('cleans the name and the number, and sends every switch', () => {
     const result = staffBody({ ...form, grants: { ...noGrants(), 'produk.ubah': true } });
-    expect(result).toEqual({ body: { name: 'Rina Sari', phone: '+6281234567890', grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': true, 'pengeluaran.catat': false } } });
+    expect(result).toEqual({ body: { name: 'Rina Sari', phone: '+6281234567890', grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': true, 'pengeluaran.catat': false, 'kulakan.catat': false } } });
   });
   it.each<[string, Partial<typeof form>, string, string]>([
     ['no name', { name: ' ' }, 'name', 'Isi nama karyawan'],

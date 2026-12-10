@@ -35,11 +35,13 @@ async function member(name: string, storeId: string, role: 'karyawan' | 'pembeli
 beforeAll(async () => {
   t = await createTestDatabase();
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
-  app = await buildApp({ services: { db: t.app.db, otp }, allowedOrigins: [WEB], routes: [...contract, PAID] });
+  app = await buildApp({ services: { db: t.app.db, otp }, allowedOrigins: [WEB], routes: [...contract, PAID], globalRateLimit: 100_000 });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
   A = await createStoreWithData(t.owner.db, 'jaga-a', market!.id);
   B = await createStoreWithData(t.owner.db, 'jaga-b', market!.id);
+  // The owner of A must get past the plan gate on every route; the plan tests below set their own plan.
+  await t.owner.db.update(s.subscriptions).set({ plan: 'juragan', trialEndsAt: null }).where(eq(s.subscriptions.storeId, A.storeId));
   cookies.ownerA = await cookieFor(A.owner.id);
   cookies.ownerB = await cookieFor(B.owner.id);
   cookies.staffA = await cookieFor((await member('Karyawan', A.storeId, 'karyawan')).id);
@@ -103,7 +105,7 @@ describe('permissions', () => {
       expect(asStaff.json().error.code).toBe('tidak_diizinkan');
       expect(asStaff.json().error.message).toMatch(/^Anda belum diberi izin/);
     }
-    if (route !== PAID) expect(passed(await call(route, { cookie: cookies.ownerA! }))).toBe(true);
+    if (route !== PAID) { const own = await call(route, { cookie: cookies.ownerA! }); expect(passed(own), `${own.statusCode} ${own.body}`).toBe(true); }
   });
 
   it('records refused attempts at sensitive actions in the audit log, and only those', async () => {
