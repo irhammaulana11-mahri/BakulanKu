@@ -1,9 +1,8 @@
 'use client';
 
 import { apiSchema } from '@bakulanku/shared';
-import { CheckCircle2, CreditCard, Landmark, Settings } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { AdminTabs } from '@/components/admin/tabs';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
@@ -122,7 +121,7 @@ function ProfileForm({ initial, onAccessLost }: { initial: Settings; onAccessLos
         )}
       </form>
 
-      <aside className="space-y-4 lg:col-span-5">
+      <aside aria-label="Pratinjau footer" className="space-y-4 lg:col-span-5">
         <div className="rounded-2xl border bg-surface p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pratinjau Footer Publik</p>
           <p className="mt-2 text-lg font-extrabold">{appName.trim() || 'BakulanKu'}</p>
@@ -151,27 +150,20 @@ const MESSAGES: Record<keyof Settings, string> = {
 
 export function SettingsForm({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const { data, error, loading, reload } = useLoad(() => api.request('getPlatformSettings'), 'platform-settings');
-  const [tab, setTab] = useState<'profil' | 'harga' | 'rekening'>('profil');
   const accessLost = isAccessLost(error);
   useEffect(() => { if (accessLost) onAccessLost(error); }, [accessLost, error, onAccessLost]);
 
   if (data) {
     return (
       <div className="space-y-6">
-        <AdminTabs
-          ariaLabel="Menu pengaturan admin"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { id: 'profil', label: 'Profil & Dukungan', icon: Settings },
-            { id: 'harga', label: 'Harga Paket', icon: CreditCard },
-            { id: 'rekening', label: 'Rekening Penerima', icon: Landmark },
-          ]}
-        />
         <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          {tab === 'profil' && <ProfileForm initial={data} onAccessLost={onAccessLost} />}
-          {tab === 'harga' && <PlanPricesSettings onAccessLost={onAccessLost} />}
-          {tab === 'rekening' && <PlatformAccountSettings onAccessLost={onAccessLost} />}
+          <ProfileForm initial={data} onAccessLost={onAccessLost} />
+        </div>
+        <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+          <PlanPricesSettings onAccessLost={onAccessLost} />
+        </div>
+        <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+          <PlatformAccountSettings onAccessLost={onAccessLost} />
         </div>
       </div>
     );

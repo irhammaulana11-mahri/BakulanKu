@@ -149,12 +149,12 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       });
       await page.goto('/admin/pengaturan');
       const prices = page.getByRole('region', { name: 'Harga paket' });
-      await expect(prices.getByLabel('Pedagang, bulanan (rupiah)')).toHaveValue('29000');
-      await expect(prices.getByText('Sekarang: Gratis')).toBeVisible();
+      await expect(prices.getByLabel('Pedagang (Bulanan)')).toHaveValue('29000');
+      await expect(prices.getByText('Gratis', { exact: true })).toBeVisible();
       expect(await pageWidth(page)).toBeLessThanOrEqual(size.width);
       await checkA11y(page);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-harga-rekening-${size.width}.png`, fullPage: true });
-      await prices.getByLabel('Pedagang, tahunan (rupiah)').fill('290.000');
+      await prices.getByLabel('Pedagang (Tahunan)').fill('290.000');
       await WHY(prices);
       await prices.getByRole('button', { name: 'Simpan harga' }).click();
       await expect(prices.getByText('Harga tersimpan dan tercatat di audit.')).toBeVisible();
@@ -163,7 +163,9 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       });
 
       const bank = page.getByRole('region', { name: 'Rekening penerima langganan' });
-      await expect(bank.getByText('BCA, ••••3456, atas nama PT Contoh')).toBeVisible();
+      await expect(bank.getByRole('complementary', { name: 'Rekening penerima aktif' }).getByText('BCA', { exact: true })).toBeVisible();
+      await expect(bank.getByText('••••3456', { exact: true })).toBeVisible();
+      await expect(bank.getByText('a.n. PT Contoh', { exact: true })).toBeVisible();
       await expect(bank.getByLabel('Nomor rekening')).toHaveValue('');
       await bank.getByLabel('Nomor rekening').fill('7777 0000-1111');
       await bank.getByLabel('Atas nama').fill('PT Baru');
@@ -192,7 +194,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await WHY(prices);
       await prices.getByRole('button', { name: 'Simpan harga' }).click();
       await expect(prices.getByText('Belum ada harga yang diubah')).toBeVisible();
-      await prices.getByLabel('Pedagang, tahunan (rupiah)').fill('12a');
+      await prices.getByLabel('Pedagang (Tahunan)').fill('12a');
       await prices.getByRole('button', { name: 'Simpan harga' }).click();
       await expect(prices.getByText('Harga hanya boleh angka')).toBeVisible();
       expect(calls.filter((c) => c.key.startsWith('PUT'))).toHaveLength(0);
@@ -244,7 +246,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       });
       await page.goto('/admin/pengaturan');
       const prices = page.getByRole('region', { name: 'Harga paket' });
-      await prices.getByLabel('Pedagang, tahunan (rupiah)').fill('290000');
+      await prices.getByLabel('Pedagang (Tahunan)').fill('290000');
       await WHY(prices);
       await prices.getByRole('button', { name: 'Simpan harga' }).click();
       await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin/pengaturan');

@@ -79,6 +79,8 @@ export function MarketIllustration() {
 
   return (
     <div
+      role="region"
+      aria-label="Simulasi alur lapak pasar"
       className="relative mx-auto w-full max-w-lg lg:max-w-none"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

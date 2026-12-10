@@ -55,11 +55,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
             {items.map((item) => (
               <tr key={item.id} className="transition-colors hover:bg-surface/80">
                 <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => onSelect(item)}
-                    className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
+                  <div className="flex items-center gap-3 font-bold">
                     <span
                       aria-hidden
                       className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong"
@@ -67,7 +63,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
                       {initials(item.storeName)}
                     </span>
                     <span>{item.storeName}</span>
-                  </button>
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-sm font-medium">{item.name}</td>
                 <td className="px-4 py-3 text-sm text-muted-foreground">{item.marketName}</td>

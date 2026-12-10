@@ -148,7 +148,7 @@ function PlanDistributionChart({ byPlan, total }: { byPlan: Record<Plan, number>
           <h2 id="chart-paket" className="text-lg font-extrabold">Distribusi Paket Toko</h2>
           <p className="text-xs text-muted-foreground">Proporsi toko berdasarkan paket langganan</p>
         </div>
-        <Link href="/admin/toko" className="text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
+        <Link href="/admin/toko" className="inline-flex min-h-12 items-center text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
           Daftar toko
         </Link>
       </div>
@@ -286,7 +286,7 @@ function StoreHealthWidget({ stores }: { stores: Summary['stores'] }) {
         </ul>
       </div>
       <div className="mt-4 border-t pt-3 text-right">
-        <Link href="/admin/toko" className="text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
+        <Link href="/admin/toko" className="inline-flex min-h-12 items-center text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
           Kelola seluruh toko →
         </Link>
       </div>

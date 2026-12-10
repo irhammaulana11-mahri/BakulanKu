@@ -6,10 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   ChevronRight,
-  CreditCard,
   Crown,
-  Eye,
-  LifeBuoy,
   Link2,
   Lock,
   MapPin,
@@ -30,7 +27,6 @@ import { AdminStatCard } from './stat-card';
 import { SubscriptionPanel } from './subscription-panel';
 import { SupportAccessPanel } from './support-access';
 import { TablePagination, useClientPagination } from './table-pagination';
-import { AdminTabs } from './tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select-field';
@@ -172,13 +168,12 @@ export function StoreDirectory({ onAccessLost }: Props) {
                 {['Toko', 'Pemilik', 'Pasar', 'Paket', 'Status', 'Daftar'].map((name) => (
                   <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
                 ))}
-                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
               </tr></thead>
               <tbody className="divide-y">
                 {paged.pageItems.map((store) => (
                   <tr key={store.id} className="transition-colors hover:bg-surface/80">
                     <td className="px-4 py-2.5">
-                      <Link href={`/admin/toko/${store.id}`} className="flex items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                      <Link href={`/admin/toko/${store.id}`} className="flex min-h-12 items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
                           {initials(store.name)}
                         </span>
@@ -193,13 +188,6 @@ export function StoreDirectory({ onAccessLost }: Props) {
                     <td className="px-4 py-2.5"><Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge></td>
                     <td className="px-4 py-2.5"><Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge></td>
                     <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(store.createdAt)}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <Button asChild variant="ghost" size="icon" className="size-12 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
-                        <Link href={`/admin/toko/${store.id}`} aria-label={`Detail ${store.name}`} title="Lihat detail">
-                          <Eye aria-hidden className="size-4" />
-                        </Link>
-                      </Button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -285,13 +273,12 @@ export function UserDirectory({ onAccessLost }: Props) {
                 {['Nama', 'Nomor HP', 'Toko', 'Peran', 'Daftar'].map((name) => (
                   <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
                 ))}
-                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
               </tr></thead>
               <tbody className="divide-y">
                 {paged.pageItems.map((user) => (
                   <tr key={user.id} className="transition-colors hover:bg-surface/80">
                     <td className="px-4 py-2.5">
-                      <Link href={`/admin/pengguna/${user.id}`} className="flex items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                      <Link href={`/admin/pengguna/${user.id}`} className="flex min-h-12 items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
                           {initials(user.name)}
                         </span>
@@ -302,13 +289,6 @@ export function UserDirectory({ onAccessLost }: Props) {
                     <td className="px-4 py-2.5 text-sm tabular-nums">{user.storeCount}</td>
                     <td className="px-4 py-2.5">{user.isPlatformAdmin ? <Badge tone="warning">Admin</Badge> : '-'}</td>
                     <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(user.createdAt)}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <Button asChild variant="ghost" size="icon" className="size-12 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
-                        <Link href={`/admin/pengguna/${user.id}`} aria-label={`Detail ${user.name}`} title="Lihat detail">
-                          <Eye aria-hidden className="size-4" />
-                        </Link>
-                      </Button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -370,7 +350,6 @@ function initials(name: string): string {
 export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string }) {
   const { data, error, loading, reload, lost, setData } = useDetail(
     () => api.request('getAdminStore', { params: { targetStoreId: storeId } }), `store-${storeId}`, onAccessLost);
-  const [tab, setTab] = useState<'billing' | 'support'>('billing');
 
   if (data) {
     const activePlan = data.effectivePlan ?? data.plan;
@@ -387,7 +366,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
           <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
             <Link href={`/admin/audit?storeId=${data.id}`}>
               <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
-              Lihat catatan audit toko
+              Lihat catatan audit toko ini
             </Link>
           </Button>
         </div>
@@ -449,7 +428,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                   </dt>
                   <dd className="text-right font-semibold">
                     {data.owner ? (
-                      <Link href={`/admin/pengguna/${data.owner.id}`} className="text-primary-strong underline-offset-4 hover:underline">
+                      <Link href={`/admin/pengguna/${data.owner.id}`} className="inline-flex min-h-12 items-center text-primary-strong underline-offset-4 hover:underline">
                         {data.owner.name} ({data.owner.phone})
                       </Link>
                     ) : '-'}
@@ -478,29 +457,19 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
             </div>
           </section>
 
-          {/* Right: Tabbed Management Panels */}
-          <section aria-label="Pengelolaan toko" className="space-y-4 lg:col-span-7">
-            <AdminTabs
-              ariaLabel="Menu pengelolaan toko"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'billing', label: 'Paket & Tagihan', icon: CreditCard },
-                { id: 'support', label: 'Akses Bantuan', icon: LifeBuoy },
-              ]}
-            />
+          {/* Right: Subscription & Support Access Panels */}
+          <div className="space-y-6 lg:col-span-7">
             <div className="rounded-2xl border bg-card p-5 shadow-card">
-              {tab === 'billing' ? (
-                <SubscriptionPanel
-                  storeId={data.id}
-                  onAccessLost={onAccessLost}
-                  onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
-                />
-              ) : (
-                <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
-              )}
+              <SubscriptionPanel
+                storeId={data.id}
+                onAccessLost={onAccessLost}
+                onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
+              />
             </div>
-          </section>
+            <div className="rounded-2xl border bg-card p-5 shadow-card">
+              <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
+            </div>
+          </div>
         </div>
       </div>
     );

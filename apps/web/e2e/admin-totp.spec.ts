@@ -55,6 +55,6 @@ test('asks again when the twelve hours run out while the page is open', async ({
   await page.goto('/admin');
   await expect(page.getByText('Belum ada pendaftaran di sini.')).toBeVisible();
   verified = false;
-  await page.getByRole('button', { name: 'Ditolak' }).click();
+  await page.getByRole('tab', { name: /Ditolak/ }).click();
   await expect(page.getByLabel('Kode dari aplikasi authenticator')).toBeVisible();
 });

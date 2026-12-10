@@ -126,7 +126,7 @@ test('desktop uses the wide layout: the hero text and the picture sit side by si
   await mockApi(page, markets);
   await page.goto('/');
   const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-  const picture = await page.getByRole('img', { name: /Ilustrasi lapak pasar/ }).boundingBox();
+  const picture = await page.getByRole('region', { name: /Simulasi alur lapak pasar/ }).boundingBox();
   expect(heading!.x + heading!.width).toBeLessThanOrEqual(picture!.x + 1);
   expect(heading!.width).toBeGreaterThan(450);
 });
