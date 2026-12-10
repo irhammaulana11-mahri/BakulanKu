@@ -118,7 +118,8 @@ pnpm --filter @bakulanku/web test:e2e        # browser, API tiruan (butuh build)
 pnpm --filter @bakulanku/web test:e2e:full   # alur penuh: API, database, worker asli (butuh build, port 4000 kosong)
 pnpm db:generate                # buat migrasi dari perubahan skema Drizzle
 pnpm openapi                    # tulis ulang docs/openapi.json
-pnpm --filter @bakulanku/api admin:create -- --phone 08xx --name "Nama"   # jadikan nomor itu admin platform (memakai DATABASE_MIGRATION_URL); mencetak kunci authenticator sekali
+pnpm --filter @bakulanku/api admin:create -- --phone 08xx --name "Nama" --email nama@contoh.id   # jadikan nomor itu admin platform; kata sandi ditanya di terminal; mencetak kunci authenticator sekali (memakai DATABASE_MIGRATION_URL)
+pnpm --filter @bakulanku/api admin:set-password -- --email nama@contoh.id   # ganti kata sandi admin (semua sesinya berakhir)
 pnpm --filter @bakulanku/api admin:reset-totp -- --phone 08xx            # HP admin hilang/ganti: kunci baru, kunci lama mati
 ```
 
