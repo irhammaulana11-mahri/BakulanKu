@@ -180,3 +180,70 @@ describe('DELETE', () => {
     expect(await audits(C)).toEqual([]);
   });
 });
+
+describe('POST test', () => {
+  const test = (store = A, target = A) => h.request('POST', `${U(target.storeId)}/test`, store.cookie);
+
+  it('queues one test for the store, to the signed-in owner\'s own number, and answers 202', async () => {
+    const C = await h.store('wa-t1');
+    await put(body, C, C);
+    h.waTests.length = 0;
+    const res = await test(C, C);
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toEqual({ queued: true });
+    expect(h.waTests).toEqual([{ storeId: C.storeId, to: C.owner.phone }]);
+  });
+
+  it('takes no number from the request: a body naming one changes nothing', async () => {
+    const C = await h.store('wa-t2');
+    await put(body, C, C);
+    h.waTests.length = 0;
+    await h.request('POST', `${U(C.storeId)}/test`, C.cookie, { to: '+6281999999999' });
+    expect(h.waTests.map((j) => j.to)).toEqual([C.owner.phone]);
+  });
+
+  it('asks the owner to set a session first, and queues nothing', async () => {
+    const C = await h.store('wa-t3');
+    h.waTests.length = 0;
+    const res = await test(C, C);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('wa_belum_dipasang');
+    expect(h.waTests).toEqual([]);
+  });
+
+  it('allows one test a minute per store, and another store is not held back', async () => {
+    const C = await h.store('wa-t4');
+    const D = await h.store('wa-t5');
+    await put(body, C, C);
+    await put(body, D, D);
+    h.waTests.length = 0;
+    expect((await test(C, C)).statusCode).toBe(202);
+    const again = await test(C, C);
+    expect(again.statusCode).toBe(429);
+    expect(again.json().error.code).toBe('terlalu_sering');
+    expect((await test(D, D)).statusCode).toBe(202);
+    expect(h.waTests).toHaveLength(2);
+    h.clock.now = new Date(h.clock.now.getTime() + 61_000);
+    expect((await test(C, C)).statusCode).toBe(202);
+  });
+
+  it('is refused to an employee and cannot reach another store', async () => {
+    const C = await h.store('wa-t6');
+    await put(body, C, C);
+    const staff = await h.member(C.storeId, 'karyawan', { 'toko.pengaturan': true });
+    h.waTests.length = 0;
+    expect((await h.request('POST', `${U(C.storeId)}/test`, staff.cookie)).statusCode).toBe(403);
+    expect((await test(A, C)).statusCode).toBe(404);
+    expect(h.waTests).toEqual([]);
+  });
+
+  it('answers 503 on a server with no test queue', async () => {
+    const bare2 = await createHarness({ waSeal: { publicKey: keys.publicKey, version: 1 }, waTest: false });
+    try {
+      const C = await bare2.store('wa-t7');
+      expect((await bare2.request('POST', `${U(C.storeId)}/test`, C.cookie)).statusCode).toBe(503);
+    } finally {
+      await bare2.close();
+    }
+  });
+});

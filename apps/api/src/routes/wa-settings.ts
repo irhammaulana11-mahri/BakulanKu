@@ -9,6 +9,7 @@ import type { apiSchema } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { sessionIsLive } from '../session';
+import type { WaTestService } from '../notifications';
 import { fail } from './errors';
 import type { Handler } from './auth';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
@@ -18,6 +19,7 @@ type View = z.infer<typeof apiSchema.waSettings>;
 
 export interface WaSettingsDeps extends StoreDeps {
   seal?: { publicKey: string; version: number };
+  test?: WaTestService;
 }
 
 const NONE: View = { configured: false, sessionId: null, status: null, testedAt: null };
@@ -87,5 +89,22 @@ export function waSettingsHandlers(deps: WaSettingsDeps): Record<string, Handler
       }
       return NONE;
     }),
+
+    [`POST ${M}/wa-settings/test`]: async (request, reply) => {
+      const test = deps.test;
+      if (!test) return fail(reply, 503, 'wa_lapak_belum_aktif', 'Uji WhatsApp lapak belum bisa dijalankan di server ini. Hubungi admin.');
+      const { store } = context(request);
+      const settings = await inStore(deps, request, reply, (tx) => viewOf(tx, store.storeId));
+      if (reply.sent) return reply;
+      if (!(settings as View).configured) {
+        return fail(reply, 409, 'wa_belum_dipasang', 'Pasang sesi WhatsApp lapak dulu, baru diuji.');
+      }
+      if (!(await test.allow(store.storeId))) {
+        return fail(reply, 429, 'terlalu_sering', 'Uji WhatsApp baru saja dijalankan. Tunggu semenit lalu coba lagi.');
+      }
+      // The message goes to the signed-in owner's own number, never to a number the request names.
+      await test.enqueue({ storeId: store.storeId, to: request.session!.user.phone });
+      return reply.status(202).send({ queued: true });
+    },
   };
 }

@@ -9,6 +9,7 @@ import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
 import { createSession, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { recordAudit } from '../audit';
 import { fail } from './errors';
+import type { WaTestService } from '../notifications';
 import { codeNotSentYet, codeRefused } from './otp-replies';
 
 export interface Services {
@@ -28,6 +29,8 @@ export interface Services {
   webUrl?: string;
   /** The public key and version the store WhatsApp keys are sealed with; without it they cannot be set. */
   waSeal?: { publicKey: string; version: number };
+  /** Queue and limit for the test message of a store's own WhatsApp session; without it the test route answers 503. */
+  waTest?: WaTestService;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
