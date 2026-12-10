@@ -127,6 +127,13 @@
       "when": 1796874702565,
       "tag": "0017_kulakan_hpp_opname",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796885027525,
+      "tag": "0018_bon_pelanggan",
+      "breakpoints": true
     }
   ]
 }

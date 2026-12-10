@@ -292,3 +292,8 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Stok awal saat membuat barang (`initialStock`) tetap tanpa harga, jadi modalnya belum diketahui sampai ada kulakan; laporan untung rugi menandainya.
 - "Kulakan dan harga pokok", "Stok opname", "Laporan untung rugi" dipindah dari Dalam Pengembangan ke daftar paket Pedagang. Yang masih Dalam Pengembangan: QRIS di muka, bon pelanggan, lebih dari satu lapak.
 - Fitur 4 selesai di kode. Belum dijalankan di server: migrasi 0014 sampai 0017.
+
+## Fitur 5 langkah 1: skema bon pelanggan (migrasi 0018, 10 Des 2026)
+- PO menyetujui rancangan (`docs/audit/RANCANGAN-BON-PELANGGAN.md`). Migrasi 0018: tabel `pelanggan` (nama unik per toko, nomor boleh kosong, batas bon opsional, saklar pengingat), `piutang` kini menunjuk `pelanggan_id` (kolom nama dan nomor di baris dibuang; tabel kosong), `pengingat_bon` (append-only, maks 3 per siklus, tanpa grant) dan dua fungsi khusus pekerja `bon_perlu_diingatkan` / `tandai_pengingat_bon`. Jeda 3 hari dan berhenti saat lunas ada di fungsi; batas 3 dan tidak ganda dijaga constraint.
+- Belum dijalankan di server (bersama 0014 sampai 0017).
+- Berikutnya: kontrak OpenAPI dan API (pelanggan, bon, bayar, pembalik), layar web, pengingat di pekerja, lalu cabut "Bon pelanggan dan pengingat" dari Dalam Pengembangan.

@@ -58,6 +58,9 @@ erDiagram
     toko ||--o{ pengeluaran : "toko_id"
     toko ||--o{ pesanan : "toko_id"
     toko ||--o{ piutang : "toko_id"
+    toko ||--o{ pelanggan : "toko_id"
+    pelanggan ||--o{ piutang : "pelanggan_id"
+    pelanggan ||--o{ pengingat_bon : "pelanggan_id"
     toko ||--o{ produk : "toko_id"
     toko ||--o{ riwayat_pesanan : "toko_id"
     toko ||--o{ tagihan : "toko_id"
@@ -298,12 +301,30 @@ erDiagram
         boolean aktif
         timestamptz dibuat_pada
     }
+    pelanggan {
+        uuid id PK
+        uuid toko_id FK
+        text nama "unik per toko"
+        text no_wa "boleh kosong, unik per toko"
+        bigint batas_bon "boleh kosong"
+        boolean pengingat_aktif
+        boolean aktif
+        timestamptz dibuat_pada
+    }
+    pengingat_bon {
+        uuid id PK
+        uuid toko_id FK
+        uuid pelanggan_id FK
+        timestamptz siklus_mulai
+        int urutan "1 sampai 3"
+        text hasil "terkirim atau gagal"
+        timestamptz dikirim_pada
+    }
     piutang {
         uuid id PK
         uuid toko_id FK
+        uuid pelanggan_id FK
         uuid pelanggan_user_id FK
-        text nama_pelanggan
-        text no_wa
         jenis_piutang jenis
         bigint jumlah
         uuid pesanan_id FK

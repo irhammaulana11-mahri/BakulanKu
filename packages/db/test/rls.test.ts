@@ -30,7 +30,7 @@ afterAll(async () => t?.drop());
 
 const PRIVATE_TABLES = {
   pesanan: s.orders, item_pesanan: s.orderItems, pembayaran: s.payments, pengeluaran: s.expenses, kas: s.cashEntries,
-  piutang: s.receivables, rekening_toko: s.storeBankAccounts, langganan: s.subscriptions, tagihan: s.invoices,
+  piutang: s.receivables, pelanggan: s.customers, rekening_toko: s.storeBankAccounts, langganan: s.subscriptions, tagihan: s.invoices,
   anggota_toko: s.memberships, audit_log: s.auditLogs, produk_stok: s.productStock, stok_mutasi: s.stockMovements,
   item_pesanan_modal: s.orderItemCosts,
 } as const;
