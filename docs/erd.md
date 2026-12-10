@@ -362,6 +362,7 @@ erDiagram
         boolean terima_otomatis
         jsonb jam_buka
         text zona_waktu
+        uuid induk_id FK "lapak utama; kosong bila lapak utama"
         timestamptz dibuat_pada
     }
     langganan {

@@ -12,7 +12,7 @@ import {
 } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgSequence, pgTable,
+  type AnyPgColumn, bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgSequence, pgTable,
   customType, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -110,8 +110,14 @@ export const stores = pgTable('toko', {
   autoAccept: boolean('terima_otomatis').notNull().default(false),
   openingHours: jsonb('jam_buka').$type<{ open: string; close: string; days: number[] }>(),
   timezone: text('zona_waktu').notNull().default(DEFAULT_TIMEZONE),
+  /** Empty for a main stall. A further stall of the same owner points at its main stall, whose subscription it shares (feature 6). */
+  parentId: uuid('induk_id').references((): AnyPgColumn => stores.id),
   createdAt: createdAt(),
-}, (t) => [index('toko_pasar_idx').on(t.marketId)]);
+}, (t) => [
+  index('toko_pasar_idx').on(t.marketId),
+  index('toko_induk_idx').on(t.parentId),
+  check('toko_induk_bukan_diri', sql`${t.parentId} IS NULL OR ${t.parentId} <> ${t.id}`),
+]);
 
 export const storeBankAccounts = pgTable('rekening_toko', {
   storeId: uuid('toko_id').primaryKey().references(() => stores.id),
@@ -152,7 +158,12 @@ export const memberships = pgTable('anggota_toko', {
   /** What the owner typed for an employee. Shown instead of the account's own name, which belongs to that person. */
   displayName: text('nama_tampilan'),
   createdAt: createdAt(),
-}, (t) => [primaryKey({ columns: [t.storeId, t.userId] }), index('anggota_user_idx').on(t.userId)]);
+}, (t) => [
+  primaryKey({ columns: [t.storeId, t.userId] }),
+  index('anggota_user_idx').on(t.userId),
+  // One employee account works in one stall only.
+  uniqueIndex('anggota_karyawan_satu').on(t.userId).where(sql`peran = 'karyawan'`),
+]);
 
 export const merchantRegistrations = pgTable('pendaftaran_pedagang', {
   id: id(),

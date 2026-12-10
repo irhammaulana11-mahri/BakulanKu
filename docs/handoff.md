@@ -319,3 +319,8 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 ## Bon: tautan kas dan kunci idempotensi (migrasi 0019, disetujui PO 10 Des 2026)
 - `kas.piutang_id` (FK gabungan, unik per pembayaran, wajib untuk sumber `bayar_bon` dan hanya untuk itu) menggantikan pencocokan waktu transaksi; `piutang.idempotency_key` (unik per toko). Catat bon dan bayar kini memakai `Idempotency-Key` (ulangan dijawab sama, isi beda ditolak `kunci_dipakai`, serentak aman). Layar mengirim kunci yang tetap untuk percobaan ulang.
 - Migrasi 0014 sampai 0019 belum dijalankan di server.
+
+## Fitur 6 langkah 1: skema lebih dari satu lapak (migrasi 0020, disetujui PO 10 Des 2026)
+- `toko.induk_id` (lapak tambahan menunjuk lapak utama; satu tingkat, maksimal 2 tambahan, tidak bisa diganti, dijaga trigger dengan kunci baris induk), indeks unik `anggota_karyawan_satu` (karyawan hanya di satu lapak), fungsi `paket_toko` (paket milik lapak utama, hanya untuk anggota/admin), `buat_lapak_tambahan` (pemilik lapak utama; toko, keanggotaan, kategori bawaan, audit dalam satu langkah), dan `toko_bisa_terima_pesanan` kini mengikuti paket lapak utama serta menolak pesanan di lapak tambahan yang lapak utamanya bukan Juragan ("tidur").
+- Belum: kontrak/API (guard memakai `paket_toko`, izin sensitif `lapak.kelola`, status tidur menolak tulis), web (pemilih lapak), admin, cabut dari Dalam Pengembangan.
+- Migrasi 0014 sampai 0020 belum dijalankan di server.
