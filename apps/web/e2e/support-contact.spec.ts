@@ -7,7 +7,7 @@ import { mockApi, ok, refused, type Responder } from './mock-api';
 test.use({ serviceWorkers: 'block' });
 
 const SIGN_UP = 'https://wa.me/6281234567890?text=Halo%2C%20saya%20mau%20mendaftarkan%20lapak%20di%20BakulanKu.';
-const contact = (phone: string | null): Responder => () => ok(apiSchema.supportContact, { phone });
+const contact = (phone: string | null): Responder => () => ok(apiSchema.supportContact, { phone, appName: null, description: null, email: null });
 const markets: Responder = () => ok(apiSchema.marketList, { items: [] });
 const routes = (support: Responder) => ({ 'GET /v1/markets': markets, 'GET /v1/support-contact': support });
 

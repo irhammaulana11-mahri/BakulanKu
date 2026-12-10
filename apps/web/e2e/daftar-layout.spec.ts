@@ -7,7 +7,7 @@ test.use({ serviceWorkers: 'block' });
 
 const routes = {
   'GET /v1/markets': () => ok(apiSchema.marketList, { items: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Pasar Legi', city: 'Solo' }] }),
-  'GET /v1/support-contact': () => ok(apiSchema.supportContact, { phone: '+6281234567890' }),
+  'GET /v1/support-contact': () => ok(apiSchema.supportContact, { phone: '+6281234567890', appName: null, description: null, email: null }),
 };
 
 test('desktop: title and steps on the left, the form on the right, and it keeps the layout down to a laptop', async ({ page }) => {
@@ -48,5 +48,5 @@ test('the page has its own header with a way back home and to sign in', async ({
   await mockApi(page, routes);
   await page.goto('/daftar');
   await expect(page.getByRole('banner').getByRole('link', { name: 'BakulanKu' })).toHaveAttribute('href', '/');
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Sudah punya toko? Masuk' })).toHaveAttribute('href', '/masuk');
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk');
 });

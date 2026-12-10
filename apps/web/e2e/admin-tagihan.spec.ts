@@ -139,7 +139,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       let account: object = { configured: true, bankName: 'BCA', accountNumberMasked: '••••3456', accountHolder: 'PT Contoh', updatedAt: '2026-12-09T05:00:00.000Z' };
       const calls = await mockApi(page, {
         ...common,
-        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
+        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, appName: null, description: null, picEmail: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
         'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, account)) as Responder,
         'PUT /v1/admin/platform/prices': (() => ok(apiSchema.planPriceList, PRICES(290000))) as Responder,
         'PUT /v1/admin/platform/bank-account': ((request) => {
@@ -184,7 +184,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     test('settings: says what is wrong with a price without sending it', async ({ page }) => {
       const calls = await mockApi(page, {
         ...common,
-        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
+        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, appName: null, description: null, picEmail: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
         'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })) as Responder,
       });
       await page.goto('/admin/pengaturan');
@@ -217,7 +217,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     test('a failed save of the platform account says so, keeps the form and never shows the typed number back', async ({ page }) => {
       await mockApi(page, {
         ...common,
-        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
+        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, appName: null, description: null, picEmail: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
         'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })) as Responder,
         'PUT /v1/admin/platform/bank-account': (() => refused(500, 'galat', 'Terjadi masalah. Coba lagi.')) as Responder,
       });
@@ -238,7 +238,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     test('asks to sign in again when the session ended while saving a price or marking an invoice', async ({ page }) => {
       await mockApi(page, {
         ...common,
-        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
+        'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, appName: null, description: null, picEmail: null, updatedAt: '2026-12-07T05:00:00.000Z' })) as Responder,
         'GET /v1/admin/platform/bank-account': (() => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null })) as Responder,
         'PUT /v1/admin/platform/prices': (() => refused(401, 'belum_masuk', 'Silakan masuk dulu.')) as Responder,
       });

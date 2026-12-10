@@ -13432,7 +13432,7 @@
     },
     "/v1/support-contact": {
       "get": {
-        "summary": "Nomor WhatsApp bantuan",
+        "summary": "Kontak bantuan dan profil footer (publik)",
         "tags": [
           "Pengaturan platform"
         ],
@@ -13450,10 +13450,31 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "appName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "phone"
+                    "phone",
+                    "appName",
+                    "description",
+                    "email"
                   ],
                   "additionalProperties": false
                 }
@@ -13745,6 +13766,24 @@
                         "null"
                       ]
                     },
+                    "appName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "picEmail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -13753,6 +13792,9 @@
                   },
                   "required": [
                     "supportPhone",
+                    "appName",
+                    "description",
+                    "picEmail",
                     "updatedAt"
                   ],
                   "additionalProperties": false
@@ -14019,7 +14061,7 @@
         }
       },
       "put": {
-        "summary": "Simpan nomor WhatsApp bantuan (diaudit)",
+        "summary": "Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit)",
         "tags": [
           "Pengaturan platform"
         ],
@@ -14036,6 +14078,43 @@
                       {
                         "type": "string",
                         "maxLength": 30
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "appName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "picEmail": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                       },
                       {
                         "type": "null"
@@ -14070,6 +14149,24 @@
                         "null"
                       ]
                     },
+                    "appName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "picEmail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -14078,6 +14175,9 @@
                   },
                   "required": [
                     "supportPhone",
+                    "appName",
+                    "description",
+                    "picEmail",
                     "updatedAt"
                   ],
                   "additionalProperties": false

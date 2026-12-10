@@ -6,7 +6,10 @@ import { mockApi, ok, refused } from './mock-api';
 test.use({ serviceWorkers: 'block' });
 
 const markets = { 'GET /v1/markets': () => ok(apiSchema.marketList, { items: [] }) };
-const withPhone = (phone: string | null) => ({ ...markets, 'GET /v1/support-contact': () => ok(apiSchema.supportContact, { phone }) });
+const withPhone = (phone: string | null, profile: { appName?: string; description?: string; email?: string } = {}) => ({
+  ...markets,
+  'GET /v1/support-contact': () => ok(apiSchema.supportContact, { phone, appName: profile.appName ?? null, description: profile.description ?? null, email: profile.email ?? null }),
+});
 
 for (const [name, width, height, columns] of [['desktop', 1440, 900, 4], ['tablet', 768, 1024, 2], ['phone', 360, 740, 1]] as const) {
   test(`${name}: the footer has its columns, a WhatsApp chat and the copyright bar, without sideways scroll`, async ({ page }) => {
@@ -66,4 +69,23 @@ test('every heading level follows the one before it, footer included', async ({ 
     const levels = await headingLevels(page);
     levels.forEach((level, i) => expect(level - (levels[i - 1] ?? 0), `${path} heading ${i}`).toBeLessThanOrEqual(1));
   }
+});
+
+test('shows the app name, description and PIC e-mail the admin set, in the footer and the copyright line', async ({ page }) => {
+  await mockApi(page, withPhone('+6281234567890', { appName: 'Bakulan Pasar', description: 'Aplikasi untuk lapak pasar tradisional.', email: 'pic@contoh.id' }));
+  await page.goto('/bantuan');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByRole('link', { name: 'Bakulan Pasar' })).toBeVisible();
+  await expect(footer).toContainText('Aplikasi untuk lapak pasar tradisional.');
+  await expect(footer.getByRole('link', { name: 'pic@contoh.id' })).toHaveAttribute('href', 'mailto:pic@contoh.id');
+  await expect(footer).toContainText(`© ${new Date().getFullYear()} Bakulan Pasar. Seluruh hak dilindungi.`);
+});
+
+test('keeps its own words and leaves out the e-mail when the admin set nothing', async ({ page }) => {
+  await mockApi(page, withPhone('+6281234567890'));
+  await page.goto('/bantuan');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByRole('link', { name: 'BakulanKu', exact: true })).toBeVisible();
+  await expect(footer).toContainText('Digitalisasi lapak pasar');
+  await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
 });

@@ -136,11 +136,11 @@ export const contract: RouteContract[] = [
     success: ok(s.adminSummary) },
 
   /* platform settings */
-  { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Nomor WhatsApp bantuan', auth: 'public',
+  { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Kontak bantuan dan profil footer (publik)', auth: 'public',
     success: ok(s.supportContact) },
   { method: 'GET', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Pengaturan platform', auth: 'admin',
     success: ok(s.platformSettings) },
-  { method: 'PUT', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Simpan nomor WhatsApp bantuan (diaudit)',
+  { method: 'PUT', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit)',
     auth: 'admin', body: s.platformSettingsBody, success: ok(s.platformSettings) },
 
   /* public catalogue and buyer orders */

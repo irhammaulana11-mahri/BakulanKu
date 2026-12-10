@@ -64,4 +64,29 @@ describe('pengaturan_platform', () => {
   it('refuses a number that is not an Indonesian mobile number', async () => {
     expect(await causeOf(save(adminId, '021555'))).toMatch(/pengaturan_nomor_valid/);
   });
+
+  it('records the footer profile change in its own audit entry, only when it changes', async () => {
+    const set = (values: Partial<typeof s.platformSettings.$inferInsert>) => withContext(t.app.db, { userId: adminId },
+      (tx) => tx.update(s.platformSettings).set({ ...values, updatedBy: adminId, updatedAt: new Date() }).returning());
+    const profileAudits = () => t.owner.db.select().from(s.auditLogs).where(eq(s.auditLogs.action, 'platform.profil_diubah'));
+    expect(await set({ appName: 'BakulanKu', description: 'Digitalisasi lapak pasar.', picEmail: 'pic@contoh.id' })).toHaveLength(1);
+    await set({ appName: 'BakulanKu' });
+    const entries = await profileAudits();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      actorUserId: adminId, actorRole: 'admin_platform', category: 'pengaturan',
+      detail: { sebelum: { nama_aplikasi: null }, sesudah: { nama_aplikasi: 'BakulanKu', email_pic: 'pic@contoh.id' } },
+    });
+  });
+
+  it('refuses a profile that breaks the limits, and no visitor or owner can write it', async () => {
+    const set = (userId: string | undefined, values: Partial<typeof s.platformSettings.$inferInsert>) => withContext(t.app.db, { userId },
+      (tx) => tx.update(s.platformSettings).set({ ...values, updatedBy: userId ?? null }).returning());
+    expect(await causeOf(set(adminId, { picEmail: 'tanpa-at' }))).toMatch(/pengaturan_email_valid/);
+    expect(await causeOf(set(adminId, { appName: 'X' }))).toMatch(/pengaturan_nama_valid/);
+    expect(await causeOf(set(adminId, { description: 'pendek' }))).toMatch(/pengaturan_deskripsi_valid/);
+    expect(await set(undefined, { appName: 'Palsu' })).toHaveLength(0);
+    expect(await set(ownerId, { appName: 'Palsu' })).toHaveLength(0);
+    expect((await read({}))[0]!.appName).toBe('BakulanKu');
+  });
 });

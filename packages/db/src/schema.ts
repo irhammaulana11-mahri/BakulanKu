@@ -666,11 +666,18 @@ export const platformSettings = pgTable('pengaturan_platform', {
   id: boolean('id').primaryKey().default(true),
   /** WhatsApp number for sign-up and help; shown to everyone. */
   supportPhone: text('no_wa_bantuan'),
+  /** What the public footer shows. All optional: the footer falls back to its own words. No personal data: this is public. */
+  appName: text('nama_aplikasi'),
+  description: text('deskripsi'),
+  picEmail: text('email_pic'),
   updatedAt: at('diubah_pada').notNull().defaultNow(),
   updatedBy: uuid('diubah_oleh').references(() => users.id),
 }, (t) => [
   check('pengaturan_satu_baris', sql`${t.id}`),
   check('pengaturan_nomor_valid', sql`${t.supportPhone} ~ '^\\+628[0-9]{7,12}$'`),
+  check('pengaturan_nama_valid', sql`char_length(${t.appName}) BETWEEN 2 AND 60`),
+  check('pengaturan_deskripsi_valid', sql`char_length(${t.description}) BETWEEN 10 AND 200`),
+  check('pengaturan_email_valid', sql`${t.picEmail} ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' AND char_length(${t.picEmail}) <= 120`),
 ]);
 
 export const webhookEvents = pgTable('webhook_event', {

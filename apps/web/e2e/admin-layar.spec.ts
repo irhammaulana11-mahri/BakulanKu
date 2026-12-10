@@ -17,7 +17,7 @@ const routes = {
   'GET /v1/me': (() => ok(apiSchema.meResponse, { user: admin, stores: [] })) as Responder,
   'GET /v1/admin/totp': (() => ok(apiSchema.totpState, { verified: true })) as Responder,
   'GET /v1/admin/merchant-registrations': (() => ok(apiSchema.adminRegistrationList, { items, nextCursor: null })) as Responder,
-  'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, updatedAt: '2026-12-07T01:00:00.000Z' })) as Responder,
+  'GET /v1/admin/settings': (() => ok(apiSchema.platformSettings, { supportPhone: null, appName: null, description: null, picEmail: null, updatedAt: '2026-12-07T01:00:00.000Z' })) as Responder,
   'GET /v1/admin/platform/prices': (() => ok(apiSchema.planPriceList, { items: [
     { plan: 'pedagang', cycle: 'bulanan', amount: 29000, updatedAt: null }, { plan: 'pedagang', cycle: 'tahunan', amount: null, updatedAt: null },
     { plan: 'juragan', cycle: 'bulanan', amount: 59000, updatedAt: null }, { plan: 'juragan', cycle: 'tahunan', amount: null, updatedAt: null },

@@ -15,12 +15,15 @@ export interface PlatformSettingsDeps {
 }
 
 const toResponse = (row: typeof p.$inferSelect) =>
-  ({ supportPhone: row.supportPhone, updatedAt: row.updatedAt.toISOString() });
+  ({
+    supportPhone: row.supportPhone, appName: row.appName, description: row.description, picEmail: row.picEmail,
+    updatedAt: row.updatedAt.toISOString(),
+  });
 
 export function platformSettingsHandlers(deps: PlatformSettingsDeps): Record<string, Handler> {
   return {
     'GET /v1/support-contact': () => withContext(deps.db, {}, async (tx) => {
-      const [row] = await tx.select({ phone: p.supportPhone }).from(p);
+      const [row] = await tx.select({ phone: p.supportPhone, appName: p.appName, description: p.description, email: p.picEmail }).from(p);
       return row!;
     }),
 
@@ -30,10 +33,10 @@ export function platformSettingsHandlers(deps: PlatformSettingsDeps): Record<str
     }),
 
     [`PUT ${ADMIN}`]: (request) => {
-      const { supportPhone } = request.body as z.infer<typeof apiSchema.platformSettingsBody>;
+      const { supportPhone, appName, description, picEmail } = request.body as z.infer<typeof apiSchema.platformSettingsBody>;
       const userId = request.session!.user.id;
       return withContext(deps.db, { userId }, async (tx) => {
-        const [row] = await tx.update(p).set({ supportPhone, updatedBy: userId, updatedAt: deps.now() }).returning();
+        const [row] = await tx.update(p).set({ supportPhone, appName, description, picEmail, updatedBy: userId, updatedAt: deps.now() }).returning();
         return toResponse(row!);
       });
     },

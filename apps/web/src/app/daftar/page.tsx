@@ -1,11 +1,10 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
-import { Check, Store } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { PublicHeader } from '@/components/public-header';
 import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
 import { SignUpByWhatsApp } from '@/components/support/support-contact';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { SIGNUP_STEPS } from '@/content/signup-steps';
 
@@ -27,17 +26,7 @@ const BENEFITS = [
 export default function Page() {
   return (
     <>
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-10">
-          <Link href="/" className="flex min-h-12 items-center gap-2 text-lg font-extrabold text-primary-strong">
-            <Store aria-hidden className="size-6" />
-            BakulanKu
-          </Link>
-          <Button asChild variant="ghost">
-            <Link href="/masuk" prefetch={false}>Sudah punya toko? Masuk</Link>
-          </Button>
-        </div>
-      </header>
+      <PublicHeader offer="login" />
 
       <main className="bg-background">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
