@@ -2,6 +2,7 @@
 
 import { formatRupiah } from '@bakulanku/shared';
 import { ChevronLeft, ChevronRight, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
@@ -234,6 +235,12 @@ export function CashScreen() {
                   </div>
                 </div>
               </Card>
+            )}
+
+            {canSeeCash && (
+              <Link href="/pedagang/kas/laporan" className="flex min-h-14 items-center justify-between rounded-lg border bg-card px-3 font-bold focus-visible:outline-2 focus-visible:outline-ring">
+                Laporan bulanan<ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+              </Link>
             )}
 
             {tabs.length > 1 && (
