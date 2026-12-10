@@ -15,8 +15,8 @@ describe('permissions', () => {
     expect(hasPermission(staff(), 'pesanan.konfirmasi_harga')).toBe(false);
     expect(hasPermission(staff(), 'kas.lihat_laporan')).toBe(false);
   });
-  it('lets the owner switch on exactly three permissions', () => {
-    expect([...GRANTABLE_PERMISSIONS]).toEqual(['pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat']);
+  it('lets the owner switch on exactly four permissions', () => {
+    expect([...GRANTABLE_PERMISSIONS]).toEqual(['pesanan.konfirmasi_harga', 'produk.ubah', 'pengeluaran.catat', 'kulakan.catat']);
     for (const p of GRANTABLE_PERMISSIONS) expect(hasPermission(staff({ [p]: true }), p)).toBe(true);
   });
   it.each([
@@ -36,7 +36,7 @@ describe('permissions', () => {
 describe('sensitive permissions', () => {
   it('are the owner-only actions of rule 4, plus stock correction', () => {
     expect(Object.keys(SENSITIVE_PERMISSIONS).sort()).toEqual(
-      ['karyawan.kelola', 'kas.koreksi', 'pesanan.batalkan', 'rekening.ubah', 'stok.opname', 'wa.ubah']);
+      ['karyawan.kelola', 'kas.koreksi', 'kulakan.batalkan', 'pesanan.batalkan', 'rekening.ubah', 'stok.opname', 'wa.ubah']);
   });
   it('can never be granted to staff', () => {
     for (const p of Object.keys(SENSITIVE_PERMISSIONS)) {

@@ -227,7 +227,7 @@ describe('changing grants', () => {
     const made = (await add(A, { grants: { 'produk.ubah': true } })).json();
     const res = await h.request('PATCH', U(A.storeId, `/${made.userId}`), A.cookie, { grants: { 'pengeluaran.catat': true } });
     expect(res.statusCode).toBe(200);
-    expect(res.json().grants).toEqual({ 'pesanan.konfirmasi_harga': false, 'produk.ubah': false, 'pengeluaran.catat': true });
+    expect(res.json().grants).toEqual({ 'pesanan.konfirmasi_harga': false, 'produk.ubah': false, 'pengeluaran.catat': true, 'kulakan.catat': false });
     const [entry] = await audits(A.storeId, 'karyawan.izin_diubah');
     expect(entry!.detail).toEqual({ before: { 'produk.ubah': true }, after: { 'pengeluaran.catat': true } });
   });

@@ -16,6 +16,7 @@ import { adminHandlers } from './routes/admin';
 import { adminAuditHandlers } from './routes/admin-audit';
 import { adminStoresHandlers } from './routes/admin-stores';
 import { staffHandlers } from './routes/staff';
+import { purchaseHandlers } from './routes/purchases';
 import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
 import { adminSummaryHandlers } from './routes/admin-summary';
@@ -72,6 +73,8 @@ export interface AppOptions {
   /** Shared rate-limit counters. Without it they live in this process only (tests, local tools). */
   redis?: Redis;
   rateLimitNamespace?: string;
+  /** Requests per minute from one address, across all routes. Tests that call every route of the contract raise it. */
+  globalRateLimit?: number;
   /** Database and OTP; without them every route answers 501 (contract-only mode). */
   services?: Services;
   /** Origins of the web app. A changing request from any other origin is refused. */
@@ -115,7 +118,7 @@ export async function buildApp(options: AppOptions = {}) {
 
   await app.register(helmet);
   await app.register(rateLimit, {
-    max: 300, timeWindow: '1 minute',
+    max: options.globalRateLimit ?? 300, timeWindow: '1 minute',
     ...(redis && { redis, nameSpace: rateLimitNamespace }),
   });
   await app.register(swagger, {
@@ -182,6 +185,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...cashBookHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...purchaseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...staffHandlers({ db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl }),
     ...merchantOrderHandlers({
       db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl, gate: services.orders,

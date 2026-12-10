@@ -182,3 +182,15 @@
 | `GET /v1/merchant/stores/{storeId}/cash/report` | Laporan uang masuk dan keluar per periode (maksimal 366 hari) | `kas.lihat_laporan` |
 | `GET /v1/merchant/stores/{storeId}/cash/export` | Unduh laporan kas satu periode sebagai berkas Excel (.xlsx), tanpa data pribadi pembeli | `kas.lihat_laporan` |
 | `POST /v1/merchant/stores/{storeId}/cash/entries/{entryId}/reverse` | Koreksi dengan transaksi pembalik (diaudit) | `kas.koreksi` |
+
+## Kulakan
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/suppliers` | Daftar pemasok | `kulakan.catat` |
+| `POST /v1/merchant/stores/{storeId}/suppliers` | Tambah pemasok | `kulakan.catat` |
+| `PATCH /v1/merchant/stores/{storeId}/suppliers/{supplierId}` | Ubah atau nonaktifkan pemasok | `kulakan.catat` |
+| `GET /v1/merchant/stores/{storeId}/purchases` | Daftar kulakan | `kulakan.catat` |
+| `POST /v1/merchant/stores/{storeId}/purchases` | Catat kulakan: stok masuk dengan modalnya, pengeluaran, dan kas dalam satu transaksi | `kulakan.catat` |
+| `GET /v1/merchant/stores/{storeId}/purchases/{purchaseId}` | Rincian kulakan | `kulakan.catat` |
+| `POST /v1/merchant/stores/{storeId}/purchases/{purchaseId}/void` | Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit) | `kulakan.batalkan` |

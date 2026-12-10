@@ -11,6 +11,7 @@ export const GRANT_LABEL: Record<(typeof GRANTABLE_PERMISSIONS)[number], { label
   'pesanan.konfirmasi_harga': { label: 'Konfirmasi harga pesanan', description: 'Menimbang dan mengirim total final ke pembeli.' },
   'produk.ubah': { label: 'Ubah produk', description: 'Menambah, mengubah, dan menonaktifkan produk.' },
   'pengeluaran.catat': { label: 'Catat uang keluar', description: 'Mencatat pengeluaran toko.' },
+  'kulakan.catat': { label: 'Catat kulakan', description: 'Mencatat belanja barang dan pemasok. Membatalkan kulakan hanya pemilik.' },
 };
 
 export const noGrants = (): StaffGrants => Object.fromEntries(GRANTABLE_PERMISSIONS.map((permission) => [permission, false])) as StaffGrants;
