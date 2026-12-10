@@ -155,6 +155,13 @@
       "when": 1796891145805,
       "tag": "0021_qris_pedagang",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796893387604,
+      "tag": "0022_admin_kredensial",
+      "breakpoints": true
     }
   ]
 }

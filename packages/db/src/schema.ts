@@ -86,6 +86,20 @@ export const adminTotp = pgTable('admin_totp', {
   createdAt: createdAt(),
 });
 
+/**
+ * Login of a platform admin: e-mail, password and authenticator code (no phone number, no WhatsApp code). Only the SECURITY
+ * DEFINER functions of migration 0022 read or write it; the application role has no access to the table itself.
+ */
+export const adminCredentials = pgTable('admin_kredensial', {
+  userId: uuid('user_id').primaryKey().references(() => users.id),
+  email: text('surel').notNull().unique(),
+  passwordHash: text('hash_sandi').notNull(),
+  passwordChangedAt: at('sandi_diubah_pada').notNull().defaultNow(),
+  failedStreak: integer('gagal_berturut').notNull().default(0),
+  lockedUntil: at('terkunci_sampai'),
+  createdAt: createdAt(),
+}, (t) => [check('admin_surel_kecil', sql`${t.email} = lower(${t.email}) AND ${t.email} LIKE '%_@_%.__%'`)]);
+
 export const markets = pgTable('pasar', {
   id: id(),
   name: text('nama').notNull(),
