@@ -42,9 +42,8 @@ export async function createStoreWithData(db: Database, slug: string, marketId: 
   const [cash] = await db.insert(s.cashEntries)
     .values({ storeId, direction: 'keluar', amount: 5000, source: 'pengeluaran', expenseId: expense!.id, date: '2026-12-07' })
     .returning();
-  await db.insert(s.receivables).values({
-    storeId, customerName: 'Pak Darto', customerPhone: nextPhone(), kind: 'utang', amount: 9000, recordedBy: owner.id,
-  });
+  const [customer] = await db.insert(s.customers).values({ storeId, name: 'Pak Darto', phone: nextPhone() }).returning();
+  await db.insert(s.receivables).values({ storeId, customerId: customer!.id, kind: 'utang', amount: 9000, recordedBy: owner.id });
   await db.insert(s.subscriptions).values({ storeId });
   await db.insert(s.invoices).values({
     storeId, plan: 'pedagang', amount: 29000, periodStart: '2026-12-01', periodEnd: '2026-12-31', dueDate: '2026-12-01',

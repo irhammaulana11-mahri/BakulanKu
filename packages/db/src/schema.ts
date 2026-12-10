@@ -458,12 +458,33 @@ export const cashEntries = pgTable('kas', {
 ]);
 
 /** Customer credit (bon), also append-only: balance = sum(utang) - sum(bayar). */
+/**
+ * A customer who may take goods on credit (bon). The name is the store's own label; the number may be missing (no reminders then).
+ * `creditLimit` null means no limit. The balance is never stored: it is worked out from `piutang`.
+ */
+export const customers = pgTable('pelanggan', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  name: text('nama').notNull(),
+  phone: text('no_wa'),
+  creditLimit: money('batas_bon'),
+  remindersOn: boolean('pengingat_aktif').notNull().default(true),
+  isActive: boolean('aktif').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('pelanggan_id_toko').on(t.id, t.storeId),
+  uniqueIndex('pelanggan_nama_unik').on(t.storeId, sql`lower(trim(${t.name}))`),
+  uniqueIndex('pelanggan_no_wa_unik').on(t.storeId, t.phone).where(sql`no_wa IS NOT NULL`),
+  check('pelanggan_nama_diisi', sql`length(trim(${t.name})) BETWEEN 1 AND 100`),
+  check('pelanggan_no_wa_format', sql`${t.phone} IS NULL OR ${t.phone} ~ '^\\+[0-9]{8,15}$'`),
+  check('pelanggan_batas_positif', sql`${t.creditLimit} IS NULL OR ${t.creditLimit} > 0`),
+]);
+
 export const receivables = pgTable('piutang', {
   id: id(),
   storeId: uuid('toko_id').notNull().references(() => stores.id),
+  customerId: uuid('pelanggan_id').notNull(),
   customerUserId: uuid('pelanggan_user_id').references(() => users.id),
-  customerName: text('nama_pelanggan').notNull(),
-  customerPhone: text('no_wa').notNull(),
   kind: receivableKind('jenis').notNull(),
   amount: money('jumlah').notNull(),
   orderId: uuid('pesanan_id'),
@@ -476,8 +497,28 @@ export const receivables = pgTable('piutang', {
   unique('piutang_dibalik_sekali').on(t.reversesId),
   foreignKey({ name: 'piutang_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
   foreignKey({ name: 'piutang_balik_fk', columns: [t.reversesId, t.storeId], foreignColumns: [t.id, t.storeId] }),
-  index('piutang_pelanggan_idx').on(t.storeId, t.customerPhone),
+  foreignKey({ name: 'piutang_pelanggan_fk', columns: [t.customerId, t.storeId], foreignColumns: [customers.id, customers.storeId] }),
+  index('piutang_pelanggan_idx').on(t.storeId, t.customerId, t.createdAt),
   check('piutang_positif', sql`${t.amount} > 0`),
+]);
+
+/**
+ * Which reminders of a running bon went out (at most three per cycle). A cycle starts at the first debt after the balance was last
+ * zero. No grants: only the worker's functions touch it.
+ */
+export const creditReminders = pgTable('pengingat_bon', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  customerId: uuid('pelanggan_id').notNull(),
+  cycleStart: at('siklus_mulai').notNull(),
+  sequence: integer('urutan').notNull(),
+  outcome: text('hasil').notNull(),
+  sentAt: at('dikirim_pada').notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'pengingat_bon_pelanggan_fk', columns: [t.customerId, t.storeId], foreignColumns: [customers.id, customers.storeId] }),
+  unique('pengingat_bon_sekali').on(t.customerId, t.cycleStart, t.sequence),
+  check('pengingat_bon_urutan', sql`${t.sequence} BETWEEN 1 AND 3`),
+  check('pengingat_bon_hasil', sql`${t.outcome} IN ('terkirim', 'gagal')`),
 ]);
 
 export const subscriptions = pgTable('langganan', {
