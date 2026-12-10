@@ -26,7 +26,12 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from './confirm-dialog';
 import { useWide } from './use-wide';
 
-export interface AdminSection { href: string; menu: string }
+export interface AdminSection {
+  href: string;
+  menu: string;
+  title?: string;
+  description?: string;
+}
 
 export interface AdminNotifications {
   waitingRegistrations: number;
@@ -90,6 +95,9 @@ export function AdminShell({
     (notifications?.refusedToday ?? 0);
 
   const currentSection = sections[current];
+  const PageIcon = SECTION_ICONS[current] ?? LayoutGrid;
+  const headingTitle = currentSection?.title ?? title;
+  const headingDescription = currentSection?.description;
 
   const renderNavLinks = (onNavigate?: () => void) =>
     Object.entries(sections).map(([key, { href, menu }]) => {
@@ -390,35 +398,50 @@ export function AdminShell({
 
         {/* Fluid Main Content */}
         <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {/* Breadcrumb & Page Title */}
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div className="space-y-1.5">
-              {showMenu && (
-                <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                  <Link href="/admin/ringkasan" className="inline-flex items-center gap-1 hover:text-foreground">
-                    <Home aria-hidden className="size-3.5" />
-                    <span>Admin</span>
-                  </Link>
-                  <ChevronRight aria-hidden className="size-3.5" />
-                  {breadcrumbDetail && currentSection ? (
-                    <>
-                      <Link href={currentSection.href} className="hover:text-foreground">
-                        {title}
-                      </Link>
-                      <ChevronRight aria-hidden className="size-3.5" />
-                      <span className="text-foreground">{breadcrumbDetail}</span>
-                    </>
-                  ) : (
-                    <span className="text-foreground">{title}</span>
-                  )}
-                </nav>
-              )}
-              <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{title}</h1>
+          <div className="mx-auto w-full max-w-[1600px] space-y-6">
+            {/* Breadcrumb & Page Title Header */}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-2">
+                {showMenu && (
+                  <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                    <Link href="/admin/ringkasan" className="inline-flex items-center gap-1 hover:text-foreground">
+                      <Home aria-hidden className="size-3.5" />
+                      <span>Admin</span>
+                    </Link>
+                    <ChevronRight aria-hidden className="size-3.5" />
+                    {breadcrumbDetail && currentSection ? (
+                      <>
+                        <Link href={currentSection.href} className="hover:text-foreground">
+                          {headingTitle}
+                        </Link>
+                        <ChevronRight aria-hidden className="size-3.5" />
+                        <span className="text-foreground">{breadcrumbDetail}</span>
+                      </>
+                    ) : (
+                      <span className="text-foreground">{headingTitle}</span>
+                    )}
+                  </nav>
+                )}
+                <div className="flex items-start gap-3.5">
+                  <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                    <PageIcon aria-hidden className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{headingTitle}</h1>
+                    {headingDescription && (
+                      <p className="mt-0.5 text-sm text-muted-foreground">{headingDescription}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
 
-          {children}
-          {!sidebar && logoutError && <div className="mt-4"><FormError message={logoutError} /></div>}
+            {/* Consistent Outer Page Wrapper */}
+            <div className="rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
+              {children}
+            </div>
+            {!sidebar && logoutError && <div className="mt-4"><FormError message={logoutError} /></div>}
+          </div>
         </main>
 
         {/* Admin Footer */}

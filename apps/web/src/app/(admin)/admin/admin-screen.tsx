@@ -18,13 +18,48 @@ import { TotpForm } from './totp-form';
 import { WaGateways } from './wa-gateways';
 
 const SECTIONS = {
-  summary: { href: '/admin/ringkasan', menu: 'Dashboard' },
-  registrations: { href: '/admin', menu: 'Verifikasi pedagang' },
-  stores: { href: '/admin/toko', menu: 'Toko' },
-  users: { href: '/admin/pengguna', menu: 'Pengguna' },
-  audit: { href: '/admin/audit', menu: 'Catatan audit' },
-  whatsapp: { href: '/admin/whatsapp', menu: 'Pengaturan WhatsApp' },
-  settings: { href: '/admin/pengaturan', menu: 'Pengaturan' },
+  summary: {
+    href: '/admin/ringkasan',
+    menu: 'Dashboard',
+    title: 'Dashboard Platform',
+    description: 'Pantau ringkasan pendaftaran pedagang, status toko, dan aktivitas keamanan hari ini.',
+  },
+  registrations: {
+    href: '/admin',
+    menu: 'Verifikasi pedagang',
+    title: 'Verifikasi Pedagang',
+    description: 'Periksa data calon lapak dan ambil keputusan persetujuan atau penolakan.',
+  },
+  stores: {
+    href: '/admin/toko',
+    menu: 'Toko',
+    title: 'Manajemen Toko',
+    description: 'Kelola daftar lapak pasar, status keaktifan, paket langganan, dan akses bantuan.',
+  },
+  users: {
+    href: '/admin/pengguna',
+    menu: 'Pengguna',
+    title: 'Manajemen Pengguna',
+    description: 'Lihat daftar pemilik lapak, karyawan, dan pengelola platform yang terdaftar.',
+  },
+  audit: {
+    href: '/admin/audit',
+    menu: 'Catatan audit',
+    title: 'Catatan Audit',
+    description: 'Telusuri riwayat tindakan sensitif dan percobaan akses yang ditolak di platform.',
+  },
+  whatsapp: {
+    href: '/admin/whatsapp',
+    menu: 'Pengaturan WhatsApp',
+    title: 'Pengaturan WhatsApp',
+    description: 'Konfigurasi dan uji gateway pengirim kode OTP serta kabar pesanan WhatsApp.',
+  },
+  settings: {
+    href: '/admin/pengaturan',
+    menu: 'Pengaturan',
+    title: 'Pengaturan Platform',
+    description: 'Atur profil publik footer, harga paket langganan, dan rekening penerima.',
+  },
 } as const;
 type Section = keyof typeof SECTIONS;
 
