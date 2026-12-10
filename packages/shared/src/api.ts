@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import {
-  CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
+  CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
   WA_SESSION_STATUSES,
@@ -51,6 +51,8 @@ export const params = {
   storeCashEntry: z.object({ storeId: id, entryId: id }),
   storeCategory: z.object({ storeId: id, categoryId: id }),
   storeSupplier: z.object({ storeId: id, supplierId: id }),
+  storeCustomer: z.object({ storeId: id, customerId: id }),
+  customerEntry: z.object({ storeId: id, customerId: id, entryId: id }),
   storePurchase: z.object({ storeId: id, purchaseId: id }),
   storeStockTake: z.object({ storeId: id, stockTakeId: id }),
   storeOrderItem: z.object({ storeId: id, orderId: id, itemId: id }),
@@ -504,6 +506,41 @@ export const purchaseSummary = z.object({
   id, date, total: rupiahSchema, supplierName: z.string().nullable(), itemCount: z.int(), voidedAt: dateTime.nullable(),
 });
 export const purchaseList = list(purchaseSummary);
+
+/* ---------- customer credit ("bon", feature 5) ---------- */
+export const customerBody = z.strictObject({
+  name: z.string().trim().min(1).max(100), phone: phoneSchema.optional(),
+  /** Most the customer may owe at once; left out means no limit. */
+  creditLimit: price.optional(),
+});
+export const customerPatchBody = z.strictObject({
+  name: z.string().trim().min(1).max(100).optional(),
+  /** `null` takes the number away (no reminders then). */
+  phone: phoneSchema.nullable().optional(),
+  /** `null` takes the limit away. */
+  creditLimit: price.nullable().optional(),
+  remindersOn: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+}).refine((body) => Object.keys(body).length > 0, 'Isi minimal satu perubahan');
+/** The number is masked: the owner typed it, and only needs to recognise it. `balance` is what the customer owes now. */
+export const customer = z.object({
+  id, name: z.string(), phone: maskedPhone.nullable(), creditLimit: rupiahSchema.nullable(),
+  remindersOn: z.boolean(), isActive: z.boolean(), balance: z.int(),
+});
+export const customerQuery = z.object({
+  q: z.string().trim().max(60).optional(), includeInactive: z.enum(['true', 'false']).default('false'),
+  onlyOwing: z.enum(['true', 'false']).default('false'), ...page,
+});
+export const customerList = list(customer);
+export const creditEntry = z.object({
+  id, kind: z.enum(RECEIVABLE_KINDS), amount: rupiahSchema, note: z.string().nullable(), reversesId: id.nullable(),
+  orderNumber: z.string().nullable(), recordedByName: z.string().nullable(), createdAt: dateTime,
+});
+/** A bon given (goods taken now, paid later) or a payment toward it. Answers with the customer, balance updated. */
+export const debtBody = z.strictObject({ amount: price, note: note.optional() });
+export const paymentBody = z.strictObject({ amount: price, note: note.optional() });
+export const creditEntryQuery = z.object({ ...page });
+export const creditEntryList = list(creditEntry);
 
 /* ---------- stock count ("stok opname", feature 4) ---------- */
 export const stockTakeBody = z.strictObject({ note: note.optional() });
