@@ -134,7 +134,7 @@ describe('feature claims', () => {
   /** FAQ questions only name a topic; the claim is in the answer. */
   const claims = (body: string) => outsideInDevelopment(body).split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.endsWith('?'));
 
-  const forbiddenWhenActive = [/qris tercatat/i, /bon pelanggan|\bbon\b/i, /lebih dari satu lapak|multi-?lapak/i];
+  const forbiddenWhenActive = [/qris tercatat/i, /lebih dari satu lapak|multi-?lapak/i];
 
   it('lists only working features in the active plan lists', () => {
     for (const offer of PLAN_OFFERS) {
@@ -158,7 +158,7 @@ describe('feature claims', () => {
     for (const page of [termsPage, privacyPage, helpPage]) {
       const sentences = claims(text(page));
       for (const sentence of sentences) {
-        if (/bon\b|tagihan|hari ke-10/i.test(sentence)) {
+        if (/tagihan|hari ke-10/i.test(sentence)) {
           expect(sentence, sentence).toMatch(notYet);
         }
       }

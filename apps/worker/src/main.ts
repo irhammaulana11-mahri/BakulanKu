@@ -18,7 +18,7 @@ const stores = createStoreSenders({
   // Stores' own sessions live on the platform's WAZAP server, so they exist only when the platform sends through it too.
   wazap: config.WA_PROVIDER === 'wazap' ? { baseUrl: config.WA_WAZAP_URL, timeoutMs: config.WA_WAZAP_TIMEOUT_MS } : undefined,
 });
-const tasks = scheduledTasks(db, { sender, webUrl: config.PUBLIC_WEB_URL });
+const tasks = scheduledTasks(db, { sender, stores, webUrl: config.PUBLIC_WEB_URL });
 
 const scheduledQueue = new Queue(SCHEDULED_QUEUE, { connection });
 for (const [name, task] of Object.entries(tasks)) {
