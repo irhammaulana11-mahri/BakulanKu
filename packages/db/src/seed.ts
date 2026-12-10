@@ -1,6 +1,7 @@
 /** Sample data for development. All names and numbers are made up. */
 import { eq, sql } from 'drizzle-orm';
 import { createDb } from './client';
+import { seedDemoData } from './demo-data';
 import * as s from './schema';
 
 const url = process.env.DATABASE_MIGRATION_URL;
@@ -40,4 +41,5 @@ if ((await db.select().from(s.stores).where(eq(s.stores.slug, 'sayur-bu-siti')))
 } else {
   console.log('Sample data already present');
 }
+console.log(`Demo data: ${await seedDemoData(db)}`);
 await pool.end();
