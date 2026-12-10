@@ -165,7 +165,9 @@ export const privacyPage: InfoPageContent = {
           <List>
             <Item>
               <strong>WAZAP (wazap.bolinggo.org)</strong>, layanan pengirim pesan WhatsApp. WAZAP menerima nomor WhatsApp
-              dan isi pesan, termasuk kode masuk. Lokasi servernya: <Fact name="wazapServerLocation" />. Kami berencana
+              dan isi pesan, termasuk kode masuk. Lokasi servernya: <Fact name="wazapServerLocation" />. Pedagang boleh
+              memasang sesi WhatsApp tokonya sendiri di WAZAP; pesan ke pembeli toko itu lalu dikirim dari nomor
+              pedagang, dan kunci akses sesi disimpan terenkripsi di BakulanKu serta hanya dibuka saat mengirim pesan. Kami berencana
               pindah ke WhatsApp Business API resmi; bila pindah, halaman ini diperbarui.
             </Item>
             <Item>
