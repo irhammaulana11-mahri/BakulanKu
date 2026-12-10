@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FORM, checkRegistration } from '@/lib/registration-form';
+import { EMPTY_FORM, OTHER_MARKET, checkRegistration } from '@/lib/registration-form';
 
 const filled = {
   name: ' Sri Wahyuni ', phone: '0812 3456 7890', storeName: 'Sayur Bu Sri',
-  marketId: '00000000-0000-4000-8000-000000000001', goodsCategory: 'sayur_buah', referralCode: '',
+  marketId: '00000000-0000-4000-8000-000000000001', customMarketName: '', customMarketCity: '',
+  goodsCategory: 'sayur_buah', referralCode: '',
 };
 
 describe('checkRegistration', () => {
@@ -30,6 +31,28 @@ describe('checkRegistration', () => {
     });
     expect(checkRegistration({ ...filled, referralCode: 'x'.repeat(21) }).errors).toEqual({
       referralCode: 'Kode referral paling panjang 20 huruf.',
+    });
+  });
+
+  it('supports manual market name and city when the market is not listed', () => {
+    expect(checkRegistration({ ...filled, marketId: OTHER_MARKET }).errors).toEqual({
+      customMarketName: 'Isi nama pasar, minimal 2 huruf.',
+      customMarketCity: 'Isi nama kota atau kabupaten, minimal 2 huruf.',
+    });
+    expect(checkRegistration({
+      ...filled,
+      marketId: OTHER_MARKET,
+      customMarketName: ' Pasar Wage ',
+      customMarketCity: ' Banyumas ',
+    })).toEqual({
+      body: {
+        name: 'Sri Wahyuni',
+        phone: '+6281234567890',
+        storeName: 'Sayur Bu Sri',
+        customMarketName: 'Pasar Wage',
+        customMarketCity: 'Banyumas',
+        goodsCategory: 'sayur_buah',
+      },
     });
   });
 });
