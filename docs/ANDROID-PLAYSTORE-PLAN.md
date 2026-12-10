@@ -54,7 +54,7 @@ Pemilik: BK-FE = Antigravity, BK-BE = Claude Code, BK-ORCH = Claude Code. Satu t
 |---|---|---|---|
 | A-30 | Domain produksi final dan HTTPS stabil | PO | staging terpasang, `deploy/check.sh` lulus |
 | A-31 | `/.well-known/assetlinks.json` (Digital Asset Links) untuk domain, dilayani web | BK-FE | A-30; sidik jari kunci dari Play App Signing |
-| A-32 | Proyek TWA (Bubblewrap) di `tools/twa/`, bukan `apps/mobile`; paket `id.bakulanku.app` (usulan) | BK-ORCH | persetujuan PO; tidak menyentuh `apps/web` |
+| A-32 | Proyek TWA (Bubblewrap) di `tools/twa/`, bukan `apps/mobile`; paket `dev.zuhd.bakulanku` (disetujui) | BK-ORCH | persetujuan PO; tidak menyentuh `apps/web` |
 | A-33 | Kunci tanda tangan: pakai **Play App Signing**; kunci upload disimpan PO, tidak pernah di repo (aturan 8) | PO | akun Play Console |
 | A-34 | Aset listing: ikon 512, grafik 1024×500, tangkapan layar, deskripsi Indonesia | BK-FE | lolos aturan 16 |
 | A-35 | Formulir Play Console: Data safety, kebijakan privasi (URL), rating konten, deklarasi iklan/pembayaran | PO + BK-ORCH | UU PDP: data pelanggan di server Indonesia (aturan 10) |
@@ -77,6 +77,6 @@ Pemicu: butuh push FCM, pemindai barcode, atau printer. Prasyarat: persetujuan P
 2. ~~Domain produksi~~ Dipilih PO (11 Des 2026): `bakulanku.zuhd.dev`. Staging belum diketahui kapan siap; A-30 menunggu `deploy/check.sh` lulus di domain ini. Domain tertanam di paket TWA dan `assetlinks.json`, jadi tidak boleh berubah setelah rilis.
 3. Akun Play Console (biaya sekali bayar) dan siapa pemegang kunci upload.
    - Nama aplikasi yang tampil: **BakulanKu** (PO, 11 Des 2026).
-   - ID paket Android harus huruf kecil dengan titik (reverse-domain) dan permanen setelah diunggah. Usulan: `dev.zuhd.bakulanku` (kebalikan dari `bakulanku.zuhd.dev`). Menunggu konfirmasi PO.
+   - ID paket Android harus huruf kecil dengan titik (reverse-domain) dan permanen setelah diunggah. Disetujui PO (11 Des 2026): **`dev.zuhd.bakulanku`** (kebalikan dari `bakulanku.zuhd.dev`). Jangan diubah setelah unggahan pertama.
    - DNS lewat Cloudflare (PO, 11 Des 2026). Syarat untuk TWA: `/.well-known/assetlinks.json` dilayani apa adanya (tanpa redirect, `content-type: application/json`, tanpa tantangan bot/WAF), SSL mode Full (strict), dan jumlah proxy yang dipercaya API (`TRUST_PROXY`) dihitung dengan Cloudflare di depan.
 4. Native sungguhan (Fase 4): ditunda sampai ada pemicu, atau dimulai sekarang? Jika dimulai sekarang, `CLAUDE.md` harus diubah lebih dulu.
