@@ -28,7 +28,8 @@ export const FACTS = {
   supportHours: { label: 'jam layanan bantuan', value: null },
   dataProtectionOfficer: { label: 'pejabat pelindungan data pribadi dan kontaknya', value: null },
   hostingProvider: { label: 'nama penyedia server di Indonesia', value: null },
-  wazapServerLocation: { label: 'lokasi server WAZAP', value: null, kind: 'confirm' },
+  // Confirmed by the product owner 10 Dec 2026: the WAZAP host runs on the same server computer as BakulanKu, in Indonesia.
+  wazapServerLocation: { label: 'lokasi server WAZAP', value: 'di komputer server yang sama dengan BakulanKu, di Indonesia' },
   xenditArrangement: { label: 'skema akun Xendit per pedagang, perlu dikonfirmasi ke Xendit dan penasihat hukum', value: null, kind: 'confirm' },
   controllerRole: { label: 'peran BakulanKu dan pedagang atas data pembeli (pengendali atau prosesor data)', value: null, kind: 'review' },
   crossBorderTransfer: { label: 'apakah data terkirim ke luar negeri lewat WhatsApp atau Cloudflare, dan dasar hukumnya', value: null, kind: 'review' },

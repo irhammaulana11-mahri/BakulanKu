@@ -67,6 +67,13 @@ describe('privacy policy', () => {
     expect(body).toContain('UU No. 27 Tahun 2022');
   });
 
+  it('says where WAZAP runs, and that a store may send from its own WhatsApp session, with its key kept encrypted', () => {
+    expect(body).toContain('di komputer server yang sama dengan BakulanKu, di Indonesia');
+    expect(body).toContain('sesi WhatsApp tokonya sendiri');
+    expect(body).toContain('disimpan terenkripsi');
+    expect(pendingFacts().map((f) => f.name)).not.toContain('wazapServerLocation');
+  });
+
   it('explains every data subject right the brief asks for', () => {
     for (const right of ['melihat', 'memperbaiki', 'menghapus', 'menarik persetujuan']) expect(body.toLowerCase()).toContain(right);
   });
