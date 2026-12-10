@@ -13,6 +13,7 @@ import { StaffSection } from './staff';
 import { WaSettingsSection } from './wa-settings';
 
 const LINKS = [
+  { href: '/pedagang/kulakan', label: 'Kulakan' },
   { href: '/pedagang/mulai', label: 'Panduan mulai' },
   { href: '/bantuan', label: 'Bantuan' },
 ];
