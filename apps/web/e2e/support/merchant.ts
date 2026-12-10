@@ -15,7 +15,7 @@ type Me = z.input<typeof apiSchema.meResponse>;
 type MeStore = Me['stores'][number];
 const OWNER: MeStore['permissions'] = [
   'pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan', 'kasir.transaksi',
-  'produk.lihat', 'produk.ubah', 'stok.lihat', 'stok.opname', 'pengeluaran.catat', 'kas.lihat_laporan', 'kas.koreksi', 'toko.pengaturan', 'rekening.ubah', 'langganan.kelola', 'wa.ubah',
+  'produk.lihat', 'produk.ubah', 'stok.lihat', 'stok.opname', 'pengeluaran.catat', 'kas.lihat_laporan', 'kas.koreksi', 'toko.pengaturan', 'rekening.ubah', 'langganan.kelola', 'wa.ubah', 'karyawan.kelola',
 ];
 
 export function me(store: Partial<MeStore> = {}): Me {
@@ -96,6 +96,7 @@ export function merchantRoutes(overrides: Routes = {}): Routes {
     [`GET ${M}/daily-prices`]: () => dailyPrices,
     // Wrapped in `body`: the answer has a `status` field, which the mock would take for an HTTP status.
     [`GET ${M}/wa-settings`]: () => ({ body: { configured: false, sessionId: null, status: null, testedAt: null } }),
+    [`GET ${M}/staff`]: () => ({ items: [], limit: 1 }),
     [`GET ${M}/billing`]: () => ({ plan: 'pedagang', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null }),
     ...overrides,
   };

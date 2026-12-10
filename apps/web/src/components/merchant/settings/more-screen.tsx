@@ -9,6 +9,7 @@ import { BillingSection } from './billing';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
 import { SignOut } from './sign-out';
+import { StaffSection } from './staff';
 import { WaSettingsSection } from './wa-settings';
 
 const LINKS = [
@@ -43,6 +44,12 @@ export function MoreScreen() {
           <section aria-labelledby="wa-lapak" className="flex flex-col gap-2">
             <h2 id="wa-lapak" className="text-lg font-extrabold">WhatsApp lapak</h2>
             <WaSettingsSection />
+          </section>
+        )}
+        {store.permissions.includes('karyawan.kelola') && (
+          <section aria-labelledby="karyawan" className="flex flex-col gap-2">
+            <h2 id="karyawan" className="text-lg font-extrabold">Karyawan</h2>
+            <StaffSection />
           </section>
         )}
         {store.permissions.includes('langganan.kelola') && (

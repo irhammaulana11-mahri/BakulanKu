@@ -14,7 +14,7 @@ export const termsPage: InfoPageContent = {
   numbered: true,
   intro: (
     <p>
-      Syarat ini berlaku untuk semua yang memakai BakulanKu: pedagang dan pembeli (juga karyawan toko, bila fitur karyawan sudah tersedia). Dengan memakai
+      Syarat ini berlaku untuk semua yang memakai BakulanKu: pedagang dan pembeli (juga karyawan toko). Dengan memakai
       BakulanKu, Anda setuju dengan syarat ini dan dengan Kebijakan Privasi.
     </p>
   ),
@@ -161,7 +161,7 @@ export const termsPage: InfoPageContent = {
             <Item>Menjual barang yang sah, dengan harga, berat, dan timbangan yang jujur.</Item>
             <Item>Mengirim total final yang sesuai dengan barang yang diserahkan.</Item>
             <Item>Memakai data pembeli hanya untuk melayani pesanan, dan menjaganya sesuai UU PDP.</Item>
-            <Item>Bila fitur karyawan sudah tersedia, mengatur izin karyawan dan bertanggung jawab atas apa yang dilakukan karyawan di tokonya.</Item>
+            <Item>Mengatur izin karyawan dan bertanggung jawab atas apa yang dilakukan karyawan di tokonya.</Item>
             <Item>Menjaga rekening pencairan tetap benar. Ganti rekening wajib memakai kode ke WhatsApp pemilik.</Item>
             <Item>Memenuhi kewajiban pajak dan izin usahanya sendiri.</Item>
           </List>

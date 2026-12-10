@@ -106,11 +106,11 @@ test.describe('feature claims', () => {
     await expect(page.getByText(/bila toko (memakai|menyediakan) qris/i)).toHaveCount(0);
   });
 
-  test('the help page says online QRIS and employee accounts are not available yet', async ({ page }) => {
+  test('the help page says online QRIS is not available yet and where employees are added', async ({ page }) => {
     await page.goto('/bantuan');
     await page.getByText('Bagaimana cara membayar?').click();
     await expect(page.getByText(/Pembayaran QRIS di muka lewat BakulanKu belum tersedia/)).toBeVisible();
     await page.getByText('Bisakah karyawan ikut memakai?').click();
-    await expect(page.getByText(/Akun karyawan dan pengaturan izin belum tersedia/)).toBeVisible();
+    await expect(page.getByText(/menu Lainnya, bagian Karyawan/)).toBeVisible();
   });
 });
