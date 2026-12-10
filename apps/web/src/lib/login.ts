@@ -19,7 +19,7 @@ export function destinationAfterLogin(user: { isPlatformAdmin: boolean }, next: 
     // A malformed `next` must not strand someone whose code was already used.
     return home;
   }
-  if (url.origin !== ORIGIN || url.pathname.startsWith('//') || url.pathname === '/masuk' || url.pathname === ADMIN_LOGIN) return home;
+  if (url.origin !== ORIGIN || url.pathname.startsWith('//') || url.pathname === '/masuk' || url.pathname === ADMIN_LOGIN || url.pathname.startsWith(`${ADMIN_LOGIN}/`)) return home;
   return `${url.pathname}${url.search}`;
 }
 
