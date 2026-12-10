@@ -106,6 +106,33 @@ describe('adding a stall', () => {
   });
 });
 
+describe('further stalls and an inactive or foreign setting', () => {
+  it('a buyer account of the stall does not see its plan', async () => {
+    const A = await main();
+    const buyer = await createUser(t.owner.db, 'Pembeli');
+    await t.owner.db.insert(s.memberships).values({ userId: buyer.id, storeId: A.storeId, role: 'pembeli' });
+    expect(await plan(buyer.id, A.storeId)).toEqual([]);
+  });
+
+  it('cannot be added under an inactive main stall, and takes no orders when the main stall is inactive', async () => {
+    const A = await main();
+    const one = await child(A.storeId);
+    await t.owner.db.update(s.stores).set({ status: 'nonaktif' }).where(eq(s.stores.id, A.storeId));
+    await rejects(withContext(t.app.db, asUser(A.owner.id), (tx) => tx.execute(sql`
+      select buat_lapak_tambahan(${A.storeId}::uuid, ${`x-${++n}`}, 'Lapak', ${marketId}::uuid, null, 'sembako', '+6281211112222')`)), /must be active/);
+    const ok = await t.app.pool.query<{ ok: boolean }>('select toko_bisa_terima_pesanan($1, now(), 0, null, 100) as ok', [one.id]);
+    expect(ok.rows[0]!.ok).toBe(false);
+  });
+
+  it('a stall added takes the main stall\'s time zone', async () => {
+    const A = await main();
+    await t.owner.db.update(s.stores).set({ timezone: 'Asia/Makassar' }).where(eq(s.stores.id, A.storeId));
+    const id = await withContext(t.app.db, asUser(A.owner.id), (tx) => tx.execute(sql`
+      select buat_lapak_tambahan(${A.storeId}::uuid, ${`tz-${++n}`}, 'Lapak', ${marketId}::uuid, null, 'sembako', '+6281211112222') as id`).then((r) => (r.rows[0] as { id: string }).id));
+    expect((await t.owner.db.select().from(s.stores).where(eq(s.stores.id, id)))[0]!.timezone).toBe('Asia/Makassar');
+  });
+});
+
 describe('employees', () => {
   it('work in one stall only, while an owner may hold several', async () => {
     const A = await main();

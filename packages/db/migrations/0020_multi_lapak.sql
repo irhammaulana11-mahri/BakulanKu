@@ -38,7 +38,7 @@ CREATE FUNCTION paket_toko(p_toko uuid)
   SELECT coalesce(l.paket::text, 'pemula'), l.uji_coba_sampai, l.periode_berakhir, t.induk_id
     FROM toko t LEFT JOIN langganan l ON l.toko_id = coalesce(t.induk_id, t.id)
    WHERE t.id = p_toko
-     AND (app_is_admin() OR EXISTS (SELECT 1 FROM anggota_toko a WHERE a.toko_id = p_toko AND a.user_id = app_user_id()))
+     AND (app_is_admin() OR EXISTS (SELECT 1 FROM anggota_toko a WHERE a.toko_id = p_toko AND a.user_id = app_user_id() AND a.peran IN ('pemilik', 'karyawan')))
 $$;
 --> statement-breakpoint
 -- A further stall is created here so that the main stall, the owner and the count are checked together, and the audit row is
@@ -48,13 +48,18 @@ CREATE FUNCTION buat_lapak_tambahan(p_induk uuid, p_slug text, p_nama text, p_pa
 DECLARE
   v_toko uuid;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM toko WHERE id = p_induk AND status = 'aktif') THEN
+    RAISE EXCEPTION 'the main stall must be active';
+  END IF;
   IF app_user_id() IS NULL OR NOT EXISTS (
     SELECT 1 FROM anggota_toko a WHERE a.toko_id = p_induk AND a.user_id = app_user_id() AND a.peran = 'pemilik'
   ) THEN
     RAISE EXCEPTION 'only the owner of the main stall can add a stall';
   END IF;
-  INSERT INTO toko (slug, nama, pasar_id, los, jenis_dagangan, no_wa, induk_id)
-    VALUES (p_slug, p_nama, p_pasar, p_los, p_jenis::jenis_dagangan, p_no_wa, p_induk) RETURNING id INTO v_toko;
+  -- The time zone of the day's books follows the main stall.
+  INSERT INTO toko (slug, nama, pasar_id, los, jenis_dagangan, no_wa, induk_id, zona_waktu)
+    SELECT p_slug, p_nama, p_pasar, p_los, p_jenis::jenis_dagangan, p_no_wa, p_induk, zona_waktu FROM toko WHERE id = p_induk
+    RETURNING id INTO v_toko;
   INSERT INTO anggota_toko (user_id, toko_id, peran) VALUES (app_user_id(), v_toko, 'pemilik');
   PERFORM buat_kategori_bawaan(v_toko);
   INSERT INTO audit_log (pelaku_user_id, peran_pelaku, aksi, kategori, toko_id, objek_tipe, objek_id, hasil)
@@ -62,6 +67,7 @@ BEGIN
   RETURN v_toko;
 END $$;
 --> statement-breakpoint
+REVOKE ALL ON FUNCTION toko_induk_sah() FROM PUBLIC;
 REVOKE ALL ON FUNCTION paket_toko(uuid), buat_lapak_tambahan(uuid, text, text, uuid, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION paket_toko(uuid), buat_lapak_tambahan(uuid, text, text, uuid, text, text, text) TO bakulanku_app;
 --> statement-breakpoint
@@ -82,7 +88,8 @@ BEGIN
   SELECT t.zona_waktu, coalesce(l.paket::text, 'pemula'), l.uji_coba_sampai, l.periode_berakhir, t.induk_id
     INTO v_zona, v_paket, v_uji_coba, v_berakhir, v_induk
     FROM toko t LEFT JOIN langganan l ON l.toko_id = coalesce(t.induk_id, t.id)
-   WHERE t.id = p_toko AND t.status = 'aktif';
+   WHERE t.id = p_toko AND t.status = 'aktif'
+     AND (t.induk_id IS NULL OR EXISTS (SELECT 1 FROM toko m WHERE m.id = t.induk_id AND m.status = 'aktif'));
   IF NOT FOUND THEN RETURN false; END IF;
 
   IF v_paket <> 'pemula' AND v_berakhir IS NOT NULL AND p_sekarang >= v_berakhir + interval '240 hours' THEN
