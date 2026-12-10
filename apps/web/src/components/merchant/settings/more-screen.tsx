@@ -59,7 +59,7 @@ export function MoreScreen() {
           </section>
         )}
         <ul className="flex flex-col gap-2">
-          {[...(store.permissions.includes('kulakan.catat') ? [{ href: '/pedagang/kulakan', label: 'Kulakan' }] : []), ...LINKS].map(({ href, label }) => (
+          {[...(store.permissions.includes('kulakan.catat') ? [{ href: '/pedagang/kulakan', label: 'Kulakan' }] : []), ...(store.permissions.includes('stok.opname') ? [{ href: '/pedagang/opname', label: 'Stok opname' }] : []), ...LINKS].map(({ href, label }) => (
             <li key={href}>
               <Link href={href} className="flex min-h-14 items-center justify-between rounded-lg border bg-card px-3 font-bold focus-visible:outline-2 focus-visible:outline-ring">
                 {label}<ChevronRight aria-hidden className="size-5 text-muted-foreground" />
