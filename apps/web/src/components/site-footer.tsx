@@ -1,6 +1,6 @@
 import { Store } from 'lucide-react';
 import Link from 'next/link';
-import { FooterContact } from '@/components/support/footer-contact';
+import { FooterAppName, FooterContact, FooterCopyright, FooterDescription } from '@/components/support/footer-profile';
 import { INFO_LINKS } from '@/lib/info';
 
 /** On the landing page these are anchors; elsewhere they lead back to it. */
@@ -38,10 +38,10 @@ export function SiteFooter({ current }: { current?: string }) {
           <div>
             <Link href="/" className="inline-flex min-h-12 items-center gap-2 text-2xl font-extrabold">
               <Store aria-hidden className="size-7" />
-              BakulanKu
+              <FooterAppName />
             </Link>
             <p className="mt-3 max-w-xs leading-relaxed text-background/80">
-              Digitalisasi lapak pasar: terima pesanan lewat link toko, dan catat uang masuk dan keluar dengan rapi.
+              <FooterDescription />
             </p>
           </div>
 
@@ -75,7 +75,7 @@ export function SiteFooter({ current }: { current?: string }) {
 
       <div className="border-t border-background/15">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-center text-sm text-background/80 sm:px-6 md:flex-row md:text-left lg:px-10">
-          <p>© {new Date().getFullYear()} BakulanKu. Seluruh hak dilindungi.</p>
+          <p><FooterCopyright /></p>
           <p>Dibuat untuk pedagang pasar di Indonesia.</p>
         </div>
       </div>

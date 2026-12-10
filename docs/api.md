@@ -85,9 +85,9 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
-| `GET /v1/support-contact` | Nomor WhatsApp bantuan | publik |
+| `GET /v1/support-contact` | Kontak bantuan dan profil footer (publik) | publik |
 | `GET /v1/admin/settings` | Pengaturan platform | admin |
-| `PUT /v1/admin/settings` | Simpan nomor WhatsApp bantuan (diaudit) | admin |
+| `PUT /v1/admin/settings` | Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit) | admin |
 
 ## Toko publik
 

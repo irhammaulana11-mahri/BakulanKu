@@ -105,7 +105,10 @@ export const registrationStatus = z.object({
   status: z.enum(REGISTRATION_STATUSES), storeName: z.string(), rejectionReason: z.string().nullable(),
 });
 /* ---------- platform settings ---------- */
-export const supportContact = z.object({ phone: z.string().nullable() });
+/** What the public footer and the help links show. `appName`, `description` and `email` are the admin's words, or empty. */
+export const supportContact = z.object({
+  phone: z.string().nullable(), appName: z.string().nullable(), description: z.string().nullable(), email: z.string().nullable(),
+});
 export const totpState = z.object({ verified: z.boolean() });
 /** Admin sign-in: e-mail, password and authenticator code together. Everything that goes wrong answers the same. */
 export const adminLoginBody = z.strictObject({
@@ -114,8 +117,19 @@ export const adminLoginBody = z.strictObject({
   code: z.string().regex(/^\d{6}$/, 'Kode terdiri dari 6 angka'),
 });
 export const totpVerifyBody = z.strictObject({ code: z.string().regex(/^\d{6}$/, 'Kode terdiri dari 6 angka') });
-export const platformSettings = z.object({ supportPhone: z.string().nullable(), updatedAt: dateTime });
-export const platformSettingsBody = z.strictObject({ supportPhone: phoneSchema.nullable() });
+/** An empty field is sent as null. */
+const optionalText = (min: number, max: number) => z.string().trim().min(min).max(max).nullable();
+export const platformSettings = z.object({
+  supportPhone: z.string().nullable(), appName: z.string().nullable(), description: z.string().nullable(), picEmail: z.string().nullable(),
+  updatedAt: dateTime,
+});
+export const platformSettingsBody = z.strictObject({
+  supportPhone: phoneSchema.nullable(),
+  // Left out means unchanged; null means removed.
+  appName: optionalText(2, 60).optional(),
+  description: optionalText(10, 200).optional(),
+  picEmail: z.string().trim().toLowerCase().email().max(120).nullable().optional(),
+});
 
 export const adminRegistrationQuery = z.object({
   status: z.enum(REGISTRATION_STATUSES).default('menunggu_verifikasi'), ...page,
