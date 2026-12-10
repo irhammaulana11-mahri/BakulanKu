@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Redis } from 'ioredis';
 import * as s from '../../../packages/db/src/schema';
 import { createTestDatabase } from '../../../packages/db/test/setup';
+import { hashPassword } from '../src/admin-password';
 import { sealKey } from '../src/totp';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -20,6 +21,8 @@ const redisUrl = required('REDIS_URL');
 const outbox = required('WA_OUTBOX_PATH');
 const adminPhone = required('E2E_ADMIN_PHONE');
 const adminTotpKey = required('E2E_ADMIN_TOTP_KEY');
+const adminEmail = required('E2E_ADMIN_EMAIL');
+const adminPassword = required('E2E_ADMIN_PASSWORD');
 const totpSecret = 'e2e-totp-key-not-for-production-1234567';
 
 // Rate limits and queued jobs of an earlier run must not leak in; the config gives this suite its own Redis database.
@@ -33,6 +36,7 @@ try {
   await t.owner.db.insert(s.markets).values({ name: 'Pasar Uji', city: 'Purwokerto' });
   const [admin] = await t.owner.db.insert(s.users)
     .values({ name: 'Admin Uji', phone: adminPhone, isPlatformAdmin: true }).returning();
+  await t.owner.db.insert(s.adminCredentials).values({ userId: admin!.id, email: adminEmail, passwordHash: await hashPassword(adminPassword) });
   await t.owner.db.insert(s.adminTotp)
     .values({ userId: admin!.id, sealedKey: sealKey(totpSecret, Buffer.from(adminTotpKey)) });
 } catch (error) {
