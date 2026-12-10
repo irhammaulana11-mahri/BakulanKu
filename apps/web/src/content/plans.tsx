@@ -11,11 +11,11 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
   },
   {
     plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
-    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', `Uji coba ${TRIAL_DAYS} hari`],
+    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', `Uji coba ${TRIAL_DAYS} hari`],
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
-    points: ['Semua fitur Pedagang', 'Bantuan prioritas'],
+    points: ['Semua fitur Pedagang', 'Hingga 5 akun karyawan', 'Bantuan prioritas'],
   },
 ];
 
@@ -28,7 +28,6 @@ export const IN_DEVELOPMENT: readonly string[] = [
   'Stok opname',
   'Ekspor laporan ke Excel',
   'Lebih dari satu lapak',
-  'Akun karyawan dan pengaturan izin',
 ];
 
 export function PlanCards() {

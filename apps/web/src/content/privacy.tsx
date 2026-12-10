@@ -150,7 +150,7 @@ export const privacyPage: InfoPageContent = {
               <strong>Pedagang tempat Anda memesan</strong> melihat nama, nomor WhatsApp, dan isi pesanan Anda di tokonya,
               untuk melayani pesanan Anda.
             </Item>
-            <Item><strong>Karyawan toko</strong>, bila fitur karyawan sudah tersedia, melihat sesuai izin yang diberikan pemilik toko.</Item>
+            <Item><strong>Karyawan toko</strong>, melihat sesuai izin yang diberikan pemilik toko.</Item>
             <Item>
               <strong>Admin BakulanKu</strong> memeriksa pendaftaran dan mengelola toko, tetapi tidak melihat keuangan toko.
               Untuk membantu masalah keuangan, admin harus menulis alasan dan nomor tiket; aksesnya berbatas waktu dan
@@ -216,7 +216,7 @@ export const privacyPage: InfoPageContent = {
             ['Pesan WhatsApp yang menunggu dikirim', `Dihapus begitu terkirim. Bila gagal, paling lama ${FAILED_MESSAGE_MINUTES} menit.`],
             ['Sesi masuk pembeli', sessionText('pembeli')],
             ['Sesi masuk pemilik toko', sessionText('pemilik')],
-            ['Sesi masuk karyawan (bila fitur karyawan sudah tersedia)', sessionText('karyawan')],
+            ['Sesi masuk karyawan', sessionText('karyawan')],
             ['Sesi masuk admin platform', sessionText('admin')],
             [
               'Pesanan dan buku kas',

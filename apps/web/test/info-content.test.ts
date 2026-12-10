@@ -134,7 +134,7 @@ describe('feature claims', () => {
   /** FAQ questions only name a topic; the claim is in the answer. */
   const claims = (body: string) => outsideInDevelopment(body).split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.endsWith('?'));
 
-  const forbiddenWhenActive = [/qris tercatat/i, /karyawan/i, /laba rugi|untung rugi/i, /bon pelanggan|\bbon\b/i, /kulakan|hpp|harga pokok/i, /opname/i, /excel/i, /lebih dari satu lapak|multi-?lapak/i];
+  const forbiddenWhenActive = [/qris tercatat/i, /laba rugi|untung rugi/i, /bon pelanggan|\bbon\b/i, /kulakan|hpp|harga pokok/i, /opname/i, /excel/i, /lebih dari satu lapak|multi-?lapak/i];
 
   it('lists only working features in the active plan lists', () => {
     for (const offer of PLAN_OFFERS) {
@@ -146,8 +146,8 @@ describe('feature claims', () => {
 
   it('keeps every unavailable feature in "Dalam Pengembangan", without dates', () => {
     const items = IN_DEVELOPMENT.join(' | ');
-    for (const pattern of forbiddenWhenActive.slice(2)) expect(items).toMatch(pattern);
-    expect(items).toMatch(/karyawan/i);
+    for (const pattern of forbiddenWhenActive.slice(1)) expect(items).toMatch(pattern);
+    expect(items).not.toMatch(/karyawan/i);
     expect(items).toMatch(/qris/i);
     expect(items).not.toMatch(/\b(20\d\d|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|segera|bulan depan)\b/i);
   });
@@ -158,7 +158,7 @@ describe('feature claims', () => {
     for (const page of [termsPage, privacyPage, helpPage]) {
       const sentences = claims(text(page));
       for (const sentence of sentences) {
-        if (/karyawan|bon\b|tagihan|laba rugi|untung rugi|opname|kulakan|excel|hari ke-10/i.test(sentence)) {
+        if (/bon\b|tagihan|laba rugi|untung rugi|opname|kulakan|excel|hari ke-10/i.test(sentence)) {
           expect(sentence, sentence).toMatch(notYet);
         }
       }

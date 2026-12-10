@@ -126,8 +126,9 @@ export const helpPage: InfoPageContent = {
             [
               'Bisakah karyawan ikut memakai?',
               <P key="a">
-                Akun karyawan dan pengaturan izin belum tersedia (masuk daftar Dalam Pengembangan). Untuk sekarang, toko
-                dipakai lewat akun pemilik. Pembatalan dan koreksi transaksi hanya bisa dilakukan pemilik.
+                Bisa, di paket Pedagang (1 karyawan) dan Juragan (hingga 5). Pemilik menambahkan karyawan di menu Lainnya, bagian Karyawan, dengan
+                nomor WhatsApp-nya, lalu mengatur izin tambahan. Karyawan masuk dengan nomor itu. Pembatalan dan koreksi transaksi, rekening, dan
+                mengelola karyawan hanya bisa dilakukan pemilik.
               </P>,
             ],
             [
