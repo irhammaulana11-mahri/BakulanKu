@@ -124,7 +124,6 @@ export function adminBillingHandlers(deps: AdminDeps & { now: () => Date; totp?:
         await audit('ditolak', { why: 'kode_salah' });
         return { refused: WRONG_CODE };
       }
-      confirmed = true;
       const before = await platformAccountOf(tx, true);
       await tx.update(s.platformBankAccount).set({
         bankName: body.bankName, accountNumber: body.accountNumber, accountHolder: body.accountHolder, updatedAt: deps.now(), updatedBy: adminId,
@@ -136,6 +135,7 @@ export function adminBillingHandlers(deps: AdminDeps & { now: () => Date; totp?:
         lastFourBefore: before.raw?.accountNumber ? lastFour(before.raw.accountNumber) : null, lastFourAfter: lastFour(body.accountNumber),
         holderChanged: before.accountHolder !== after.accountHolder,
       });
+      confirmed = true;
       return { ok: shown(after) };
       });
       if (confirmed) await totp.passed(adminUser);

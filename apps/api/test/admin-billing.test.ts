@@ -187,6 +187,23 @@ describe('the platform bank account', () => {
     expect(JSON.stringify((await call('GET', '/v1/admin/platform/bank-account', A())).json())).toContain('BCA');
   });
 
+  it('lets only one of two requests with the same code through, when they arrive together', async () => {
+    const results = await atNextStep((code) => Promise.all(['BCA', 'BRI'].map((bankName) =>
+      call('PUT', '/v1/admin/platform/bank-account', A(), { bankName, accountNumber: '5550123456', accountHolder: 'PT Contoh', totpCode: code, ...WHY }))));
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 400]);
+    await setAccount();
+  });
+
+  it('shares the wrong-code limit with signing in, and a good code clears it', async () => {
+    for (let tries = 0; tries < 3; tries += 1) expect((await setAccount({ totpCode: '111111' })).statusCode).toBe(400);
+    expect((await setAccount()).statusCode).toBe(200);
+    // Cleared: five more wrong ones are allowed again before the lock.
+    for (let tries = 0; tries < 5; tries += 1) expect((await setAccount({ totpCode: '111111' })).statusCode).toBe(400);
+    expect((await setAccount({ totpCode: '111111' })).statusCode).toBe(429);
+    expect((await call('POST', '/v1/admin/totp/verify', A(), { code: '111111' })).statusCode).toBe(429);
+    await r.redis.del(...(await r.redis.keys(`${r.prefix}totp:*`)));
+  });
+
   it('counts wrong codes with the sign-in limit and stops guessing', async () => {
     let last = 0;
     for (let tries = 0; tries < 8; tries += 1) last = (await setAccount({ totpCode: '111111' })).statusCode;
