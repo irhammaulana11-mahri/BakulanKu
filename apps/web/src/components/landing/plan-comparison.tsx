@@ -1,5 +1,6 @@
 import { PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
 import { Check, Minus } from 'lucide-react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { PLAN_COMPARISON, PLAN_OFFERS, type ComparisonCell } from '@/content/plans';
 
@@ -54,7 +55,7 @@ export function PlanComparison() {
             {PLANS.map((plan) => (
               <td key={plan} className="p-4">
                 <Button asChild variant={plan === 'pedagang' ? 'default' : 'outline'} className="w-full">
-                  <a href="#daftar">{plan === 'pemula' ? 'Mulai Gratis' : 'Daftar Sekarang'}</a>
+                  <Link href="/daftar">{plan === 'pemula' ? 'Mulai Gratis' : 'Daftar Sekarang'}</Link>
                 </Button>
               </td>
             ))}

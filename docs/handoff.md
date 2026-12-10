@@ -355,3 +355,9 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 ## Landing page: tata letak desktop dan perbandingan paket (10 Des 2026)
 - Landing memakai kontainer lebar (`max-w-7xl`) dengan jarak dan huruf lebih besar dari 1024px; tablet dan ponsel menyesuaikan lebar. Paket: tabel perbandingan di lebar tablet ke atas (angka dari `limitsFor`, jadi tidak bisa melenceng dari API), kartu per paket di ponsel. Baris baru: QRIS milik pedagang (semua paket), Excel, bantuan prioritas, jumlah lapak, kulakan/untung rugi, bon.
 - Dicek di 1440, 1024, 768, dan 360px (tanpa gulir samping, target 48px, aksesibilitas). Belum direview Antigravity.
+
+## Landing: pendaftaran jadi halaman sendiri, footer baru, "Dalam Pengembangan" selebar halaman (10 Des 2026)
+- Pendaftaran pindah dari landing ke `/daftar`: layar lebar dua kolom (judul dan langkah di kiri, form di kanan), tablet dan ponsel satu kolom (judul, form, langkah). Landing hanya memuat ajakan daftar. Semua tombol "Daftar" menuju `/daftar`.
+- Footer baru di semua halaman publik, mengikuti susunan bimbel.bolinggo.org: latar gelap, 4 kolom (BakulanKu, Menu cepat, Informasi, Kontak kami), baris hak cipta. Tombol "Chat WhatsApp" memakai nomor bantuan dari portal admin (`/admin/pengaturan`); tanpa nomor, kolom hanya menunjuk ke halaman Bantuan.
+- "Dalam Pengembangan" selebar kontennya; daftar di dalamnya membagi kolom menurut lebar kotaknya sendiri (container query).
+- **Belum:** isian footer lain yang bisa diatur admin (nama, deskripsi, alamat, email, situs, media sosial) butuh kolom baru di `pengaturan_platform`, menunggu persetujuan PO atas skemanya. `e2e:full` tidak dijalankan di sesi ini (port 4000 dipakai API dev); jalankan di gerbang lokal berikutnya.
