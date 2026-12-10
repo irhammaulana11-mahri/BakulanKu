@@ -60,6 +60,11 @@ async function voidExpense(tx: Transaction, request: FastifyRequest, now: Date):
   if (!expense) return refuse(404, 'pengeluaran_tidak_ada', 'Pengeluaran tidak ditemukan.');
   if (expense.voidedAt) return refuse(409, 'sudah_dibatalkan', 'Pengeluaran ini sudah dibatalkan.');
 
+  // A purchase's expense goes only with the purchase: its stock and cost of goods would otherwise stay behind.
+  const [purchase] = await tx.select({ id: s.purchases.id }).from(s.purchases)
+    .where(and(eq(s.purchases.storeId, store.storeId), eq(s.purchases.expenseId, expense.id)));
+  if (purchase) return refuse(409, 'pengeluaran_kulakan', 'Pengeluaran ini berasal dari kulakan. Batalkan kulakannya, uang keluarnya ikut dikembalikan.');
+
   const [original] = await tx.select().from(s.cashEntries).where(and(
     eq(s.cashEntries.storeId, store.storeId), eq(s.cashEntries.expenseId, expense.id), isNull(s.cashEntries.reversesId)));
   if (!original) throw new Error(`expense ${expense.id} has no cash entry`);

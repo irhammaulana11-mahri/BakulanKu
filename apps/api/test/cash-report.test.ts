@@ -100,11 +100,9 @@ describe('the report', () => {
 });
 
 describe('who sees it', () => {
-  it('is a paid-plan report: Pemula gets 403 fitur_paket', async () => {
+  it('is on every plan: Pemula reads it too', async () => {
     const P = await fresh('pemula');
-    const res = await report(P);
-    expect(res.statusCode).toBe(403);
-    expect(res.json().error.code).toBe('fitur_paket');
+    expect((await report(P)).statusCode).toBe(200);
   });
 
   it('needs kas.lihat_laporan: an employee gets 403, whatever was granted', async () => {

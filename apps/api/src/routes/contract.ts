@@ -268,7 +268,7 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: `${M}/purchases/:purchaseId/void`, tag: 'Kulakan', summary: 'Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit)',
     auth: 'session', permission: 'kulakan.batalkan', feature: 'purchasing', params: s.params.storePurchase, body: s.reasonBody, success: ok(s.purchase) },
   { method: 'GET', url: `${M}/cash/report`, tag: 'Pengeluaran & kas', summary: 'Laporan uang masuk dan keluar per periode (maksimal 366 hari)', auth: 'session',
-    permission: 'kas.lihat_laporan', feature: 'profit_report', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.cashReport) },
+    permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.cashReport) },
   { method: 'GET', url: `${M}/cash/export`, tag: 'Pengeluaran & kas', summary: 'Unduh laporan kas satu periode sebagai berkas Excel (.xlsx), tanpa data pribadi pembeli', auth: 'session',
     permission: 'kas.lihat_laporan', feature: 'excel_export', params: s.params.storeId, query: s.cashReportQuery, success: xlsxFile,
     rateLimit: { max: 10, timeWindow: '10 minutes' } },

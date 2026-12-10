@@ -7,11 +7,11 @@ import { InDevelopment } from '@/components/info/in-development';
 export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: string[] }[] = [
   {
     plan: 'pemula', price: formatRupiah(0), period: 'selamanya',
-    points: ['Link toko dan pesanan', 'Hingga 100 pesanan per bulan', 'Hingga 100 produk', 'Catat kas dan pengeluaran', '1 pengguna'],
+    points: ['Link toko dan pesanan', 'Hingga 100 pesanan per bulan', 'Hingga 100 produk', 'Catat kas dan pengeluaran', 'Laporan uang masuk dan keluar per periode', '1 pengguna'],
   },
   {
     plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
-    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', 'Laporan uang masuk dan keluar per periode', `Uji coba ${TRIAL_DAYS} hari`],
+    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', `Uji coba ${TRIAL_DAYS} hari`],
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',

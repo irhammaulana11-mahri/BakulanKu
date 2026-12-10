@@ -36508,7 +36508,7 @@
         "tags": [
           "Pengeluaran & kas"
         ],
-        "description": "Izin: `kas.lihat_laporan`. Fitur paket: `profit_report`.",
+        "description": "Izin: `kas.lihat_laporan`. Fitur paket: `cashbook`.",
         "parameters": [
           {
             "schema": {

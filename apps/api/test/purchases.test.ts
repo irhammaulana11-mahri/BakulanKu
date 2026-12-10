@@ -112,6 +112,17 @@ describe('recording a purchase', () => {
     expect(await db().select().from(h.s.purchases).where(eq(h.s.purchases.storeId, A.storeId))).toEqual([]);
   });
 
+  it('its expense cannot be voided on its own, and an old date is a clear 400', async () => {
+    const A = await paid();
+    const g = await goods(A);
+    const made = (await buy(A, { items: [line(g.pack.id, '2', 8_000)] })).json();
+    expect((await buy(A, { date: '1999-01-01', items: [line(g.pack.id, '1', 1000)] })).json().error.code).toBe('tanggal_lama');
+    const [expense] = (await db().select().from(h.s.expenses).where(eq(h.s.expenses.storeId, A.storeId))).filter((e) => e.amount === 8_000);
+    const res = await h.request('POST', U(A, `/expenses/${expense!.id}/void`), A.cookie, { reason: 'Salah catat' });
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'pengeluaran_kulakan']);
+    expect((await h.request('POST', U(A, `/purchases/${made.id}/void`), A.cookie, { reason: 'Salah catat' })).statusCode).toBe(200);
+  });
+
   it('cannot use another store\'s product or supplier, and not an inactive supplier', async () => {
     const A = await paid();
     const B = await paid();

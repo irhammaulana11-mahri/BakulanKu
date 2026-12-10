@@ -106,6 +106,7 @@ async function create(tx: Transaction, request: FastifyRequest, reply: { status:
 
   const date = body.date ?? today;
   if (date > today) throw new Refused(400, 'tanggal_nanti', 'Tanggal kulakan tidak boleh lewat dari hari ini.');
+  if (date <= '2000-01-01') throw new Refused(400, 'tanggal_lama', 'Tanggal kulakan terlalu lama.');
   if (body.supplierId) {
     const [supplier] = await tx.select().from(s.suppliers).where(and(eq(s.suppliers.id, body.supplierId), eq(s.suppliers.storeId, store.storeId)));
     if (!supplier || !supplier.isActive) throw new Refused(404, 'pemasok_tidak_ada', 'Pemasok tidak ditemukan atau sudah dinonaktifkan.');
@@ -127,7 +128,7 @@ async function create(tx: Transaction, request: FastifyRequest, reply: { status:
   }).returning();
   const lines = [...body.items].sort((a, b) => (a.productId < b.productId ? -1 : 1));
   for (const line of lines) {
-    await tx.select().from(s.productStock).where(eq(s.productStock.productId, line.productId)).for('update');
+    await tx.select().from(s.productStock).where(and(eq(s.productStock.productId, line.productId), eq(s.productStock.storeId, store.storeId))).for('update');
     const quantity = formatStock(base.get(line.productId)!);
     const [movement] = await tx.insert(s.stockMovements).values({
       storeId: store.storeId, productId: line.productId, kind: 'masuk', quantity, value: line.totalCost, recordedBy: userId,
@@ -160,7 +161,10 @@ async function voidPurchase(tx: Transaction, request: FastifyRequest, now: Date)
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kulakan:${purchaseId}`}, 0))`);
   const [purchase] = await tx.select().from(s.purchases).where(and(eq(s.purchases.id, purchaseId), eq(s.purchases.storeId, store.storeId)));
   if (!purchase) return refuse(404, 'kulakan_tidak_ada', 'Kulakan tidak ditemukan.');
-  if (purchase.voidedAt) return refuse(409, 'sudah_dibatalkan', 'Kulakan ini sudah dibatalkan.');
+  // The expense row is what a cash-book correction locks too, so the two cannot both reverse the same money.
+  await tx.select({ id: s.expenses.id }).from(s.expenses).where(and(eq(s.expenses.id, purchase.expenseId), eq(s.expenses.storeId, store.storeId))).for('update');
+  const [fresh] = await tx.select({ voidedAt: s.purchases.voidedAt }).from(s.purchases).where(eq(s.purchases.id, purchase.id));
+  if (purchase.voidedAt || fresh?.voidedAt) return refuse(409, 'sudah_dibatalkan', 'Kulakan ini sudah dibatalkan.');
 
   const [original] = await tx.select().from(s.cashEntries).where(and(
     eq(s.cashEntries.storeId, store.storeId), eq(s.cashEntries.expenseId, purchase.expenseId), sql`${s.cashEntries.reversesId} is null`));
@@ -172,7 +176,7 @@ async function voidPurchase(tx: Transaction, request: FastifyRequest, now: Date)
   // already left with a sale. The owner fixes that with a stock count instead.
   const lines = await tx.select().from(s.purchaseItems).where(eq(s.purchaseItems.purchaseId, purchase.id)).orderBy(s.purchaseItems.productId);
   for (const line of lines) {
-    const [balance] = await tx.select().from(s.productStock).where(eq(s.productStock.productId, line.productId)).for('update');
+    const [balance] = await tx.select().from(s.productStock).where(and(eq(s.productStock.productId, line.productId), eq(s.productStock.storeId, store.storeId))).for('update');
     if (!balance || parseStock(balance.onHand) < parseStock(line.quantity) || balance.value < line.cost) {
       return refuse(409, 'stok_sudah_terpakai', 'Sebagian barang dari kulakan ini sudah terjual atau berkurang. Koreksi lewat stok opname.');
     }
