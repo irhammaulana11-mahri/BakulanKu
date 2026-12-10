@@ -20,6 +20,14 @@ describe('pickMerchantStore', () => {
     expect(pickMerchantStore({ stores: [buyer, staff] })).toBe(staff);
   });
 
+  it('puts a main stall before a further one, and follows the stall chosen on this device while it still exists', () => {
+    const further = store({ storeId: 'b0000000-0000-4000-8000-000000000002', parentStoreId: 'a0000000-0000-4000-8000-000000000001' });
+    const main = store({ storeId: 'a0000000-0000-4000-8000-000000000001' });
+    expect(pickMerchantStore({ stores: [further, main] })).toBe(main);
+    expect(pickMerchantStore({ stores: [further, main] }, further.storeId)).toBe(further);
+    expect(pickMerchantStore({ stores: [further, main] }, 'gone')).toBe(main);
+  });
+
   it('is null when the user has no stall', () => {
     expect(pickMerchantStore({ stores: [] })).toBeNull();
     expect(pickMerchantStore({ stores: [store({ role: 'pembeli', permissions: [] })] })).toBeNull();

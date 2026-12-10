@@ -134,7 +134,7 @@ describe('feature claims', () => {
   /** FAQ questions only name a topic; the claim is in the answer. */
   const claims = (body: string) => outsideInDevelopment(body).split(/(?<=[.!?])\s+/).filter((sentence) => !sentence.endsWith('?'));
 
-  const forbiddenWhenActive = [/qris tercatat/i, /lebih dari satu lapak|multi-?lapak/i];
+  const forbiddenWhenActive = [/qris tercatat/i];
 
   it('lists only working features in the active plan lists', () => {
     for (const offer of PLAN_OFFERS) {
@@ -146,7 +146,6 @@ describe('feature claims', () => {
 
   it('keeps every unavailable feature in "Dalam Pengembangan", without dates', () => {
     const items = IN_DEVELOPMENT.join(' | ');
-    for (const pattern of forbiddenWhenActive.slice(1)) expect(items).toMatch(pattern);
     expect(items).not.toMatch(/karyawan/i);
     expect(items).toMatch(/qris/i);
     expect(items).not.toMatch(/\b(20\d\d|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|segera|bulan depan)\b/i);

@@ -3,9 +3,14 @@ import type { ResponseOf } from '@/lib/api';
 
 export type MeStore = ResponseOf<'getMe'>['stores'][number];
 
-/** The stall the merchant screens work on: the first store the user works in (owner or staff). */
-export function pickMerchantStore(me: { stores: MeStore[] }): MeStore | null {
-  return me.stores.find((store) => store.role !== 'pembeli') ?? null;
+/** The stalls the user works in (owner or staff), main stalls first. */
+export const workingStores = (me: { stores: MeStore[] }): MeStore[] =>
+  me.stores.filter((store) => store.role !== 'pembeli').sort((a, b) => Number(Boolean(a.parentStoreId)) - Number(Boolean(b.parentStoreId)));
+
+/** The stall the merchant screens work on: the one chosen on this device if still there, else the first (a main stall). */
+export function pickMerchantStore(me: { stores: MeStore[] }, preferredId?: string | null): MeStore | null {
+  const stores = workingStores(me);
+  return stores.find((store) => store.storeId === preferredId) ?? stores[0] ?? null;
 }
 
 export interface MerchantAccess {

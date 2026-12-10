@@ -10,6 +10,7 @@ import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
 import { SignOut } from './sign-out';
 import { StaffSection } from './staff';
+import { StallsSection } from './stalls';
 import { WaSettingsSection } from './wa-settings';
 
 const LINKS = [
@@ -18,11 +19,17 @@ const LINKS = [
 ];
 
 export function MoreScreen() {
-  const { store } = useMerchantStore();
+  const { store, stalls } = useMerchantStore();
   return (
     <main className="mx-auto max-w-md px-4 pb-24">
       <PageHeader title="Lainnya" subtitle={store.name} />
       <div className="flex flex-col gap-5">
+        {(stalls.length > 1 || store.permissions.includes('lapak.kelola')) && (
+          <section aria-labelledby="lapak" className="flex flex-col gap-2">
+            <h2 id="lapak" className="text-lg font-extrabold">Lapak</h2>
+            <StallsSection />
+          </section>
+        )}
         <section aria-labelledby="link" className="flex flex-col gap-2">
           <h2 id="link" className="text-lg font-extrabold">Link toko</h2>
           <ShareLink />
@@ -55,7 +62,7 @@ export function MoreScreen() {
         {store.permissions.includes('langganan.kelola') && (
           <section aria-labelledby="langganan" className="flex flex-col gap-2">
             <h2 id="langganan" className="text-lg font-extrabold">Langganan</h2>
-            <BillingSection />
+            {store.parentStoreId ? <p className="text-sm text-muted-foreground">Langganan diatur dari lapak utama Anda. Paketnya berlaku juga untuk lapak ini.</p> : <BillingSection />}
           </section>
         )}
         <ul className="flex flex-col gap-2">

@@ -180,18 +180,19 @@ export function ChoiceChips<T extends string>({ legend, name, options, value, on
   );
 }
 
-export function SelectField({ label, value, onChange, options, hint, className }: {
+export function SelectField({ label, value, onChange, options, hint, error, className }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: readonly { value: string; label: string }[];
   hint?: string;
+  error?: string;
   className?: string;
 }) {
   return (
-    <FieldShell label={label} hint={hint} className={className}>
-      {({ id, describedBy }) => (
-        <select id={id} aria-describedby={describedBy} value={value} onChange={(event) => onChange(event.target.value)}
+    <FieldShell label={label} hint={hint} error={error} className={className}>
+      {({ id, describedBy, invalid }) => (
+        <select id={id} aria-describedby={describedBy} aria-invalid={invalid} value={value} onChange={(event) => onChange(event.target.value)}
           className={cn(inputClass, 'appearance-auto')}>
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
