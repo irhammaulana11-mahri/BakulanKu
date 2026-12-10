@@ -281,6 +281,8 @@ export const contract: RouteContract[] = [
     permission: 'stok.opname', feature: 'stock_opname', params: s.params.storeStockTake, success: ok(s.stockTake) },
   { method: 'GET', url: `${M}/cash/report`, tag: 'Pengeluaran & kas', summary: 'Laporan uang masuk dan keluar per periode (maksimal 366 hari)', auth: 'session',
     permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.cashReport) },
+  { method: 'GET', url: `${M}/profit/report`, tag: 'Pengeluaran & kas', summary: 'Laporan untung rugi per periode (maksimal 366 hari): penjualan, modal barang, biaya', auth: 'session',
+    permission: 'kas.lihat_laporan', feature: 'profit_report', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.profitReport) },
   { method: 'GET', url: `${M}/cash/export`, tag: 'Pengeluaran & kas', summary: 'Unduh laporan kas satu periode sebagai berkas Excel (.xlsx), tanpa data pribadi pembeli', auth: 'session',
     permission: 'kas.lihat_laporan', feature: 'excel_export', params: s.params.storeId, query: s.cashReportQuery, success: xlsxFile,
     rateLimit: { max: 10, timeWindow: '10 minutes' } },

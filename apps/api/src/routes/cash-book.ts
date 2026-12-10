@@ -12,6 +12,7 @@ import { XLSX_TYPE } from './contract';
 import type { Handler } from './auth';
 import { fail } from './errors';
 import { offsetFrom, withinRange } from './expenses';
+import { profitReport } from './profit';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type EntryRow = typeof s.cashEntries.$inferSelect;
@@ -81,6 +82,8 @@ async function periodReport(tx: Transaction, storeId: string, from: string, to: 
  */
 async function exportSheets(tx: Transaction, storeId: string, from: string, to: string) {
   const report = await periodReport(tx, storeId, from, to);
+  const [{ timezone }] = await tx.select({ timezone: s.stores.timezone }).from(s.stores).where(eq(s.stores.id, storeId)) as [{ timezone: string }];
+  const profit = await profitReport(tx, storeId, timezone, from, to);
   const rows = await tx.select().from(s.cashEntries)
     .where(and(eq(s.cashEntries.storeId, storeId), gte(s.cashEntries.date, from), lte(s.cashEntries.date, to)))
     .orderBy(s.cashEntries.date, s.cashEntries.createdAt, s.cashEntries.id).limit(EXPORT_MAX_ENTRIES + 1);
@@ -100,6 +103,14 @@ async function exportSheets(tx: Transaction, storeId: string, from: string, to: 
       { name: 'Buku kas', widths: [14, 12, 16, 18, 18], rows: [
         ['Tanggal', 'Arah', 'Sumber', 'Cara bayar', 'Jumlah'],
         ...rows.map((e) => [e.date, e.direction === 'masuk' ? 'Masuk' : 'Keluar', SOURCE_NAME[e.source], e.channel ? CHANNEL_NAME[e.channel] : null, e.amount]),
+      ] },
+      { name: 'Untung rugi', widths: [44, 18, 18], rows: [
+        ['Untung rugi', 'Rupiah'], ['Dari tanggal', profit.from], ['Sampai tanggal', profit.to],
+        ['Penjualan (modal diketahui)', profit.salesWithCost], ['Modal barang terjual', profit.costOfGoods], ['Untung kotor', profit.grossProfit],
+        ['Biaya selain kulakan', profit.operatingExpenses], ['Untung rugi', profit.profit],
+        ['Penjualan tanpa modal diketahui (tidak dihitung)', profit.salesWithoutCost], ['Laporan lengkap', profit.complete ? 'Ya' : 'Belum'],
+        [], ['20 barang dengan untung terbesar (modal diketahui)', 'Penjualan', 'Untung'],
+        ...profit.products.map((p) => [p.productName, p.sales, p.profit]),
       ] },
     ],
   };

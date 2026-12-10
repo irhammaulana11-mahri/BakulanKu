@@ -26,7 +26,7 @@ test('the cash screen links to the report, which shows totals, days, channels an
   await expect(page.getByText(/Masuk Rp\s?400\.000/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Uang masuk menurut cara bayar' })).toBeVisible();
   await expect(page.getByText('Transport')).toBeVisible();
-  await expect(page.getByText('Untung rugi belum ada')).toBeVisible();
+  await expect(page.getByText('Ini laporan uang masuk dan keluar, bukan untung rugi')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
