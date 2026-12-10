@@ -15,14 +15,13 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
-    points: ['Semua fitur Pedagang', 'Hingga 5 akun karyawan', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
+    points: ['Semua fitur Pedagang', 'Sampai 3 lapak dengan satu langganan', 'Hingga 5 akun karyawan per lapak', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
   },
 ];
 
 /** Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). */
 export const IN_DEVELOPMENT: readonly string[] = [
   'Pembayaran QRIS lewat BakulanKu (bayar di muka)',
-  'Lebih dari satu lapak',
 ];
 
 export function PlanCards() {

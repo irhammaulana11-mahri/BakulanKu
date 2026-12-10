@@ -329,3 +329,9 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Paket tiap lapak dibaca lewat `paket_toko` (paket lapak utama) di guard dan `/me`; `/me` membawa `parentStoreId` dan `asleep`. Lapak tidur (lapak utama bukan Juragan): semua tulis ditolak `lapak_tidur` (409) di guard, baca dan ekspor tetap jalan; pesanan online ditolak oleh basis data.
 - `GET/POST /stalls` (tambah: izin sensitif `lapak.kelola`, paket Juragan, hanya dari lapak utama, maksimal 3, audit termasuk penolakan, tautan dibuat dari nama bila tidak diisi). Langganan di lapak tambahan dijawab `langganan_di_lapak_utama`. Karyawan di dua lapak ditolak `karyawan_di_lapak_lain`. Admin: daftar toko memakai paket lapak utama, ringkasan hanya menghitung lapak utama.
 - Berikutnya: web (pemilih lapak, layar Tambah lapak, pesan lapak tidur), lalu cabut "Lebih dari satu lapak" dari Dalam Pengembangan.
+
+## Fitur 6 langkah 4-5: layar web lebih dari satu lapak dan pencabutan dari Dalam Pengembangan (10 Des 2026)
+- Lainnya > "Lapak": pemilih lapak (diingat di perangkat saja, `bk_lapak`), "Tambah lapak" dari lapak utama (paket Juragan, `lapak.kelola`; paket lain melihat petunjuk naik paket; penuh bila sudah 3), catatan lapak tambahan, bagian Langganan diganti catatan "diatur dari lapak utama". Lapak tidur menampilkan pemberitahuan di setiap layar pedagang; API yang menolak tulis.
+- "Lebih dari satu lapak" keluar dari Dalam Pengembangan; Juragan: "Sampai 3 lapak dengan satu langganan", "Hingga 5 akun karyawan per lapak". Tersisa di Dalam Pengembangan hanya QRIS.
+- Belum: tampilan laporan gabungan antar lapak (disepakati menyusul), salin katalog antar lapak, respons admin 409 untuk langganan lapak tambahan.
+- Sebelum migrasi 0020 dijalankan di server: periksa tidak ada akun karyawan di lebih dari satu toko.

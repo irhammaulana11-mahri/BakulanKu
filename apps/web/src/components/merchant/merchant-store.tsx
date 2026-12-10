@@ -2,18 +2,27 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, isLoginRequired } from '@/lib/api';
-import { merchantAccess, pickMerchantStore, type MeStore, type MerchantAccess } from '@/lib/merchant/access';
+import { merchantAccess, pickMerchantStore, workingStores, type MeStore, type MerchantAccess } from '@/lib/merchant/access';
 import { useLoad } from '@/lib/use-load';
 
 interface MerchantStoreValue {
   store: MeStore;
   access: MerchantAccess;
+  /** Every stall the user works in; more than one for an owner with further stalls. */
+  stalls: MeStore[];
+  /** Switches the stall the screens work on. Remembered on this device only: it is a convenience, not a right. */
+  chooseStall: (storeId: string) => void;
+  /** Reloads /me (after a stall was added). */
+  reloadStalls: () => void;
 }
+
+const CHOICE_KEY = 'bk_lapak';
+const remembered = () => { try { return window.localStorage.getItem(CHOICE_KEY); } catch { return null; } };
 
 const MerchantStoreContext = createContext<MerchantStoreValue | null>(null);
 
@@ -36,8 +45,19 @@ function Frame({ children }: { children: ReactNode }) {
 export function MerchantStoreProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const me = useLoad((signal) => api.request('getMe', { signal }), 'me');
-  const store = me.data ? pickMerchantStore(me.data) : null;
-  const value = useMemo(() => (store ? { store, access: merchantAccess(store) } : null), [store]);
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const chooseStall = useCallback((storeId: string) => {
+    setChosen(storeId);
+    try { window.localStorage.setItem(CHOICE_KEY, storeId); } catch { /* a private window: the choice lasts until the page closes */ }
+  }, []);
+  const preferred = chosen === undefined ? (typeof window === 'undefined' ? null : remembered()) : chosen;
+  const store = me.data ? pickMerchantStore(me.data, preferred) : null;
+  const reloadStalls = me.reload;
+  const stalls = useMemo(() => (me.data ? workingStores(me.data) : []), [me.data]);
+  const value = useMemo(
+    () => (store ? { store, access: merchantAccess(store), stalls, chooseStall, reloadStalls } : null),
+    [store, stalls, chooseStall, reloadStalls],
+  );
 
   if (me.error) {
     if (isLoginRequired(me.error)) {
@@ -62,5 +82,17 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
       </Frame>
     );
   }
-  return <MerchantStoreContext.Provider value={value}>{children}</MerchantStoreContext.Provider>;
+  return (
+    <MerchantStoreContext.Provider value={value}>
+      {value.store.asleep ? (
+        <div role="status" className="mx-auto mt-3 max-w-md px-4">
+          <div className="rounded-lg border border-dashed border-muted-foreground bg-muted p-3 text-sm">
+            <p className="font-bold">Lapak ini sedang tidur</p>
+            <p>Paket Juragan sedang tidak aktif, jadi lapak tambahan ini hanya bisa dilihat. Tidak ada pesanan baru yang masuk. Aktifkan lagi paket Juragan dari lapak utama untuk memakainya.</p>
+          </div>
+        </div>
+      ) : null}
+      {children}
+    </MerchantStoreContext.Provider>
+  );
 }
