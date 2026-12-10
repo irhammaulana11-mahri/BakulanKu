@@ -51,13 +51,13 @@ describe('adding', () => {
     expect(notice.text).not.toMatch(/\b\d{6}\b/);
   });
 
-  it('reuses a person who already has an account, and keeps their name', async () => {
+  it('reuses a person who already has an account, keeps their name, and does not show it in the answer', async () => {
     const A = await paidStore('st-c', 'juragan');
     const person = await createUser(h.t.owner.db, 'Nama Lama');
     const res = await add(A, { phone: person.phone, name: 'Nama Baru' });
     expect(res.statusCode).toBe(201);
     expect(res.json().userId).toBe(person.id);
-    expect(res.json().name).toBe('Nama Lama');
+    expect(res.json().name).toBe('Nama Baru'); // never the account's own name: that would tell which numbers have accounts
   });
 
   it.each([
@@ -126,6 +126,38 @@ describe('adding', () => {
   });
 });
 
+describe('abuse limits and refusals', () => {
+  it('refuses a buyer of this store, and sends no message for any refusal', async () => {
+    const A = await paidStore('st-y', 'juragan');
+    const buyer = await h.member(A.storeId, 'pembeli');
+    const before = h.sent.length;
+    const res = await add(A, { phone: buyer.user.phone });
+    expect(res.statusCode).toBe(409);
+    const [entry] = await audits(A.storeId, 'karyawan.ditambah');
+    expect(entry).toMatchObject({ result: 'ditolak' });
+    expect(JSON.stringify(entry)).not.toContain(buyer.user.phone.slice(4));
+    expect(h.sent.length).toBe(before);
+  });
+
+  it('allows ten additions an hour per store, then answers 429 and sends nothing', async () => {
+    const A = await paidStore('st-z', 'juragan');
+    for (let i = 0; i < 5; i += 1) {
+      const made = (await add(A)).json();
+      await h.request('DELETE', U(A.storeId, `/${made.userId}`), A.cookie);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const made = (await add(A)).json();
+      await h.request('DELETE', U(A.storeId, `/${made.userId}`), A.cookie);
+    }
+    const before = h.sent.length;
+    const res = await add(A);
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error.code).toBe('terlalu_sering');
+    expect(h.sent.length).toBe(before);
+    expect(await memberships(A.storeId)).toHaveLength(0);
+  });
+});
+
 describe('who may manage employees', () => {
   it('not an employee, even with a forged grant; the attempt is recorded as refused', async () => {
     const A = await paidStore('st-l', 'juragan');
@@ -155,12 +187,14 @@ describe('who may manage employees', () => {
     const A = await paidStore('st-o');
     const { createSession } = await import('../src/session');
     const cookie = `__Host-bk_session=${(await createSession(h.t.app.db, A.owner.id, h.clock.now)).token}`;
-    for (const [method, payload] of [['POST', { name: 'Sri', phone: phone() }]] as const) {
-      const res = await h.app.inject({ method, url: U(A.storeId), payload, headers: { cookie, origin: 'https://bakulanku.test' } });
+    const made = await h.member(A.storeId, 'karyawan');
+    for (const [method, url, payload] of [['POST', U(A.storeId), { name: 'Sri', phone: phone() }], ['PATCH', U(A.storeId, `/${made.user.id}`), { grants: { 'produk.ubah': true } }], ['DELETE', U(A.storeId, `/${made.user.id}`), undefined]] as const) {
+      const res = await h.app.inject({ method, url, payload, headers: { cookie, origin: 'https://bakulanku.test' } });
       expect(res.statusCode).toBe(403);
       expect(res.json().error.code).toBe('reauth_required');
     }
-    expect(await memberships(A.storeId)).toHaveLength(0);
+    expect(await memberships(A.storeId)).toHaveLength(1);
+    expect((await memberships(A.storeId))[0]!.grants).toEqual({});
     const read = await h.app.inject({ method: 'GET', url: U(A.storeId), headers: { cookie, origin: 'https://bakulanku.test' } });
     expect(read.statusCode).toBe(200);
   });

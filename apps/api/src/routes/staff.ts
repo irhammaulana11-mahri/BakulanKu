@@ -24,6 +24,8 @@ export interface StaffDeps extends StoreDeps {
 
 const NOT_ADDABLE = { code: 'nomor_tidak_bisa_ditambahkan', message: 'Nomor ini tidak bisa ditambahkan sebagai karyawan.' };
 const LIMIT = { code: 'batas_karyawan', message: 'Jumlah karyawan sudah sampai batas paket Anda. Cabut seorang karyawan atau naikkan paket.' };
+const MAX_ADDITIONS_PER_HOUR = 10;
+const TOO_MANY = { code: 'terlalu_sering', message: 'Terlalu banyak penambahan karyawan dalam satu jam. Coba lagi nanti.' };
 const NOT_FOUND = { code: 'karyawan_tidak_ditemukan', message: 'Karyawan tidak ditemukan di toko ini.' };
 
 const allSwitches = (given: Grants) =>
@@ -69,6 +71,12 @@ export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
           .where(and(eq(s.memberships.storeId, store.storeId), eq(s.memberships.role, 'karyawan')))) as [{ count: number }];
         if (count >= limitsFor(store, deps.now()).employees) return refuse(409, LIMIT, 'batas_karyawan');
 
+        // Each addition sends a WhatsApp message to a number the owner chose, so the cap is per store and per hour, refused ones included.
+        const [{ recent }] = (await tx.select({ recent: sql<number>`count(*)::int` }).from(s.auditLogs).where(and(
+          eq(s.auditLogs.storeId, store.storeId), eq(s.auditLogs.action, 'karyawan.ditambah'),
+          sql`${s.auditLogs.at} > ${new Date(deps.now().getTime() - 3_600_000)}`))) as [{ recent: number }];
+        if (recent >= MAX_ADDITIONS_PER_HOUR) return refuse(429, TOO_MANY, 'terlalu_sering');
+
         const found = await tx.execute(sql`select auth_cari_atau_buat_pengguna(${body.phone}, ${body.name}) as id`);
         const staffId = (found.rows[0] as { id: string }).id;
         const [existing] = await tx.select({ role: s.memberships.role }).from(s.memberships)
@@ -85,7 +93,8 @@ export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
           actorUserId: userId, actorRole: store.role, action: 'karyawan.ditambah', category: 'akun', storeId: store.storeId,
           objectType: 'pengguna', objectId: staffId, detail: { grants: stored(body.grants ?? {}) },
         });
-        return { member: (await memberOf(tx, store.storeId, staffId))! };
+        // The name on an account that already existed is that person's own; answering with what the owner typed keeps it from being read by guessing numbers.
+        return { member: { ...(await memberOf(tx, store.storeId, staffId))!, name: body.name } };
       });
       if (reply.sent) return reply;
       const result = outcome as { refused: { status: number; code: string; message: string } } | { member: Member };
@@ -106,8 +115,11 @@ export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
       if (!before) return fail(reply, 404, NOT_FOUND.code, NOT_FOUND.message);
       // What is sent is the whole picture: a switch left out is off.
       const next = stored(body.grants);
-      await tx.update(s.memberships).set({ grants: next })
-        .where(and(eq(s.memberships.storeId, store.storeId), eq(s.memberships.userId, staffUserId), eq(s.memberships.role, 'karyawan')));
+      const changed = await tx.update(s.memberships).set({ grants: next })
+        .where(and(eq(s.memberships.storeId, store.storeId), eq(s.memberships.userId, staffUserId), eq(s.memberships.role, 'karyawan')))
+        .returning({ userId: s.memberships.userId });
+      // A removal that committed since the read leaves nothing to change, and nothing to audit as changed.
+      if (changed.length === 0) return fail(reply, 404, NOT_FOUND.code, NOT_FOUND.message);
       await tx.insert(s.auditLogs).values({
         actorUserId: userId, actorRole: store.role, action: 'karyawan.izin_diubah', category: 'akun', storeId: store.storeId,
         objectType: 'pengguna', objectId: staffUserId, detail: { before: stored(before.grants), after: next },
