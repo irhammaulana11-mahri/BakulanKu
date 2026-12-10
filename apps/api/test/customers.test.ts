@@ -2,7 +2,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contract } from '../src/routes/contract';
-import { createHarness, type Harness } from './harness';
+import { createHarness, WEB, type Harness } from './harness';
 
 let h: Harness;
 type Store = Awaited<ReturnType<Harness['store']>>;
@@ -98,8 +98,10 @@ describe('customers', () => {
   });
 });
 
-const debt = (store: Store, id: string, amount: number, cookie = store.cookie) => h.request('POST', U(store, `/${id}/debts`), cookie, { amount });
-const pay = (store: Store, id: string, amount: number, cookie = store.cookie) => h.request('POST', U(store, `/${id}/payments`), cookie, { amount });
+const debt = (store: Store, id: string, amount: number, cookie = store.cookie, key = crypto.randomUUID()) =>
+  h.request('POST', U(store, `/${id}/debts`), cookie, { amount }, { 'idempotency-key': key });
+const pay = (store: Store, id: string, amount: number, cookie = store.cookie, key = crypto.randomUUID()) =>
+  h.request('POST', U(store, `/${id}/payments`), cookie, { amount }, { 'idempotency-key': key });
 const cashOf = (store: Store) => db().select().from(h.s.cashEntries).where(eq(h.s.cashEntries.storeId, store.storeId));
 const mk = async (store: Store, body: object = {}) => (await add(store, { name: `Pelanggan ${++n}`, ...body })).json();
 
@@ -175,6 +177,64 @@ describe('paying bon', () => {
     await debt(A, c.id, 10_000);
     const results = await Promise.all([pay(A, c.id, 7_000), pay(A, c.id, 7_000)]);
     expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+  });
+});
+
+describe('sending the same request twice', () => {
+  it('records a bon once and answers the repeat the same way', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    const key = crypto.randomUUID();
+    expect((await debt(A, c.id, 8_000, A.cookie, key)).statusCode).toBe(201);
+    const again = await debt(A, c.id, 8_000, A.cookie, key);
+    expect(again.statusCode).toBe(201);
+    expect(again.json().balance).toBe(8_000);
+    const other = await debt(A, c.id, 9_000, A.cookie, key);
+    expect(other.statusCode).toBe(409);
+    expect(other.json().error.code).toBe('kunci_dipakai');
+  });
+
+  it('takes a payment once, with one cash entry, even when sent at the same moment', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 20_000);
+    const key = crypto.randomUUID();
+    const results = await Promise.all([pay(A, c.id, 20_000, A.cookie, key), pay(A, c.id, 20_000, A.cookie, key)]);
+    expect(results.map((r) => r.statusCode)).toEqual([201, 201]);
+    expect(results.every((r) => r.json().balance === 0)).toBe(true);
+    expect((await cashOf(A)).filter((e) => e.source === 'bayar_bon' && e.amount === 20_000)).toHaveLength(1);
+  });
+
+  it('refuses the same key for another note or another customer, but lets another store use it', async () => {
+    const A = await paid();
+    const B = await paid();
+    const c = await mk(A);
+    const other = await mk(A);
+    const key = crypto.randomUUID();
+    const send = (store: Store, id: string, note: string, k = key) =>
+      h.request('POST', U(store, `/${id}/debts`), store.cookie, { amount: 2_000, note }, { 'idempotency-key': k });
+    expect((await send(A, c.id, 'Beras')).statusCode).toBe(201);
+    expect((await send(A, c.id, 'Gula')).json().error.code).toBe('kunci_dipakai');
+    expect((await send(A, other.id, 'Beras')).json().error.code).toBe('kunci_dipakai');
+    expect((await send(B, (await mk(B)).id, 'Beras')).statusCode).toBe(201);
+  });
+
+  it('answers a repeat of a payment that settled the bon', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    await debt(A, c.id, 6_000);
+    const key = crypto.randomUUID();
+    expect((await pay(A, c.id, 6_000, A.cookie, key)).statusCode).toBe(201);
+    const again = await pay(A, c.id, 6_000, A.cookie, key);
+    expect(again.statusCode).toBe(201);
+    expect(again.json().balance).toBe(0);
+  });
+
+  it('needs the key', async () => {
+    const A = await paid();
+    const c = await mk(A);
+    const res = await h.app.inject({ method: 'POST', url: U(A, `/${c.id}/debts`), payload: { amount: 1_000 }, headers: { cookie: A.cookie, origin: WEB } });
+    expect(res.statusCode).toBe(400);
   });
 });
 

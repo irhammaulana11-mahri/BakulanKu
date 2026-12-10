@@ -51,7 +51,7 @@ test('adding a customer sends the number in +62 form; a bad number sends nothing
 test('giving bon over the limit is stopped on screen; within it, it is sent', async ({ page }) => {
   let sent: unknown;
   const calls = await mockApi(page, ownerRoutes({
-    [`POST ${storePath(`/customers/${CUSTOMER.id}/debts`)}`]: (request: Request) => { sent = request.postDataJSON(); return { status: 201, body: { ...CUSTOMER, balance: 90_000 } }; },
+    [`POST ${storePath(`/customers/${CUSTOMER.id}/debts`)}`]: (request: Request) => { sent = { body: request.postDataJSON(), key: request.headers()['idempotency-key'] }; return { status: 201, body: { ...CUSTOMER, balance: 90_000 } }; },
   }));
   await page.goto('/pedagang/bon');
   await page.getByRole('button', { name: /Bu Rina/ }).click();
@@ -63,7 +63,7 @@ test('giving bon over the limit is stopped on screen; within it, it is sent', as
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   await sheet.getByLabel('Jumlah').fill('30000');
   await sheet.getByRole('button', { name: 'Simpan bon' }).click();
-  await expect.poll(() => sent).toEqual({ amount: 30_000 });
+  await expect.poll(() => sent).toMatchObject({ body: { amount: 30_000 }, key: expect.any(String) });
 });
 
 test('taking a payment starts at the full balance and can be made smaller; more than owed is stopped', async ({ page }) => {

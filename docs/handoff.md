@@ -315,3 +315,7 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Belum: bon dari pesanan (ambil sekarang bayar nanti) dan bon dari Kasir (Kasir belum punya API). Teks paket hanya menjanjikan catat bon manual, cicilan, dan pengingat.
 - Perlu keputusan PO: CLAUDE.md aturan 16 masih menyebut bon pelanggan, QRIS, kulakan/HPP, stok opname, laporan untung rugi, ekspor Excel sebagai belum tersedia; sebagian besar sudah jadi. Usul PR dokumentasi terpisah.
 - Migrasi 0014 sampai 0018 belum dijalankan di server mana pun.
+
+## Bon: tautan kas dan kunci idempotensi (migrasi 0019, disetujui PO 10 Des 2026)
+- `kas.piutang_id` (FK gabungan, unik per pembayaran, wajib untuk sumber `bayar_bon` dan hanya untuk itu) menggantikan pencocokan waktu transaksi; `piutang.idempotency_key` (unik per toko). Catat bon dan bayar kini memakai `Idempotency-Key` (ulangan dijawab sama, isi beda ditolak `kunci_dipakai`, serentak aman). Layar mengirim kunci yang tetap untuk percobaan ulang.
+- Migrasi 0014 sampai 0019 belum dijalankan di server.

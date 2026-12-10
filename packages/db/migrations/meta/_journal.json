@@ -134,6 +134,13 @@
       "when": 1796885027525,
       "tag": "0018_bon_pelanggan",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796888750983,
+      "tag": "0019_bon_tautan_kas",
+      "breakpoints": true
     }
   ]
 }

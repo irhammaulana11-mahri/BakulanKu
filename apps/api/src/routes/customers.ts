@@ -57,6 +57,20 @@ async function lockCustomer(tx: Transaction, storeId: string, customerId: string
 
 const REVERSE_ACTION = 'bon.batal';
 
+/**
+ * A repeat of a request already done: same key at the same moment waits for the first (advisory lock), and the same key with
+ * different content is refused. Returns the earlier entry when this is a true repeat.
+ */
+async function repeatOf(tx: Transaction, storeId: string, key: string, same: { customerId: string; kind: 'utang' | 'bayar'; amount: number; userId: string; note: string | null }) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bon:${storeId}:${key}`}, 0))`);
+  const [earlier] = await tx.select().from(s.receivables).where(and(eq(s.receivables.storeId, storeId), eq(s.receivables.idempotencyKey, key)));
+  if (!earlier) return undefined;
+  if (earlier.customerId !== same.customerId || earlier.kind !== same.kind || earlier.amount !== same.amount || earlier.recordedBy !== same.userId || earlier.note !== same.note) {
+    throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk catatan bon lain. Muat ulang lalu coba lagi.');
+  }
+  return earlier;
+}
+
 /** Refusals are returned, not thrown, so the audit row of the refused attempt commits (rule 4). Nothing else is written before them. */
 async function reverseEntry(tx: Transaction, request: FastifyRequest): Promise<ReturnType<typeof view> | Refused> {
   const { customerId, entryId } = request.params as { customerId: string; entryId: string };
@@ -88,14 +102,9 @@ async function reverseEntry(tx: Transaction, request: FastifyRequest): Promise<R
 
   let cashEntryId: string | null = null;
   if (entry.kind === 'bayar') {
-    // The payment and its cash row were written in one transaction, so they share a timestamp.
-    const matches = await tx.select().from(s.cashEntries).where(and(
-      eq(s.cashEntries.storeId, store.storeId), eq(s.cashEntries.source, 'bayar_bon'), isNull(s.cashEntries.reversesId),
-      eq(s.cashEntries.amount, entry.amount),
-      // Compared in the database: JavaScript dates drop the microseconds.
-      sql`${s.cashEntries.createdAt} = (select dibuat_pada from piutang where id = ${entry.id})`));
-    const cash = matches.length === 1 ? matches[0]! : undefined;
-    if (!cash) return refuse(409, 'kas_tidak_cocok', 'Uang masuk pembayaran ini tidak bisa dipastikan. Hubungi bantuan.');
+    const [cash] = await tx.select().from(s.cashEntries).where(and(
+      eq(s.cashEntries.storeId, store.storeId), eq(s.cashEntries.receivableId, entry.id), isNull(s.cashEntries.reversesId)));
+    if (!cash) throw new Error(`payment ${entry.id} has no cash entry`);
     // Same lock the cash book takes, so a correction there and a cancellation here cannot cross.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kas:${cash.id}`}, 0))`);
     const [corrected] = await tx.select({ id: s.cashEntries.id }).from(s.cashEntries).where(eq(s.cashEntries.reversesId, cash.id));
@@ -172,13 +181,16 @@ export function customerHandlers(deps: StoreDeps): Record<string, Handler> {
       const { customerId } = request.params as { customerId: string };
       const body = request.body as z.infer<typeof apiSchema.debtBody>;
       const { store, userId } = context(request);
+      const key = request.headers['idempotency-key'] as string;
       const { customer, balance } = await lockCustomer(tx, store.storeId, customerId);
+      const earlier = await repeatOf(tx, store.storeId, key, { customerId, kind: 'utang', amount: body.amount, userId, note: body.note || null });
+      if (earlier) { reply.status(201); return (await load(tx, store.storeId, customerId))!; }
       if (!customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');
       if (customer.creditLimit !== null && balance + body.amount > customer.creditLimit) {
         throw new Refused(409, 'melebihi_batas_bon', 'Bon ini melewati batas bon pelanggan.');
       }
       await tx.insert(s.receivables).values({
-        storeId: store.storeId, customerId, kind: 'utang', amount: body.amount, note: body.note || null, recordedBy: userId,
+        storeId: store.storeId, customerId, kind: 'utang', amount: body.amount, note: body.note || null, recordedBy: userId, idempotencyKey: key,
       });
       reply.status(201);
       return (await load(tx, store.storeId, customerId))!;
@@ -188,12 +200,17 @@ export function customerHandlers(deps: StoreDeps): Record<string, Handler> {
       const { customerId } = request.params as { customerId: string };
       const body = request.body as z.infer<typeof apiSchema.paymentBody>;
       const { store, userId } = context(request);
+      const key = request.headers['idempotency-key'] as string;
       const { customer, balance } = await lockCustomer(tx, store.storeId, customerId);
+      const earlier = await repeatOf(tx, store.storeId, key, { customerId, kind: 'bayar', amount: body.amount, userId, note: body.note || null });
+      if (earlier) { reply.status(201); return (await load(tx, store.storeId, customerId))!; }
       if (body.amount > balance) throw new Refused(409, 'melebihi_saldo', 'Pembayaran lebih besar dari sisa bon.');
       const note = body.note || null;
-      await tx.insert(s.receivables).values({ storeId: store.storeId, customerId, kind: 'bayar', amount: body.amount, note, recordedBy: userId });
+      const [payment] = await tx.insert(s.receivables).values({
+        storeId: store.storeId, customerId, kind: 'bayar', amount: body.amount, note, recordedBy: userId, idempotencyKey: key,
+      }).returning({ id: s.receivables.id });
       await tx.insert(s.cashEntries).values({
-        storeId: store.storeId, direction: 'masuk', amount: body.amount, source: 'bayar_bon', description: note ?? `Bayar bon ${customer.name}`,
+        storeId: store.storeId, receivableId: payment!.id, direction: 'masuk', amount: body.amount, source: 'bayar_bon', description: note ?? `Bayar bon ${customer.name}`,
         date: today, recordedBy: userId,
       });
       reply.status(201);

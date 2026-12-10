@@ -99,11 +99,11 @@ export function CustomerDetail({ customerId, onClose, onChanged }: Props) {
           <AmountSheet open={mode === 'debt'} onOpenChange={(open) => !open && setMode(null)} title="Catat bon"
             description="Barang dibawa sekarang, dibayar nanti. Belum ada uang masuk di buku kas."
             submitLabel="Simpan bon" max={roomLeft(data)} overMessage="Melewati batas bon pelanggan."
-            onSubmit={async (amount, note) => { await api.request('addDebt', { params, body: { amount, ...(note ? { note } : {}) } }); reload(); }} />
+            onSubmit={async (amount, note, key) => { await api.request('addDebt', { params, body: { amount, ...(note ? { note } : {}) }, idempotencyKey: key }); reload(); }} />
           <AmountSheet open={mode === 'payment'} onOpenChange={(open) => !open && setMode(null)} title="Terima bayar"
             description="Boleh dicicil. Uang masuk tercatat di buku kas."
             submitLabel="Simpan pembayaran" max={data.balance} initialAmount={data.balance} overMessage="Lebih besar dari sisa bon."
-            onSubmit={async (amount, note) => { await api.request('addPayment', { params, body: { amount, ...(note ? { note } : {}) } }); reload(); }} />
+            onSubmit={async (amount, note, key) => { await api.request('addPayment', { params, body: { amount, ...(note ? { note } : {}) }, idempotencyKey: key }); reload(); }} />
           <ReasonSheet
             open={cancelling !== null}
             onOpenChange={(open) => !open && setCancelling(null)}

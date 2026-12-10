@@ -88,6 +88,35 @@ describe('the ledger', () => {
   });
 });
 
+describe('the link between a payment and its cash entry', () => {
+  const cash = (who: typeof A, values: Partial<typeof s.cashEntries.$inferInsert>) => t.owner.db.insert(s.cashEntries)
+    .values({ storeId: who.storeId, direction: 'masuk', amount: 4_000, source: 'bayar_bon', date: '2026-12-10', recordedBy: who.owner.id, ...values }).returning();
+
+  it('is required for bon payments, and only they carry it', async () => {
+    const c = await customer(A);
+    const payment = await entry(A, c.id, 'bayar', 4_000, '2026-12-10T03:00:00Z');
+    await rejects(cash(A, {}), /kas_bayar_bon_piutang/);
+    await rejects(cash(A, { source: 'kasir', receivableId: payment.id }), /kas_bayar_bon_piutang/);
+    expect((await cash(A, { receivableId: payment.id }))[0]!.receivableId).toBe(payment.id);
+  });
+
+  it('is one cash entry per payment, and cannot point at another store\'s payment', async () => {
+    const c = await customer(A);
+    const payment = await entry(A, c.id, 'bayar', 4_000, '2026-12-10T04:00:00Z');
+    await cash(A, { receivableId: payment.id });
+    await rejects(cash(A, { receivableId: payment.id }), /kas_sekali_per_piutang/);
+    const another = await entry(A, c.id, 'bayar', 4_000, '2026-12-10T05:00:00Z');
+    await rejects(cash(B, { receivableId: another.id }), /kas_piutang_fk|violates foreign key/);
+  });
+
+  it('keeps a bon request key once per store', async () => {
+    const c = await customer(A);
+    const key = `k-${++n}`;
+    await t.owner.db.insert(s.receivables).values({ storeId: A.storeId, customerId: c.id, kind: 'utang', amount: 1_000, recordedBy: A.owner.id, idempotencyKey: key });
+    await rejects(t.owner.db.insert(s.receivables).values({ storeId: A.storeId, customerId: c.id, kind: 'utang', amount: 1_000, recordedBy: A.owner.id, idempotencyKey: key }), /piutang_idempotensi/);
+  });
+});
+
 describe('the reminder functions (worker only)', () => {
   const due = (now: string) => t.worker.pool.query<{ pelanggan_id: string; urutan: number; saldo: string; no_wa: string }>(
     'select * from bon_perlu_diingatkan($1)', [now]).then((r) => r.rows);

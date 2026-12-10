@@ -38501,6 +38501,16 @@
             "in": "path",
             "name": "customerId",
             "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true
           }
         ],
         "security": [
@@ -38878,6 +38888,16 @@
             },
             "in": "path",
             "name": "customerId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "in": "header",
+            "name": "idempotency-key",
             "required": true
           }
         ],
