@@ -11,7 +11,7 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
   },
   {
     plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
-    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', `Uji coba ${TRIAL_DAYS} hari`],
+    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', 'Catat kulakan, modal barang dihitung otomatis', 'Stok opname dan peringatan stok menipis', 'Laporan untung rugi', `Uji coba ${TRIAL_DAYS} hari`],
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
@@ -22,10 +22,7 @@ export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: s
 /** Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). */
 export const IN_DEVELOPMENT: readonly string[] = [
   'Pembayaran QRIS lewat BakulanKu (bayar di muka)',
-  'Laporan untung rugi',
   'Bon pelanggan dan pengingat',
-  'Kulakan dan harga pokok (HPP)',
-  'Stok opname',
   'Lebih dari satu lapak',
 ];
 

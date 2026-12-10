@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { PackagePlus } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -80,7 +81,9 @@ function History({ storeId, product, added }: { storeId: string; product: Produc
 
 const emptyDraft = (kind: AdjustKind = 'masuk'): AdjustmentDraft => ({ kind, amount: '', reason: '' });
 
-function AdjustSheet({ open, onOpenChange, storeId, product, onSaved }: {
+function AdjustSheet({ open, onOpenChange, storeId, product, purchasing, onSaved }: {
+  /** Goods arriving are recorded as a purchase, so their cost is known. */
+  purchasing: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   storeId: string;
@@ -88,7 +91,7 @@ function AdjustSheet({ open, onOpenChange, storeId, product, onSaved }: {
   onSaved: (result: ResponseOf<'adjustStock'>) => void;
 }) {
   const fractions = product.kind === 'timbang';
-  const [draft, setDraftState] = useState<AdjustmentDraft>(emptyDraft());
+  const [draft, setDraftState] = useState<AdjustmentDraft>(emptyDraft(purchasing ? 'rusak' : 'masuk'));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -136,10 +139,15 @@ function AdjustSheet({ open, onOpenChange, storeId, product, onSaved }: {
         <ChoiceChips
           legend="Jenis perubahan"
           name="jenis-stok"
-          options={ADJUST_KINDS}
+          options={purchasing ? ADJUST_KINDS.filter((k) => k.value !== 'masuk') : ADJUST_KINDS}
           value={draft.kind}
           onChange={(value) => setDraft({ ...draft, kind: value })}
         />
+        {purchasing && (
+          <p className="text-sm text-muted-foreground">
+            Barang datang? Catat lewat <Link href="/pedagang/kulakan" className="font-bold text-primary-strong underline">Kulakan</Link>, supaya modalnya ikut terhitung.
+          </p>
+        )}
         <AmountField
           label={kind.amountLabel}
           unit={product.unit}
@@ -221,6 +229,7 @@ export function StockSection({ storeId, product, access, onStock }: {
           onOpenChange={setOpen}
           storeId={storeId}
           product={product}
+          purchasing={access.purchasing}
           onSaved={(result) => {
             setOpen(false);
             onStock(result.stock);

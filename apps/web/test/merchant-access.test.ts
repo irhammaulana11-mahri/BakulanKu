@@ -30,7 +30,7 @@ describe('merchantAccess', () => {
   it('lets an owner on the Pedagang plan do everything on the product screens', () => {
     expect(merchantAccess(store(), NOW)).toEqual({
       canEditProducts: true, canSeeStock: true, canAdjustStock: true,
-      multiUnit: true, wholesale: true, lowStockAlert: true, productLimit: null,
+      multiUnit: true, wholesale: true, lowStockAlert: true, purchasing: true, productLimit: null,
     });
   });
 

@@ -286,3 +286,9 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Peringatan stok menipis sudah ada sejak sebelumnya (stok minimum + label "Stok menipis" di daftar barang, paket Pedagang ke atas); tidak perlu pekerjaan baru.
 - Catatan: kasir belum punya API, jadi penjualan kasir belum masuk laporan; saat kasir dibangun harus mencatat modal juga.
 - Berikutnya: cabut "barang masuk" tanpa harga dari penyesuaian stok, lalu perbarui daftar paket dan "Dalam Pengembangan".
+
+## Fitur 4 langkah 7: barang masuk lewat Kulakan, daftar paket (10 Des 2026)
+- Keputusan PO: barang masuk tidak berdiri sendiri. Di paket yang punya kulakan (Pedagang ke atas) API menolak `masuk` di `/stock-adjustments` dengan `pakai_kulakan` dan layar mengarahkan ke Kulakan. **Pemula tetap memakai "Barang masuk" tanpa harga**, karena kulakan baru mulai di Pedagang; kalau PO ingin kulakan juga di Pemula, itu perubahan paket (`purchasing` di `plans.ts`) yang perlu persetujuan.
+- Stok awal saat membuat barang (`initialStock`) tetap tanpa harga, jadi modalnya belum diketahui sampai ada kulakan; laporan untung rugi menandainya.
+- "Kulakan dan harga pokok", "Stok opname", "Laporan untung rugi" dipindah dari Dalam Pengembangan ke daftar paket Pedagang. Yang masih Dalam Pengembangan: QRIS di muka, bon pelanggan, lebih dari satu lapak.
+- Fitur 4 selesai di kode. Belum dijalankan di server: migrasi 0014 sampai 0017.

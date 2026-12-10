@@ -1,7 +1,7 @@
 import { apiSchema } from '@bakulanku/shared';
 import { expect, test } from '@playwright/test';
 import {
-  PRODUCT, SCREENSHOTS, checkA11y, fail, id, merchantRoutes, mockApi, products, scrollWidth, smallTargets, staff, storePath,
+  PRODUCT, SCREENSHOTS, checkA11y, fail, id, me, merchantRoutes, mockApi, products, scrollWidth, smallTargets, staff, storePath,
 } from './support/merchant';
 
 const movements = apiSchema.stockMovementList.parse({
@@ -12,7 +12,9 @@ const movements = apiSchema.stockMovementList.parse({
   nextCursor: null,
 });
 
+/** Goods in without a price exists on Pemula only; where purchasing exists it goes through Kulakan. */
 const stockRoutes = (overrides = {}) => merchantRoutes({
+  'GET /v1/me': () => me({ plan: 'pemula' }),
   [`GET ${storePath(`/products/${PRODUCT.sabun}/stock-movements`)}`]: () => movements,
   [`GET ${storePath(`/products/${PRODUCT.cabai}/stock-movements`)}`]: () => ({ items: [], nextCursor: null }),
   ...overrides,
@@ -31,7 +33,6 @@ test('shows stock and history, and the owner records goods in with a ready reaso
   await page.goto(`/pedagang/produk/${PRODUCT.sabun}`);
   await expect(page.getByText('Stok sekarang', { exact: true })).toBeVisible();
   await expect(page.getByText('3 pcs', { exact: true })).toBeVisible();
-  await expect(page.getByText('Stok menipis')).toBeVisible();
   await expect(page.getByText('Pesanan #12')).toBeVisible();
   await expect(page.getByText('−2 pcs')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
@@ -131,4 +132,15 @@ test('products without stock tracking say so', async ({ page }) => {
   await page.goto(`/pedagang/produk/${PRODUCT.cabai}`);
   await expect(page.getByText('Stok barang ini tidak dicatat.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ubah stok' })).toHaveCount(0);
+});
+
+test('where purchasing exists, goods in is not offered and the sheet points to Kulakan; the low-stock label shows', async ({ page }) => {
+  await mockApi(page, stockRoutes({ 'GET /v1/me': () => me({ plan: 'pedagang' }) }));
+  await page.goto(`/pedagang/produk/${PRODUCT.sabun}`);
+  await expect(page.getByText('Stok menipis')).toBeVisible();
+  await page.getByRole('button', { name: 'Ubah stok' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('radio', { name: 'Barang masuk' })).toHaveCount(0);
+  await expect(sheet.getByRole('radio', { name: 'Rusak' })).toBeChecked();
+  await expect(sheet.getByRole('link', { name: 'Kulakan' })).toHaveAttribute('href', '/pedagang/kulakan');
 });
