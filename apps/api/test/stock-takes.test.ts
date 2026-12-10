@@ -49,6 +49,8 @@ describe('a stock count', () => {
     const empty = await h.store(`opn-${++n}`);
     await db().update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, empty.storeId));
     expect((await start(empty)).json().error.code).toBe('tidak_ada_barang_berstok');
+    expect((await audits(empty, 'stok.opname_mulai')).map((a) => a.result)).toEqual(['ditolak']);
+    expect((await audits(store, 'stok.opname_mulai')).map((a) => a.result).sort()).toEqual(['berhasil', 'ditolak']);
     expect(await db().select().from(h.s.stockTakes).where(eq(h.s.stockTakes.storeId, empty.storeId))).toEqual([]);
   });
 
@@ -101,6 +103,9 @@ describe('a stock count', () => {
     expect((await count(store, take.id, [{ productId: pack.id, counted: '1' }])).json().error.code).toBe('opname_selesai');
     expect((await start(store)).statusCode).toBe(201);
     expect(await stock(pack.id)).toMatchObject({ onHand: '9.000' });
+    // Every refusal above is on record, with its code.
+    const refused = [...await audits(store, 'stok.opname_selesai'), ...await audits(store, 'stok.opname_hitung')].filter((a) => a.result === 'ditolak');
+    expect(refused.map((a) => (a.detail as { code: string }).code).sort()).toEqual(['belum_ada_hitungan', 'opname_selesai', 'opname_selesai']);
   });
 
   it.each<[string, (ids: { pack: string; plain: string }) => object[], string]>([

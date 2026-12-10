@@ -272,3 +272,7 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 ## Fitur 4 langkah 3: layar web Kulakan (10 Des 2026)
 - `/pedagang/kulakan`: daftar, catat (banyak barang, satuan jual, total harga per barang, pemasok opsional atau baru), rincian, batal oleh pemilik dengan alasan. Tautan di Lainnya hanya untuk yang punya `kulakan.catat`; Pemula melihat ajakan naik paket.
 - Berikutnya: stok opname (API + layar), peringatan stok menipis, laporan untung rugi, cabut "masuk" tanpa harga dari penyesuaian stok. "Kulakan dan harga pokok" baru dicabut dari Dalam Pengembangan setelah semuanya selesai.
+
+## Fitur 4 langkah 4: API stok opname (10 Des 2026)
+- `GET/POST /stock-takes`, `GET /stock-takes/:id`, `PATCH .../counts`, `POST .../finish`. Hanya pemilik (`stok.opname`, sensitif, kode WA segar), paket Pedagang ke atas (`stock_opname`). Satu opname berjalan per toko. Selesai = selisih terhadap saldo saat itu dicatat sebagai mutasi `penyesuaian` ber-`opname_id` dalam satu transaksi; sesudahnya final. Penolakan tercatat di audit.
+- Berikutnya: layar web opname, peringatan stok menipis, laporan untung rugi, cabut "masuk" tanpa harga.
