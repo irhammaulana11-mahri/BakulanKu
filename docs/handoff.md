@@ -346,3 +346,8 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - API: GET/PUT/DELETE `/v1/merchant/stores/{id}/qris` (baca: `toko.pengaturan`; ubah dan hapus: `rekening.ubah`, sensitif, wajib autentikasi ulang, diaudit tanpa menyimpan kode). Validator `checkStaticQris` di `packages/shared` (CRC16, QRIS statis tanpa nominal, IDR, template merchant). Pesanan pembeli memuat `qris` pada status bayar_saat_ambil/disiapkan/siap_diambil lewat fungsi `qris_toko_publik` (hanya toko aktif).
 - Web: Lainnya > QRIS toko (gambar dibaca dengan BarcodeDetector bila ada, atau tempel kode), kartu "Mau bayar pakai QRIS?" di status pesanan. QR digambar dengan encoder sendiri `lib/qr.ts` karena `pnpm add qrcode jsqr` ditolak kebijakan umur rilis (turbo 2.11.14 baru 4 hari); diverifikasi dengan zxing-cpp pada panjang 1 sampai 600. Jika PO mau, pakai pustaka setelah turbo cukup umur.
 - Tersisa di Dalam Pengembangan: QRIS di muka lewat BakulanKu dengan konfirmasi otomatis (opsi B), menunggu keputusan PO.
+
+## Login admin: surel, kata sandi, authenticator (10 Des 2026)
+- PR #127 (tabel `admin_kredensial`, scrypt, CLI `admin:create --email` dan `admin:set-password`), #128 (API `POST /v1/admin/auth/login`, kunci akun 5x gagal/15 menit, OTP WhatsApp tidak membuka dan tidak dikirim ke akun admin, migrasi 0023), dan halaman `/admin/masuk` (PR 3). Migrasi 0022 dan 0023 belum dijalankan di server.
+- Sebelum rilis: atur kata sandi tiap admin lewat `admin:create` (nomor yang sama dikenali), kalau tidak tidak ada admin yang bisa masuk.
+- Autentikasi ulang aksi sensitif admin tetap memakai kesegaran sesi TOTP (8 jam); tidak ada langkah baru.
