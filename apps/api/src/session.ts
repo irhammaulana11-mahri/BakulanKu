@@ -50,7 +50,7 @@ async function currentPolicy(tx: Transaction, user: SessionUser): Promise<Sessio
  * `now` comes from the caller (the API's clock, a fake one in tests). The policy is the user's strictest role at this moment;
  * it is written once and never changed, and the session ends at the maximum age of that policy.
  */
-export async function createSession(db: Database, userId: string, now: Date = new Date()):
+export async function createSession(db: Database, userId: string, now: Date = new Date(), proven: { totpAt?: Date } = {}):
   Promise<{ token: string; user: SessionUser; policy: SessionPolicy; maxAgeSeconds: number }> {
   const token = newSessionToken();
   return withContext(db, { userId }, async (tx) => {
@@ -59,7 +59,7 @@ export async function createSession(db: Database, userId: string, now: Date = ne
     const policy = await currentPolicy(tx, user);
     const maxAgeSeconds = SESSION_RULES[policy].maxHours * 3600;
     await tx.insert(s.sessions).values({
-      userId, tokenHash: hashSessionToken(token), policy, lastActiveAt: now,
+      userId, tokenHash: hashSessionToken(token), policy, lastActiveAt: now, ...(proven.totpAt && { totpAt: proven.totpAt }),
       expiresAt: new Date(now.getTime() + maxAgeSeconds * 1000),
     });
     return { token, user, policy, maxAgeSeconds };

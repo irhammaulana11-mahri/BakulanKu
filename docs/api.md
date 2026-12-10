@@ -56,6 +56,7 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
+| `POST /v1/admin/auth/login` | Masuk admin platform: surel, kata sandi, dan kode authenticator (tanpa nomor HP) | publik |
 | `GET /v1/admin/totp` | Apakah kode authenticator sudah dimasukkan | admin |
 | `POST /v1/admin/totp/verify` | Masukkan kode authenticator (berlaku selama sesi admin: paling lama 8 jam) | admin |
 | `GET /v1/admin/merchant-registrations` | Antrean verifikasi pedagang | admin |

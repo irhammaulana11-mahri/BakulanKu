@@ -65,12 +65,18 @@ const isOwner = async (db: Database, userId: string) => (await withContext(db, {
   tx.select({ userId: s.memberships.userId }).from(s.memberships)
     .where(and(eq(s.memberships.userId, userId), eq(s.memberships.role, 'pemilik'))).limit(1))).length > 0;
 
+const isAdminNumber = async (db: Database, phone: string) =>
+  (await db.execute(sql`select nomor_admin_platform(${phone}) as admin`)).rows[0]?.admin === true;
+
 export function authHandlers({ db, otp, now }: Services): Record<string, Handler> {
   return {
     'POST /v1/auth/otp/request': async (request, reply) => {
       const { phone } = request.body as z.infer<typeof apiSchema.otpRequestBody>;
+      // A platform admin signs in with e-mail, password and authenticator code: no code is sent to that number. Everything else
+      // (the answer, the wait between requests, the hourly limit) is the same, so it does not tell who is an admin.
+      const send = !(await isAdminNumber(db, phone));
       try {
-        return await otp.request('login', phone);
+        return await otp.request('login', phone, { send });
       } catch (error) {
         if (!(error instanceof OtpRateLimitedError)) throw error;
         return codeNotSentYet(reply, error);
@@ -81,6 +87,8 @@ export function authHandlers({ db, otp, now }: Services): Record<string, Handler
       const { phone, code } = request.body as z.infer<typeof apiSchema.otpVerifyBody>;
       const check = await otp.verify('login', phone, code);
       if (!check.ok) return codeRefused(reply, check);
+      // Never a session for an admin from a WhatsApp code, even for a code that was sent before this rule: same answer as an expired code.
+      if (await isAdminNumber(db, phone)) return codeRefused(reply, { ok: false, reason: 'kode_tidak_berlaku' });
       const found = await db.execute(sql`select auth_cari_atau_buat_pengguna(${phone}, ${NEW_USER_NAME}) as id`);
       const { token, user, maxAgeSeconds } = await createSession(db, found.rows[0]!.id as string, (now ?? (() => new Date()))());
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));

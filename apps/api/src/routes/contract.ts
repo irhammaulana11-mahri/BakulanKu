@@ -65,6 +65,8 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/merchant-registrations/:registrationId', tag: 'Pendaftaran', summary: 'Status pendaftaran', auth: 'public',
     params: s.params.registrationId, success: ok(s.registrationStatus) },
 
+  { method: 'POST', url: '/v1/admin/auth/login', tag: 'Admin', summary: 'Masuk admin platform: surel, kata sandi, dan kode authenticator (tanpa nomor HP)', auth: 'public',
+    body: s.adminLoginBody, success: ok(s.sessionResponse), rateLimit: { max: 10, timeWindow: '15 minutes' } },
   /* admin verification */
   { method: 'GET', url: '/v1/admin/totp', tag: 'Admin', summary: 'Apakah kode authenticator sudah dimasukkan', auth: 'admin',
     beforeTotp: true, success: ok(s.totpState) },

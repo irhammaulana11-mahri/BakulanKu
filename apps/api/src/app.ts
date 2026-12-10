@@ -25,6 +25,7 @@ import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
 import { adminSummaryHandlers } from './routes/admin-summary';
 import { adminSupportHandlers } from './routes/admin-support';
+import { adminLoginHandlers } from './routes/admin-login';
 import { adminTotpHandlers } from './routes/admin-totp';
 import { platformSettingsHandlers } from './routes/platform-settings';
 import { authHandlers, type Handler, type Services } from './routes/auth';
@@ -175,6 +176,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...adminSubscriptionHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminBillingHandlers({ db: services.db, now: services.now ?? (() => new Date()), totp: services.totp }),
     ...adminSummaryHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...(services.totp && adminLoginHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...platformSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...storeSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
