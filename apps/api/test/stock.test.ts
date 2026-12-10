@@ -184,3 +184,16 @@ describe('stock history', () => {
     expect(foreign.json().error.code).toBe('produk_tidak_ada');
   });
 });
+
+describe('goods in where purchasing exists', () => {
+  it('is refused with a pointer to Kulakan on Pedagang, while damaged and recount still work; Pemula keeps goods in', async () => {
+    const paid = await h.store('stok-kulakan');
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang', trialEndsAt: null }).where(eq(h.s.subscriptions.storeId, paid.storeId));
+    const p = await product({ name: 'Mi', kind: 'kemasan', unit: 'pcs', price: 3500, initialStock: '10' }, paid);
+    const refused = await adjust({ productId: p.id, kind: 'masuk', quantity: '5', reason: 'Datang' }, paid);
+    expect([refused.statusCode, refused.json().error.code]).toEqual([400, 'pakai_kulakan']);
+    expect((await balance(p.id)).onHand).toBe('10.000');
+    expect((await adjust({ productId: p.id, kind: 'rusak', quantity: '1', reason: 'Pecah' }, paid)).statusCode).toBe(201);
+    expect((await adjust({ productId: p.id, kind: 'penyesuaian', countedQuantity: '8', reason: 'Hitung rak' }, paid)).statusCode).toBe(201);
+  });
+});

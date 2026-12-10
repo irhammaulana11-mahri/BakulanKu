@@ -1,6 +1,6 @@
 /** C10: stock history and single-product corrections. Every correction is a new movement plus an audit row. */
 import { schema as s, type Transaction } from '@bakulanku/db';
-import { apiSchema, costOfStock, formatStock, parseStock } from '@bakulanku/shared';
+import { apiSchema, canUse, costOfStock, formatStock, parseStock } from '@bakulanku/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { trimDecimal } from '../store-time';
@@ -93,6 +93,10 @@ export function stockHandlers(deps: StoreDeps): Record<string, Handler> {
         return { stock: await onHand(tx, earlier.productId), movement: await movementById(tx, earlier.id) };
       }
 
+      // Where purchasing exists, goods come in through a purchase: a stock-in without a price would leave the cost of goods unknown.
+      if (body.kind === 'masuk' && canUse('purchasing', store, deps.now())) {
+        throw new Refused(400, 'pakai_kulakan', 'Barang masuk dicatat lewat Kulakan, supaya modalnya ikut terhitung.');
+      }
       const product = await findProduct(tx, store.storeId, body.productId);
       if (!product.tracksStock) {
         throw new Refused(400, 'stok_tidak_dicatat', `Stok ${product.name} tidak dicatat. Nyalakan pencatatan stok dulu di pengaturan barang.`);

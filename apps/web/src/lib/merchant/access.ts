@@ -17,6 +17,8 @@ export interface MerchantAccess {
   multiUnit: boolean;
   wholesale: boolean;
   lowStockAlert: boolean;
+  /** Purchases (kulakan) exist, so goods come in through one. */
+  purchasing: boolean;
   /** null means unlimited. */
   productLimit: number | null;
 }
@@ -44,6 +46,7 @@ export function merchantAccess(store: MeStore, now: Date = new Date()): Merchant
     multiUnit: canUse('multi_unit', plan, now),
     wholesale: canUse('wholesale_price', plan, now),
     lowStockAlert: canUse('low_stock_alert', plan, now),
+    purchasing: canUse('purchasing', plan, now),
     productLimit: limitsFor(plan, now).activeProducts,
   };
 }
