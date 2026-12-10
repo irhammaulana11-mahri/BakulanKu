@@ -276,3 +276,7 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 ## Fitur 4 langkah 4: API stok opname (10 Des 2026)
 - `GET/POST /stock-takes`, `GET /stock-takes/:id`, `PATCH .../counts`, `POST .../finish`. Hanya pemilik (`stok.opname`, sensitif, kode WA segar), paket Pedagang ke atas (`stock_opname`). Satu opname berjalan per toko. Selesai = selisih terhadap saldo saat itu dicatat sebagai mutasi `penyesuaian` ber-`opname_id` dalam satu transaksi; sesudahnya final. Penolakan tercatat di audit.
 - Berikutnya: layar web opname, peringatan stok menipis, laporan untung rugi, cabut "masuk" tanpa harga.
+
+## Fitur 4 langkah 5: layar web stok opname (10 Des 2026)
+- `/pedagang/opname` (tautan di Lainnya untuk pemilik): mulai, isi hitungan (disimpan per 100 barang, sebagian berhasil tetap tampil tersimpan), konfirmasi, hasil. Layar Kulakan dan opname kini memuat semua barang (bukan hanya 100 pertama).
+- Berikutnya: peringatan stok menipis, laporan untung rugi, cabut "masuk" tanpa harga; baru setelah itu cabut "Kulakan dan harga pokok", "Stok opname", "Laporan untung rugi" dari Dalam Pengembangan.
