@@ -29,12 +29,14 @@ export interface PlanLimits {
   employees: number;
   /** null means unlimited. A downgraded store keeps extra products but cannot add more. */
   activeProducts: number | null;
+  /** Stalls under one subscription: the main stall and the further ones. */
+  stalls: number;
 }
 
 const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  pemula: { ordersPerMonth: 100, employees: 0, activeProducts: 100 },
-  pedagang: { ordersPerMonth: null, employees: 1, activeProducts: null },
-  juragan: { ordersPerMonth: null, employees: 5, activeProducts: null },
+  pemula: { ordersPerMonth: 100, employees: 0, activeProducts: 100, stalls: 1 },
+  pedagang: { ordersPerMonth: null, employees: 1, activeProducts: null, stalls: 1 },
+  juragan: { ordersPerMonth: null, employees: 5, activeProducts: null, stalls: 3 },
 };
 
 /** Monthly online-order limit per plan, for the database check (null means unlimited). */
@@ -84,3 +86,10 @@ export const PLAN_LABELS: Record<Plan, string> = { pemula: 'Pemula', pedagang: '
 export function limitsFor(store: StorePlan, now?: Date): PlanLimits {
   return PLAN_LIMITS[effectivePlan(store, now)];
 }
+
+/**
+ * A further stall sleeps while its main stall's plan no longer covers more than one stall: it can be looked at and exported, but
+ * takes no orders and records nothing new. The database has the order part of this in `toko_bisa_terima_pesanan` (migration 0020).
+ */
+export const isAsleepStall = (parentStoreId: string | null, plan: StorePlan, now?: Date): boolean =>
+  parentStoreId !== null && !canUse('multi_stall', plan, now);

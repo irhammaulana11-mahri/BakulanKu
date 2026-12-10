@@ -202,6 +202,8 @@ export const endpoints = {
   },
   /** The answer is an Excel file, so it is fetched by `downloadCashExcel` and not by the api client; listed so the contract and this list stay one-to-one. */
   exportCashReport: { method: 'GET', path: `${M}/cash/export`, params: s.params.storeId, query: s.cashReportQuery },
+  listStalls: { method: 'GET', path: `${M}/stalls`, params: s.params.storeId, response: s.stallList },
+  addStall: { method: 'POST', path: `${M}/stalls`, params: s.params.storeId, body: s.stallBody, response: s.stallItem },
   listCustomers: { method: 'GET', path: `${M}/customers`, params: s.params.storeId, query: s.customerQuery, response: s.customerList },
   addCustomer: { method: 'POST', path: `${M}/customers`, params: s.params.storeId, body: s.customerBody, response: s.customer },
   getCustomer: { method: 'GET', path: `${M}/customers/:customerId`, params: s.params.storeCustomer, response: s.customer },

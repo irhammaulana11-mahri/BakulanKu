@@ -86,6 +86,10 @@ export const meResponse = z.object({
     // The app applies the same plan rule as the API (`effectivePlan`), which also looks at the end of the paid period.
     // Optional so an older client or fixture without it still works.
     periodEndsAt: dateTime.nullable().optional(),
+    /** The main stall this stall belongs to; null for a main stall. The plan above is the main stall's. */
+    parentStoreId: id.nullable().optional(),
+    /** A further stall whose main stall is no longer on Juragan: read-only. */
+    asleep: z.boolean().optional(),
   })),
 });
 
@@ -619,6 +623,20 @@ export const waSettingsBody = z.strictObject({
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });
+
+/* ---------- further stalls (feature 6) ---------- */
+export const stallBody = z.strictObject({
+  name, marketId: id, goodsCategory: z.enum(GOODS_CATEGORIES),
+  /** Stall number in the market. */
+  stall: z.string().trim().min(1).max(40).optional(),
+  /** Defaults to the main stall's number. */
+  phone: phoneSchema.optional(),
+  /** Link of the stall; made from the name when left out. */
+  slug: slugSchema.optional(),
+});
+export const stallItem = z.object({ storeId: id, slug: z.string(), name: z.string(), isMain: z.boolean(), asleep: z.boolean() });
+/** `limit` is how many stalls the plan allows now, the main stall included. */
+export const stallList = z.object({ items: z.array(stallItem), limit: z.int() });
 
 /* ---------- staff accounts (employees) ---------- */
 /**

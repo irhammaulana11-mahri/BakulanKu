@@ -8,12 +8,13 @@
  */
 import { withContext, schema as s, type Database } from '@bakulanku/db';
 import {
-  PLAN_LABELS, SENSITIVE_PERMISSIONS, canUse, hasPermission, isSensitive, lowestPlanWith,
+  PLAN_LABELS, SENSITIVE_PERMISSIONS, canUse, hasPermission, isAsleepStall, isSensitive, lowestPlanWith,
   type Feature, type Membership, type Plan,
 } from '@bakulanku/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { recordAudit } from './audit';
+import { planOfStore } from './store-plan';
 import { SESSION_COOKIE, readCookie, reauthIsFresh } from './session';
 import type { RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
@@ -24,6 +25,8 @@ export interface StoreAccess extends Membership {
   plan: Plan;
   trialEndsAt: Date | null;
   periodEndsAt: Date | null;
+  /** The main stall of this stall; null for a main stall. */
+  parentStoreId: string | null;
 }
 
 declare module 'fastify' {
@@ -33,6 +36,9 @@ declare module 'fastify' {
   }
 }
 
+/** Writes that still work in a sleeping stall: they only remove access. */
+const ALLOWED_WHILE_ASLEEP = new Set(['DELETE /v1/merchant/stores/:storeId/staff/:staffUserId', 'DELETE /v1/merchant/stores/:storeId/wa-settings']);
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function loadStoreAccess(db: Database, userId: string, storeId: string): Promise<StoreAccess | null> {
@@ -41,12 +47,7 @@ async function loadStoreAccess(db: Database, userId: string, storeId: string): P
       eq(s.memberships.storeId, storeId), eq(s.memberships.userId, userId),
       inArray(s.memberships.role, ['pemilik', 'karyawan'])));
     if (!membership) return null;
-    const [subscription] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, storeId));
-    return {
-      storeId, role: membership.role, grants: membership.grants,
-      plan: subscription?.plan ?? 'pemula', trialEndsAt: subscription?.trialEndsAt ?? null,
-      periodEndsAt: subscription?.currentPeriodEndsAt ?? null,
-    };
+    return { storeId, role: membership.role, grants: membership.grants, ...(await planOfStore(tx, storeId)) };
   });
 }
 
@@ -87,6 +88,7 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
     if (!access) return fail(reply, 404, 'toko_tidak_ditemukan', 'Toko tidak ditemukan.');
     request.store = access;
 
+
     if (route.permission && !hasPermission(access, route.permission)) {
       if (db && isSensitive(route.permission)) {
         await recordAudit(db, {
@@ -96,6 +98,12 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
         });
       }
       return fail(reply, 403, 'tidak_diizinkan', 'Anda belum diberi izin untuk ini. Minta ke pemilik toko.');
+    }
+    // A further stall whose main stall left Juragan only shows what it has: nothing new is written there. After the permission
+    // check, so a refused sensitive attempt is still audited and an employee is not told about the plan. Taking an employee away
+    // and letting go of the stall's WhatsApp session stay possible: they only close access.
+    if (route.method !== 'GET' && !ALLOWED_WHILE_ASLEEP.has(`${route.method} ${route.url}`) && isAsleepStall(access.parentStoreId, access, now())) {
+      return fail(reply, 409, 'lapak_tidur', 'Lapak ini sedang tidur karena paket Juragan tidak aktif. Data tetap bisa dilihat. Aktifkan lagi paket Juragan untuk memakainya.');
     }
     if (route.feature && !canUse(route.feature, access, now())) return planRefusal(reply, route.feature);
     // Last, after the plan (an owner is not asked for a code for something the plan refuses anyway). Asking is not a refusal

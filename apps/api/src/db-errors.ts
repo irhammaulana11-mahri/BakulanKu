@@ -34,6 +34,9 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
   kemasan_lacak_stok: { status: 400, code: 'kemasan_lacak_stok', message: 'Stok barang kemasan wajib dicatat.' },
 };
 
+/** The name of the constraint a database error broke, when it is one. */
+export const constraintOf = (error: unknown): string | undefined => pgErrorOf(error)?.constraint;
+
 export function refusalFor(error: unknown): Refusal | null {
   const pg = pgErrorOf(error);
   if (!pg) return null;

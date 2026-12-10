@@ -1,13 +1,14 @@
 import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
-import { PERMISSIONS, REAUTH_WINDOW_MINUTES, apiSchema, hasPermission, type Permission } from '@bakulanku/shared';
+import { PERMISSIONS, REAUTH_WINDOW_MINUTES, apiSchema, hasPermission, isAsleepStall, type Permission } from '@bakulanku/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
 import { createSession, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { recordAudit } from '../audit';
+import { planOfStore } from '../store-plan';
 import { fail } from './errors';
 import type { WaTestService } from '../notifications';
 import { codeNotSentYet, codeRefused } from './otp-replies';
@@ -39,22 +40,23 @@ const NEW_USER_NAME = 'Pengguna';
 
 const toUser = (user: SessionUser) => ({ id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: user.isPlatformAdmin });
 
-async function storesOf(db: Database, userId: string) {
+async function storesOf(db: Database, userId: string, now: () => Date) {
   const rows = await withContext(db, { userId }, (tx) => tx
     .select({ storeId: s.stores.id, slug: s.stores.slug, name: s.stores.name, role: s.memberships.role, grants: s.memberships.grants })
     .from(s.memberships).innerJoin(s.stores, eq(s.stores.id, s.memberships.storeId))
     .where(and(eq(s.memberships.userId, userId), inArray(s.memberships.role, ['pemilik', 'karyawan'])))
     .orderBy(s.stores.name));
-  // Subscriptions are only visible from inside each store.
+  // The plan of a stall is its main stall's, read through `paket_toko` from inside each stall.
   return Promise.all(rows.map(async ({ grants, ...store }) => {
-    const [subscription] = await withContext(db, { userId, storeId: store.storeId }, (tx) =>
-      tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, store.storeId)));
+    const plan = await withContext(db, { userId, storeId: store.storeId }, (tx) => planOfStore(tx, store.storeId));
     return {
       ...store,
       permissions: PERMISSIONS.filter((p: Permission) => hasPermission({ role: store.role, grants }, p)),
-      plan: subscription?.plan ?? 'pemula',
-      trialEndsAt: subscription?.trialEndsAt?.toISOString() ?? null,
-      periodEndsAt: subscription?.currentPeriodEndsAt?.toISOString() ?? null,
+      plan: plan.plan,
+      trialEndsAt: plan.trialEndsAt?.toISOString() ?? null,
+      periodEndsAt: plan.periodEndsAt?.toISOString() ?? null,
+      parentStoreId: plan.parentStoreId,
+      asleep: isAsleepStall(plan.parentStoreId, plan, now()),
     };
   }));
 }
@@ -128,7 +130,7 @@ export function authHandlers({ db, otp, now }: Services): Record<string, Handler
     'GET /v1/me': async (request, reply) => {
       if (!request.session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
       const user = request.session.user;
-      return { user: toUser(user), stores: await storesOf(db, user.id) };
+      return { user: toUser(user), stores: await storesOf(db, user.id, now ?? (() => new Date())) };
     },
   };
 }

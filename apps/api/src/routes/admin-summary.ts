@@ -5,7 +5,7 @@
  * "Today" is the day in WIB (UTC+7, no daylight saving) at the moment of the request.
  */
 import { schema as s } from '@bakulanku/db';
-import { and, count, eq, gte, isNotNull, lt, min, type SQLWrapper } from 'drizzle-orm';
+import { and, count, eq, gte, isNotNull, isNull, lt, min, type SQLWrapper } from 'drizzle-orm';
 import { asAdmin, type AdminDeps } from './admin-common';
 import type { Handler } from './auth';
 
@@ -32,7 +32,7 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date }): Rec
       // One query for both counts, so active and inactive always add up to the total.
       const byStatus = await tx.select({ status: s.stores.status, total: count() }).from(s.stores).groupBy(s.stores.status);
       const plans = await tx.select({ plan: s.subscriptions.plan, total: count() }).from(s.stores)
-        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, s.stores.id)).groupBy(s.subscriptions.plan);
+        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, s.stores.id)).where(isNull(s.stores.parentId)).groupBy(s.subscriptions.plan);
       const [trials] = await tx.select({ total: count() }).from(s.subscriptions)
         .where(and(isNotNull(s.subscriptions.trialEndsAt), gte(s.subscriptions.trialEndsAt, now), lt(s.subscriptions.trialEndsAt, soon)));
 

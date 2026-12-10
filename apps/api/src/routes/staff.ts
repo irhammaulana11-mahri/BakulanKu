@@ -5,6 +5,7 @@
  * audit row are one transaction. Audit rows hold no phone number. Removing someone deletes only their membership of this store:
  * they lose access at once (the guard reads the membership on every request) and the orders, cash and audit history stay.
  */
+import { constraintOf } from '../db-errors';
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { GRANTABLE_PERMISSIONS, apiSchema, limitsFor, staffInvitedMessage } from '@bakulanku/shared';
 import { and, eq, sql } from 'drizzle-orm';
@@ -83,7 +84,14 @@ export function staffHandlers(deps: StaffDeps): Record<string, Handler> {
         const [existing] = await tx.select({ role: s.memberships.role }).from(s.memberships)
           .where(and(eq(s.memberships.storeId, store.storeId), eq(s.memberships.userId, staffId)));
         if (existing) return refuse(409, NOT_ADDABLE, 'sudah_anggota');
-        await tx.insert(s.memberships).values({ userId: staffId, storeId: store.storeId, role: 'karyawan', displayName: body.name, grants: stored(body.grants ?? {}) });
+        // A savepoint: an employee account works in one stall only (a unique index), and that refusal must not undo the audit row.
+        // The answer is the same as for any number that cannot be added, so it does not tell who works where.
+        try {
+          await tx.transaction((inner) => inner.insert(s.memberships).values({ userId: staffId, storeId: store.storeId, role: 'karyawan', displayName: body.name, grants: stored(body.grants ?? {}) }));
+        } catch (error) {
+          if (constraintOf(error) === 'anggota_karyawan_satu') return refuse(409, NOT_ADDABLE, 'karyawan_di_lapak_lain');
+          throw error;
+        }
         // Only now can the owner read that user (the policy follows the membership): an admin account is never an employee.
         const [account] = await tx.select({ admin: s.users.isPlatformAdmin }).from(s.users).where(eq(s.users.id, staffId));
         if (account?.admin) {

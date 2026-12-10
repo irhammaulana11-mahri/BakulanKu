@@ -324,3 +324,8 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - `toko.induk_id` (lapak tambahan menunjuk lapak utama; satu tingkat, maksimal 2 tambahan, tidak bisa diganti, dijaga trigger dengan kunci baris induk), indeks unik `anggota_karyawan_satu` (karyawan hanya di satu lapak), fungsi `paket_toko` (paket milik lapak utama, hanya untuk anggota/admin), `buat_lapak_tambahan` (pemilik lapak utama; toko, keanggotaan, kategori bawaan, audit dalam satu langkah), dan `toko_bisa_terima_pesanan` kini mengikuti paket lapak utama serta menolak pesanan di lapak tambahan yang lapak utamanya bukan Juragan ("tidur").
 - Belum: kontrak/API (guard memakai `paket_toko`, izin sensitif `lapak.kelola`, status tidur menolak tulis), web (pemilih lapak), admin, cabut dari Dalam Pengembangan.
 - Migrasi 0014 sampai 0020 belum dijalankan di server.
+
+## Fitur 6 langkah 2-3: kontrak dan API lebih dari satu lapak (10 Des 2026)
+- Paket tiap lapak dibaca lewat `paket_toko` (paket lapak utama) di guard dan `/me`; `/me` membawa `parentStoreId` dan `asleep`. Lapak tidur (lapak utama bukan Juragan): semua tulis ditolak `lapak_tidur` (409) di guard, baca dan ekspor tetap jalan; pesanan online ditolak oleh basis data.
+- `GET/POST /stalls` (tambah: izin sensitif `lapak.kelola`, paket Juragan, hanya dari lapak utama, maksimal 3, audit termasuk penolakan, tautan dibuat dari nama bila tidak diisi). Langganan di lapak tambahan dijawab `langganan_di_lapak_utama`. Karyawan di dua lapak ditolak `karyawan_di_lapak_lain`. Admin: daftar toko memakai paket lapak utama, ringkasan hanya menghitung lapak utama.
+- Berikutnya: web (pemilih lapak, layar Tambah lapak, pesan lapak tidur), lalu cabut "Lebih dari satu lapak" dari Dalam Pengembangan.

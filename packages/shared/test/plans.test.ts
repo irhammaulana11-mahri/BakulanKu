@@ -34,9 +34,9 @@ describe('plans', () => {
     });
 
   it('has the PRD limits', () => {
-    expect(limitsFor({ plan: 'pemula' }, now)).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100 });
-    expect(limitsFor({ plan: 'pedagang' }, now)).toEqual({ ordersPerMonth: null, employees: 1, activeProducts: null });
-    expect(limitsFor({ plan: 'juragan' }, now)).toEqual({ ordersPerMonth: null, employees: 5, activeProducts: null });
+    expect(limitsFor({ plan: 'pemula' }, now)).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100, stalls: 1 });
+    expect(limitsFor({ plan: 'pedagang' }, now)).toEqual({ ordersPerMonth: null, employees: 1, activeProducts: null, stalls: 1 });
+    expect(limitsFor({ plan: 'juragan' }, now)).toEqual({ ordersPerMonth: null, employees: 5, activeProducts: null, stalls: 3 });
   });
 
   it('treats an active trial as Pedagang and an expired one as the paid plan', () => {
@@ -84,7 +84,7 @@ describe('a paid plan that has run out (W-07d, stage 2)', () => {
     expect(canUse('excel_export', lapsed, at(5))).toBe(true);
     expect(canUse('excel_export', lapsed, at(11))).toBe(false);
     expect(canUse('purchasing', lapsed, at(11))).toBe(false);
-    expect(limitsFor(lapsed, at(11))).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100 });
+    expect(limitsFor(lapsed, at(11))).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100, stalls: 1 });
   });
 
   it('lets a trial that is still running lift a lapsed store, the same way it lifts any Pemula store', () => {
