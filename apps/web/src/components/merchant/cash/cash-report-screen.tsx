@@ -1,6 +1,7 @@
 'use client';
 
 import { canUse, formatRupiah } from '@bakulanku/shared';
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
@@ -14,7 +15,32 @@ import { api } from '@/lib/api';
 import { CASH_CHANNEL_LABELS, expenseCategoryLabel, formatCashDate, todayIsoDate } from '@/lib/merchant/cash';
 import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
 import { storePlan } from '@/lib/merchant/access';
+import { downloadCashExcel } from '@/lib/merchant/cash-export';
+import { FormError } from '@/components/form-error';
+import { Button } from '@/components/ui/button';
 import { useLoad } from '@/lib/use-load';
+
+function ExcelDownload({ from, to }: { from: string; to: string }) {
+  const { store } = useMerchantStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  if (!canUse('excel_export', storePlan(store))) {
+    return <UpgradeHint feature="excel_export" title="Unduh ke Excel">Simpan laporan ini sebagai berkas Excel.</UpgradeHint>;
+  }
+  async function save() {
+    setBusy(true);
+    setError(undefined);
+    setError(await downloadCashExcel(store.storeId, { from, to }));
+    setBusy(false);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Button type="button" variant="outline" size="lg" loading={busy} onClick={save}><Download aria-hidden />Unduh Excel</Button>
+      <p className="text-sm text-muted-foreground">Berisi ringkasan dan catatan kas periode ini. Tanpa nama atau nomor HP pembeli.</p>
+      <FormError message={error ?? ''} />
+    </div>
+  );
+}
 
 function Report({ period }: { period: ReportPeriod }) {
   const { store } = useMerchantStore();
@@ -81,6 +107,7 @@ function Report({ period }: { period: ReportPeriod }) {
           )}
         </>
       )}
+      <ExcelDownload from={data.from} to={data.to} />
       <p className="text-sm text-muted-foreground">Ini laporan uang masuk dan keluar. Untung rugi belum ada, karena modal barang belum dicatat.</p>
     </div>
   );

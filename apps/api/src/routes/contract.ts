@@ -22,7 +22,8 @@ export interface RouteContract {
   query?: z.ZodType;
   headers?: z.ZodType;
   body?: z.ZodType;
-  success: { status: 200 | 201 | 202 | 204; schema?: z.ZodType };
+  /** `file`: the answer is a download of this media type, not JSON (so there is no schema to check). */
+  success: { status: 200 | 201 | 202 | 204; schema?: z.ZodType; file?: { contentType: string } };
   /** Per-IP limit on top of the global one. Per-phone limits are enforced in the handler. */
   rateLimit?: { max: number; timeWindow: string };
 }
@@ -31,6 +32,8 @@ const ok = (schema: z.ZodType) => ({ status: 200 as const, schema });
 const created = (schema: z.ZodType) => ({ status: 201 as const, schema });
 const accepted = (schema: z.ZodType) => ({ status: 202 as const, schema });
 const noContent = { status: 204 as const };
+export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const xlsxFile = { status: 200 as const, file: { contentType: XLSX_TYPE } };
 const otpLimit = { max: OTP_MAX_REQUESTS_PER_HOUR, timeWindow: '1 hour' };
 const verifyLimit = { max: 10, timeWindow: '15 minutes' };
 const M = '/v1/merchant/stores/:storeId';
@@ -250,6 +253,9 @@ export const contract: RouteContract[] = [
     permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.dateQuery, success: ok(s.cashSummary) },
   { method: 'GET', url: `${M}/cash/report`, tag: 'Pengeluaran & kas', summary: 'Laporan uang masuk dan keluar per periode (maksimal 366 hari)', auth: 'session',
     permission: 'kas.lihat_laporan', feature: 'profit_report', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.cashReport) },
+  { method: 'GET', url: `${M}/cash/export`, tag: 'Pengeluaran & kas', summary: 'Unduh laporan kas satu periode sebagai berkas Excel (.xlsx), tanpa data pribadi pembeli', auth: 'session',
+    permission: 'kas.lihat_laporan', feature: 'excel_export', params: s.params.storeId, query: s.cashReportQuery, success: xlsxFile,
+    rateLimit: { max: 10, timeWindow: '10 minutes' } },
   { method: 'POST', url: `${M}/cash/entries/:entryId/reverse`, tag: 'Pengeluaran & kas', summary: 'Koreksi dengan transaksi pembalik (diaudit)',
     auth: 'session', permission: 'kas.koreksi', feature: 'cashbook', params: s.params.storeCashEntry, body: s.reasonBody, success: created(s.cashEntry) },
 ];

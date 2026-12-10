@@ -7,12 +7,20 @@ import { apiSchema, type OrderStatus } from '@bakulanku/shared';
 import { and, desc, eq, gte, inArray, isNull, lte, notExists, sql, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
+import { buildWorkbook } from '../xlsx';
+import { XLSX_TYPE } from './contract';
 import type { Handler } from './auth';
 import { fail } from './errors';
 import { offsetFrom, withinRange } from './expenses';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type EntryRow = typeof s.cashEntries.$inferSelect;
+
+const CHANNEL_NAME = { tunai: 'Tunai', qris_di_lapak: 'QRIS di lapak', qris_online: 'QRIS online' } as const;
+const SOURCE_NAME = { pesanan: 'Pesanan', kasir: 'Kasir', pengeluaran: 'Pengeluaran', bayar_bon: 'Bayar bon', koreksi: 'Koreksi' } as const;
+const CATEGORY_NAME = { kulakan: 'Kulakan', transport: 'Transport', retribusi: 'Retribusi', sewa_lapak: 'Sewa lapak', lainnya: 'Lainnya' } as const;
+/** A workbook this large still opens in any spreadsheet; beyond it the owner is asked for a shorter period. */
+const EXPORT_MAX_ENTRIES = 20_000;
 
 const CORRECT_ACTION = 'kas.koreksi';
 /** The price is agreed, so the money is owed. Before that the buyer may still say no. */
@@ -64,6 +72,36 @@ async function periodReport(tx: Transaction, storeId: string, from: string, to: 
     days: days.filter((day) => day.moneyIn !== 0 || day.moneyOut !== 0),
     inByChannel: byChannel.filter((row) => row.amount !== 0),
     outByCategory: byCategory.filter((row) => row.amount !== 0),
+  };
+}
+
+/**
+ * The report and the entries behind it, as sheets. Nothing about buyers goes in: no names, phone numbers or order numbers, and
+ * no free-text notes, only amounts, dates, and the kind and way of payment.
+ */
+async function exportSheets(tx: Transaction, storeId: string, from: string, to: string) {
+  const report = await periodReport(tx, storeId, from, to);
+  const rows = await tx.select().from(s.cashEntries)
+    .where(and(eq(s.cashEntries.storeId, storeId), gte(s.cashEntries.date, from), lte(s.cashEntries.date, to)))
+    .orderBy(s.cashEntries.date, s.cashEntries.createdAt, s.cashEntries.id).limit(EXPORT_MAX_ENTRIES + 1);
+  if (rows.length > EXPORT_MAX_ENTRIES) {
+    throw new Refused(400, 'terlalu_banyak_catatan', 'Catatan kas pada periode ini terlalu banyak untuk satu berkas. Pilih periode yang lebih pendek.');
+  }
+  return {
+    report,
+    sheets: [
+      { name: 'Ringkasan', widths: [34, 18], rows: [
+        ['Laporan uang masuk dan keluar', 'Rupiah'], ['Dari tanggal', report.from], ['Sampai tanggal', report.to],
+        ['Uang masuk', report.moneyIn], ['Uang keluar', report.moneyOut], ['Selisih (masuk dikurangi keluar)', report.net],
+      ] },
+      { name: 'Per hari', widths: [14, 18, 18], rows: [['Tanggal', 'Uang masuk', 'Uang keluar'], ...report.days.map((d) => [d.date, d.moneyIn, d.moneyOut])] },
+      { name: 'Cara bayar', widths: [22, 18], rows: [['Cara bayar', 'Uang masuk'], ...report.inByChannel.map((r) => [r.channel ? CHANNEL_NAME[r.channel] : 'Lainnya', r.amount])] },
+      { name: 'Jenis pengeluaran', widths: [22, 18], rows: [['Jenis', 'Uang keluar'], ...report.outByCategory.map((r) => [CATEGORY_NAME[r.category], r.amount])] },
+      { name: 'Buku kas', widths: [14, 12, 16, 18, 18], rows: [
+        ['Tanggal', 'Arah', 'Sumber', 'Cara bayar', 'Jumlah'],
+        ...rows.map((e) => [e.date, e.direction === 'masuk' ? 'Masuk' : 'Keluar', SOURCE_NAME[e.source], e.channel ? CHANNEL_NAME[e.channel] : null, e.amount]),
+      ] },
+    ],
   };
 }
 
@@ -144,6 +182,22 @@ export function cashBookHandlers(deps: StoreDeps): Record<string, Handler> {
       const to = query.to ?? today;
       return periodReport(tx, context(request).store.storeId, query.from ?? `${to.slice(0, 8)}01`, to);
     }),
+
+    [`GET ${M}/cash/export`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.cashReportQuery>;
+      const { store } = context(request);
+      const built = await inStore(deps, request, reply, async (tx, today) => {
+        const to = query.to ?? today;
+        return exportSheets(tx, store.storeId, query.from ?? `${to.slice(0, 8)}01`, to);
+      });
+      if (reply.sent) return reply;
+      const { report, sheets } = built as Awaited<ReturnType<typeof exportSheets>>;
+      return reply
+        .header('content-type', XLSX_TYPE)
+        .header('content-disposition', `attachment; filename="kas-${report.from}-${report.to}.xlsx"`)
+        .header('cache-control', 'no-store')
+        .send(buildWorkbook(sheets));
+    },
 
     [`POST ${M}/cash/entries/:entryId/reverse`]: async (request, reply) => {
       const outcome = await inStore(deps, request, reply, async (tx) => {

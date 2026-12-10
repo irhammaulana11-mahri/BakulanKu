@@ -7,8 +7,18 @@ import { contract } from './routes/contract';
 export async function renderOpenApi(): Promise<string> {
   const app = await buildApp();
   await app.ready();
-  const document = app.swagger();
+  const document = app.swagger() as unknown as { paths: Record<string, Record<string, { responses: Record<string, unknown> }>> };
   await app.close();
+  // A download has no JSON schema to derive, so its success answer is written here from the contract.
+  for (const route of contract.filter((r) => r.success.file)) {
+    const operation = document.paths[route.url.replace(/:(\w+)/g, '{$1}')]?.[route.method.toLowerCase()];
+    if (operation) {
+      operation.responses[String(route.success.status)] = {
+        description: 'Berkas untuk diunduh',
+        content: { [route.success.file!.contentType]: { schema: { type: 'string', format: 'binary' } } },
+      };
+    }
+  }
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
