@@ -27,22 +27,10 @@ export function CustomerDetail({ customerId, onClose, onChanged }: Props) {
   const entries = useLoad((signal) => api.request('listCreditEntries', { params, query: { limit: 50 }, signal }), `${store.storeId}:${customerId}:e`);
   const [mode, setMode] = useState<'debt' | 'payment' | null>(null);
   const [cancelling, setCancelling] = useState<CreditEntry | null>(null);
-  const [toggleError, setToggleError] = useState<unknown>(null);
   const data = customer.data;
 
   const reload = () => { customer.reload(); entries.reload(); onChanged(); };
   const cancelled = new Set((entries.data?.items ?? []).filter((e) => e.reversesId).map((e) => e.reversesId));
-
-  async function toggleReminders() {
-    if (!data) return;
-    setToggleError(null);
-    try {
-      await api.request('changeCustomer', { params, body: { remindersOn: !data.remindersOn } });
-      reload();
-    } catch (error) {
-      setToggleError(error);
-    }
-  }
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()} title={data?.name ?? 'Pelanggan'} description={data ? `Nomor ${data.phone ?? 'belum diisi'}` : 'Memuat…'}>
@@ -60,13 +48,6 @@ export function CustomerDetail({ customerId, onClose, onChanged }: Props) {
               <Button type="button" size="lg" disabled={data.balance <= 0} onClick={() => setMode('payment')}>Terima bayar</Button>
             </div>
           ) : null}
-          {canManage && data.phone ? (
-            <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3">
-              <p className="text-sm"><span className="font-bold">Pengingat WhatsApp</span><br />{data.remindersOn ? 'Menyala. Maksimal 3 kali, jarak 3 hari, berhenti saat lunas.' : 'Dimatikan untuk pelanggan ini.'}</p>
-              <Button type="button" variant="outline" onClick={toggleReminders}>{data.remindersOn ? 'Matikan' : 'Nyalakan'}</Button>
-            </div>
-          ) : null}
-          {toggleError ? <ErrorBlock error={toggleError} onRetry={toggleReminders} retrying={false} /> : null}
           <h3 className="font-bold">Riwayat</h3>
           {entries.error ? <ErrorBlock error={entries.error} onRetry={entries.reload} retrying={entries.loading} /> : null}
           {entries.data && entries.data.items.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada catatan bon.</p> : null}

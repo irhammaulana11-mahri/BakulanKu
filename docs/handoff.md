@@ -306,3 +306,4 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 ## Fitur 5 langkah 4: layar web bon pelanggan (10 Des 2026)
 - `/pedagang/bon` (menu Lainnya, izin `bon.lihat`, paket Pedagang): daftar pelanggan (cari, "Masih bon" / "Semua"), tambah pelanggan (nomor opsional, batas bon opsional), rincian dengan sisa bon dan riwayat, catat bon (dicek terhadap batas di layar, API tetap menegakkan), terima bayar (awal terisi penuh, boleh dicicil), saklar pengingat WA per pelanggan, dan pembatalan oleh pemilik dengan alasan. Pengiriman ganda dicegah di layar; API belum punya Idempotency-Key (lihat langkah 2-3).
 - "Bon pelanggan dan pengingat" tetap di Dalam Pengembangan sampai pengingat WA dan bon dari pesanan selesai.
+- Saklar pengingat WA per pelanggan sengaja belum tampil di layar (pekerjanya belum ada, aturan 16). API-nya (`remindersOn`) sudah siap; saklar dipasang di langkah pengingat.

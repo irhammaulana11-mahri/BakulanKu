@@ -46,7 +46,7 @@ export function CustomerSheet({ open, onOpenChange, storeId, onSaved }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={(next) => !submitting && onOpenChange(next)} title="Tambah pelanggan"
-      description="Catat siapa saja yang boleh bon. Nomor WhatsApp dipakai untuk pengingat; tanpa nomor, pengingat tidak dikirim."
+      description="Catat siapa saja yang boleh bon. Nomor WhatsApp boleh dikosongkan."
       footer={<Button type="submit" form={formId} size="lg" className="w-full" loading={submitting}>Simpan pelanggan</Button>}>
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField label="Nama" placeholder="Contoh: Bu Rina" value={form.name} error={errors.name} maxLength={100}
