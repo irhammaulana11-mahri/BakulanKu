@@ -201,6 +201,13 @@
 | `GET /v1/merchant/stores/{storeId}/purchases/{purchaseId}` | Rincian kulakan | `kulakan.catat` |
 | `POST /v1/merchant/stores/{storeId}/purchases/{purchaseId}/void` | Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit) | `kulakan.batalkan` |
 
+## Lapak
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/stalls` | Lapak milik pemilik ini (lapak utama dan tambahan) dan batas paketnya | `toko.pengaturan` |
+| `POST /v1/merchant/stores/{storeId}/stalls` | Tambah lapak (hanya dari lapak utama, paket Juragan, diaudit) | `lapak.kelola` |
+
 ## Bon
 
 | Endpoint | Kegunaan | Akses |

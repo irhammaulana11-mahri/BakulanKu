@@ -77,7 +77,7 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
         plan: s.subscriptions.plan, createdAt: st.createdAt,
       }).from(st)
         .leftJoin(s.markets, eq(s.markets.id, st.marketId))
-        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, st.id))
+        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, sql`coalesce(${st.parentId}, ${st.id})`))
         .where(and(...conditions)).orderBy(desc(st.createdAt), desc(st.id)).limit(query.limit + 1);
       const page = rows.slice(0, query.limit);
       const owners = await ownersOf(tx, page.map((row) => row.id));
@@ -96,7 +96,7 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
         acceptsOnlineOrders: st.acceptsOnlineOrders, createdAt: st.createdAt,
       }).from(st)
         .leftJoin(s.markets, eq(s.markets.id, st.marketId))
-        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, st.id))
+        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, sql`coalesce(${st.parentId}, ${st.id})`))
         .where(eq(st.id, targetStoreId));
       if (!store) throw new Refused(404, 'toko_tidak_terdaftar', 'Toko tidak ditemukan.');
       const owner = (await ownersOf(tx, [store.id])).get(store.id) ?? null;

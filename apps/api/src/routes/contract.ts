@@ -267,6 +267,11 @@ export const contract: RouteContract[] = [
     feature: 'purchasing', params: s.params.storePurchase, success: ok(s.purchase) },
   { method: 'POST', url: `${M}/purchases/:purchaseId/void`, tag: 'Kulakan', summary: 'Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit)',
     auth: 'session', permission: 'kulakan.batalkan', feature: 'purchasing', params: s.params.storePurchase, body: s.reasonBody, success: ok(s.purchase) },
+  /* further stalls (feature 6) */
+  { method: 'GET', url: `${M}/stalls`, tag: 'Lapak', summary: 'Lapak milik pemilik ini (lapak utama dan tambahan) dan batas paketnya', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.stallList) },
+  { method: 'POST', url: `${M}/stalls`, tag: 'Lapak', summary: 'Tambah lapak (hanya dari lapak utama, paket Juragan, diaudit)', auth: 'session',
+    permission: 'lapak.kelola', feature: 'multi_stall', params: s.params.storeId, body: s.stallBody, success: created(s.stallItem) },
   /* customer credit (feature 5) */
   { method: 'GET', url: `${M}/customers`, tag: 'Bon', summary: 'Daftar pelanggan bon dengan sisa utangnya', auth: 'session', permission: 'bon.lihat',
     feature: 'customer_credit', params: s.params.storeId, query: s.customerQuery, success: ok(s.customerList) },

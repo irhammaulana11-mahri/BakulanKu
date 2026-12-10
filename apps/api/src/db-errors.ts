@@ -19,6 +19,7 @@ export interface Refusal {
 }
 
 const BY_CONSTRAINT: Record<string, Refusal> = {
+  anggota_karyawan_satu: { status: 409, code: 'karyawan_di_lapak_lain', message: 'Akun ini sudah menjadi karyawan di lapak lain. Satu akun hanya bisa di satu lapak.' },
   toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
   pendaftaran_aktif_per_nomor: {
     status: 409, code: 'pendaftaran_aktif',

@@ -8,7 +8,7 @@ import type { apiSchema } from '@bakulanku/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
-import { context, inStore, M, type StoreDeps } from './store-scope';
+import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type Billing = z.infer<typeof apiSchema.merchantBilling>;
 const SHOWN = 24;
@@ -20,6 +20,7 @@ export function billingHandlers(deps: StoreDeps): Record<string, Handler> {
       void reply.header('Cache-Control', 'no-store');
       return inStore(deps, request, reply, async (tx): Promise<Billing> => {
       const { store } = context(request);
+      if (store.parentStoreId) throw new Refused(409, 'langganan_di_lapak_utama', 'Langganan diatur dari lapak utama Anda.');
       const [sub] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, store.storeId));
       const invoices = await tx.select().from(s.invoices).where(eq(s.invoices.storeId, store.storeId))
         .orderBy(desc(s.invoices.periodStart)).limit(SHOWN);

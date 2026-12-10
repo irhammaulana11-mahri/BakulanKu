@@ -8,12 +8,13 @@
  */
 import { withContext, schema as s, type Database } from '@bakulanku/db';
 import {
-  PLAN_LABELS, SENSITIVE_PERMISSIONS, canUse, hasPermission, isSensitive, lowestPlanWith,
+  PLAN_LABELS, SENSITIVE_PERMISSIONS, canUse, hasPermission, isAsleepStall, isSensitive, lowestPlanWith,
   type Feature, type Membership, type Plan,
 } from '@bakulanku/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { recordAudit } from './audit';
+import { planOfStore } from './store-plan';
 import { SESSION_COOKIE, readCookie, reauthIsFresh } from './session';
 import type { RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
@@ -24,6 +25,8 @@ export interface StoreAccess extends Membership {
   plan: Plan;
   trialEndsAt: Date | null;
   periodEndsAt: Date | null;
+  /** The main stall of this stall; null for a main stall. */
+  parentStoreId: string | null;
 }
 
 declare module 'fastify' {
@@ -41,12 +44,7 @@ async function loadStoreAccess(db: Database, userId: string, storeId: string): P
       eq(s.memberships.storeId, storeId), eq(s.memberships.userId, userId),
       inArray(s.memberships.role, ['pemilik', 'karyawan'])));
     if (!membership) return null;
-    const [subscription] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.storeId, storeId));
-    return {
-      storeId, role: membership.role, grants: membership.grants,
-      plan: subscription?.plan ?? 'pemula', trialEndsAt: subscription?.trialEndsAt ?? null,
-      periodEndsAt: subscription?.currentPeriodEndsAt ?? null,
-    };
+    return { storeId, role: membership.role, grants: membership.grants, ...(await planOfStore(tx, storeId)) };
   });
 }
 
@@ -86,6 +84,11 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
     const access = db && UUID.test(storeId) ? await loadStoreAccess(db, session.user.id, storeId) : null;
     if (!access) return fail(reply, 404, 'toko_tidak_ditemukan', 'Toko tidak ditemukan.');
     request.store = access;
+
+    // A further stall whose main stall left Juragan only shows what it has: nothing new is written there.
+    if (route.method !== 'GET' && isAsleepStall(access.parentStoreId, access, now())) {
+      return fail(reply, 409, 'lapak_tidur', 'Lapak ini sedang tidur karena paket Juragan tidak aktif. Data tetap bisa dilihat. Aktifkan lagi paket Juragan untuk memakainya.');
+    }
 
     if (route.permission && !hasPermission(access, route.permission)) {
       if (db && isSensitive(route.permission)) {

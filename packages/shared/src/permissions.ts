@@ -10,7 +10,7 @@ export const PERMISSIONS = [
   'kulakan.catat', 'kulakan.batalkan',
   'kas.lihat_laporan', 'kas.koreksi',
   'bon.lihat', 'bon.kelola',
-  'karyawan.kelola', 'rekening.ubah', 'toko.pengaturan', 'langganan.kelola', 'wa.ubah',
+  'karyawan.kelola', 'lapak.kelola', 'rekening.ubah', 'toko.pengaturan', 'langganan.kelola', 'wa.ubah',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -31,6 +31,8 @@ export const SENSITIVE_PERMISSIONS = {
   // Cancelling a purchase reverses its stock, its expense and its cash entry.
   'kulakan.batalkan': 'keuangan',
   'karyawan.kelola': 'akun',
+  // Adding a further stall creates a store and puts the owner in it.
+  'lapak.kelola': 'akun',
   // The store's own WhatsApp session key (W-07d 3c): setting or releasing it changes who sends the store's messages.
   'wa.ubah': 'pengaturan',
 } as const satisfies Partial<Record<Permission, 'keuangan' | 'akun' | 'pengaturan'>>;
