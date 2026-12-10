@@ -1,6 +1,6 @@
-# BakulanKu — Rencana pelaksanaan Android (PWA lalu Play Store)
+# BakulanKu — Rencana pelaksanaan Android (PWA lalu APK dari web)
 
-Versi 0.2 · 11 Desember 2026 · Status: **TWA disetujui PO (11 Des 2026); native (Fase 4) ditunda sampai ada pemicu** · Penulis: BK-INT (Claude Code)
+Versi 0.3 · 11 Desember 2026 · Status: **TWA disetujui PO; distribusi lewat tautan unduh di web, bukan Play Store (keputusan PO 11 Des 2026); native (Fase 4) ditunda** · Penulis: BK-INT (Claude Code)
 Dasar: `docs/ANDROID-DELIVERY-STRATEGY.md` (keputusan PO 8 Des 2026: pilot = PWA online-first), `docs/audit/ANDROID-FEASIBILITY.md`, `docs/audit/WORK-BREAKDOWN.md` (W-11a, W-19).
 
 ## 1. Permintaan dan batasnya
@@ -49,23 +49,31 @@ Pemilik: BK-FE = Antigravity, BK-BE = Claude Code, BK-ORCH = Claude Code. Satu t
 | A-21 | Uji `/offline` dan pemulihan koneksi | PO/QA | Catatan di `docs/audit/pwa/` |
 | A-22 | Uji tiga sudut paket (Pemula, Pedagang, Juragan): menu dan batas sesuai `canUse()` | BK-QA | Matriks hasil tersimpan |
 
-### Fase 3 — Play Store lewat TWA (butuh persetujuan PO)
+### Fase 3 — APK TWA yang diunduh dari web (disetujui PO; tanpa Play Store)
+Keputusan PO (11 Des 2026): aplikasi **tidak diunggah ke Play Store**. Pengguna mengunduh APK dari tautan di web. Domain menyusul, jadi A-30 menunggu.
+
 | ID | Tugas | Pemilik | Syarat |
 |---|---|---|---|
-| A-30 | Domain produksi final dan HTTPS stabil | PO | staging terpasang, `deploy/check.sh` lulus |
-| A-31 | `/.well-known/assetlinks.json` (Digital Asset Links) untuk domain, dilayani web | BK-FE | A-30; sidik jari kunci dari Play App Signing |
-| A-32 | Proyek TWA (Bubblewrap) di `tools/twa/`, bukan `apps/mobile`; paket `dev.zuhd.bakulanku` (disetujui) | BK-ORCH | persetujuan PO; tidak menyentuh `apps/web` |
-| A-33 | Kunci tanda tangan: pakai **Play App Signing**; kunci upload disimpan PO, tidak pernah di repo (aturan 8) | PO | akun Play Console |
-| A-34 | Aset listing: ikon 512, grafik 1024×500, tangkapan layar, deskripsi Indonesia | BK-FE | lolos aturan 16 |
-| A-35 | Formulir Play Console: Data safety, kebijakan privasi (URL), rating konten, deklarasi iklan/pembayaran | PO + BK-ORCH | UU PDP: data pelanggan di server Indonesia (aturan 10) |
-| A-36 | Rilis internal testing → closed testing → produksi | PO | A-20..A-22 hijau; pentest T30 tanpa temuan kritis/tinggi untuk pilot nyata |
+| A-30 | Domain `bakulanku.zuhd.dev` lewat Cloudflare aktif, HTTPS stabil | PO | staging terpasang, `deploy/check.sh` lulus |
+| A-31 | `/.well-known/assetlinks.json` berisi sidik jari SHA-256 **kunci tanda tangan APK** (bukan Play App Signing), dilayani apa adanya | BK-FE | A-30, A-33 |
+| A-32 | Proyek TWA (Bubblewrap) di `tools/twa/`, bukan `apps/mobile`; ID paket `dev.zuhd.bakulanku`, nama tampil BakulanKu; keluaran **APK** bertanda tangan | BK-ORCH | persetujuan PO (sudah) |
+| A-33 | Keystore tanda tangan dibuat dan **disimpan PO di luar repo** (aturan 8), dengan cadangan terpisah. Bila hilang, pengguna harus mencopot dan memasang ulang | PO | tidak pernah masuk git, log, atau tiket |
+| A-34 | APK dilayani web: berkas statis `public/unduh/BakulanKu.apk` atau dari penyimpanan objek, `content-type: application/vnd.android.package-archive`, `content-disposition: attachment`; **sidik jari SHA-256 dan nomor versi** ditampilkan di halaman unduh | BK-FE | A-32; APK besar jangan masuk git (taruh di artefak rilis atau penyimpanan objek) |
+| A-35 | Halaman `/aplikasi` ("Pasang BakulanKu di Android"): tombol unduh (>= 48px), langkah izin "pasang dari sumber ini" per merek HP, peringatan Play Protect, cara memasang sebagai PWA lewat Chrome sebagai pilihan kedua. Teks "Anda"; tanpa klaim offline (aturan 16). Tambahkan `aplikasi` dan `unduh` ke `RESERVED_SLUGS` di `packages/shared` | BK-FE | A-34 |
+| A-36 | Uji unduh dan pasang di beberapa HP (Android 9 sampai terbaru), TWA terbuka layar penuh tanpa bilah alamat, login dan sesi sesuai kebijakan aturan 17 | PO/QA | A-20..A-22 hijau |
+| A-37 | Prosedur pembaruan: isi web ikut berubah otomatis (TWA memuat web langsung); APK baru hanya perlu bila ikon, nama, atau versi minimum berubah. Naikkan `versionCode`; tanda tangan harus **kunci yang sama** | BK-ORCH | dokumen singkat di `docs/` |
+
+Tidak dikerjakan lagi: akun Play Console, AAB, Play App Signing, Data safety, rating konten, listing, rilis internal/produksi.
 
 ### Fase 4 — Native sungguhan (ditunda; hanya bila perlu)
 Pemicu: butuh push FCM, pemindai barcode, atau printer. Prasyarat: persetujuan PO, rancangan token auth (rotasi dan pencabutan refresh token), **PR session tersendiri dengan review keamanan**, serta transaksi offline tetap tidak diklaim sampai sinkronisasi dan idempotensi teruji (W-11b). Rencana rinci dibuat setelah pemicunya jelas.
 
 ## 4. Risiko dan jawaban
 
-- **Penolakan Play Store** (Data safety, kebijakan privasi, deklarasi fitur): siapkan A-35 sebelum A-36; klaim ikuti aturan 16.
+- **Pasang dari luar Play Store**: pengguna harus mengizinkan "pasang aplikasi tidak dikenal" dan Play Protect bisa memperingatkan. Jelaskan di `/aplikasi`, tampilkan sidik jari, dan sediakan PWA lewat Chrome sebagai jalur lain.
+- **Kunci tanda tangan hilang atau bocor**: hilang berarti pengguna harus memasang ulang; bocor berarti pihak lain bisa menandatangani APK palsu. Simpan di luar repo, cadangkan, dan catat siapa pemegangnya.
+- **APK palsu**: hanya bagikan tautan resmi dari domain BakulanKu; jangan unggah APK ke tempat lain.
+- **Klaim jujur**: halaman unduh tidak boleh menyebut transaksi offline atau fitur "Dalam Pengembangan" sebagai aktif (aturan 16).
 - **TWA tidak membuka layar penuh** bila `assetlinks.json` salah: uji di perangkat sebelum unggah.
 - **Cookie `__Host-` di TWA**: sama dengan Chrome; uji login dan sesi (idle 15/30 menit sesuai peran, aturan 17).
 - **Kualitas di HP murah**: UI sekarang melanggar 48px dan CSP; A-00 harus beres dulu.
@@ -75,7 +83,7 @@ Pemicu: butuh push FCM, pemindai barcode, atau printer. Prasyarat: persetujuan P
 
 1. ~~Setuju menaikkan TWA dari "dievaluasi" menjadi "dikerjakan" (Fase 3).~~ Disetujui 11 Des 2026.
 2. ~~Domain produksi~~ Dipilih PO (11 Des 2026): `bakulanku.zuhd.dev`. Staging belum diketahui kapan siap; A-30 menunggu `deploy/check.sh` lulus di domain ini. Domain tertanam di paket TWA dan `assetlinks.json`, jadi tidak boleh berubah setelah rilis.
-3. Akun Play Console (biaya sekali bayar) dan siapa pemegang kunci upload.
+3. Siapa pemegang keystore tanda tangan APK (tidak perlu akun Play Console).
    - Nama aplikasi yang tampil: **BakulanKu** (PO, 11 Des 2026).
    - ID paket Android harus huruf kecil dengan titik (reverse-domain) dan permanen setelah diunggah. Disetujui PO (11 Des 2026): **`dev.zuhd.bakulanku`** (kebalikan dari `bakulanku.zuhd.dev`). Jangan diubah setelah unggahan pertama.
    - DNS lewat Cloudflare (PO, 11 Des 2026). Syarat untuk TWA: `/.well-known/assetlinks.json` dilayani apa adanya (tanpa redirect, `content-type: application/json`, tanpa tantangan bot/WAF), SSL mode Full (strict), dan jumlah proxy yang dipercaya API (`TRUST_PROXY`) dihitung dengan Cloudflare di depan.

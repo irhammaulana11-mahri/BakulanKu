@@ -1,6 +1,6 @@
 # BakulanKu — Strategi Delivery Web dan Android
 
-Versi 1.2 · 11 Desember 2026 · Status: **keputusan Product Owner diterapkan (opsi C, PWA online-first untuk pilot; TWA untuk Play Store disetujui 11 Des 2026)**. Dasar bukti: `docs/audit/ANDROID-FEASIBILITY.md`.
+Versi 1.2 · 11 Desember 2026 · Status: **keputusan Product Owner diterapkan (opsi C, PWA online-first untuk pilot; TWA sebagai APK unduhan web disetujui 11 Des 2026)**. Dasar bukti: `docs/audit/ANDROID-FEASIBILITY.md`.
 
 ## 0. Keputusan Product Owner (berlaku)
 
@@ -10,7 +10,7 @@ Opsi **C: PWA untuk pilot**.
 2. Pertahankan autentikasi cookie yang sekarang (`__Host-bk_session`) untuk PWA.
 3. Jangan memaksakan Next.js static export (bukti: 31 dari 33 route dinamis; `headers()` untuk nonce CSP, `proxy.ts`, rewrite `/api`, `[slugToko]` tak terbatas).
 4. Jangan membangun aplikasi React/Vite/Capacitor terpisah sekarang.
-5. **TWA/Bubblewrap dikerjakan untuk Play Store (keputusan PO 11 Des 2026)**: paket Android yang membuka PWA yang sama, dengan autentikasi cookie yang sama, tanpa perubahan backend. Rilis ke publik hanya setelah uji PWA di perangkat nyata (W-19, W-11a) lulus. Rincian dan urutan: `docs/ANDROID-PLAYSTORE-PLAN.md`.
+5. **TWA/Bubblewrap dikerjakan sebagai APK yang diunduh dari tautan di web (keputusan PO 11 Des 2026; tidak diunggah ke Play Store)**: paket Android yang membuka PWA yang sama, dengan autentikasi cookie yang sama, tanpa perubahan backend. Rilis ke publik hanya setelah uji PWA di perangkat nyata (W-19, W-11a) lulus. Rincian dan urutan: `docs/ANDROID-PLAYSTORE-PLAN.md`.
 6. React Native atau Capacitor native dapat dipertimbangkan di fase berikutnya, dengan persetujuan PO dan rancangan token auth lebih dulu.
 
 **PWA pilot bersifat online-first.**
