@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { RupiahField } from '@/components/ui/form-controls';
 import { Sheet } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, newIdempotencyKey } from '@/lib/api';
 import { checkAmount } from '@/lib/merchant/bon';
 
 interface Props {
@@ -21,7 +21,8 @@ interface Props {
   overMessage: string;
   /** Pre-fills the amount (paying it all is the usual case). */
   initialAmount?: number | null;
-  onSubmit: (amount: number, note: string) => Promise<void>;
+  /** `key` stays the same for a retry of the same entry, so a lost answer cannot record it twice. */
+  onSubmit: (amount: number, note: string, key: string) => Promise<void>;
 }
 
 /** One amount and an optional note: used both to give bon and to take a payment. */
@@ -32,12 +33,13 @@ export function AmountSheet({ open, onOpenChange, title, description, submitLabe
   const [error, setError] = useState<string>();
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
+  const keyRef = useRef<string | null>(null);
 
   // Starts over only when the sheet opens: a reload of the balance while typing must not wipe the amount.
   const initialRef = useRef(initialAmount);
   initialRef.current = initialAmount;
   useEffect(() => {
-    if (open) { setAmount(initialRef.current); setNote(''); setError(undefined); setSubmitError(null); }
+    if (open) { keyRef.current = null; setAmount(initialRef.current); setNote(''); setError(undefined); setSubmitError(null); }
   }, [open]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -48,7 +50,9 @@ export function AmountSheet({ open, onOpenChange, title, description, submitLabe
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await onSubmit(amount!, note.trim());
+      const key = (keyRef.current ??= newIdempotencyKey());
+      await onSubmit(amount!, note.trim(), key);
+      keyRef.current = null;
       onOpenChange(false);
     } catch (caught) {
       setSubmitError(caught);
@@ -61,9 +65,9 @@ export function AmountSheet({ open, onOpenChange, title, description, submitLabe
     <Sheet open={open} onOpenChange={(next) => !submitting && onOpenChange(next)} title={title} description={description}
       footer={<Button type="submit" form={formId} size="lg" className="w-full" loading={submitting}>{submitLabel}</Button>}>
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <RupiahField label="Jumlah" value={amount} onChange={(value) => { setAmount(value); setSubmitError(null); }}
+        <RupiahField label="Jumlah" value={amount} onChange={(value) => { keyRef.current = null; setAmount(value); setSubmitError(null); }}
           hint={max !== null ? `Paling banyak ${formatRupiah(max)}.` : undefined} error={error} />
-        <TextField label="Catatan" optional placeholder="Contoh: Belanja sayur hari ini" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+        <TextField label="Catatan" optional placeholder="Contoh: Belanja sayur hari ini" value={note} maxLength={500} onChange={(event) => { keyRef.current = null; setNote(event.target.value); }} />
         {submitError ? <FormError message={errorMessage(submitError)} /> : null}
       </form>
     </Sheet>
