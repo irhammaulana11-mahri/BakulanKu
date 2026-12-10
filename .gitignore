@@ -24,3 +24,11 @@ apps/web/screenshots/
 
 # Written by `next dev`/`next build` (upgrade reminders); not ours to track
 apps/web/AGENTS.md
+
+# Android signing material (TWA APK): never commit; the PO keeps it outside the repo
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+signing.properties
