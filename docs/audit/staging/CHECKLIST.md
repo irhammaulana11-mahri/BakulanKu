@@ -81,7 +81,7 @@ Diputuskan PO 10 Des 2026: pilihan 1. `bootstrap.sh` mencari klaster 16 lewat `p
 | # | Periksa | Hasil | Bukti |
 |---|---|---|---|
 | D1 | Alamat klien di `/var/log/nginx/bakulanku.access.log` adalah alamat HP (data seluler), bukan `127.0.0.1`/`10.x`, supaya rate limit per klien berlaku | | satu baris log, alamat disamarkan sebagian |
-| D2 | Masuk admin lewat OTP WhatsApp, lalu kode authenticator di `/admin` | | |
+| D2 | Masuk admin lewat `/admin/masuk` (bukan `/masuk`): OTP WhatsApp, lalu kode authenticator di `/admin` | | |
 | D3 | Pendaftaran pedagang → persetujuan admin → pesan WA link onboarding tiba | | |
 | D4 | Alur penuh: isi barang → pesanan dari HP pembeli → konfirmasi → kode ambil → kas | | |
 | D5 | Header respons: `curl -sI https://<host>/` memuat HSTS, `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` | | |

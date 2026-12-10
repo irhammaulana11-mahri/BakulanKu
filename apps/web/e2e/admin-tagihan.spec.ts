@@ -238,7 +238,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await prices.getByLabel('Pedagang, tahunan (rupiah)').fill('290000');
       await WHY(prices);
       await prices.getByRole('button', { name: 'Simpan harga' }).click();
-      await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin/pengaturan');
+      await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin/pengaturan');
     });
   });
 }

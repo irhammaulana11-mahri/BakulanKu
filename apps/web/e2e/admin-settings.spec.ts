@@ -67,7 +67,7 @@ test('asks to sign in again when the session ended while saving', async ({ page 
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('081311112222');
   await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin/pengaturan');
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin/pengaturan');
 });
 
 test('shows nothing to someone who is not an admin', async ({ page }) => {

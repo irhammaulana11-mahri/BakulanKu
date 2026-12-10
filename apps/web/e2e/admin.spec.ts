@@ -113,7 +113,7 @@ test('reloads the queue when someone else already decided', async ({ page }) => 
 test('asks a signed-out visitor to sign in', async ({ page }) => {
   await mockApi(page, { 'GET /v1/me': () => refused(401, 'perlu_masuk', 'Silakan masuk dulu.') });
   await page.goto('/admin');
-  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/masuk?next=/admin');
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin');
   await checkScreen(page);
 });
 
@@ -126,6 +126,6 @@ test('tells a non-admin kindly and lets them change account', async ({ page }) =
   await expect(page.getByText('Halaman ini khusus admin')).toBeVisible();
   await checkScreen(page);
   await page.getByRole('button', { name: 'Masuk dengan nomor lain' }).click();
-  await expect(page).toHaveURL(/\/masuk\?next=\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/masuk\?next=\/admin$/);
   expect(calls.some((c) => c.key === 'GET /v1/admin/merchant-registrations')).toBe(false);
 });

@@ -71,7 +71,7 @@ sudo /opt/bakulanku/src/deploy/admin.sh pasar "Nama pasar" "Kota"
    `sudo tail -3 /var/log/nginx/bakulanku.access.log`. Alamat di awal baris harus alamat HP itu, **bukan**
    `127.0.0.1` atau `10.x`. Kalau bukan, batas OTP dipakai bersama semua orang: tambahkan alamat cloudflared ke
    `set_real_ip_from` di `/etc/nginx/sites-available/bakulanku`.
-2. Masuk dengan nomor admin (OTP harus tiba di WhatsApp), lalu masukkan kode authenticator di `/admin`.
+2. Masuk lewat halaman admin tersendiri, `https://<domain>/admin/masuk` (OTP harus tiba di WhatsApp), lalu masukkan kode authenticator di `/admin`. Halaman ini tidak ditautkan dari situs publik.
 3. `sudo /opt/bakulanku/src/deploy/restore-test.sh` — backup yang belum pernah dipulihkan belum bisa dipercaya.
 4. Pasang pemantau dari luar (mis. UptimeRobot) ke `https://bakulanku.zuhd.dev/api/health/ready`. Pemeriksaan di
    server (tiap 5 menit, mengabari `ALERT_PHONE`) tidak bisa memberi tahu kalau servernya sendiri mati.
