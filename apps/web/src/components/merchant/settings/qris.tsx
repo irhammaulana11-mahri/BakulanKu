@@ -24,8 +24,12 @@ async function readPicture(file: File): Promise<string | null> {
   if (!window.BarcodeDetector) return null;
   try {
     const bitmap = await createImageBitmap(file);
-    const found = await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(bitmap);
-    return found[0]?.rawValue ?? null;
+    try {
+      const found = await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(bitmap);
+      return found[0]?.rawValue ?? null;
+    } finally {
+      bitmap.close();
+    }
   } catch {
     return null;
   }
@@ -69,7 +73,7 @@ function Editor({ onSaved, onCancel }: { onSaved: (next: Qris) => void; onCancel
 
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <input ref={picker} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={picker} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; void pick(file); }} />
       <Button type="button" variant="outline" size="lg" onClick={() => picker.current?.click()}>Pilih gambar QRIS</Button>
       {note && <p role="status" className="text-sm font-semibold">{note}</p>}
       <FieldShell label="Atau tempel kode QRIS" hint="Pakai QRIS toko Anda yang tanpa nominal (QRIS statis), dari bank atau e-wallet yang Anda daftarkan sendiri.">

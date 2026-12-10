@@ -110,7 +110,7 @@ function penalty(modules: boolean[][]): number {
     }
   }
   const dark = modules.flat().filter(Boolean).length;
-  return total + (Math.ceil(Math.abs(dark * 20 - size * size * 10) / (size * size)) - 1) * 10;
+  return total + (Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size))) * 10;
 }
 
 /** The modules of a QR code for `text` (true = dark). Throws when the text does not fit version 40. */

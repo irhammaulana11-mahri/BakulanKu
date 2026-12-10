@@ -57,6 +57,19 @@ test('an employee sees the QRIS but has no buttons to change it', async ({ page 
   await expect(section.getByRole('button')).toHaveCount(0);
 });
 
+test('a buyer whose order has no QRIS to show does not see the card', async ({ page }) => {
+  const id = uuid(502);
+  const order = apiSchema.order.parse({
+    id, number: 'BK-2', status: 'baru', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
+    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null,
+    items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
+  });
+  await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
+  await page.goto(`/pesanan/${id}#t=token-rahasia-pembeli`);
+  await expect(page.getByText('Rp39.000').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mau bayar pakai QRIS?' })).toHaveCount(0);
+});
+
 test('a buyer with a settled order sees the store QRIS and the amount to type, without a claim of automatic confirmation', async ({ page }) => {
   const id = uuid(501);
   const order = apiSchema.order.parse({
