@@ -37,10 +37,11 @@ function AddForm({ onAdded, onCancel }: { onAdded: (member: StaffMember) => void
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (sending) return;
+    setError('');
     const result = staffBody(form);
     if ('error' in result) return setErrors({ [result.field]: result.error });
     setErrors({});
-    setError('');
     setSending(true);
     let member: StaffMember | undefined;
     try {
@@ -56,10 +57,10 @@ function AddForm({ onAdded, onCancel }: { onAdded: (member: StaffMember) => void
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       <TextField label="Nama karyawan" value={form.name} autoComplete="off" error={errors.name}
-        onChange={(event) => setForm({ ...form, name: event.target.value })} />
+        onChange={(event) => { setForm({ ...form, name: event.target.value }); setErrors({}); setError(''); }} />
       <TextField label="Nomor WhatsApp" type="tel" inputMode="tel" autoComplete="off" value={form.phone} error={errors.phone}
         hint="Karyawan masuk dengan nomor ini. Kami kirim pesan pemberitahuan ke nomor itu."
-        onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+        onChange={(event) => { setForm({ ...form, phone: event.target.value }); setErrors({}); setError(''); }} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-semibold">Boleh melakukan apa</legend>
         <p className="text-sm text-muted-foreground">Melihat dan memproses pesanan sudah termasuk. Batalkan pesanan, koreksi kas, dan rekening hanya untuk pemilik.</p>
@@ -68,7 +69,7 @@ function AddForm({ onAdded, onCancel }: { onAdded: (member: StaffMember) => void
       <p className="text-sm text-muted-foreground">Menambah karyawan meminta kode WhatsApp.</p>
       <FormError message={error} />
       <div className="flex gap-3">
-        <Button type="button" variant="outline" size="lg" className="flex-1" onClick={onCancel}>Batal</Button>
+        <Button type="button" variant="outline" size="lg" className="flex-1" disabled={sending} onClick={onCancel}>Batal</Button>
         <Button type="submit" size="lg" className="flex-1" loading={sending}>Tambah karyawan</Button>
       </div>
     </form>
@@ -83,12 +84,28 @@ function Row({ member, onChanged, onRemoved }: { member: StaffMember; onChanged:
   const [busy, setBusy] = useState<'save' | 'remove'>();
   const [error, setError] = useState('');
   const params = { storeId: store.storeId, staffUserId: member.userId };
+  const card = useRef<HTMLLIElement>(null);
+  const panel = useRef<HTMLFieldSetElement>(null);
+  const confirmBox = useRef<HTMLDivElement>(null);
+  // The button that was pressed is replaced by another view of the card: focus goes to what opened, or back to the card.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    (removing ? confirmBox.current : open ? panel.current : card.current)?.focus();
+  }, [open, removing]);
+  const show = (next: { open?: boolean; removing?: boolean }) => {
+    moved.current = true;
+    setError('');
+    if (next.open !== undefined) setOpen(next.open);
+    if (next.removing !== undefined) setRemoving(next.removing);
+  };
 
   async function save() {
     setBusy('save');
     setError('');
     try {
       const next = await api.request('changeStaff', { params, body: { grants } });
+      moved.current = true;
       onChanged(next);
       setOpen(false);
     } catch (failure) {
@@ -112,36 +129,36 @@ function Row({ member, onChanged, onRemoved }: { member: StaffMember; onChanged:
 
   const allowed = GRANTABLE_PERMISSIONS.filter((permission) => member.grants[permission]).map((permission) => GRANT_LABEL[permission].label);
   return (
-    <li className="flex flex-col gap-2 rounded-lg border bg-card p-3">
+    <li ref={card} tabIndex={-1} className="flex flex-col gap-2 rounded-lg border bg-card p-3 outline-none">
       <div>
         <p className="font-bold">{member.name}</p>
         <p className="text-sm text-muted-foreground">{member.phone}</p>
         <p className="text-sm">{allowed.length ? `Tambahan izin: ${allowed.join(', ')}` : 'Izin dasar saja'}</p>
       </div>
       {open && (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset ref={panel} tabIndex={-1} className="flex flex-col gap-2 outline-none">
           <legend className="sr-only">Izin {member.name}</legend>
           <Switches grants={grants} onChange={setGrants} />
         </fieldset>
       )}
       <FormError message={error} />
       {removing ? (
-        <div role="group" aria-label={`Cabut ${member.name}`} className="flex flex-col gap-2">
+        <div ref={confirmBox} tabIndex={-1} role="group" aria-label={`Cabut ${member.name}`} className="flex flex-col gap-2 outline-none">
           <p className="font-semibold">Cabut {member.name}? Aksesnya hilang saat itu juga. Riwayat pesanan dan kas tetap ada. Meminta kode WhatsApp.</p>
           <div className="flex gap-3">
-            <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => setRemoving(false)}>Batal</Button>
+            <Button type="button" variant="outline" size="lg" className="flex-1" disabled={busy !== undefined} onClick={() => show({ removing: false })}>Batal</Button>
             <Button type="button" variant="destructive" size="lg" className="flex-1" loading={busy === 'remove'} onClick={remove}>Cabut</Button>
           </div>
         </div>
       ) : open ? (
         <div className="flex gap-3">
-          <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => { setOpen(false); setGrants(member.grants); setError(''); }}>Batal</Button>
+          <Button type="button" variant="outline" size="lg" className="flex-1" disabled={busy !== undefined} onClick={() => { setGrants(member.grants); show({ open: false }); }}>Batal</Button>
           <Button type="button" size="lg" className="flex-1" loading={busy === 'save'} disabled={sameGrants(grants, member.grants)} onClick={save}>Simpan izin</Button>
         </div>
       ) : (
         <div className="flex gap-3">
-          <Button type="button" variant="outline" size="lg" className="flex-1" aria-label={`Atur izin ${member.name}`} onClick={() => setOpen(true)}>Atur izin</Button>
-          <Button type="button" variant="ghost" size="lg" className="flex-1" aria-label={`Cabut ${member.name}`} onClick={() => setRemoving(true)}>Cabut</Button>
+          <Button type="button" variant="outline" size="lg" className="flex-1" aria-label={`Atur izin ${member.name}`} onClick={() => show({ open: true })}>Atur izin</Button>
+          <Button type="button" variant="ghost" size="lg" className="flex-1" aria-label={`Cabut ${member.name}`} onClick={() => show({ removing: true })}>Cabut</Button>
         </div>
       )}
     </li>
@@ -153,11 +170,16 @@ function Loaded({ initial }: { initial: StaffList }) {
   const [data, setData] = useState(initial);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState('');
+  const top = useRef<HTMLDivElement>(null);
+  const touched = useRef(false);
+  // A removed card or a closed form takes the focused button with it: land on the summary, not on the page top.
+  useEffect(() => { if (touched.current) top.current?.focus(); }, [adding, notice]);
+  const act = <T,>(fn: (value: T) => void) => (value: T) => { touched.current = true; fn(value); };
   const available = canUse('employees', storePlan(store));
   const full = data.items.length >= data.limit;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
       {!available && (
         <UpgradeHint feature="employees" title="Akun karyawan">Karyawan bisa membantu memproses pesanan dengan izin yang Anda atur.</UpgradeHint>
       )}
@@ -166,15 +188,15 @@ function Loaded({ initial }: { initial: StaffList }) {
         <ul className="flex flex-col gap-2">
           {data.items.map((member) => (
             <Row key={member.userId} member={member}
-              onChanged={(next) => { setNotice(`Izin ${next.name} disimpan.`); setData({ ...data, items: data.items.map((item) => (item.userId === next.userId ? next : item)) }); }}
-              onRemoved={(userId) => { setNotice(`${member.name} dicabut aksesnya.`); setData({ ...data, items: data.items.filter((item) => item.userId !== userId) }); }} />
+              onChanged={act((next: StaffMember) => { setNotice(`Izin ${next.name} disimpan.`); setData((now) => ({ ...now, items: now.items.map((item) => (item.userId === next.userId ? next : item)) })); })}
+              onRemoved={act((userId: string) => { setNotice(`${member.name} dicabut aksesnya.`); setData((now) => ({ ...now, items: now.items.filter((item) => item.userId !== userId) })); })} />
           ))}
         </ul>
       )}
       {available && data.items.length === 0 && !adding && <p className="rounded-lg border bg-card p-3">Belum ada karyawan. Anda masih memakai toko sendiri.</p>}
       {available && adding && (
-        <AddForm onCancel={() => setAdding(false)}
-          onAdded={(member) => { setData({ ...data, items: [...data.items, member] }); setNotice(`${member.name} ditambahkan. Pemberitahuan dikirim ke WhatsApp-nya.`); setAdding(false); }} />
+        <AddForm onCancel={() => { touched.current = true; setAdding(false); }}
+          onAdded={act((member: StaffMember) => { setData((now) => ({ ...now, items: [...now.items, member] })); setNotice(`${member.name} ditambahkan. ${member.name} bisa masuk dengan nomor WhatsApp-nya.`); setAdding(false); })} />
       )}
       {available && !adding && (full
         ? <p className="text-sm text-muted-foreground">Jumlah karyawan sudah sampai batas paket ({data.limit}). Cabut seorang karyawan atau naikkan paket.</p>

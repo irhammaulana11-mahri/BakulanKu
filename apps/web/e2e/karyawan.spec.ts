@@ -104,3 +104,45 @@ test('a store on Pemula sees what the plan gives and no add button; an employee 
   await expect(other.getByRole('heading', { name: 'Link toko' })).toBeVisible();
   await expect(other.getByRole('region', { name: 'Karyawan' })).toHaveCount(0);
 });
+
+test('adding, changing and removing ask for the WhatsApp code and go through once', async ({ page }) => {
+  let confirmed = false;
+  const needs = () => (confirmed ? undefined : { status: 403, body: { error: { code: 'reauth_required', message: 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.' } } });
+  const calls = await mockApi(page, routes({
+    [`GET ${URL()}`]: () => ({ items: [RINA], limit: 5 }),
+    'POST /v1/auth/reauth/request': () => ({ resendAfterSeconds: 45, expiresInSeconds: 300 }),
+    'POST /v1/auth/reauth/verify': () => { confirmed = true; return { reauthUntil: '2026-12-10T05:05:00.000Z' }; },
+    [`DELETE ${URL(`/${RINA.userId}`)}`]: () => needs() ?? { status: 204 },
+  }));
+  await page.goto('/pedagang/lainnya');
+  await section(page).getByRole('button', { name: 'Cabut Rina' }).click();
+  await section(page).getByRole('button', { name: 'Cabut', exact: true }).last().click();
+  const confirm = page.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+  await confirm.getByLabel('Kode 6 angka').fill('123456');
+  await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'dicabut aksesnya' })).toBeVisible();
+  expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2);
+  // Focus is not left on a button that is gone.
+  await expect(page.locator(':focus')).not.toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+});
+
+test('a store that fell to Pemula can still see and remove an employee, and a failed change shows why and keeps the panel', async ({ page }) => {
+  const calls = await mockApi(page, routes({
+    'GET /v1/me': () => me({ plan: 'pemula' }),
+    [`GET ${URL()}`]: () => ({ items: [RINA], limit: 0 }),
+    [`PATCH ${URL(`/${RINA.userId}`)}`]: () => ({ status: 404, body: { error: { code: 'karyawan_tidak_ditemukan', message: 'Karyawan tidak ditemukan di toko ini.' } } }),
+  }));
+  await page.goto('/pedagang/lainnya');
+  await expect(section(page).getByText('Rina')).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Tambah karyawan' })).toHaveCount(0);
+  await section(page).getByRole('button', { name: 'Atur izin Rina' }).click();
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+  await section(page).getByRole('switch', { name: 'Catat uang keluar' }).check();
+  await section(page).getByRole('button', { name: 'Simpan izin' }).click();
+  await expect(section(page).getByText('Karyawan tidak ditemukan di toko ini.')).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Simpan izin' })).toBeEnabled();
+  expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+});

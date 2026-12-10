@@ -21,6 +21,16 @@ describe('staffBody', () => {
   });
 });
 
+describe('staffBody edges', () => {
+  it.each(['+6281234567890', '6281234567890', '081234567890'])('takes %s', (phone) => {
+    expect(staffBody({ ...form, phone })).toMatchObject({ body: { phone: '+6281234567890' } });
+  });
+  it('takes a name of exactly 2 and exactly 100 letters', () => {
+    expect(staffBody({ ...form, name: 'Ri' })).toHaveProperty('body');
+    expect(staffBody({ ...form, name: 'a'.repeat(100) })).toHaveProperty('body');
+  });
+});
+
 describe('sameGrants', () => {
   it('sees a changed switch', () => {
     expect(sameGrants(noGrants(), noGrants())).toBe(true);
