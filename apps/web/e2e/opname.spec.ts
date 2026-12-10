@@ -22,7 +22,7 @@ test('with nothing running, the owner starts a count and sees the lines to fill 
   await page.goto('/pedagang/opname');
   await expect(page.getByText('Belum ada stok opname')).toBeVisible();
   await page.getByRole('button', { name: 'Mulai stok opname' }).click();
-  await expect(page.getByText('Sabun Lifebuoy')).toBeVisible();
+  await expect(page.getByText('Sabun Lifebuoy', { exact: true })).toBeVisible();
   await expect(page.getByText('Di catatan: 40 sachet')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   await checkA11y(page);
@@ -43,7 +43,7 @@ test('counting saves only what was typed, and finishing asks first and then show
     [`POST ${storePath(`/stock-takes/${id(700)}/finish`)}`]: () => { finished = true; return { body: take({ status: 'selesai', finishedAt: '2026-12-10T08:00:00.000Z', countedCount: 1, lines: [line(103, 'Sabun Lifebuoy', 'pcs', '3', '2', '-1', '-1'), line(104, 'Kopi sachet', 'sachet', '40')] }) }; },
   }));
   await page.goto('/pedagang/opname');
-  await page.getByLabel('Jumlah dihitung (pcs)').fill('2');
+  await page.getByLabel('Jumlah Sabun Lifebuoy dihitung (pcs)').fill('2');
   await page.getByRole('button', { name: 'Selesaikan opname' }).click();
   await expect(page.getByText('Selesaikan opname?')).toBeVisible();
   expect(counts).toEqual({ counts: [{ productId: id(103), counted: '2' }] });
@@ -59,7 +59,7 @@ test('a fraction of a pack is refused on the screen before anything is sent', as
     [`GET ${storePath(`/stock-takes/${id(700)}`)}`]: () => ({ body: take() }),
   }));
   await page.goto('/pedagang/opname');
-  await page.getByLabel('Jumlah dihitung (pcs)').fill('1,5');
+  await page.getByLabel('Jumlah Sabun Lifebuoy dihitung (pcs)').fill('1,5');
   await page.getByRole('button', { name: 'Simpan hitungan' }).click();
   await expect(page.getByText(/bulat|tidak boleh/i).first()).toBeVisible();
   expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(0);

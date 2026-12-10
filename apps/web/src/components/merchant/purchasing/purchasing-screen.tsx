@@ -14,6 +14,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { StatusBlock } from '@/components/ui/status-block';
 import { ApiError, api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
+import { fetchAllProducts } from '@/lib/products/fetch';
 import { formatCashDate } from '@/lib/merchant/cash';
 import { purchasable, type PurchaseSummary } from '@/lib/merchant/purchase';
 import { useLoad } from '@/lib/use-load';
@@ -57,7 +58,7 @@ export function PurchasingScreen() {
 
   const enabled = allowed && inPlan;
   const list = useLoad((signal) => api.request('listPurchases', { params: { storeId: store.storeId }, query: { limit: 50 }, signal }), enabled ? store.storeId : null);
-  const products = useLoad((signal) => api.request('listProducts', { params: { storeId: store.storeId }, query: { limit: 100 }, signal }), enabled ? `${store.storeId}:p` : null);
+  const products = useLoad((signal) => fetchAllProducts(store.storeId, signal), enabled ? `${store.storeId}:p` : null);
   const suppliers = useLoad((signal) => api.request('listSuppliers', { params: { storeId: store.storeId }, query: { limit: 100, includeInactive: 'false' }, signal }), enabled ? `${store.storeId}:s` : null);
 
   return (
@@ -69,8 +70,8 @@ export function PurchasingScreen() {
         <UpgradeHint feature="purchasing" title="Catat kulakan">Catat belanja barang: stok bertambah dan harga modal dihitung otomatis.</UpgradeHint>
       ) : (
         <>
-          <Button type="button" size="lg" onClick={() => setAdding(true)} disabled={!products.data || purchasable(products.data.items).length === 0}><Plus aria-hidden />Catat kulakan</Button>
-          {products.data && purchasable(products.data.items).length === 0 ? (
+          <Button type="button" size="lg" onClick={() => setAdding(true)} disabled={!products.data || purchasable(products.data).length === 0}><Plus aria-hidden />Catat kulakan</Button>
+          {products.data && purchasable(products.data).length === 0 ? (
             <StatusBlock kind="empty" title="Belum ada barang yang dicatat stoknya" description="Nyalakan pencatatan stok di pengaturan barang, lalu catat kulakannya di sini." />
           ) : null}
           {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} /> : null}
@@ -91,7 +92,7 @@ export function PurchasingScreen() {
               </li>
             ))}
           </ul>
-          <PurchaseSheet open={adding} onOpenChange={setAdding} storeId={store.storeId} products={purchasable(products.data?.items ?? [])}
+          <PurchaseSheet open={adding} onOpenChange={setAdding} storeId={store.storeId} products={purchasable(products.data ?? [])}
             suppliers={suppliers.data?.items ?? []} onSaved={() => { list.reload(); products.reload(); suppliers.reload(); }} onSuppliersChanged={suppliers.reload} />
           {viewing ? <Detail id={viewing} onClose={() => setViewing(null)} canVoid={canVoid} onVoid={() => { setVoiding(viewing); setViewing(null); }} /> : null}
           <ReasonSheet

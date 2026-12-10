@@ -12,6 +12,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
+import { fetchAllProducts } from '@/lib/products/fetch';
 import { storePlan } from '@/lib/merchant/access';
 import { formatCashDate } from '@/lib/merchant/cash';
 import { changedCounts, describeDifference, inBatches, type CountDraft, type StockTake } from '@/lib/merchant/stock-take';
@@ -29,17 +30,25 @@ function Counting({ take, storeId, kinds, onChanged }: { take: StockTake; storeI
     const { rows, errors: found } = changedCounts(take.lines, draft, kinds);
     setErrors(found);
     if (Object.keys(found).length) return null;
+    if (rows.length === 0) return take;
     let latest = take;
+    const saved = new Set<string>();
     try {
       for (const batch of inBatches(rows)) {
         latest = await api.request('countStockTake', { params: { storeId, stockTakeId: take.id }, body: { counts: batch } });
+        batch.forEach((row) => saved.add(row.productId));
       }
     } catch (error) {
       setProblem(error);
+      // What already reached the server is shown as saved, so a retry sends only the rest.
+      if (saved.size > 0) {
+        setDraft((prev) => Object.fromEntries(Object.entries(prev).filter(([productId]) => !saved.has(productId))));
+        onChanged(latest);
+      }
       return null;
     }
     setDraft({});
-    onChanged(latest);
+    if (latest !== take) onChanged(latest);
     return latest;
   }
 
@@ -63,7 +72,7 @@ function Counting({ take, storeId, kinds, onChanged }: { take: StockTake; storeI
               <p className="text-sm text-muted-foreground">Di catatan: {line.recorded.replace('.', ',')} {line.unit}</p>
             </div>
             <TextField
-              label={`Jumlah dihitung (${line.unit})`}
+              label={`Jumlah ${line.productName} dihitung (${line.unit})`}
               inputMode="decimal"
               placeholder={line.counted === null ? 'Belum dihitung' : line.counted.replace('.', ',')}
               value={draft[line.productId] ?? ''}
@@ -74,14 +83,16 @@ function Counting({ take, storeId, kinds, onChanged }: { take: StockTake; storeI
           </li>
         ))}
       </ul>
-      {problem ? <FormError message={errorMessage(problem)} /> : null}
       <div className="sticky bottom-20 flex flex-col gap-2 bg-background py-2">
+        {problem ? <FormError message={errorMessage(problem)} /> : null}
         <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => run(async () => { await save(); })}>Simpan hitungan</Button>
         <Button type="button" size="lg" loading={busy} onClick={() => run(async () => { if (await save()) setConfirming(true); })}>Selesaikan opname</Button>
       </div>
       <Sheet open={confirming} onOpenChange={(open) => !busy && setConfirming(open)} title="Selesaikan opname?"
         description="Stok barang yang sudah dihitung disesuaikan dengan hasil hitung. Setelah selesai, opname tidak bisa diubah lagi."
         footer={(
+          <div className="flex flex-col gap-2">
+          <Button type="button" size="lg" variant="outline" className="w-full" disabled={busy} onClick={() => setConfirming(false)}>Periksa lagi</Button>
           <Button type="button" size="lg" className="w-full" loading={busy} onClick={() => run(async () => {
             try {
               onChanged(await api.request('finishStockTake', { params: { storeId, stockTakeId: take.id } }));
@@ -91,6 +102,7 @@ function Counting({ take, storeId, kinds, onChanged }: { take: StockTake; storeI
               setConfirming(false);
             }
           })}>Ya, selesaikan</Button>
+          </div>
         )}>
         <p className="text-base">{take.countedCount} barang akan disesuaikan, {take.lineCount - take.countedCount} barang dibiarkan.</p>
       </Sheet>
@@ -102,6 +114,7 @@ function Result({ take }: { take: StockTake }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">Selesai. Stok sudah disesuaikan dengan hasil hitung.</p>
+      {take.countedCount === 0 ? <p className="text-sm font-semibold">Tidak ada barang yang dihitung, jadi stok tidak berubah.</p> : null}
       <ul className="flex flex-col gap-2">
         {take.lines.filter((line) => line.counted !== null).map((line) => (
           <li key={line.productId} className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3">
@@ -123,8 +136,8 @@ export function StockTakeScreen() {
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
   const list = useLoad((signal) => api.request('listStockTakes', { params: { storeId: store.storeId }, query: { limit: 20 }, signal }), enabled ? store.storeId : null);
-  const products = useLoad((signal) => api.request('listProducts', { params: { storeId: store.storeId }, query: { limit: 100 }, signal }), enabled ? `${store.storeId}:p` : null);
-  const kinds = useMemo(() => new Map((products.data?.items ?? []).map((p) => [p.id, p.kind === 'timbang'])), [products.data]);
+  const products = useLoad((signal) => fetchAllProducts(store.storeId, signal), enabled ? `${store.storeId}:p` : null);
+  const kinds = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p.kind === 'timbang'])), [products.data]);
   const running = list.data?.items.find((item) => item.status === 'berjalan');
   const shownId = openId ?? running?.id ?? null;
   const take = useLoad((signal) => api.request('getStockTake', { params: { storeId: store.storeId, stockTakeId: shownId! }, signal }), shownId ? `${store.storeId}:${shownId}` : null);
@@ -135,6 +148,7 @@ export function StockTakeScreen() {
     try {
       const created = await api.request('startStockTake', { params: { storeId: store.storeId }, body: {} });
       setOpenId(created.id);
+      setProblem(null);
       list.reload();
     } catch (error) {
       setProblem(error);
