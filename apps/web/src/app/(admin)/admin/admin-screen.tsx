@@ -11,6 +11,7 @@ import { api, errorMessage, isLoginRequired } from '@/lib/api';
 import { AuditLog } from '@/components/admin/audit-log';
 import { AdminSummary } from '@/components/admin/summary';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
+import { ADMIN_LOGIN } from '@/lib/login';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
 import { TotpForm } from './totp-form';
@@ -30,7 +31,7 @@ type Gate = { state: 'checking' } | { state: 'signed-out' } | { state: 'not-admi
 
 /** The API enforces who may decide; this only shows the right screen. */
 export function AdminScreen({ section, detailId, storeId }: { section: Section; detailId?: string; storeId?: string }) {
-  const login = `/masuk?next=${SECTIONS[section].href}${detailId ? `/${detailId}` : ''}${storeId ? `?storeId=${storeId}` : ''}`;
+  const login = `${ADMIN_LOGIN}?next=${SECTIONS[section].href}${detailId ? `/${detailId}` : ''}${storeId ? `?storeId=${storeId}` : ''}`;
   const router = useRouter();
   const [gate, setGate] = useState<Gate>({ state: 'checking' });
   const [leaving, setLeaving] = useState(false);

@@ -162,6 +162,6 @@ test.describe('lists in other states', () => {
       [`GET /v1/admin/stores/${stores[0]!.id}`]: (() => refused(401, 'perlu_masuk', 'Silakan masuk dulu.')) as Responder,
     });
     await page.goto(`/admin/toko/${stores[0]!.id}`);
-    await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', `/masuk?next=/admin/toko/${stores[0]!.id}`);
+    await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', `/admin/masuk?next=/admin/toko/${stores[0]!.id}`);
   });
 });

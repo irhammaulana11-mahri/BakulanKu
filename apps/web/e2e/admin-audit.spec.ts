@@ -133,7 +133,7 @@ test('says so when nothing matches, offers a retry after an error, and asks to s
 
   await mockApi(page, { ...base, 'GET /v1/admin/audit': (() => refused(401, 'perlu_masuk', 'Silakan masuk dulu.')) as Responder });
   await page.goto(`/admin/audit?storeId=${store.id}`);
-  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', `/masuk?next=/admin/audit?storeId=${store.id}`);
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', `/admin/masuk?next=/admin/audit?storeId=${store.id}`);
 });
 
 test('the store page links to the audit log of that store', async ({ page }) => {
