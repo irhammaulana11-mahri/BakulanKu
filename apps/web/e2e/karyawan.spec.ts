@@ -5,7 +5,7 @@ import { checkA11y, me, merchantRoutes, mockApi, SCREENSHOTS, scrollWidth, small
 
 const RINA = apiSchema.staffMember.parse({
   userId: '00000000-0000-4000-8000-000000000a01', name: 'Rina', phone: '0812****7890',
-  grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': true, 'pengeluaran.catat': false }, createdAt: '2026-12-10T05:00:00.000Z',
+  grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': true, 'pengeluaran.catat': false, 'kulakan.catat': false }, createdAt: '2026-12-10T05:00:00.000Z',
 });
 const URL = (suffix = '') => storePath(`/staff${suffix}`);
 const section = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Karyawan' });
@@ -38,7 +38,7 @@ test('an owner with no employee adds one, with the switches, and the list shows 
   await expect(section(page).getByText('Tambahan izin: Ubah produk')).toBeVisible();
   await expect(section(page).getByText('Jumlah karyawan sudah sampai batas paket (1)')).toBeVisible();
   expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/staff')).map((c) => c.body)).toEqual([
-    { name: 'Rina', phone: '+6281234567890', grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': true, 'pengeluaran.catat': false } },
+    { name: 'Rina', phone: '+6281234567890', grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': true, 'pengeluaran.catat': false, 'kulakan.catat': false } },
   ]);
 });
 
@@ -62,7 +62,7 @@ test('changes the switches and removes after a confirmation', async ({ page }) =
   await expect(page.getByRole('status').filter({ hasText: 'Izin Rina disimpan' })).toBeVisible();
   await expect(section(page).getByText('Tambahan izin: Catat uang keluar')).toBeVisible();
   expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([
-    { grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': false, 'pengeluaran.catat': true } },
+    { grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': false, 'pengeluaran.catat': true, 'kulakan.catat': false } },
   ]);
 
   await section(page).getByRole('button', { name: 'Cabut Rina' }).click();
