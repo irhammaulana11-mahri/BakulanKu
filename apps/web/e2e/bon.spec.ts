@@ -101,13 +101,25 @@ test('the owner cancels an entry with a reason; a refusal from the server is sho
   expect(body).toEqual({ reason: 'Salah ketik jumlah' });
 });
 
+test('the owner can switch the reminder off for a customer, and the screen says when it runs', async ({ page }) => {
+  let sent: unknown;
+  await mockApi(page, ownerRoutes({
+    [`PATCH ${storePath(`/customers/${CUSTOMER.id}`)}`]: (request: Request) => { sent = request.postDataJSON(); return { body: { ...CUSTOMER, remindersOn: false } }; },
+  }));
+  await page.goto('/pedagang/bon');
+  await page.getByRole('button', { name: /Bu Rina/ }).click();
+  await expect(page.getByText(/paling banyak 3 kali, jarak 3 hari/)).toBeVisible();
+  await page.getByRole('button', { name: 'Matikan pengingat WhatsApp' }).click();
+  await expect.poll(() => sent).toEqual({ remindersOn: false });
+});
+
 test('an employee who may only look sees no buttons; without access sees a note; Pemula sees the plan hint', async ({ page }) => {
   await mockApi(page, ownerRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'bon.lihat']) }));
   await page.goto('/pedagang/bon');
   await expect(page.getByRole('button', { name: 'Tambah pelanggan' })).toHaveCount(0);
   await page.getByRole('button', { name: /Bu Rina/ }).click();
   await expect(page.getByRole('dialog').getByText('Belanja sayur')).toBeVisible();
-  for (const name of ['Catat bon', 'Terima bayar', 'Batalkan']) await expect(page.getByRole('button', { name })).toHaveCount(0);
+  for (const name of ['Catat bon', 'Terima bayar', 'Batalkan', 'Matikan pengingat']) await expect(page.getByRole('button', { name })).toHaveCount(0);
 
   const other = await page.context().newPage();
   await mockApi(other, ownerRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat']) }));

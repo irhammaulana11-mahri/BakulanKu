@@ -70,8 +70,9 @@ describe('the test queue', () => {
     start(vi.fn().mockRejectedValue(new Error(`boom ${PHONE}`)));
     const job = await queue.add('uji', { storeId: STORE, to: PHONE });
     await expect(job.waitUntilFinished(events, 5000)).rejects.toThrow();
+    // The queue's event can arrive a moment before the worker writes its log line.
+    await vi.waitFor(() => expect(logs.join('\n')).toContain(WA_TEST_QUEUE));
     const all = logs.join('\n');
-    expect(all).toContain(WA_TEST_QUEUE);
     for (const secret of [PHONE, '81234562210', WA_TEST_TEXT, 'boom']) expect(all).not.toContain(secret);
   });
 });

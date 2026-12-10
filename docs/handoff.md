@@ -307,3 +307,11 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - `/pedagang/bon` (menu Lainnya, izin `bon.lihat`, paket Pedagang): daftar pelanggan (cari, "Masih bon" / "Semua"), tambah pelanggan (nomor opsional, batas bon opsional), rincian dengan sisa bon dan riwayat, catat bon (dicek terhadap batas di layar, API tetap menegakkan), terima bayar (awal terisi penuh, boleh dicicil), saklar pengingat WA per pelanggan, dan pembatalan oleh pemilik dengan alasan. Pengiriman ganda dicegah di layar; API belum punya Idempotency-Key (lihat langkah 2-3).
 - "Bon pelanggan dan pengingat" tetap di Dalam Pengembangan sampai pengingat WA dan bon dari pesanan selesai.
 - Saklar pengingat WA per pelanggan sengaja belum tampil di layar (pekerjanya belum ada, aturan 16). API-nya (`remindersOn`) sudah siap; saklar dipasang di langkah pengingat.
+
+## Fitur 5 langkah 5-6: pengingat WA bon dan pencabutan dari Dalam Pengembangan (10 Des 2026)
+- Pekerja: tugas harian `ingatkan_bon` pukul 10.00 WIB. Basis data yang menentukan siapa yang jatuh tempo (`bon_perlu_diingatkan`); pesan keluar lewat sesi WA toko bila ada yang terhubung, kalau tidak lewat sesi platform (sama dengan pesan pembeli); hasil tiap percobaan dicatat, termasuk gagal (jatah terpakai, nomor rusak tidak dicoba tiap hari). Log hanya berisi jumlah dan nama kelas error.
+- Web: saklar pengingat per pelanggan kembali tampil; "Bon pelanggan" masuk daftar paket Pedagang dan keluar dari Dalam Pengembangan; tes `info-content` diperbarui.
+- Tes pekerja `wa-test-queue` yang goyah (log belum tertulis saat event datang) diperbaiki dengan `vi.waitFor`.
+- Belum: bon dari pesanan (ambil sekarang bayar nanti) dan bon dari Kasir (Kasir belum punya API). Teks paket hanya menjanjikan catat bon manual, cicilan, dan pengingat.
+- Perlu keputusan PO: CLAUDE.md aturan 16 masih menyebut bon pelanggan, QRIS, kulakan/HPP, stok opname, laporan untung rugi, ekspor Excel sebagai belum tersedia; sebagian besar sudah jadi. Usul PR dokumentasi terpisah.
+- Migrasi 0014 sampai 0018 belum dijalankan di server mana pun.

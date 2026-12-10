@@ -2,6 +2,8 @@ import { loggableError, type Database } from '@bakulanku/db';
 import { formatRupiah } from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
+import { handleNotification } from './notification';
+import type { StoreSenders } from '../store-sender';
 
 export const SCHEDULED_QUEUE = 'scheduled';
 
@@ -31,8 +33,22 @@ export function reminderText(row: DueReminder, webUrl: string): string {
   return `${opening} Rincian dan tujuan transfernya ada di halaman Langganan: ${link}\n\nAbaikan pesan ini kalau Anda sudah transfer, kami akan mengonfirmasinya.`;
 }
 
+interface DueBon { toko_id: string; pelanggan_id: string; siklus_mulai: string; urutan: number; nama_pelanggan: string; no_wa: string; nama_toko: string; saldo: string | number }
+
+/** The reminder a customer gets for an open bon. Plain and polite; it never names a link or an account. */
+export function bonReminderText(row: Pick<DueBon, 'urutan' | 'nama_pelanggan' | 'nama_toko' | 'saldo'>): string {
+  const owed = formatRupiah(Number(row.saldo));
+  const opening = row.urutan === 1
+    ? `Halo ${row.nama_pelanggan}, ini pengingat dari ${row.nama_toko}: bon Anda masih ${owed}.`
+    : `Halo ${row.nama_pelanggan}, bon Anda di ${row.nama_toko} masih ${owed}.`;
+  const closing = row.urutan === 3 ? 'Ini pengingat terakhir dari kami. Mohon dilunasi saat ke lapak ya.' : 'Mohon dilunasi saat ke lapak ya.';
+  return `${opening} ${closing}\n\nAbaikan pesan ini kalau Anda sudah membayar. Terima kasih.`;
+}
+
 export interface ScheduledDeps {
   sender: WhatsAppSender;
+  /** The stores' own sessions: a bon reminder leaves from the store's number when it has a working one. */
+  stores?: StoreSenders;
   webUrl: string;
   now?: () => Date;
 }
@@ -46,6 +62,43 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
       const [row] = (await db.execute(sql`select bersihkan_data_kedaluwarsa() as hasil`)).rows;
       const { sesi, pendaftaran } = row!.hasil as { sesi: number; pendaftaran: number };
       log(`Data lama dibersihkan: ${sesi} sesi, ${pendaftaran} pendaftaran`);
+    },
+  },
+  ingatkan_bon: {
+    pattern: '0 10 * * *',
+    // The database decides who is due (open bon, reminders on, a number, under 3 sent this cycle, 3 days since the last).
+    // The result of each try is recorded, a failure included, so a broken number is not tried every day. Only counts are
+    // logged: rows hold names and numbers.
+    run: async () => {
+      const now = (deps.now ?? (() => new Date()))();
+      // The cycle start travels as text: a JavaScript date would drop the microseconds the database keys on.
+      const due = (await db.execute(sql`select toko_id, pelanggan_id, siklus_mulai::text as siklus_mulai, urutan, nama_pelanggan, no_wa, nama_toko, saldo
+        from bon_perlu_diingatkan(${now.toISOString()}::timestamptz)`)).rows as unknown as DueBon[];
+      let sent = 0;
+      let failed = 0;
+      let unrecorded = 0;
+      const causes = new Set<string>();
+      for (const row of due) {
+        let outcome: 'terkirim' | 'gagal' = 'terkirim';
+        try {
+          const key = `bon-${row.pelanggan_id}-${row.siklus_mulai}-${row.urutan}`;
+          await handleNotification({ to: row.no_wa, text: bonReminderText(row), storeId: row.toko_id }, deps.sender, key, deps.stores);
+          sent += 1;
+        } catch (error) {
+          outcome = 'gagal';
+          failed += 1;
+          causes.add(error instanceof Error ? error.name : 'Error');
+        }
+        try {
+          await db.execute(sql`select tandai_pengingat_bon(${row.toko_id}::uuid, ${row.pelanggan_id}::uuid, ${row.siklus_mulai}::timestamptz, ${row.urutan}::int, ${outcome}, ${now.toISOString()}::timestamptz)`);
+        } catch (error) {
+          // A sent message that was not recorded goes again tomorrow; the fixed key lets the provider drop the repeat.
+          unrecorded += 1;
+          causes.add(error instanceof Error ? error.name : 'Error');
+        }
+      }
+      const extra = (unrecorded ? `, ${unrecorded} belum tercatat` : '') + (causes.size ? ` (${[...causes].join(', ')})` : '');
+      log(`Pengingat bon: ${sent} terkirim, ${failed} gagal${extra}`);
     },
   },
   ingatkan_tagihan: {
