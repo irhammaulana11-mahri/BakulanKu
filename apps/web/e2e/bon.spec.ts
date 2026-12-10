@@ -94,7 +94,7 @@ test('the owner cancels an entry with a reason; a refusal from the server is sho
   }));
   await page.goto('/pedagang/bon');
   await page.getByRole('button', { name: /Bu Rina/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Batalkan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Batalkan (bon|pembayaran)/ }).click();
   await page.getByLabel('Alasan pembatalan').fill('Salah ketik jumlah');
   await page.getByRole('button', { name: 'Ya, batalkan' }).click();
   await expect(page.getByText(/Batalkan pembayarannya dulu/)).toBeVisible();

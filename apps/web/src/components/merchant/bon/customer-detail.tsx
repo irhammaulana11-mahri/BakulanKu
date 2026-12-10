@@ -65,7 +65,7 @@ export function CustomerDetail({ customerId, onClose, onChanged }: Props) {
                 <div className="text-right">
                   <p className="font-bold">{entry.kind === 'utang' ? '+' : '−'}{formatRupiah(entry.amount)}</p>
                   {canCancel && !entry.reversesId && !cancelled.has(entry.id) ? (
-                    <Button type="button" variant="ghost" onClick={() => setCancelling(entry)}>Batalkan</Button>
+                    <Button type="button" variant="ghost" aria-label={`Batalkan ${entry.kind === 'utang' ? 'bon' : 'pembayaran'} ${formatRupiah(entry.amount)}`} onClick={() => setCancelling(entry)}>Batalkan</Button>
                   ) : null}
                 </div>
               </li>

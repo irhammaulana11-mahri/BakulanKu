@@ -1,7 +1,7 @@
 'use client';
 
 import { formatRupiah } from '@bakulanku/shared';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { RupiahField } from '@/components/ui/form-controls';
@@ -33,9 +33,12 @@ export function AmountSheet({ open, onOpenChange, title, description, submitLabe
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Starts over only when the sheet opens: a reload of the balance while typing must not wipe the amount.
+  const initialRef = useRef(initialAmount);
+  initialRef.current = initialAmount;
   useEffect(() => {
-    if (open) { setAmount(initialAmount); setNote(''); setError(undefined); setSubmitError(null); }
-  }, [open, initialAmount]);
+    if (open) { setAmount(initialRef.current); setNote(''); setError(undefined); setSubmitError(null); }
+  }, [open]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

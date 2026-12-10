@@ -46,7 +46,7 @@ export function BonScreen() {
       {!allowed ? (
         <StatusBlock kind="empty" title="Akses bon dibatasi" description="Anda belum punya izin melihat bon pelanggan. Hubungi pemilik lapak." />
       ) : !inPlan ? (
-        <UpgradeHint feature="customer_credit" title="Bon pelanggan">Catat siapa yang bon, terima cicilan, dan kirim pengingat lewat WhatsApp.</UpgradeHint>
+        <UpgradeHint feature="customer_credit" title="Bon pelanggan">Catat siapa yang bon, berapa sisanya, dan terima cicilan.</UpgradeHint>
       ) : (
         <>
           {canManage ? <Button type="button" size="lg" onClick={() => setAdding(true)}><Plus aria-hidden />Tambah pelanggan</Button> : null}
