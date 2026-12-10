@@ -196,5 +196,9 @@ async function main(argv: string[]) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main(process.argv.slice(2)).catch((error: Error) => fail(error.message));
+  await main(process.argv.slice(2)).catch((error: Error & { cause?: Error & { code?: string } }) => {
+    // The database driver wraps the real reason ("relation does not exist", "permission denied") in `cause`.
+    const reason = error.cause ? ` Penyebab: ${error.cause.message}${error.cause.code === '42P01' ? ' (migrasi belum dijalankan: jalankan pnpm db:migrate)' : ''}` : '';
+    fail(`${error.message.split('\n')[0]}${reason}`.replace(/values \(.*$/, '').trim());
+  });
 }
