@@ -46,6 +46,9 @@ describe('testFinished', () => {
   it('waits while the status is still untested', () => {
     expect(testFinished(before, settings())).toBe(false);
   });
+  it('is not a finished test when the session was released meanwhile', () => {
+    expect(testFinished(before, { configured: false, sessionId: null, status: null, testedAt: null })).toBe(false);
+  });
   it('is done when the status moved to connected or failed', () => {
     expect(testFinished(before, settings({ status: 'terhubung', testedAt: '2026-12-10T05:00:00.000Z' }))).toBe(true);
     expect(testFinished(before, settings({ status: 'gagal', testedAt: '2026-12-10T05:00:00.000Z' }))).toBe(true);

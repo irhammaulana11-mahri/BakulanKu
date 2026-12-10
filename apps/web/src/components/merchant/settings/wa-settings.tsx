@@ -84,38 +84,50 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
   const [actionError, setActionError] = useState('');
   const top = useRef<HTMLDivElement>(null);
   const leftEditor = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  // One controller for every look at the result: leaving the screen, replacing or releasing the session stops the polling.
+  const polling = useRef<AbortController | null>(null);
+  useEffect(() => () => polling.current?.abort(), []);
+  useEffect(() => { if (confirmingRelease) confirmRef.current?.focus(); }, [confirmingRelease]);
   // Back from the form: put focus on the summary, so it does not fall to the top of the page.
   useEffect(() => { if (!editing && leftEditor.current) top.current?.focus(); }, [editing]);
 
   async function runTest() {
     const before = data;
+    polling.current?.abort();
+    const controller = new AbortController();
+    polling.current = controller;
+    const { signal } = controller;
     setNotice('');
     setActionError('');
     setTest({ kind: 'running' });
     try {
-      await api.request('testWaSettings', { params: { storeId: store.storeId } });
+      await api.request('testWaSettings', { params: { storeId: store.storeId }, signal });
     } catch (failure) {
+      if (signal.aborted) return;
       return setTest({ kind: 'error', message: errorMessage(failure) });
     }
     // The worker sends the message and records the result; the answer only says it was queued.
     for (let attempt = 0; attempt < POLL_TRIES; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-      if (!alive.current) return;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, POLL_MS);
+        signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
+      if (signal.aborted) return;
       try {
-        const now = await api.request('getWaSettings', { params: { storeId: store.storeId } });
-        if (!alive.current) return;
+        const now = await api.request('getWaSettings', { params: { storeId: store.storeId }, signal });
+        if (signal.aborted) return;
         setData(now);
         if (testFinished(before, now)) return setTest({ kind: 'done' });
       } catch {
         // A single missed look is fine; the next one tries again.
       }
     }
-    if (alive.current) setTest({ kind: 'slow' });
+    if (!signal.aborted) setTest({ kind: 'slow' });
   }
 
   async function release() {
+    polling.current?.abort();
     setReleasing(true);
     setActionError('');
     try {
@@ -135,7 +147,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
     const close = () => { leftEditor.current = true; setEditing(false); };
     return (
       <Editor settings={data} onCancel={close}
-        onSaved={(next) => { setData(next); setTest({ kind: 'idle' }); setNotice('Sesi disimpan. Uji kirim dulu supaya dipakai untuk pesan ke pembeli.'); close(); }} />
+        onSaved={(next) => { polling.current?.abort(); setData(next); setTest({ kind: 'idle' }); setNotice('Sesi disimpan. Uji kirim dulu supaya dipakai untuk pesan ke pembeli.'); close(); }} />
     );
   }
 
@@ -167,11 +179,11 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
       {test.kind === 'error' && <FormError message={test.message} />}
       <FormError message={actionError} />
       {confirmingRelease ? (
-        <div className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+        <div ref={confirmRef} tabIndex={-1} className="flex flex-col gap-3 rounded-lg border bg-card p-3 outline-none">
           <p className="font-semibold">Lepas sesi WhatsApp lapak?</p>
           <p className="text-sm text-muted-foreground">Pesan ke pembeli kembali lewat WhatsApp BakulanKu. Meminta kode WhatsApp.</p>
           <div className="flex gap-3">
-            <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => setConfirmingRelease(false)}>Batal</Button>
+            <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => { setConfirmingRelease(false); setTimeout(() => top.current?.focus(), 0); }}>Batal</Button>
             <Button type="button" variant="destructive" size="lg" className="flex-1" loading={releasing} onClick={release}>Lepas sesi</Button>
           </div>
         </div>
@@ -181,12 +193,12 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
             <Button type="button" size="lg" loading={test.kind === 'running'} onClick={runTest}>Uji kirim ke nomor saya</Button>
           )}
           {canChange && (
-            <Button type="button" variant="outline" size="lg" onClick={() => { setNotice(''); setEditing(true); }}>
+            <Button type="button" variant="outline" size="lg" disabled={test.kind === 'running'} onClick={() => { setNotice(''); setEditing(true); }}>
               {data.configured ? 'Ganti sesi' : 'Pasang WhatsApp lapak'}
             </Button>
           )}
           {data.configured && canChange && (
-            <Button type="button" variant="ghost" size="lg" onClick={() => { setNotice(''); setConfirmingRelease(true); }}>Lepas sesi</Button>
+            <Button type="button" variant="ghost" size="lg" disabled={test.kind === 'running'} onClick={() => { setNotice(''); setConfirmingRelease(true); }}>Lepas sesi</Button>
           )}
         </div>
       )}

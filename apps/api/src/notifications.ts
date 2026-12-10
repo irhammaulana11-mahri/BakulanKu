@@ -23,8 +23,8 @@ export interface WaTestService {
 
 export const WA_TEST_COOLDOWN_SECONDS = 60;
 
-export function createWaTestService(connection: Redis): WaTestService & { queue: Queue } {
-  const queue = new Queue(WA_TEST_QUEUE, { connection, defaultJobOptions: WA_TEST_JOB_OPTIONS });
+export function createWaTestService(connection: Redis, prefix?: string): WaTestService & { queue: Queue } {
+  const queue = new Queue(WA_TEST_QUEUE, { connection, prefix, defaultJobOptions: WA_TEST_JOB_OPTIONS });
   return {
     queue,
     enqueue: async (job) => { await queue.add('uji', job); },

@@ -153,12 +153,49 @@ test('shows the session but no way to change it to someone without the change pe
   }));
   await page.goto('/pedagang/lainnya');
   await expect(section(page).getByText('lapak_bu-sri')).toBeVisible();
+  // The owner's own test needs no change permission: it only sends one message to the owner's number.
+  await expect(section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' })).toBeVisible();
   await expect(section(page).getByRole('button', { name: 'Ganti sesi' })).toHaveCount(0);
   await expect(section(page).getByRole('button', { name: 'Lepas sesi' })).toHaveCount(0);
 
+});
+
+test('staff do not see the section at all, and the app does not ask for it', async ({ page }) => {
   const calls = await mockApi(page, routes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'produk.lihat']) }));
   await page.goto('/pedagang/lainnya');
   await expect(page.getByRole('link', { name: 'Bagikan ke WhatsApp' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'WhatsApp lapak' })).toHaveCount(0);
   expect(calls.some((c) => c.path.endsWith('/wa-settings'))).toBe(false);
+});
+
+test('the connected and failed views fit 360px, have large targets and no accessibility violations', async ({ page }) => {
+  await mockApi(page, routes({ [`GET ${URL()}`]: () => reply(FAILED) }));
+  await page.goto('/pedagang/lainnya');
+  await expect(section(page).getByText('Gagal', { exact: true })).toBeVisible();
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+  await section(page).getByRole('button', { name: 'Lepas sesi' }).click();
+  await expect(section(page).locator('[tabindex="-1"]', { hasText: 'Lepas sesi WhatsApp lapak?' }).last()).toBeFocused();
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+});
+
+test('while a test runs the session cannot be replaced or released, and a result that never comes is said so', async ({ page }) => {
+  await page.clock.install();
+  await mockApi(page, routes({
+    [`GET ${URL()}`]: () => reply(UNTESTED),
+    [`POST ${URL('/test')}`]: () => ({ status: 202, body: { queued: true } }),
+  }));
+  await page.goto('/pedagang/lainnya');
+  await section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' }).click();
+  await expect(section(page).getByRole('button', { name: 'Ganti sesi' })).toBeDisabled();
+  await expect(section(page).getByRole('button', { name: 'Lepas sesi' })).toBeDisabled();
+  // Each look at the result waits two seconds and then asks; let the page's clock run them one after another.
+  for (let look = 0; look < 17; look += 1) {
+    await page.clock.runFor(2_000);
+    await page.waitForTimeout(80);
+  }
+  await expect(page.getByRole('status').filter({ hasText: 'Hasil uji belum masuk' })).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Ganti sesi' })).toBeEnabled();
 });

@@ -45,4 +45,5 @@ export const WA_STATUS_EXPLANATION: Record<WaStatus, string> = {
 
 /** True once a test has produced a result different from what was shown when it started. */
 export const testFinished = (before: WaSettings, now: WaSettings) =>
-  now.status !== 'belum_diuji' && (now.status !== before.status || now.testedAt !== before.testedAt);
+  // A session released meanwhile (not configured any more) is not a finished test.
+  now.configured && now.status !== 'belum_diuji' && (now.status !== before.status || now.testedAt !== before.testedAt);
