@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { BrandIcon, BrandLogo } from '@/components/brand-logo';
 import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
+import { InstalledAppEntry } from '@/components/landing/installed-app-entry';
 import { MarketIllustration } from '@/components/landing/market-illustration';
 import { PlanComparison } from '@/components/landing/plan-comparison';
 import { SiteFooter } from '@/components/site-footer';
@@ -79,6 +80,7 @@ function SectionBand({
 export default function LandingPage() {
   return (
     <>
+      <InstalledAppEntry />
       <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-10">
           <Link
