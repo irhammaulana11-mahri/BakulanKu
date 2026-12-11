@@ -114,6 +114,7 @@ describe('a sale at the stall', () => {
     expect(Number((await balance(noodles)).onHand)).toBe(stock);
     expect(await cashOf(first.json().id)).toHaveLength(1);
     refused(await sell([line(noodles, '2')], 'tunai', A.cookie, key), 409, 'kunci_dipakai');
+    refused(await sell([line(noodles, '1')], 'qris_di_lapak', A.cookie, key), 409, 'kunci_dipakai');
   });
 
   it('does not take any of the store’s online-order quota', async () => {

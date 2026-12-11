@@ -57,7 +57,12 @@ async function checkShelf(tx: Transaction, lines: Awaited<ReturnType<typeof pric
   const needed = new Map<string, { name: string; base: bigint }>();
   for (const line of lines.filter((l) => l.tracksStock)) {
     const entry = needed.get(line.productId) ?? { name: line.productName, base: 0n };
-    entry.base += parseStock(toBaseQuantity(line.finalQuantity, line.content));
+    try {
+      entry.base += parseStock(toBaseQuantity(line.finalQuantity, line.content));
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      throw new Refused(400, 'jumlah_terlalu_besar', `Jumlah ${line.productName} terlalu besar. Periksa lagi jumlahnya.`);
+    }
     needed.set(line.productId, entry);
   }
   if (needed.size === 0) return;
@@ -89,7 +94,8 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
           const asKey = (productId: string | null, unitId: string | null, quantity: string) => `${productId}:${unitId}:${parseQuantity(quantity)}`;
           const before = existing.items.map((i) => asKey(i.productId, i.unitId, i.requestedQuantity)).sort().join();
           const after = body.items.map((i) => asKey(i.productId, i.unitId, i.quantity)).sort().join();
-          if (existing.source !== 'kasir' || before !== after) {
+          const [paid] = await tx.select({ channel: s.payments.channel }).from(s.payments).where(eq(s.payments.orderId, earlier.id));
+          if (existing.source !== 'kasir' || before !== after || (paid && paid.channel !== body.paymentChannel)) {
             throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk penjualan lain. Muat ulang lalu coba lagi.');
           }
           repeated = true;
