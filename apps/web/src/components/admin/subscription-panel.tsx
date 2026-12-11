@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { IssueInvoiceSheet, SettleInvoiceSheet } from '@/components/admin/billing-sheets';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { SelectField } from '@/components/ui/select-field';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import {
   CYCLE_LABELS, changeBody, dateInputOf, summaryOfChange, type CurrentPlan, type PlanForm, planNote } from '@/lib/admin/subscription-form';
+import { suggestTicket } from '@/lib/admin/billing';
 
 type Data = ResponseOf<'getAdminSubscription'>;
 
@@ -32,7 +33,7 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
   // Made when the sheet opens, from what the store has now; it is not rebuilt while the admin types.
   const [form, setForm] = useState<PlanForm>(() => ({
     plan: current.plan, cycle: current.cycle, trialDate: dateInputOf(current.trialEndsAt), periodDate: dateInputOf(current.periodEndsAt),
-    ticket: '', reason: '',
+    ticket: suggestTicket(), reason: '',
   }));
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [formError, setFormError] = useState<string>();
@@ -64,29 +65,42 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <SelectField label="Paket" value={form.plan} disabled={saving} onChange={(event) => set({ plan: event.target.value as Plan })}>
-        {PLANS.map((plan) => <option key={plan} value={plan}>{PLAN_LABELS[plan]}</option>)}
-      </SelectField>
-      <SelectField label="Siklus tagihan" value={form.cycle} disabled={saving}
-        onChange={(event) => set({ cycle: event.target.value as PlanForm['cycle'] })}>
-        {(Object.keys(CYCLE_LABELS) as PlanForm['cycle'][]).map((cycle) => <option key={cycle} value={cycle}>{CYCLE_LABELS[cycle]}</option>)}
-      </SelectField>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <SearchDropdown
+          label="Paket"
+          value={form.plan}
+          disabled={saving}
+          onChange={(val) => set({ plan: val as Plan })}
+          options={PLANS.map((plan) => ({ value: plan, label: PLAN_LABELS[plan] }))}
+          searchPlaceholder="Cari paket…"
+        />
+        <SearchDropdown
+          label="Siklus tagihan"
+          value={form.cycle}
+          disabled={saving}
+          onChange={(val) => set({ cycle: val as PlanForm['cycle'] })}
+          options={(Object.keys(CYCLE_LABELS) as PlanForm['cycle'][]).map((cycle) => ({ value: cycle, label: CYCLE_LABELS[cycle] }))}
+          searchPlaceholder="Cari siklus…"
+        />
+      </div>
       {paid ? (
-        <TextField label="Berlaku sampai tanggal" type="date" value={form.periodDate} disabled={saving} optional
+        <TextField subtle label="Berlaku sampai tanggal" type="date" value={form.periodDate} disabled={saving} optional
           hint="Tanggal terakhir paket berlaku (WIB). Kosongkan bila tanpa batas." onChange={(event) => set({ periodDate: event.target.value })} />
       ) : (
-        <TextField label="Masa coba sampai tanggal" type="date" value={form.trialDate} disabled={saving} optional
+        <TextField subtle label="Masa coba sampai tanggal" type="date" value={form.trialDate} disabled={saving} optional
           hint="Selama masa coba, toko Pemula memakai fitur paket Pedagang." onChange={(event) => set({ trialDate: event.target.value })} />
       )}
-      <TextField label="Nomor tiket" value={form.ticket} error={errors.ticket} disabled={saving} autoComplete="off" maxLength={60}
+      <TextField subtle label="Nomor tiket" value={form.ticket} error={errors.ticket} disabled={saving} autoComplete="off" maxLength={60}
         onChange={(event) => set({ ticket: event.target.value })} />
-      <TextField label="Alasan" value={form.reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
+      <TextField subtle label="Alasan" value={form.reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
         hint="Pemilik toko bisa membaca alasan ini di catatan audit mereka. Jangan tulis catatan internal atau data orang lain."
         onChange={(event) => set({ reason: event.target.value })} />
-      <p className="rounded-lg bg-muted p-3 font-semibold" role="status">{summaryOfChange(form, current as CurrentPlan)}</p>
+      <p className="rounded-xl bg-surface p-3.5 text-sm font-semibold" role="status">{summaryOfChange(form, current as CurrentPlan)}</p>
       <FormError message={formError} />
-      <Button type="submit" loading={saving}>Simpan perubahan paket</Button>
-      <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Batal</Button>
+      <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Batal</Button>
+        <Button type="submit" loading={saving}>Simpan perubahan</Button>
+      </div>
     </form>
   );
 }

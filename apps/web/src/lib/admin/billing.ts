@@ -13,6 +13,16 @@ export const whyErrors = (why: Why): { ticket?: string; reason?: string } => ({
   ...(why.ticket.trim() ? {} : { ticket: 'Isi nomor tiket' }),
   ...(why.reason.trim().length >= 5 ? {} : { reason: 'Tulis alasan, minimal 5 huruf' }),
 });
+/**
+ * A ticket number to start from, so the admin is not left with an empty box: `TKT-` + the day + four digits.
+ * It is only a suggestion; the admin replaces it with the number of the real request (WhatsApp, email, ticket tool).
+ */
+export const suggestTicket = (now: Date = new Date(), random: () => number = Math.random): string => {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  return `TKT-${day}-${String(Math.floor(random() * 10_000)).padStart(4, '0')}`;
+};
+export const newWhy = (): Why => ({ ticket: suggestTicket(), reason: '' });
 const whyBody = (why: Why) => ({ ticketNumber: why.ticket.trim(), reason: why.reason.trim() });
 
 export const lineKey = (plan: Paid, cycle: Cycle) => `${plan}/${cycle}`;

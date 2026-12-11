@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cancelBody, invoiceBody, markPaidBody, platformAccountBody, priceBody, priceFor, priceFormOf, priceText, whyErrors, type PriceList } from '../src/lib/admin/billing';
+import { cancelBody, invoiceBody, markPaidBody, platformAccountBody, priceBody, priceFor, priceFormOf, priceText, suggestTicket, whyErrors, type PriceList } from '../src/lib/admin/billing';
 
 const why = { ticket: ' TKT-1 ', reason: ' Transfer sudah masuk ' };
 const list = (a: (number | null)[]): PriceList => ({
@@ -80,5 +80,19 @@ describe('an invoice', () => {
     expect(markPaidBody(' ', why)).toEqual({ error: 'Isi catatan transfer, mis. nomor bukti' });
     expect(markPaidBody(' TRF-1 ', why)).toEqual({ body: { reference: 'TRF-1', ticketNumber: 'TKT-1', reason: 'Transfer sudah masuk' } });
     expect(cancelBody(why)).toEqual({ ticketNumber: 'TKT-1', reason: 'Transfer sudah masuk' });
+  });
+});
+
+describe('suggestTicket', () => {
+  it('suggests TKT, the day and four digits, which the admin may replace with the real ticket number', () => {
+    expect(suggestTicket(new Date(2026, 11, 12, 9, 30), () => 0.4821)).toBe('TKT-20261212-4821');
+    expect(suggestTicket(new Date(2026, 0, 5), () => 0)).toBe('TKT-20260105-0000');
+    expect(suggestTicket(new Date(2026, 0, 5), () => 0.99999)).toBe('TKT-20260105-9999');
+  });
+
+  it('is accepted as a ticket number: not empty and within the 60 characters the API allows', () => {
+    const ticket = suggestTicket();
+    expect(ticket).toMatch(/^TKT-\d{8}-\d{4}$/);
+    expect(whyErrors({ ticket, reason: 'Pedagang minta turun paket' })).toEqual({});
   });
 });

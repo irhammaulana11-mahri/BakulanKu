@@ -1,7 +1,8 @@
 'use client';
 
 import { apiSchema } from '@bakulanku/shared';
-import { useState, type FormEvent } from 'react';
+import { MessageCircle } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,14 +10,24 @@ import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { TextField } from '@/components/ui/text-field';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { isAccessLost } from './access';
 import { GOODS_LABELS } from '@/lib/goods';
 import { slugError, suggestSlug } from '@/lib/slug-suggest';
+import { isAccessLost } from './access';
 import { STATUS_LABELS, formatTime } from './labels';
 import type { Registration } from './registration-queue';
 
 /** The registration is no longer waiting: the list on screen is out of date. */
 const STALE = ['sudah_diproses', 'pendaftaran_tidak_ditemukan'];
+const REJECT_PRESETS = ['Data belum lengkap', 'Duplikat lapak', 'Di luar jangkauan pasar'];
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'TK';
+}
 
 interface Props {
   registration: Registration;
@@ -28,6 +39,7 @@ interface Props {
 
 export function RegistrationSheet({ registration, onClose, onDecided, onAccessLost }: Props) {
   const { id, storeName, status } = registration;
+  const formId = useId();
   const [rejecting, setRejecting] = useState(false);
   const [slug, setSlug] = useState(() => suggestSlug(storeName));
   const [reason, setReason] = useState('');
@@ -75,14 +87,16 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   }
 
   const details: [string, string][] = [
-    ['Status', STATUS_LABELS[status]],
-    ['Nama', registration.name],
+    ['Nama pendaftar', registration.name],
     ['Nomor WhatsApp', registration.phone],
     ['Pasar', registration.isNewMarket ? `${registration.marketName}, ${registration.customMarketCity} (belum terdaftar)` : registration.marketName],
     ['Jenis dagangan', GOODS_LABELS[registration.goodsCategory]],
     ['Kode referral', registration.referralCode ?? 'Tidak ada'],
-    ['Daftar', formatTime(registration.createdAt)],
+    ['Waktu daftar', formatTime(registration.createdAt)],
   ];
+
+  const waDigits = registration.phone.replace(/\D/g, '');
+  const waNumber = waDigits.startsWith('0') ? `62${waDigits.slice(1)}` : waDigits;
 
   return (
     <PreviewDrawer
@@ -90,17 +104,68 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
       onOpenChange={(open) => !open && !busy && onClose()}
       title={storeName}
       subtitle={`Pendaftar: ${registration.name} (${registration.phone})`}
+      footer={
+        status === 'menunggu_verifikasi' ? (
+          rejecting ? (
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button type="button" variant="outline" disabled={busy} onClick={() => switchTo(false)}>
+                Batal
+              </Button>
+              <Button type="submit" form={formId} variant="destructive" loading={busy}>
+                Kirim penolakan
+              </Button>
+            </div>
+          ) : (
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => switchTo(true)}
+                className="border-border text-destructive hover:bg-primary-soft/40"
+              >
+                Tolak
+              </Button>
+              <Button type="submit" form={formId} variant="success" loading={busy}>
+                Setujui lapak
+              </Button>
+            </div>
+          )
+        ) : (
+          <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onClose}>
+            Tutup
+          </Button>
+        )
+      }
     >
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-surface/60 px-4 py-3">
-          <span className="text-xs font-semibold text-muted-foreground">Status pendaftaran</span>
-          <Badge tone={status === 'menunggu_verifikasi' ? 'warning' : status === 'disetujui' ? 'success' : 'neutral'}>
-            {STATUS_LABELS[status]}
-          </Badge>
+        {/* Hero Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-surface p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-extrabold text-primary-strong"
+            >
+              {initials(storeName)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-extrabold text-foreground">{storeName}</p>
+              <Badge tone={status === 'menunggu_verifikasi' ? 'warning' : status === 'disetujui' ? 'success' : 'neutral'} className="mt-1">
+                {STATUS_LABELS[status]}
+              </Badge>
+            </div>
+          </div>
+
+          <Button asChild variant="outline" className="gap-1.5 text-xs">
+            <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noreferrer">
+              <MessageCircle aria-hidden className="size-4 text-success-strong" />
+              Chat WA
+            </a>
+          </Button>
         </div>
 
         <dl className="divide-y rounded-2xl border bg-card px-4">
-          {details.slice(1).map(([label, value]) => (
+          {details.map(([label, value]) => (
             <div key={label} className="flex items-start justify-between gap-4 py-3">
               <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="text-right text-sm font-semibold break-words">{value}</dd>
@@ -109,11 +174,11 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
         </dl>
 
         {status === 'menunggu_verifikasi' && !rejecting && (
-          <form onSubmit={approve} noValidate className="flex flex-col gap-4 rounded-2xl border bg-surface/40 p-4">
+          <form id={formId} onSubmit={approve} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
             <TextField
               subtle
               label="Link toko"
-              hint={`Alamat toko: …/${slug}`}
+              hint={`Alamat toko nantinya: …/${slug || 'nama-toko'}`}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
@@ -123,23 +188,33 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
               error={fieldError}
             />
             <FormError message={error} />
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => switchTo(true)}
-                className="border border-border bg-card text-destructive hover:bg-surface"
-              >
-                Tolak pendaftaran
-              </Button>
-              <Button type="submit" variant="success" loading={busy}>Setujui</Button>
-            </div>
           </form>
         )}
 
         {status === 'menunggu_verifikasi' && rejecting && (
-          <form onSubmit={reject} noValidate className="flex flex-col gap-4 rounded-2xl border bg-surface/40 p-4">
+          <form id={formId} onSubmit={reject} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alasan cepat</span>
+              <div className="flex flex-wrap gap-1.5">
+                {REJECT_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setReason(preset);
+                      setFieldError(undefined);
+                    }}
+                    className={
+                      reason === preset
+                        ? 'rounded-full border border-primary bg-primary-soft px-3 py-1 text-xs font-bold text-primary-strong'
+                        : 'rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground hover:bg-surface'
+                    }
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
             <TextAreaField
               label="Alasan penolakan"
               hint="Dikirim ke pendaftar lewat WhatsApp."
@@ -150,18 +225,6 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
               error={fieldError}
             />
             <FormError message={error} />
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => switchTo(false)}
-                className="border border-border bg-card text-foreground hover:bg-surface"
-              >
-                Batal
-              </Button>
-              <Button type="submit" variant="destructive" loading={busy}>Kirim penolakan</Button>
-            </div>
           </form>
         )}
       </div>

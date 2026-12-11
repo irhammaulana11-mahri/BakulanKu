@@ -86,6 +86,8 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await sheet.getByLabel('Paket', { exact: true }).selectOption('pedagang');
       await expect(sheet.getByText('Paket Pemula (Bulanan) menjadi Pedagang (Bulanan).')).toBeVisible();
       await sheet.getByLabel('Berlaku sampai tanggal').fill('2027-01-31');
+      await expect(sheet.getByLabel('Nomor tiket')).toHaveValue(/^TKT-\d{8}-\d{4}$/);
+      await sheet.getByLabel('Nomor tiket').fill('');
       await sheet.getByRole('button', { name: 'Simpan perubahan paket' }).click();
       await expect(sheet.getByText('Isi nomor tiket')).toBeVisible();
       await expect(sheet.getByText('Tulis alasan, minimal 5 huruf')).toBeVisible();

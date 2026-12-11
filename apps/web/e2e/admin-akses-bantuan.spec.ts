@@ -54,7 +54,9 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       expect(calls.some((c) => c.key === `GET ${base}/orders-today`)).toBe(false);
       await layout(page, size.width);
 
-      // Empty fields are refused in the browser, nothing is sent.
+      // The ticket box starts with a suggestion the admin may replace; an emptied box and an empty reason are refused in the browser.
+      await expect(page.getByLabel('Nomor tiket')).toHaveValue(/^TKT-\d{8}-\d{4}$/);
+      await page.getByLabel('Nomor tiket').fill('');
       await page.getByRole('button', { name: 'Buka akses bantuan' }).click();
       await expect(page.getByText('Isi nomor tiket')).toBeVisible();
       await expect(page.getByText('Tulis alasan, minimal 5 huruf')).toBeVisible();

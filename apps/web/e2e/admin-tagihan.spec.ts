@@ -129,6 +129,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       const calls = await mockApi(page, { ...common, [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, sub([invoice(1, 'belum_dibayar')]))) as Responder });
       await page.goto(`/admin/toko/${store.id}`);
       await panel(page).getByRole('button', { name: 'Batalkan' }).click();
+      await page.getByRole('dialog').getByLabel('Nomor tiket').fill('');
       await page.getByRole('dialog').getByRole('button', { name: 'Batalkan tagihan' }).click();
       await expect(page.getByText('Isi nomor tiket')).toBeVisible();
       await expect(page.getByText('Tulis alasan, minimal 5 huruf')).toBeVisible();

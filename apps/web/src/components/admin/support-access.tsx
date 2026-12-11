@@ -7,10 +7,11 @@ import { formatTime } from '@/app/(admin)/admin/labels';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { SelectField } from '@/components/ui/select-field';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { ApiError, api, errorMessage, type ResponseOf } from '@/lib/api';
+import { suggestTicket } from '@/lib/admin/billing';
 
 type Access = NonNullable<ResponseOf<'getSupportAccess'>['active']>;
 type Orders = ResponseOf<'getAdminStoreOrdersToday'>;
@@ -18,7 +19,7 @@ type Orders = ResponseOf<'getAdminStoreOrdersToday'>;
 const HOURS = [1, 2, 4, SUPPORT_ACCESS_MAX_HOURS];
 
 function OpenForm({ storeId, onOpened, onAccessLost }: { storeId: string; onOpened: (access: Access) => void; onAccessLost: (error: unknown) => void }) {
-  const [ticket, setTicket] = useState('');
+  const [ticket, setTicket] = useState(suggestTicket);
   const [reason, setReason] = useState('');
   const [hours, setHours] = useState('2');
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
@@ -54,13 +55,18 @@ function OpenForm({ storeId, onOpened, onAccessLost }: { storeId: string; onOpen
         Dengan akses bantuan, Anda bisa melihat jumlah pesanan hari ini milik toko ini. Nomor tiket dan alasan wajib diisi,
         dan pembukaan akses tercatat di catatan audit.
       </p>
-      <TextField label="Nomor tiket" value={ticket} error={errors.ticket} disabled={saving} autoComplete="off" maxLength={60}
+      <TextField subtle label="Nomor tiket" value={ticket} error={errors.ticket} disabled={saving} autoComplete="off" maxLength={60}
         onChange={(event) => setTicket(event.target.value)} />
-      <TextField label="Alasan" value={reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
+      <TextField subtle label="Alasan" value={reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
         hint="Contoh: pedagang tidak bisa masuk dan minta dicek." onChange={(event) => setReason(event.target.value)} />
-      <SelectField label="Lama akses" value={hours} disabled={saving} onChange={(event) => setHours(event.target.value)}>
-        {HOURS.map((value) => <option key={value} value={value}>{value} jam</option>)}
-      </SelectField>
+      <SearchDropdown
+        label="Lama akses"
+        value={hours}
+        disabled={saving}
+        onChange={(val) => setHours(val)}
+        options={HOURS.map((value) => ({ value: String(value), label: `${value} jam` }))}
+        searchPlaceholder="Pilih durasi…"
+      />
       <FormError message={formError} />
       <Button type="submit" loading={saving}>Buka akses bantuan</Button>
     </form>

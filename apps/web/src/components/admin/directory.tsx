@@ -2,7 +2,6 @@
 
 import { PLAN_LABELS, STORE_ROLES, STORE_STATUSES, type Plan } from '@bakulanku/shared';
 import {
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   ChevronRight,
@@ -10,11 +9,13 @@ import {
   ExternalLink,
   Eye,
   Lock,
+  MessageCircle,
   Phone,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Store as StoreIcon,
+  User as UserIcon,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -428,103 +429,143 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
 
   if (data) {
     const activePlan = data.effectivePlan ?? data.plan;
+    const ownerWa = data.owner?.phone
+      ? (() => {
+          const digits = data.owner.phone.replace(/\D/g, '');
+          return digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+        })()
+      : null;
+
     return (
       <div className="space-y-5">
-        {/* Top Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
-            <Link href="/admin/toko">
-              <ArrowLeft aria-hidden className="size-4" />
-              Kembali ke daftar toko
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
-            <Link href={`/admin/audit?storeId=${data.id}`}>
-              <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
-              Catatan audit toko
-            </Link>
-          </Button>
-        </div>
-
         {/* Store Header + Compact Metrics */}
         <section aria-label="Profil toko" className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{data.name}</h2>
-                <Badge tone={data.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[data.status]}</Badge>
-                <Badge tone={PLAN_TONE[activePlan]}>{PLAN_LABELS[activePlan]}</Badge>
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span
+                aria-hidden
+                className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-base font-extrabold text-primary-strong"
+              >
+                {initials(data.name)}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-extrabold tracking-tight break-words sm:text-2xl">{data.name}</h2>
+                  <Badge tone={data.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[data.status]}</Badge>
+                  <Badge tone={PLAN_TONE[activePlan]}>{PLAN_LABELS[activePlan]}</Badge>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
+                </p>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
-              </p>
             </div>
 
-            <div className="grid w-full grid-cols-3 divide-x rounded-xl border bg-surface/60 text-center sm:w-auto">
-              <div className="px-4 py-2.5">
-                <p className="text-xs text-muted-foreground">Anggota</p>
-                <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.memberCount} org</p>
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
+              <div className="grid w-full grid-cols-3 divide-x rounded-xl border bg-surface/60 text-center sm:w-auto">
+                <div className="px-4 py-2.5">
+                  <p className="text-xs text-muted-foreground">Anggota</p>
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.memberCount} org</p>
+                </div>
+                <div className="px-4 py-2.5">
+                  <p className="text-xs text-muted-foreground">Produk</p>
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.productCount}</p>
+                </div>
+                <div className="px-4 py-2.5">
+                  <p className="text-xs text-muted-foreground">Pesanan</p>
+                  <p className="mt-0.5 text-sm font-extrabold">{data.acceptsOnlineOrders ? 'Aktif' : 'Nonaktif'}</p>
+                </div>
               </div>
-              <div className="px-4 py-2.5">
-                <p className="text-xs text-muted-foreground">Produk</p>
-                <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.productCount}</p>
-              </div>
-              <div className="px-4 py-2.5">
-                <p className="text-xs text-muted-foreground">Pesanan</p>
-                <p className="mt-0.5 text-sm font-extrabold">{data.acceptsOnlineOrders ? 'Aktif' : 'Nonaktif'}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="ghost" className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface sm:flex-initial">
+                  <Link href={`/admin/audit?storeId=${data.id}`}>
+                    <ShieldAlert aria-hidden className="size-3.5 text-primary-strong" />
+                    Catatan audit
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface sm:flex-initial">
+                  <Link href={`/${data.slug}`} target="_blank" rel="noreferrer">
+                    <ExternalLink aria-hidden className="size-3.5" />
+                    Buka toko
+                  </Link>
+                </Button>
+                {ownerWa && (
+                  <Button asChild variant="ghost" className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface sm:flex-initial">
+                    <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer">
+                      <MessageCircle aria-hidden className="size-3.5 text-success-strong" />
+                      Chat pemilik
+                    </a>
+                  </Button>
+                )}
               </div>
             </div>
           </div>
         </section>
 
-        <div className="overflow-x-auto pb-1">
-          <AdminTabs
-            ariaLabel="Detail dan pengelolaan toko"
-            value={tab}
-            onChange={setTab}
-            items={[
-              { id: 'info', label: 'Informasi Toko', icon: StoreIcon },
-              { id: 'billing', label: 'Paket & Tagihan', icon: Crown },
-              { id: 'support', label: 'Akses Support', icon: Lock },
-            ]}
-          />
-        </div>
+        <AdminTabs
+          ariaLabel="Detail dan pengelolaan toko"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'info', label: 'Informasi Toko', icon: StoreIcon },
+            { id: 'billing', label: 'Paket & Tagihan', icon: Crown },
+            { id: 'support', label: 'Akses Support', icon: Lock },
+          ]}
+        />
 
         {tab === 'info' && (
-          <section aria-labelledby="store-info-heading" className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-            <h3 id="store-info-heading" className="border-b pb-3 text-base font-extrabold">Informasi Toko</h3>
-            <dl className="mt-2 divide-y">
-              <div className="flex items-center justify-between gap-3 py-3">
-                <dt className="text-sm text-muted-foreground">Link toko</dt>
-                <dd className="font-bold break-all">/{data.slug}</dd>
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+            <section aria-labelledby="store-info-heading" className="rounded-2xl border bg-card p-5 shadow-card sm:p-6 lg:col-span-7">
+              <h3 id="store-info-heading" className="border-b pb-3 text-base font-extrabold">Identitas &amp; Lokasi Lapak</h3>
+              <dl className="mt-2 divide-y text-sm">
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="text-muted-foreground">Link toko</dt>
+                  <dd className="font-bold break-all">/{data.slug}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="text-muted-foreground">Pasar &amp; Lapak</dt>
+                  <dd className="text-right font-semibold">{data.marketName ?? '-'}{data.stall ? ` (${data.stall})` : ''}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="text-muted-foreground">Pesanan online</dt>
+                  <dd>
+                    <Badge tone={data.acceptsOnlineOrders ? 'success' : 'neutral'}>
+                      {data.acceptsOnlineOrders ? 'Menerima pesanan' : 'Nonaktif'}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <dt className="text-muted-foreground">Terdaftar</dt>
+                  <dd className="text-right font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section aria-labelledby="store-owner-heading" className="space-y-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6 lg:col-span-5">
+              <div className="flex items-center gap-2 border-b pb-3">
+                <UserIcon aria-hidden className="size-4 text-primary-strong" />
+                <h3 id="store-owner-heading" className="text-base font-extrabold">Pemilik &amp; Paket Berlaku</h3>
               </div>
-              <div className="flex items-center justify-between gap-3 py-3">
-                <dt className="text-sm text-muted-foreground">Pasar &amp; Lapak</dt>
-                <dd className="text-right font-semibold">{data.marketName ?? '-'}{data.stall ? ` (${data.stall})` : ''}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3 py-3">
-                <dt className="text-sm text-muted-foreground">Pemilik</dt>
-                <dd className="text-right font-semibold">
-                  {data.owner ? (
-                    <Link href={`/admin/pengguna/${data.owner.id}`} className="text-primary-strong underline-offset-4 hover:underline">
-                      {data.owner.name} ({data.owner.phone})
-                    </Link>
-                  ) : '-'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3 py-3">
-                <dt className="text-sm text-muted-foreground">Paket aktif</dt>
-                <dd className="text-right font-semibold">{planLine(data, formatTime)}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3 py-3">
-                <dt className="text-sm text-muted-foreground">Terdaftar</dt>
-                <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
-              </div>
-            </dl>
-            <p className="mt-4 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
-              Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.
-            </p>
-          </section>
+              <dl className="divide-y text-sm">
+                <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
+                  <dt className="text-muted-foreground">Pemilik</dt>
+                  <dd className="text-right font-semibold">
+                    {data.owner ? (
+                      <Link href={`/admin/pengguna/${data.owner.id}`} className="text-primary-strong underline-offset-4 hover:underline">
+                        {data.owner.name} ({data.owner.phone})
+                      </Link>
+                    ) : '-'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+                  <dt className="text-muted-foreground">Paket berlaku</dt>
+                  <dd className="text-right font-semibold">{planLine(data, formatTime)}</dd>
+                </div>
+              </dl>
+              <p className="rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+                Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat otomatis di catatan audit.
+              </p>
+            </section>
+          </div>
         )}
 
         {tab === 'billing' && (
@@ -552,21 +593,19 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
 export function UserDetail({ userId, onAccessLost }: Props & { userId: string }) {
   const { data, error, loading, reload, lost } = useDetail(
     () => api.request('getAdminUser', { params: { userId } }), `user-${userId}`, onAccessLost);
-  if (data) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
-            <Link href="/admin/pengguna">
-              <ArrowLeft aria-hidden className="size-4" />
-              Kembali ke daftar pengguna
-            </Link>
-          </Button>
-        </div>
+  const [storeSearch, setStoreSearch] = useState('');
 
+  if (data) {
+    const needle = storeSearch.trim().toLowerCase();
+    const visibleMemberships = needle
+      ? data.memberships.filter((m) => m.storeName.toLowerCase().includes(needle))
+      : data.memberships;
+
+    return (
+      <div className="space-y-5">
         {/* Profile Header Card */}
         <section aria-label="Profil pengguna" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             <span
               aria-hidden
               className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg font-extrabold text-primary-strong"
@@ -575,25 +614,36 @@ export function UserDetail({ userId, onAccessLost }: Props & { userId: string })
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{data.name}</h2>
+                <h2 className="text-xl font-extrabold tracking-tight break-words sm:text-2xl">{data.name}</h2>
                 <Badge tone={data.isPlatformAdmin ? 'warning' : 'neutral'}>
                   {data.isPlatformAdmin ? 'Admin BakulanKu' : 'Pengguna'}
                 </Badge>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                Terdaftar sejak {formatTime(data.createdAt)} · {data.memberships.length} toko terhubung
+                Terdaftar sejak {formatTime(data.createdAt)}
               </p>
+            </div>
+          </div>
+
+          <div className="grid w-full grid-cols-2 divide-x rounded-xl border bg-surface/60 text-center sm:w-auto">
+            <div className="px-4 py-2.5">
+              <p className="text-xs text-muted-foreground">Toko terhubung</p>
+              <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.memberships.length} lapak</p>
+            </div>
+            <div className="px-4 py-2.5">
+              <p className="text-xs text-muted-foreground">Peran sistem</p>
+              <p className="mt-0.5 text-sm font-extrabold">{data.isPlatformAdmin ? 'Admin' : 'Pengguna'}</p>
             </div>
           </div>
         </section>
 
         {/* 2-Column Detail Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <section aria-labelledby="user-account-heading" className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-card lg:col-span-5">
             <div>
-              <h3 id="user-account-heading" className="text-base font-extrabold">Informasi Akun</h3>
-              <dl className="mt-4 divide-y">
-                <div className="flex items-center justify-between gap-3 py-3 first:pt-0">
+              <h3 id="user-account-heading" className="border-b pb-3 text-base font-extrabold">Informasi Akun</h3>
+              <dl className="mt-2 divide-y">
+                <div className="flex items-center justify-between gap-3 py-3">
                   <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                     <Phone aria-hidden className="size-4 shrink-0 text-primary-strong" />
                     Nomor HP
@@ -623,28 +673,45 @@ export function UserDetail({ userId, onAccessLost }: Props & { userId: string })
             </div>
           </section>
 
-          <section aria-labelledby="user-stores-heading" className="rounded-2xl border bg-card p-5 shadow-card lg:col-span-7">
-            <div className="flex items-center justify-between gap-2 border-b pb-3.5">
+          <section aria-labelledby="user-stores-heading" className="overflow-hidden rounded-2xl border bg-card shadow-card lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-5 py-4">
               <div className="flex items-center gap-2">
                 <StoreIcon aria-hidden className="size-4 text-primary-strong" />
                 <h3 id="user-stores-heading" className="text-base font-extrabold">Toko Terhubung</h3>
               </div>
               <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
-                {data.memberships.length}
+                {data.memberships.length} lapak
               </span>
             </div>
 
+            {data.memberships.length > 5 && (
+              <div className="border-b bg-surface/50 px-5 py-3">
+                <TextField
+                  subtle
+                  label="Cari toko"
+                  type="search"
+                  placeholder="Nama lapak…"
+                  value={storeSearch}
+                  onChange={(e) => setStoreSearch(e.target.value)}
+                />
+              </div>
+            )}
+
             {data.memberships.length === 0 ? (
-              <div className="mt-4">
+              <div className="p-5">
                 <StatusBlock kind="empty" title="Belum terhubung ke toko mana pun." />
               </div>
+            ) : visibleMemberships.length === 0 ? (
+              <div className="p-5">
+                <StatusBlock kind="empty" title="Toko tidak ditemukan" description="Coba kata pencarian yang lain." />
+              </div>
             ) : (
-              <ul className="mt-3 divide-y">
-                {data.memberships.map((m) => (
+              <ul className="divide-y">
+                {visibleMemberships.map((m) => (
                   <li key={`${m.storeId}-${m.role}`}>
                     <Link
                       href={`/admin/toko/${m.storeId}`}
-                      className="flex min-h-14 items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-14 items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-surface/80 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="flex min-w-0 items-center gap-3">
                         <span
@@ -653,7 +720,10 @@ export function UserDetail({ userId, onAccessLost }: Props & { userId: string })
                         >
                           <StoreIcon className="size-4" />
                         </span>
-                        <span className="truncate font-bold">{m.storeName}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-bold text-foreground">{m.storeName}</span>
+                          <span className="block text-xs text-muted-foreground">Ketuk untuk membuka detail lapak</span>
+                        </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         <Badge tone={m.role === 'pemilik' ? 'success' : 'neutral'}>{ROLE_LABEL[m.role]}</Badge>
@@ -690,17 +760,17 @@ function StorePreviewDrawer({
       subtitle="Ringkasan informasi lapak, langganan, dan akses dukungan."
       footer={
         storeId ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+          <div className="grid w-full grid-cols-2 gap-2.5">
+            <Button asChild variant="outline" className="gap-1.5 text-sm">
               <Link href={`/admin/audit?storeId=${storeId}`}>
                 <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
                 Catatan audit
               </Link>
             </Button>
-            <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+            <Button asChild className="gap-1.5 text-sm">
               <Link href={`/admin/toko/${storeId}`}>
                 <ExternalLink aria-hidden className="size-4" />
-                Buka halaman penuh
+                Buka penuh
               </Link>
             </Button>
           </div>
@@ -814,11 +884,14 @@ function UserPreviewDrawer({
       subtitle="Informasi akun dan daftar toko terhubung."
       footer={
         userId ? (
-          <div className="flex justify-end">
-            <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+          <div className="grid w-full grid-cols-2 gap-2.5">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Tutup
+            </Button>
+            <Button asChild className="gap-1.5 text-sm">
               <Link href={`/admin/pengguna/${userId}`}>
                 <ExternalLink aria-hidden className="size-4" />
-                Buka halaman penuh
+                Buka penuh
               </Link>
             </Button>
           </div>

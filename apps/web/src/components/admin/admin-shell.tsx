@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowLeft,
   Bell,
   ChevronRight,
   Home,
@@ -427,7 +428,16 @@ export function AdminShell({
                 </nav>
               )}
               <div className="flex items-start gap-3.5 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
-                <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                {breadcrumbDetail && currentSection && (
+                  <Link
+                    href={currentSection.href}
+                    aria-label="Kembali"
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <ArrowLeft aria-hidden className="size-5" />
+                  </Link>
+                )}
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
                   <PageIcon aria-hidden className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">

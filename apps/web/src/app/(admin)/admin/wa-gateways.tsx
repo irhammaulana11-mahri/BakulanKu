@@ -1,7 +1,7 @@
 'use client';
 
 import { apiSchema, WA_PROVIDER_IDS, waProviderDefinition, type WaProviderId } from '@bakulanku/shared';
-import { CheckCircle2, MessageCircle, Radio } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Cloud, FlaskConical, MessageCircle, Radio, Send, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { AdminStatCard } from '@/components/admin/stat-card';
@@ -14,6 +14,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
+import { cn } from '@/lib/utils';
 import { isAccessLost } from './access';
 
 type List = ResponseOf<'getWaGateways'>;
@@ -36,9 +37,16 @@ const aboutOf = (id: Gateway['id']): { name: string; text: string } => {
   return { name: definition.label, text: definition.description };
 };
 
+function gatewayIcon(id: Gateway['id']) {
+  if (id === 'cloud_api') return Cloud;
+  if (id === 'outbox') return FlaskConical;
+  if (id === 'starsender') return Send;
+  return MessageCircle;
+}
+
 function statusBadge(gateway: Gateway) {
-  if (!gateway.available) return <Badge tone="outline">{gateway.devOnly ? 'Tidak untuk produksi' : 'Belum tersedia'}</Badge>;
-  if (gateway.active) return <Badge tone="success">Dipakai sekarang</Badge>;
+  if (!gateway.available) return <Badge tone="outline">{gateway.devOnly ? 'Mode dev' : 'Segera hadir'}</Badge>;
+  if (gateway.active) return <Badge tone="success">Dipakai</Badge>;
   if (!gateway.configured) return <Badge tone="neutral">Belum diisi</Badge>;
   if (gateway.status === 'terhubung') return <Badge tone="success">Lolos uji</Badge>;
   if (gateway.status === 'gagal') return <Badge tone="warning">Gagal diuji</Badge>;
@@ -54,18 +62,20 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) =>
 export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const { data, error, loading, reload, setData } = useLoad(() => api.request('getWaGateways'), 'wa-gateways');
   const accessLost = isAccessLost(error);
+  const [selectedId, setSelectedId] = useState<Gateway['id'] | null>(null);
   useEffect(() => { if (accessLost) onAccessLost(error); }, [accessLost, error, onAccessLost]);
 
   if (!data) {
     if (error && !accessLost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
     return <StatusBlock kind="loading" title="Memuat pengaturan WhatsApp…" />;
   }
+
   const active = data.gateways.find((gateway) => gateway.active);
   const availableCount = data.gateways.filter((g) => g.available).length;
   const testedOkCount = data.gateways.filter((g) => g.status === 'terhubung').length;
 
-  const keyedGateways = data.gateways.filter((g) => isKeyed(g.id));
-  const otherGateways = data.gateways.filter((g) => !isKeyed(g.id));
+  const fallbackGateway = active ?? data.gateways.find((g) => g.available) ?? data.gateways[0];
+  const selectedGateway = data.gateways.find((g) => g.id === selectedId) ?? fallbackGateway;
 
   return (
     <div className="space-y-6">
@@ -93,35 +103,114 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
         />
       </div>
 
-      <Card className="flex flex-col gap-1 rounded-2xl p-5 shadow-card" role="status">
-        <p className="font-bold">{active ? `Sekarang memakai: ${aboutOf(active.id).name}` : 'Sekarang memakai pengaturan bawaan server'}</p>
-        <p className="text-sm text-muted-foreground">
-          {active
-            ? 'Kalau gateway ini gagal diuji lagi atau pengaturannya diubah, otomatis kembali ke pengaturan bawaan server supaya kode masuk tetap terkirim.'
-            : 'Pengaturan bawaan server dipasang oleh pengelola server, dan tetap menjadi cadangan.'}
-        </p>
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-4">
+          <Card className="rounded-2xl p-4 shadow-card">
+            <div className="mb-3 px-1">
+              <h2 className="text-sm font-bold text-foreground">Jalur Pengiriman</h2>
+              <p className="text-xs text-muted-foreground">Pilih penyedia untuk mengatur kredensial atau mengaktifkan jalur.</p>
+            </div>
+            <div className="flex flex-col gap-2" role="listbox" aria-label="Daftar jalur WhatsApp Gateway">
+              {data.gateways.map((gateway) => {
+                const about = aboutOf(gateway.id);
+                const Icon = gatewayIcon(gateway.id);
+                const selected = selectedGateway?.id === gateway.id;
+                return (
+                  <button
+                    key={gateway.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => setSelectedId(gateway.id)}
+                    className={cn(
+                      'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                      selected
+                        ? 'border-primary bg-surface shadow-xs ring-1 ring-primary/20'
+                        : 'border-border bg-card hover:bg-surface/70',
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+                          gateway.active
+                            ? 'border-success/30 bg-success-soft text-success-strong'
+                            : selected
+                              ? 'border-primary/25 bg-accent text-primary-strong'
+                              : 'border-border bg-surface text-muted-foreground',
+                        )}
+                      >
+                        <Icon className="size-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-foreground">{about.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {gateway.active ? 'Aktif mengirim pesan' : gateway.available ? 'Dapat dikonfigurasi' : 'Belum tersedia'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {statusBadge(gateway)}
+                      <ChevronRight className={cn('size-4 text-muted-foreground transition-transform', selected && 'text-primary-strong')} aria-hidden="true" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        <div className="flex flex-col gap-5 lg:col-span-7">
-          {keyedGateways.map((gateway) => (
-            <GatewayCard key={gateway.id} gateway={gateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
-          ))}
+          <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface/70 p-4 text-xs leading-relaxed text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary-strong" aria-hidden="true" />
+            <p role="status">
+              {active
+                ? 'Cadangan otomatis: bila gateway aktif gagal diuji ulang atau diubah pengaturannya, sistem otomatis kembali ke pengaturan bawaan server agar OTP tetap terkirim.'
+                : 'Saat ini sistem memakai pengaturan bawaan server yang dipasang pengelola server sebagai jalur utama dan cadangan.'}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-5 lg:col-span-5">
-          {otherGateways.map((gateway) => (
-            <GatewayCard key={gateway.id} gateway={gateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
-          ))}
+
+        <div className="lg:col-span-8">
+          {selectedGateway && (
+            <GatewayDetailPanel
+              key={selectedGateway.id}
+              gateway={selectedGateway}
+              onList={setData}
+              reload={reload}
+              onAccessLost={onAccessLost}
+            />
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function GatewayCard({ gateway, onList, reload, onAccessLost }: {
+function StepPill({ step, label, done }: { step: number; label: string; done: boolean }) {
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-semibold',
+        done ? 'border-success/30 bg-success-soft text-success-strong' : 'border-border bg-surface/60 text-muted-foreground',
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
+          done ? 'bg-success text-success-foreground' : 'border border-border bg-card text-foreground',
+        )}
+      >
+        {done ? '✓' : step}
+      </span>
+      <span className="truncate">{label}</span>
+    </div>
+  );
+}
+
+function GatewayDetailPanel({ gateway, onList, reload, onAccessLost }: {
   gateway: Gateway; onList: (list: List) => void; reload: () => void; onAccessLost: (error: unknown) => void;
 }) {
   const about = aboutOf(gateway.id);
+  const Icon = gatewayIcon(gateway.id);
   const [busy, setBusy] = useState<'save' | 'test' | 'switch'>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -172,66 +261,108 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
   const switchTo = (call: () => Promise<List>) => guarded('switch', async () => onList(await call()));
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold leading-snug">{about.name}</h2>
-        {statusBadge(gateway)}
+    <Card className="flex flex-col gap-5 rounded-2xl p-5 shadow-card sm:p-6">
+      <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-primary-strong">
+            <Icon className="size-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-bold leading-snug text-foreground">{about.name}</h2>
+              {statusBadge(gateway)}
+            </div>
+            <CardDescription>{about.text}</CardDescription>
+          </div>
+        </div>
       </div>
-      <CardDescription>{about.text}</CardDescription>
 
-      {isKeyed(gateway.id) && <KeyedForm gateway={gateway} provider={gateway.id} busy={busy} setBusy={guarded} onList={onList} />}
+      {isKeyed(gateway.id) && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Tahapan aktivasi gateway">
+          <StepPill step={1} label="Simpan pengaturan" done={gateway.configured} />
+          <StepPill step={2} label="Uji kirim WA" done={gateway.status === 'terhubung'} />
+          <StepPill step={3} label="Aktifkan gateway" done={gateway.active} />
+        </div>
+      )}
 
-      {gateway.available && !isKeyed(gateway.id) && !gateway.active && (
-        <Button
-          variant="ghost"
-          className="border border-border bg-card text-foreground hover:bg-surface"
-          loading={busy === 'switch'}
-          onClick={() => setConfirmSwitch('activate')}
-        >
-          Pakai gateway ini
-        </Button>
+      {isKeyed(gateway.id) && (
+        <KeyedForm gateway={gateway} provider={gateway.id} busy={busy} setBusy={guarded} onList={onList} />
+      )}
+
+      {!gateway.available && (
+        <div className="rounded-xl border border-dashed border-border bg-surface/60 p-4 text-sm text-muted-foreground">
+          Jalur ini belum tersedia untuk dipilih. Gunakan penyedia API yang aktif atau pengaturan bawaan server.
+        </div>
       )}
 
       {isKeyed(gateway.id) && gateway.configured && (
-        <div className="flex flex-col gap-2 border-t pt-3">
-          <p className="text-sm text-muted-foreground">
-            Uji mengirim satu pesan ke nomor WhatsApp Anda sendiri dengan pengaturan yang tersimpan di atas.
-          </p>
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-foreground">Uji & Aktivasi Jalur</p>
+            <p className="text-xs text-muted-foreground">
+              Kirim satu pesan uji ke nomor WhatsApp Anda sendiri. {!gateway.active && gateway.status !== 'terhubung' && 'Tombol aktivasi terbuka setelah lolos uji.'}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center">
             <Button
-              variant="ghost"
-              className="border border-border bg-card text-foreground hover:bg-surface"
+              variant="outline"
+              className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
               loading={busy === 'test'}
               disabled={busy !== undefined && busy !== 'test'}
               onClick={test}
             >
               Uji kirim ke nomor saya
             </Button>
-            {!gateway.active && (
+            {!gateway.active ? (
               <Button
+                className="w-full sm:w-auto"
                 loading={busy === 'switch'}
                 disabled={gateway.status !== 'terhubung' || (busy !== undefined && busy !== 'switch')}
                 onClick={() => setConfirmSwitch('activate')}
               >
                 Pakai gateway ini
               </Button>
+            ) : (
+              <Button
+                variant="outline"
+                className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+                loading={busy === 'switch'}
+                onClick={() => setConfirmSwitch('deactivate')}
+              >
+                Kembali ke bawaan server
+              </Button>
             )}
           </div>
-          {!gateway.active && gateway.status !== 'terhubung' && (
-            <p className="text-sm text-muted-foreground">Tombol “Pakai gateway ini” aktif setelah gateway lolos uji.</p>
-          )}
         </div>
       )}
 
-      {gateway.active && (
-        <Button
-          variant="ghost"
-          className="border border-border bg-card text-foreground hover:bg-surface"
-          loading={busy === 'switch'}
-          onClick={() => setConfirmSwitch('deactivate')}
-        >
-          Kembali ke pengaturan bawaan server
-        </Button>
+      {gateway.available && !isKeyed(gateway.id) && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            {gateway.active
+              ? 'Jalur ini sedang aktif. Anda dapat mengembalikannya ke pengaturan bawaan server kapan saja.'
+              : 'Aktifkan jalur ini bila ingin mengarahkan pengiriman pesan ke berkas uji.'}
+          </p>
+          {!gateway.active ? (
+            <Button
+              variant="outline"
+              className="w-full shrink-0 border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+              loading={busy === 'switch'}
+              onClick={() => setConfirmSwitch('activate')}
+            >
+              Pakai gateway ini
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              className="w-full shrink-0 border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+              loading={busy === 'switch'}
+              onClick={() => setConfirmSwitch('deactivate')}
+            >
+              Kembali ke bawaan server
+            </Button>
+          )}
+        </div>
       )}
 
       <FormError message={error} />
@@ -322,45 +453,55 @@ function KeyedForm({ gateway, provider, busy, setBusy, onList }: {
         <TextField
           subtle
           label={addressField.label}
-          hint={`Diawali https://, tanpa kata sandi di dalamnya. ${addressField.hint}`}
+          hint={`Diawali https://, tanpa kata sandi. ${addressField.hint}`}
           inputMode="url" autoComplete="off" maxLength={190} placeholder={addressField.placeholder}
           value={baseUrl} error={errors.baseUrl} disabled={saving}
           onChange={(event) => edited(setBaseUrl)(event.target.value)}
         />
       )}
-      {needsSession && (
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {needsSession && (
+          <TextField
+            subtle
+            label={sessionField!.label}
+            hint={provider === 'wazap' ? 'Sesi WhatsApp yang tersambung di Wazap.' : sessionField!.hint}
+            autoComplete="off" maxLength={64}
+            value={sessionId} error={errors.sessionId} disabled={saving}
+            onChange={(event) => edited(setSessionId)(event.target.value)}
+          />
+        )}
         <TextField
           subtle
-          label={sessionField!.label}
-          hint={provider === 'wazap' ? 'Sesi WhatsApp yang sudah tersambung di Wazap. Huruf, angka, garis bawah, atau tanda hubung.' : sessionField!.hint}
-          autoComplete="off" maxLength={64}
-          value={sessionId} error={errors.sessionId} disabled={saving}
-          onChange={(event) => edited(setSessionId)(event.target.value)}
+          label="Batas waktu (detik)"
+          type="number" inputMode="numeric" min={1} max={60}
+          hint="Bawaan 15 detik sebelum dianggap gagal."
+          value={seconds} error={errors.timeoutMs} disabled={saving}
+          onChange={(event) => edited(setSeconds)(event.target.value)}
         />
-      )}
+      </div>
+
       <TextField
         subtle
         label={definition.secretLabel}
         type="password" autoComplete="new-password" maxLength={256}
         hint={gateway.keySet
-          ? `Sudah tersimpan dan tidak bisa ditampilkan lagi. Kosongkan kalau tidak ingin menggantinya. ${definition.secretHint}`
+          ? `Sudah tersimpan dan tidak dapat ditampilkan lagi. Kosongkan bila tidak diganti. ${definition.secretHint}`
           : `${definition.secretHint} Disimpan tersegel dan tidak bisa dibaca lagi.`}
         value={apiKey} error={errors.apiKey} disabled={saving}
         onChange={(event) => edited(setApiKey)(event.target.value)}
       />
-      <TextField
-        subtle
-        label="Batas waktu menunggu (detik)"
-        type="number" inputMode="numeric" min={1} max={60}
-        hint="Berapa lama menunggu jawaban gateway sebelum dianggap gagal. Bawaan 15."
-        value={seconds} error={errors.timeoutMs} disabled={saving}
-        onChange={(event) => edited(setSeconds)(event.target.value)}
-      />
-      <p className="text-sm text-muted-foreground">
-        Mengubah alamat, ID sesi atau Number Key, batas waktu, atau kunci mematikan gateway ini sampai diuji lagi.
-      </p>
-      <Button type="submit" loading={saving} disabled={busy !== undefined && !saving}>Simpan</Button>
-      <p role="status" className="font-semibold">{saved && 'Tersimpan. Uji dulu sebelum dipakai.'}</p>
+
+      <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p role="status" className={cn('text-xs', saved ? 'font-bold text-success-strong' : 'text-muted-foreground')}>
+          {saved
+            ? 'Tersimpan. Lanjutkan uji kirim sebelum mengaktifkan gateway.'
+            : 'Mengubah pengaturan akan menonaktifkan gateway sampai diuji kembali.'}
+        </p>
+        <Button type="submit" className="w-full shrink-0 sm:w-auto" loading={saving} disabled={busy !== undefined && !saving}>
+          Simpan pengaturan
+        </Button>
+      </div>
     </form>
   );
 }

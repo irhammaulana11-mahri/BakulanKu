@@ -1,7 +1,7 @@
 'use client';
 
 import { BANK_NAMES, PLAN_LABELS } from '@bakulanku/shared';
-import { CreditCard, Landmark, ShieldCheck } from 'lucide-react';
+import { CreditCard, Landmark, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { WhyFields } from '@/components/admin/billing-sheets';
 import { ErrorBlock } from '@/components/error-block';
@@ -9,27 +9,59 @@ import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { SelectField } from '@/components/ui/select-field';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { digitsOnly } from '@/lib/login';
-import { lineKey, platformAccountBody, priceBody, priceFormOf, priceText, whyErrors, type PriceForm, type Why } from '@/lib/admin/billing';
+import { lineKey, newWhy, platformAccountBody, priceBody, priceFormOf, priceText, whyErrors, type PriceForm, type Why } from '@/lib/admin/billing';
 import { CYCLE_LABELS } from '@/lib/admin/subscription-form';
 import { emptyBankForm, formOf, type BankForm } from '@/lib/store/bank-account';
 import { useLoad } from '@/lib/use-load';
 import { isAccessLost } from './access';
 
-const NO_WHY: Why = { ticket: '', reason: '' };
+
+function livePricePreview(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Belum diatur';
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  return priceText(Number(trimmed));
+}
+
+function yearlySavingsPercent(monthlyRaw: string, yearlyRaw: string): number | null {
+  const m = monthlyRaw.trim();
+  const y = yearlyRaw.trim();
+  if (!/^\d+$/.test(m) || !/^\d+$/.test(y)) return null;
+  const monthly = Number(m);
+  const yearly = Number(y);
+  if (monthly <= 0 || yearly <= 0 || yearly >= monthly * 12) return null;
+  const pct = Math.round(((monthly * 12 - yearly) / (monthly * 12)) * 100);
+  return pct > 0 ? pct : null;
+}
 
 function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPrices'>; onAccessLost: (error: unknown) => void }) {
   const [current, setCurrent] = useState(initial);
   const [form, setForm] = useState<PriceForm>(() => priceFormOf(initial));
-  const [why, setWhy] = useState<Why>(NO_WHY);
+  const [why, setWhy] = useState<Why>(newWhy);
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const baselineForm = priceFormOf(current);
+  const isDirty = current.items.some(
+    (line) => (form[lineKey(line.plan, line.cycle)] ?? '') !== (baselineForm[lineKey(line.plan, line.cycle)] ?? ''),
+  );
+
+  const plans = Array.from(new Set(current.items.map((item) => item.plan)));
+
+  function resetChanges() {
+    setForm(priceFormOf(current));
+    setWhy(newWhy());
+    setErrors({});
+    setError(undefined);
+    setSaved(false);
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -47,7 +79,7 @@ function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPri
       const next = await api.request('changePlanPrices', { body: result.body });
       setCurrent(next);
       setForm(priceFormOf(next));
-      setWhy(NO_WHY);
+      setWhy(newWhy());
       setSaved(true);
     } catch (failure) {
       if (isAccessLost(failure)) onAccessLost(failure);
@@ -58,56 +90,139 @@ function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPri
   }
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-      <form onSubmit={save} noValidate className="flex flex-col gap-5 lg:col-span-7">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {current.items.map((line) => (
-            <TextField
-              subtle
-              key={lineKey(line.plan, line.cycle)}
-              label={`${PLAN_LABELS[line.plan]} (${CYCLE_LABELS[line.cycle]})`}
-              inputMode="numeric"
-              autoComplete="off"
-              disabled={saving}
-              value={form[lineKey(line.plan, line.cycle)] ?? ''}
-              hint="Kosong = belum diatur, 0 = gratis"
-              onChange={(event) => {
-                setForm((f) => ({ ...f, [lineKey(line.plan, line.cycle)]: event.target.value }));
-                setError(undefined);
-                setSaved(false);
-              }}
-            />
-          ))}
-        </div>
+    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <form onSubmit={save} noValidate className="flex flex-col gap-6 lg:col-span-7">
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-foreground">Tarif Langganan per Paket</h2>
+            <p className="text-xs text-muted-foreground">Masukkan nominal rupiah tanpa titik/koma. Kosongkan bila belum diatur, isi 0 untuk gratis.</p>
+          </div>
 
-        <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
+          <div className="space-y-4">
+            {plans.map((plan) => {
+              const planItems = current.items.filter((item) => item.plan === plan);
+              const monthlyItem = planItems.find((item) => item.cycle === 'bulanan');
+              const yearlyItem = planItems.find((item) => item.cycle === 'tahunan');
+              const savings = monthlyItem && yearlyItem
+                ? yearlySavingsPercent(
+                  form[lineKey(monthlyItem.plan, monthlyItem.cycle)] ?? '',
+                  form[lineKey(yearlyItem.plan, yearlyItem.cycle)] ?? '',
+                )
+                : null;
+
+              return (
+                <div key={plan} className="rounded-xl border border-border bg-surface/50 p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-foreground">{PLAN_LABELS[plan]}</h3>
+                    {savings !== null && <Badge tone="success">Hemat {savings}%/tahun</Badge>}
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {planItems.map((line) => {
+                      const key = lineKey(line.plan, line.cycle);
+                      const rawValue = form[key] ?? '';
+                      const preview = livePricePreview(rawValue);
+                      return (
+                        <TextField
+                          subtle
+                          key={key}
+                          label={CYCLE_LABELS[line.cycle]}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          disabled={saving}
+                          value={rawValue}
+                          hint={preview ? `Pratinjau: ${preview}` : 'Gunakan angka bulat rupiah'}
+                          onChange={(event) => {
+                            setForm((f) => ({ ...f, [key]: event.target.value }));
+                            setError(undefined);
+                            setSaved(false);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="space-y-3 border-t pt-5">
+          <div>
+            <h2 className="text-base font-bold text-foreground">Catatan Audit Perubahan</h2>
+            <p className="text-xs text-muted-foreground">Setiap perubahan tarif wajib menyertakan nomor tiket dan alasan untuk log audit.</p>
+          </div>
+          <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
+        </section>
+
         <FormError message={error} />
 
-        <div>
-          <Button type="submit" loading={saving}>Simpan harga</Button>
+        <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center">
+            <Button type="submit" loading={saving} className="w-full sm:w-auto">
+              Simpan harga
+            </Button>
+            {isDirty && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+                disabled={saving}
+                onClick={resetChanges}
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Batalkan perubahan
+              </Button>
+            )}
+          </div>
+          <div className="min-h-6 sm:text-right">
+            {saved ? (
+              <NoticeBadge message="Harga paket tersimpan dan tercatat di audit." onDismiss={() => setSaved(false)} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {isDirty ? 'Ada perubahan tarif yang belum disimpan.' : 'Tarif sudah sinkron.'}
+              </p>
+            )}
+          </div>
         </div>
-
-        <NoticeBadge message={saved ? 'Harga paket tersimpan dan tercatat di audit.' : undefined} onDismiss={() => setSaved(false)} />
       </form>
 
-      <aside aria-label="Ringkasan harga berlaku" className="space-y-4 lg:col-span-5">
-        <div className="rounded-2xl border bg-surface p-5">
-          <div className="flex items-center gap-2">
-            <CreditCard aria-hidden className="size-4 text-primary-strong" />
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Ringkasan Harga Berlaku</p>
+      <aside aria-label="Ringkasan harga berlaku" className="space-y-3 lg:sticky lg:top-6 lg:col-span-5">
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+          <div className="flex items-center justify-between gap-2 border-b bg-surface/80 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <CreditCard aria-hidden className="size-4 text-primary-strong" />
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Ringkasan Harga Berlaku</p>
+            </div>
+            <Badge tone="neutral">{plans.length} paket</Badge>
           </div>
-          <dl className="mt-4 divide-y">
-            {current.items.map((line) => (
-              <div key={lineKey(line.plan, line.cycle)} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                <dt className="text-sm font-medium text-muted-foreground">
-                  {PLAN_LABELS[line.plan]} · {CYCLE_LABELS[line.cycle]}
-                </dt>
-                <dd className="text-sm font-extrabold tabular-nums text-foreground">
-                  {priceText(line.amount)}
-                </dd>
-              </div>
-            ))}
-          </dl>
+
+          <div className="divide-y p-5">
+            {plans.map((plan) => {
+              const planItems = current.items.filter((item) => item.plan === plan);
+              return (
+                <div key={plan} className="py-3 first:pt-0 last:pb-0">
+                  <p className="mb-2 text-sm font-bold text-foreground">{PLAN_LABELS[plan]}</p>
+                  <dl className="grid grid-cols-2 gap-3">
+                    {planItems.map((line) => {
+                      const key = lineKey(line.plan, line.cycle);
+                      const changed = (form[key] ?? '') !== (baselineForm[key] ?? '');
+                      return (
+                        <div key={key} className="rounded-xl border border-border/70 bg-surface/50 px-3 py-2">
+                          <dt className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
+                            <span>{CYCLE_LABELS[line.cycle]}</span>
+                            {changed && <span className="font-bold text-primary-strong">Diubah</span>}
+                          </dt>
+                          <dd className="mt-0.5 text-sm font-extrabold tabular-nums text-foreground">
+                            {priceText(line.amount)}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+              );
+            })}
+          </div>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Tagihan yang sudah terbit tidak berubah. Halaman harga untuk calon pedagang tidak ikut berubah karena diatur terpisah.
@@ -120,13 +235,29 @@ function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPri
 function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlatformBankAccount'>; onAccessLost: (error: unknown) => void }) {
   const [account, setAccount] = useState(initial);
   const [form, setForm] = useState<BankForm>(() => (initial.configured ? formOf(initial) : emptyBankForm));
-  const [why, setWhy] = useState<Why>(NO_WHY);
+  const [why, setWhy] = useState<Why>(newWhy);
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<BankForm>) => { setForm((f) => ({ ...f, ...patch })); setError(undefined); setSaved(false); };
+
+  const baseline = account.configured ? formOf(account) : emptyBankForm;
+  const isDirty =
+    form.bankName !== baseline.bankName
+    || form.accountHolder !== baseline.accountHolder
+    || form.accountNumber !== baseline.accountNumber
+    || code.length > 0;
+
+  function resetChanges() {
+    setForm(account.configured ? formOf(account) : emptyBankForm);
+    setWhy(newWhy());
+    setCode('');
+    setErrors({});
+    setError(undefined);
+    setSaved(false);
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -146,7 +277,7 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
       const next = await api.request('changePlatformBankAccount', { body: result.body });
       setAccount(next);
       setForm(formOf(next));
-      setWhy(NO_WHY);
+      setWhy(newWhy());
       setSaved(true);
     } catch (failure) {
       if (isAccessLost(failure)) onAccessLost(failure);
@@ -157,52 +288,94 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
   }
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-      <form onSubmit={save} noValidate className="flex flex-col gap-4 lg:col-span-7">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField subtle label="Bank" value={form.bankName} disabled={saving} onChange={(event) => set({ bankName: event.target.value })}>
-            <option value="">Pilih bank</option>
-            {BANK_NAMES.map((name) => <option key={name} value={name}>{name}</option>)}
-          </SelectField>
-          <TextField subtle label="Atas nama" autoComplete="off" disabled={saving} value={form.accountHolder} onChange={(event) => set({ accountHolder: event.target.value })} />
-        </div>
+    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <form onSubmit={save} noValidate className="flex flex-col gap-6 lg:col-span-7">
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-foreground">Detail Rekening Bank</h2>
+            <p className="text-xs text-muted-foreground">Rekening tujuan transfer untuk pembayaran tagihan langganan toko.</p>
+          </div>
 
-        <TextField
-          subtle
-          label="Nomor rekening"
-          inputMode="numeric"
-          autoComplete="off"
-          disabled={saving}
-          value={form.accountNumber}
-          hint={account.configured ? 'Ketik ulang nomor lengkapnya. Nomor lama tidak ditampilkan.' : undefined}
-          onChange={(event) => set({ accountNumber: event.target.value })}
-        />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SearchDropdown
+              label="Bank"
+              value={form.bankName}
+              disabled={saving}
+              placeholder="Pilih bank"
+              searchPlaceholder="Cari bank…"
+              onChange={(val) => set({ bankName: val })}
+              options={BANK_NAMES.map((name) => ({ value: name, label: name }))}
+            />
+            <TextField subtle label="Atas nama" autoComplete="off" disabled={saving} value={form.accountHolder} onChange={(event) => set({ accountHolder: event.target.value })} />
+          </div>
 
-        <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
+          <TextField
+            subtle
+            label="Nomor rekening"
+            inputMode="numeric"
+            autoComplete="off"
+            disabled={saving}
+            value={form.accountNumber}
+            hint={account.configured ? 'Ketik ulang nomor lengkapnya. Nomor lama tidak ditampilkan.' : undefined}
+            onChange={(event) => set({ accountNumber: event.target.value })}
+          />
+        </section>
 
-        <TextField
-          subtle
-          label="Kode authenticator yang baru"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          disabled={saving}
-          value={code}
-          hint="6 angka dari aplikasi authenticator. Tiap kode hanya berlaku sekali."
-          onChange={(event) => { setCode(digitsOnly(event.target.value)); setError(undefined); }}
-        />
+        <section className="space-y-4 border-t pt-5">
+          <div>
+            <h2 className="text-base font-bold text-foreground">Verifikasi Keamanan &amp; Audit</h2>
+            <p className="text-xs text-muted-foreground">Perubahan rekening tercatat di log audit dan membutuhkan kode authenticator baru.</p>
+          </div>
+
+          <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
+
+          <TextField
+            subtle
+            label="Kode authenticator yang baru"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            disabled={saving}
+            value={code}
+            hint="6 angka dari aplikasi authenticator. Tiap kode hanya berlaku sekali."
+            onChange={(event) => { setCode(digitsOnly(event.target.value)); setError(undefined); }}
+          />
+        </section>
 
         <FormError message={error} />
 
-        <div>
-          <Button type="submit" loading={saving}>Simpan rekening</Button>
+        <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center">
+            <Button type="submit" loading={saving} className="w-full sm:w-auto">
+              Simpan rekening
+            </Button>
+            {isDirty && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+                disabled={saving}
+                onClick={resetChanges}
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Batalkan perubahan
+              </Button>
+            )}
+          </div>
+          <div className="min-h-6 sm:text-right">
+            {saved ? (
+              <NoticeBadge message="Rekening penerima tersimpan dan tercatat di audit." onDismiss={() => setSaved(false)} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {isDirty ? 'Ada perubahan yang belum disimpan.' : 'Data rekening sudah sinkron.'}
+              </p>
+            )}
+          </div>
         </div>
-
-        <NoticeBadge message={saved ? 'Rekening penerima tersimpan dan tercatat di audit.' : undefined} onDismiss={() => setSaved(false)} />
       </form>
 
-      <aside aria-label="Rekening penerima aktif" className="space-y-4 lg:col-span-5">
-        <div className="rounded-2xl border bg-surface p-5">
-          <div className="flex items-center justify-between gap-2">
+      <aside aria-label="Rekening penerima aktif" className="space-y-3 lg:sticky lg:top-6 lg:col-span-5">
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+          <div className="flex items-center justify-between gap-2 border-b bg-surface/80 px-5 py-3">
             <div className="flex items-center gap-2">
               <Landmark aria-hidden className="size-4 text-primary-strong" />
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Rekening Aktif</p>
@@ -211,20 +384,27 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
               {account.configured ? 'Terkonfigurasi' : 'Belum diisi'}
             </Badge>
           </div>
-          {account.configured ? (
-            <div className="mt-4 space-y-1">
-              <p className="text-lg font-extrabold">{account.bankName}</p>
-              <p className="font-mono text-base font-bold tabular-nums text-foreground">{account.accountNumberMasked}</p>
-              <p className="text-sm text-muted-foreground">a.n. {account.accountHolder}</p>
-            </div>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Rekening belum diisi. Pemilik toko belum bisa melihat tujuan transfer tagihan.
-            </p>
-          )}
+          <div className="p-5">
+            {account.configured ? (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-border/70 bg-surface/50 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{account.bankName}</p>
+                  <p className="mt-1.5 font-mono text-lg font-extrabold tracking-wide tabular-nums text-foreground">
+                    {account.accountNumberMasked}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">a.n. <strong className="text-foreground">{account.accountHolder}</strong></p>
+                </div>
+                <p className="text-xs text-muted-foreground">Ditampilkan ke pemilik toko saat membayar tagihan aktif.</p>
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Rekening belum diisi. Pemilik toko belum bisa melihat tujuan transfer tagihan.
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-2xl border bg-surface p-4 text-xs leading-relaxed text-muted-foreground">
+        <div className="flex items-start gap-2.5 rounded-2xl border bg-surface/70 p-4 text-xs leading-relaxed text-muted-foreground">
           <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
           <span>
             Pemilik toko melihat rekening ini hanya saat tokonya punya tagihan yang belum dibayar. Pengingat lewat WhatsApp tidak memuat nomor rekening.

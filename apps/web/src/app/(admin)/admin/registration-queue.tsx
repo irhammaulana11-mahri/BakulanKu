@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RegistrationTable } from '@/components/admin/registration-table';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
+import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
 import { isAccessLost } from './access';
 import { STATUS_LABELS, formatTime } from './labels';
@@ -42,6 +43,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
   const [selected, setSelected] = useState<Registration>();
+  const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
   const wide = useWide();
   // Only the answer to the latest request may change the list (the filter can be tapped quickly).
@@ -95,7 +97,17 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
   }, [loading, error, items.length, cursor, load, status]);
 
   const stats = summary?.registrations;
-  const paged = useClientPagination(items, 10);
+  const filteredItems = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter(
+      (item) =>
+        item.storeName.toLowerCase().includes(needle)
+        || item.name.toLowerCase().includes(needle)
+        || item.marketName.toLowerCase().includes(needle),
+    );
+  }, [items, search]);
+  const paged = useClientPagination(filteredItems, 10);
 
   const filterBadge = (filter: Status): number | undefined => {
     if (!stats) return undefined;
@@ -116,8 +128,8 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
               : 'Memuat antrean verifikasi…'}
           </span>
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="ghost" className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+          <Button asChild variant="outline" className="gap-1.5 text-sm">
             <Link href="/admin">
               Buka Dashboard
               <ArrowRight aria-hidden className="size-4" />
@@ -179,26 +191,41 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
 
         {(() => {
           const tableHeader = (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card p-4">
-              <div>
-                <h2 id="queue-heading" className="text-lg font-extrabold">Daftar Pendaftaran Pedagang</h2>
-                <p className="text-xs text-muted-foreground">Pilih baris atau toko untuk memeriksa data dan mengambil keputusan</p>
-              </div>
+            <div className="space-y-3 border-b bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 id="queue-heading" className="text-lg font-extrabold">Daftar Pendaftaran Pedagang</h2>
+                  <p className="text-xs text-muted-foreground">Pilih baris atau toko untuk memeriksa data dan mengambil keputusan</p>
+                </div>
 
-              <AdminTabs
-                ariaLabel="Saring menurut status"
-                value={status}
-                onChange={(next) => {
-                  setNotice('');
-                  setStatus(next);
-                  paged.setPage(1);
-                }}
-                items={FILTERS.map((filter) => ({
-                  id: filter,
-                  label: STATUS_LABELS[filter],
-                  badge: filterBadge(filter),
-                }))}
-              />
+                <AdminTabs
+                  ariaLabel="Saring menurut status"
+                  value={status}
+                  onChange={(next) => {
+                    setNotice('');
+                    setStatus(next);
+                    paged.setPage(1);
+                  }}
+                  items={FILTERS.map((filter) => ({
+                    id: filter,
+                    label: STATUS_LABELS[filter],
+                    badge: filterBadge(filter),
+                  }))}
+                />
+              </div>
+              <div className="w-full sm:max-w-xs">
+                <TextField
+                  subtle
+                  label="Cari pendaftaran"
+                  type="search"
+                  placeholder="Nama toko, pendaftar, atau pasar…"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    paged.setPage(1);
+                  }}
+                />
+              </div>
             </div>
           );
 
@@ -207,6 +234,9 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
               {loading && items.length === 0 && <div className="p-4"><StatusBlock kind="loading" title="Memuat pendaftaran…" /></div>}
               {!loading && error === undefined && items.length === 0 && !cursor && (
                 <div className="p-4"><StatusBlock kind="empty" title="Belum ada pendaftaran di sini." /></div>
+              )}
+              {!loading && error === undefined && items.length > 0 && filteredItems.length === 0 && (
+                <div className="p-4"><StatusBlock kind="empty" title="Pendaftaran tidak ditemukan" description="Coba kata pencarian yang lain." /></div>
               )}
               {error !== undefined && <div className="p-4"><ErrorBlock error={error} onRetry={() => load(status, cursor ?? undefined)} /></div>}
             </>

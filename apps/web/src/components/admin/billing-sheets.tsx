@@ -5,13 +5,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { isAccessLost } from '@/app/(admin)/admin/access';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { SelectField } from '@/components/ui/select-field';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { Sheet } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { CYCLE_LABELS } from '@/lib/admin/subscription-form';
 import {
   INVOICE_CYCLES, INVOICE_PLANS, cancelBody, invoiceBody, markPaidBody, priceFor, whyErrors, type InvoiceForm, type PriceList, type Why,
+  newWhy,
 } from '@/lib/admin/billing';
 
 type Subscription = ResponseOf<'getAdminSubscription'>;
@@ -26,9 +27,9 @@ export function WhyFields({ why, errors, disabled, onChange }: {
   useEffect(() => setTouched({ ticket: false, reason: false }), [errors]);
   return (
     <>
-      <TextField label="Nomor tiket" value={why.ticket} error={touched.ticket ? undefined : errors.ticket} disabled={disabled} autoComplete="off" maxLength={60}
+      <TextField subtle label="Nomor tiket" value={why.ticket} error={touched.ticket ? undefined : errors.ticket} disabled={disabled} autoComplete="off" maxLength={60}
         onChange={(event) => { setTouched((t) => ({ ...t, ticket: true })); onChange({ ticket: event.target.value }); }} />
-      <TextField label="Alasan" value={why.reason} error={touched.reason ? undefined : errors.reason} disabled={disabled} autoComplete="off" maxLength={300}
+      <TextField subtle label="Alasan" value={why.reason} error={touched.reason ? undefined : errors.reason} disabled={disabled} autoComplete="off" maxLength={300}
         hint="Pemilik toko bisa membaca alasan ini di catatan audit mereka. Jangan tulis catatan internal atau data orang lain."
         onChange={(event) => { setTouched((t) => ({ ...t, reason: true })); onChange({ reason: event.target.value }); }} />
     </>
@@ -60,7 +61,7 @@ function IssueForm({ storeId, onClose, onDone, onAccessLost }: {
   storeId: string; onClose: () => void; onDone: (next: Subscription) => void; onAccessLost: (error: unknown) => void;
 }) {
   const [form, setForm] = useState<InvoiceForm>({ plan: 'pedagang', cycle: 'bulanan', periodStart: '', dueDate: '' });
-  const [why, setWhy] = useState<Why>({ ticket: '', reason: '' });
+  const [why, setWhy] = useState<Why>(newWhy);
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string }>({});
   const [prices, setPrices] = useState<PriceList>();
   const [priceError, setPriceError] = useState<string>();
@@ -93,26 +94,42 @@ function IssueForm({ storeId, onClose, onDone, onAccessLost }: {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <SelectField label="Paket" value={form.plan} disabled={saving} onChange={(event) => set({ plan: event.target.value as InvoiceForm['plan'] })}>
-        {INVOICE_PLANS.map((plan) => <option key={plan} value={plan}>{PLAN_LABELS[plan]}</option>)}
-      </SelectField>
-      <SelectField label="Siklus" value={form.cycle} disabled={saving} onChange={(event) => set({ cycle: event.target.value as InvoiceForm['cycle'] })}>
-        {INVOICE_CYCLES.map((cycle) => <option key={cycle} value={cycle}>{CYCLE_LABELS[cycle]}</option>)}
-      </SelectField>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <SearchDropdown
+          label="Paket"
+          value={form.plan}
+          disabled={saving}
+          onChange={(val) => set({ plan: val as InvoiceForm['plan'] })}
+          options={INVOICE_PLANS.map((plan) => ({ value: plan, label: PLAN_LABELS[plan] }))}
+          searchPlaceholder="Cari paket…"
+        />
+        <SearchDropdown
+          label="Siklus"
+          value={form.cycle}
+          disabled={saving}
+          onChange={(val) => set({ cycle: val as InvoiceForm['cycle'] })}
+          options={INVOICE_CYCLES.map((cycle) => ({ value: cycle, label: CYCLE_LABELS[cycle] }))}
+          searchPlaceholder="Cari siklus…"
+        />
+      </div>
       {priceError ? (
-        <div role="alert" className="flex flex-col gap-2 rounded-lg bg-muted p-3">
+        <div role="alert" className="flex flex-col gap-2 rounded-xl bg-surface p-3.5 text-sm">
           <p className="font-semibold">Harga paket belum bisa dimuat. {priceError}</p>
           <Button type="button" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Coba lagi</Button>
         </div>
-      ) : <p className="rounded-lg bg-muted p-3 font-semibold" role="status">{price.text}</p>}
-      <TextField label="Periode mulai" type="date" value={form.periodStart} disabled={saving} onChange={(event) => set({ periodStart: event.target.value })} />
-      <TextField label="Jatuh tempo" type="date" value={form.dueDate} disabled={saving} optional
-        hint="Kosongkan bila sama dengan tanggal mulai." onChange={(event) => set({ dueDate: event.target.value })} />
+      ) : <p className="rounded-xl bg-surface p-3.5 text-sm font-semibold" role="status">{price.text}</p>}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <TextField subtle label="Periode mulai" type="date" value={form.periodStart} disabled={saving} onChange={(event) => set({ periodStart: event.target.value })} />
+        <TextField subtle label="Jatuh tempo" type="date" value={form.dueDate} disabled={saving} optional
+          hint="Kosongkan bila sama dengan tanggal mulai." onChange={(event) => set({ dueDate: event.target.value })} />
+      </div>
       <WhyFields why={why} errors={errors} disabled={saving} onChange={(patch) => setWhy((w) => ({ ...w, ...patch }))} />
-      <p className="text-sm text-muted-foreground">Jumlahnya diambil dari harga paket, bukan diketik di sini. Tidak ada pembayaran lewat aplikasi.</p>
+      <p className="text-xs text-muted-foreground">Jumlahnya diambil dari harga paket, bukan diketik di sini. Tidak ada pembayaran lewat aplikasi.</p>
       <FormError message={error} />
-      <Button type="submit" loading={saving} disabled={!price.canIssue}>Terbitkan tagihan</Button>
-      <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Batal</Button>
+      <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Batal</Button>
+        <Button type="submit" loading={saving} disabled={!price.canIssue}>Terbitkan tagihan</Button>
+      </div>
     </form>
   );
 }
@@ -132,7 +149,7 @@ function SettleForm({ storeId, invoice, mode, onClose, onDone, onAccessLost }: {
   storeId: string; invoice: Invoice; mode: 'pay' | 'cancel'; onClose: () => void; onDone: (next: Subscription) => void; onAccessLost: (error: unknown) => void;
 }) {
   const [reference, setReference] = useState('');
-  const [why, setWhy] = useState<Why>({ ticket: '', reason: '' });
+  const [why, setWhy] = useState<Why>(newWhy);
   const [errors, setErrors] = useState<{ ticket?: string; reason?: string; reference?: string }>({});
   const { saving, error, setError, run } = useSubmit(onAccessLost, onDone, onClose);
   const params = { targetStoreId: storeId, invoiceId: invoice.id };
