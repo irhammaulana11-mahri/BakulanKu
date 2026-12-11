@@ -71,6 +71,8 @@ describe('WatZapAdapter', () => {
     expect(await caught(adapter().sendText({ to: PHONE, text: TEXT }))).toMatchObject({ code: 'HTTP_502', retryable: true });
     reply = json(400, {});
     expect(await caught(adapter().sendText({ to: PHONE, text: TEXT }))).toMatchObject({ retryable: false });
+    reply = json(200, []);
+    expect(await caught(adapter().sendText({ to: PHONE, text: TEXT }))).toMatchObject({ code: 'BAD_RESPONSE' });
     reply = (res) => { res.end('nope'); };
     expect(await caught(adapter().sendText({ to: PHONE, text: TEXT }))).toMatchObject({ code: 'BAD_RESPONSE' });
   });

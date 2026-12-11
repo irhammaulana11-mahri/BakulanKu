@@ -69,7 +69,7 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
         timeoutMs: body.timeoutMs,
       });
       if (!config.success || (!waProviderUsesSession(id) && body.sessionId !== undefined)) {
-        return fail(reply, 400, 'data_tidak_valid', id === 'wazap' ? 'Isi alamat API dan ID sesi dengan benar.' : 'Pengaturan gateway ini belum benar. Periksa alamat dan batas waktunya.');
+        return fail(reply, 400, 'data_tidak_valid', id === 'wazap' ? 'Isi alamat API dan ID sesi dengan benar.' : id === 'watzap' ? 'Isi Number Key dengan benar, dan periksa alamat serta batas waktunya.' : 'Pengaturan gateway ini belum benar. Periksa alamat dan batas waktunya.');
       }
       if (body.apiKey && !deps.seal) {
         return fail(reply, 503, 'wa_lapak_belum_aktif', 'Kunci gateway belum bisa disimpan di server ini (kunci penyegel belum dipasang). Hubungi pengelola server.');

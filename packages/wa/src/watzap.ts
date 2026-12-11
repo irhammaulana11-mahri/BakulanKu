@@ -75,7 +75,7 @@ export class WatZapAdapter implements WhatsAppSender {
     } catch {
       body = undefined;
     }
-    if (typeof body !== 'object' || body === null) throw new WatZapError('WatZap answered with something unreadable', { status: 502, code: 'BAD_RESPONSE' });
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new WatZapError('WatZap answered with something unreadable', { status: 502, code: 'BAD_RESPONSE' });
     const status = (body as Record<string, unknown>).status;
     if (String(status) === '200') {
       return { messageId: `watzap:${createHash('sha256').update(idempotencyKey ?? `${Date.now()}-${Math.random()}`).digest('hex').slice(0, 24)}` };

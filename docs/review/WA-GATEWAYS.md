@@ -31,7 +31,7 @@ Rentang IPv4 dan IPv6 yang ditolak, DNS rebinding (satu lookup untuk pemeriksaan
 
 ## Tambahan: Fonnte dan WatZap (11 Des 2026)
 
-Belum direview Antigravity (review di atas mencakup sampai StarSender). Review kedua diperlukan sebelum merge.
+Direview Antigravity (commit `a3c0540`): **siap merge, tanpa temuan wajib**. Tiga saran kecil diterapkan: jawaban WatZap berupa array dibaca sebagai tidak terbaca, Fonnte menerima `Status: true`, pesan galat admin untuk WatZap menyebut Number Key. Migrasi 0027 dan 0028 sudah dijalankan di database dev.
 
 - **Fonnte** (`packages/wa/src/fonnte.ts`): `POST https://api.fonnte.com/send`, header `Authorization: <token>`, isi form `target`, `message`, `countryCode`. Id pesan dari `id[0]`. `token invalid` dianggap penolakan akhir (401). Alasan lain (kuota, target salah) tidak dicoba ulang dan tidak masuk pesan galat. Dokumentasi tidak memuat kode HTTP, batas kirim, atau idempotensi.
 - **WatZap** (`packages/wa/src/watzap.ts`): `POST https://api.watzap.id/v1/send_message`, tanpa header otorisasi: `api_key` dan `number_key` ada di isi JSON, jadi **kunci akun tetap disegel** dan Number Key disimpan di kolom `session_id` (pengenal, tidak berguna tanpa kunci akun). HTTP selalu 200, jadi hasil dibaca dari `status`: `1002/1003/1004` penolakan akhir, `1005` nomor offline dan `false` batas kirim dicoba ulang, `1001/3001` tidak. Tidak ada id pesan maupun idempotensi; kegagalan jaringan setelah timeout bisa mengirim dua kali (panduan WatZap sendiri: jangan kirim ulang otomatis).

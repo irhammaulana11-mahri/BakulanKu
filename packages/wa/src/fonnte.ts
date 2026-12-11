@@ -87,7 +87,7 @@ export class FonnteAdapter implements WhatsAppSender {
     }
     if (!response.ok) throw new FonnteError('Fonnte refused the message', { status: response.status, code: `HTTP_${response.status}` });
     if (body === undefined) throw new FonnteError('Fonnte answered with something unreadable', { status: 502, code: 'BAD_RESPONSE' });
-    if (read(body, 'status') !== true) throw new FonnteError('Fonnte refused the message', { status: response.status, code: 'REJECTED', retryable: false });
+    if (read(body, 'status') !== true && read(body, 'Status') !== true) throw new FonnteError('Fonnte refused the message', { status: response.status, code: 'REJECTED', retryable: false });
 
     const ids = read(body, 'id');
     const first = Array.isArray(ids) ? ids[0] : ids;

@@ -49,6 +49,11 @@ describe('FonnteAdapter', () => {
     expect(Object.fromEntries(form)).toEqual({ target: '6281234562210', message: TEXT, countryCode: '0' });
   });
 
+  it('accepts the key written as Status', async () => {
+    reply = json(200, { Status: true, id: ['5'] });
+    await expect(adapter().sendText({ to: PHONE, text: TEXT })).resolves.toEqual({ messageId: '5' });
+  });
+
   it('falls back to the request id when no message id comes back', async () => {
     reply = json(200, { status: true, requestid: 77 });
     await expect(adapter().sendText({ to: PHONE, text: TEXT })).resolves.toEqual({ messageId: 'fonnte:77' });
