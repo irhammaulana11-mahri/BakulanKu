@@ -18,7 +18,7 @@ lalu ketuk "Izinkan" pada dialog di layar HP. Cek ulang dengan `adb devices` (ha
 ## 1. Persiapan di laptop
 
 ```bash
-PGPORT_DEV=5434 scripts/dev-postgres.sh start && redis-server --daemonize yes
+scripts/dev-postgres.sh start && redis-server --daemonize yes   # port dibaca dari .env
 pnpm db:migrate && pnpm db:seed
 pnpm build
 (cd apps/api && node --env-file=../../.env dist/server.js &)      # api :4000
