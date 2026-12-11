@@ -17,14 +17,14 @@ test('the installed app opens the stall of a signed-in member', async ({ page })
   await asInstalledApp(page);
   await mockApi(page, merchantRoutes());
   await page.goto('/');
-  await expect(page).toHaveURL(/\/pedagang(\/|$)/);
+  await expect(page).toHaveURL(/\/pedagang\/pesanan$/);
 });
 
 test('the installed app also opens the stall for staff', async ({ page }) => {
   await asInstalledApp(page);
   await mockApi(page, merchantRoutes({ 'GET /v1/me': () => me({ role: 'karyawan' }) }));
   await page.goto('/');
-  await expect(page).toHaveURL(/\/pedagang(\/|$)/);
+  await expect(page).toHaveURL(/\/pedagang\/pesanan$/);
 });
 
 test('the installed app stays on the landing page when nobody is signed in', async ({ page }) => {
@@ -38,10 +38,23 @@ test('the installed app stays on the landing page when nobody is signed in', asy
 
 test('the installed app stays on the landing page for someone with no stall (a buyer)', async ({ page }) => {
   await asInstalledApp(page);
-  await mockApi(page, { 'GET /v1/me': () => ({ ...me(), stores: [] }) });
+  const calls = await mockApi(page, { 'GET /v1/me': () => ({ ...me(), stores: [] }) });
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Daftar Gratis/ }).first()).toBeVisible();
-  await page.waitForTimeout(500);
+  await expect.poll(() => calls.filter((c) => c.path.endsWith('/v1/me')).length).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('the installed app stays on the landing page, quietly, when the server fails or the signal is gone', async ({ page }) => {
+  await asInstalledApp(page);
+  await page.route('**/api/v1/me', (route) => route.fulfill({ status: 500, json: { error: { code: 'galat', message: 'Galat.' } } }));
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Daftar Gratis/ }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.unroute('**/api/v1/me');
+  await page.route('**/api/v1/me', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole('link', { name: /Daftar Gratis/ }).first()).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 

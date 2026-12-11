@@ -18,7 +18,7 @@ export function InstalledAppEntry() {
     api
       .request('getMe', { signal: controller.signal })
       .then(({ stores }) => {
-        if (stores.some((store) => store.role === 'pemilik' || store.role === 'karyawan')) router.replace('/pedagang');
+        if (stores.some((store) => store.role === 'pemilik' || store.role === 'karyawan')) router.replace('/pedagang/pesanan');
       })
       .catch(() => undefined);
     return () => controller.abort();
