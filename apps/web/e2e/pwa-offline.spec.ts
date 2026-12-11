@@ -34,5 +34,7 @@ test('keeps only the offline page and its stylesheets, never a page of the app o
   });
   expect(kept.names).toEqual(['bakulanku-offline-v2']);
   expect(kept.urls).toContain('/offline');
+  // The page is kept with its stylesheet, so it looks right with no connection even when the browser's own cache is empty.
+  expect(kept.urls.some((url) => url.endsWith('.css'))).toBe(true);
   for (const url of kept.urls) expect(url === '/offline' || /^\/_next\/static\/.+\.css$/.test(url)).toBe(true);
 });
