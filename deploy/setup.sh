@@ -46,7 +46,7 @@ install -d -m 755 "$RELEASES_DIR"
 install -d -m 750 -o "$BUILD_USER" -g "$BUILD_USER" "$BUILD_HOME"
 install -d -m 755 "$DATA_DIR"
 install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
-install -d -m 700 "$DATA_DIR/backup" "$DATA_DIR/backup/db" "$DATA_DIR/backup/config"
+install -d -m 700 "$DATA_DIR/backup" "$DATA_DIR/backup/db" "$DATA_DIR/backup/config" "$DATA_DIR/backup/foto"
 install -d -m 700 "$ETC_DIR"
 ( umask 077; echo "BK_DB_PORT=$DB_PORT" > "$ETC_DIR/deploy.conf" )
 
@@ -70,6 +70,7 @@ OTP_SECRET=$(secret)
 ORDER_SECRET=$(secret)
 TOTP_ENCRYPTION_KEY=$(secret)
 API_PORT=$API_PORT
+PHOTO_DIR=$DATA_DIR/foto
 TRUSTED_PROXY_HOPS=1
 PUBLIC_WEB_URL=https://$DOMAIN
 WA_SEAL_KEY_VERSION=1

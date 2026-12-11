@@ -18,6 +18,9 @@ const configSchema = z.object({
     if (!value) return true;
     try { parsePublicKey(value); return true; } catch { return false; }
   }, 'WA_SEAL_PUBLIC_KEY must be an RSA public key of at least 2048 bits in PEM form'),
+  // Where product photos are kept (production: /srv/data/bakulanku/foto). Empty: /srv/data/bakulanku/foto in production, a folder
+  // next to the API (.data/foto) in development, so the feature works without setup.
+  PHOTO_DIR: z.string().default(''),
   WA_SEAL_KEY_VERSION: z.coerce.number().int().min(1).default(1),
 }).refine((config) => config.NODE_ENV !== 'production' || config.TRUSTED_PROXY_HOPS > 0, {
   // With none, every visitor looks like the web server itself and they all share one rate limit.

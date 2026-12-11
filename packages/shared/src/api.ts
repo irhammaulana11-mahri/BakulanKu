@@ -7,7 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
-  WA_GATEWAY_IDS,
+  WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES,
   WA_SESSION_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
@@ -50,6 +50,8 @@ export const params = {
   storeStaff: z.object({ storeId: id, staffUserId: id }),
   storeOrder: z.object({ storeId: id, orderId: id }),
   storeProduct: z.object({ storeId: id, productId: id }),
+  storeProductPhoto: z.object({ storeId: id, productId: id, photoId: id }),
+  publicProductPhoto: z.object({ slug: slugSchema, productId: id, photoId: id }),
   storeExpense: z.object({ storeId: id, expenseId: id }),
   storeCashEntry: z.object({ storeId: id, entryId: id }),
   storeCategory: z.object({ storeId: id, categoryId: id }),
@@ -337,7 +339,7 @@ export const catalogQuery = z.object({ categoryId: id.optional(), q: z.string().
 export const publicProductList = z.object({
   categories: z.array(z.object({ id, name: z.string() })),
   items: z.array(z.object({
-    id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS),
+    id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), photoId: id.nullable(),
     /** Date of the daily price used; null when no unit is priced daily. */
     priceDate: date.nullable(),
     units: z.array(z.object({ ...productUnitFields, price, available: z.boolean() })).min(1),
@@ -481,6 +483,8 @@ export const product = z.object({
   id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), unit: z.string(),
   barcode: z.string().nullable(), isActive: z.boolean(), inStock: z.boolean(), isTobacco: z.boolean(),
   tracksStock: z.boolean(),
+  /** The photo's id: part of its address, so a new photo is a new address. Null without a photo. */
+  photoId: id.nullable(),
   /** In base units; may be negative. Null if untracked or without `stok.lihat`. */
   stock: stockBalanceSchema.nullable(),
   minStock: stockQuantitySchema.nullable(),
@@ -488,6 +492,13 @@ export const product = z.object({
   units: z.array(z.object({ ...productUnitFields, price: price.nullable(), isActive: z.boolean() })),
 });
 export const productList = list(product);
+
+/** The photo travels as base64 in JSON (about a third larger than the file); the server decodes it and checks the bytes. */
+export const productPhotoBody = z.strictObject({
+  contentType: z.enum(PRODUCT_PHOTO_TYPES),
+  data: z.string().min(100).max(Math.ceil((PRODUCT_PHOTO_MAX_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Foto tidak terbaca'),
+});
+export const productPhotoSaved = z.object({ photoId: id });
 
 /* ---------- stock ---------- */
 export const stockMovementQuery = z.object({ ...page });

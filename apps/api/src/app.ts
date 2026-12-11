@@ -40,6 +40,7 @@ import { billingHandlers } from './routes/billing';
 import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
+import { productPhotoHandlers } from './routes/product-photos';
 import { buyerOrderHandlers } from './routes/buyer-orders';
 import { merchantOrderHandlers } from './routes/merchant-orders';
 import { pickupHandlers } from './routes/pickups';
@@ -188,7 +189,8 @@ export async function buildApp(options: AppOptions = {}) {
     ...billingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
-    ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
+    ...productPhotoHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
     ...(services.orders && buyerOrderHandlers({
       db: services.db, gate: services.orders, now: services.now ?? (() => new Date()), notify: services.notify,
     })),
@@ -233,6 +235,7 @@ export async function buildApp(options: AppOptions = {}) {
       method: route.method,
       url: route.url,
       config: route.rateLimit ? { rateLimit: route.rateLimit } : {},
+      ...(route.bodyLimit && { bodyLimit: route.bodyLimit }),
       preValidation: guardFor(route, services?.db, services?.now),
       schema: {
         tags: [route.tag],

@@ -9,6 +9,9 @@ export const SUBSTITUTE_ANSWERS = ['menunggu', 'disetujui', 'ditolak'] as const;
 export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
 export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
 export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;
+/** What a product photo may be: the app shrinks it on the phone, the server refuses anything else (bytes, not only the name). */
+export const PRODUCT_PHOTO_TYPES = ['image/jpeg', 'image/webp'] as const;
+export const PRODUCT_PHOTO_MAX_BYTES = 400 * 1024;
 export const STORE_STATUSES = ['aktif', 'nonaktif'] as const;
 /** Same values as the `kategori_audit` and `hasil_audit` enums in the database. */
 export const AUDIT_CATEGORIES = ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan'] as const;

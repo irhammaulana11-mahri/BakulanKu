@@ -100,7 +100,7 @@ describe('what the public may see', () => {
     const unit = { id: id(), name: 'pcs', content: '1', isBase: true, price: 3500, wholesale: null, available: true };
     const catalog = api.publicProductList.parse({
       categories: [], nextCursor: null,
-      items: [{ id: id(), name: 'Mi', categoryId: null, kind: 'kemasan', priceDate: null, units: [{ ...unit, stock: '9' }], stock: '9' }],
+      items: [{ id: id(), name: 'Mi', categoryId: null, kind: 'kemasan', photoId: null, priceDate: null, units: [{ ...unit, stock: '9' }], stock: '9' }],
     });
     expect(JSON.stringify(catalog)).not.toContain('"stock"');
 

@@ -15,4 +15,10 @@ systemctl stop bakulanku-api bakulanku-worker
 trap 'systemctl start bakulanku-api bakulanku-worker' EXIT
 ./backup.sh
 as_postgres pg_restore --clean --if-exists --exit-on-error --single-transaction -d "$DB_NAME" < "$file"
+# Photos that the restored database knows but the folder lacks (a disk was replaced): copy back what is missing, never overwrite.
+if [ -d "$DATA_DIR/backup/foto" ]; then
+  install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
+  cp -a -n "$DATA_DIR/backup/foto/." "$DATA_DIR/foto/"
+  chown -R "$APP_USER:$APP_USER" "$DATA_DIR/foto"
+fi
 echo "Selesai dipulihkan."

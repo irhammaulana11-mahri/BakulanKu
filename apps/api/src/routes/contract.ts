@@ -24,6 +24,8 @@ export interface RouteContract {
   body?: z.ZodType;
   /** `file`: the answer is a download of this media type, not JSON (so there is no schema to check). */
   success: { status: 200 | 201 | 202 | 204; schema?: z.ZodType; file?: { contentType: string } };
+  /** Largest request body in bytes; the app-wide limit when absent. */
+  bodyLimit?: number;
   /** Per-IP limit on top of the global one. Per-phone limits are enforced in the handler. */
   rateLimit?: { max: number; timeWindow: string };
 }
@@ -160,6 +162,8 @@ export const contract: RouteContract[] = [
     params: s.params.slug, success: ok(s.publicStore) },
   { method: 'GET', url: '/v1/stores/:slug/products', tag: 'Toko publik', summary: 'Katalog dengan harga terbaru', auth: 'public',
     params: s.params.slug, query: s.catalogQuery, success: ok(s.publicProductList) },
+  { method: 'GET', url: '/v1/stores/:slug/products/:productId/photo/:photoId', tag: 'Toko publik', summary: 'Foto produk di katalog (hanya produk yang tampil di katalog)',
+    auth: 'public', params: s.params.publicProductPhoto, success: { status: 200 as const, file: { contentType: 'image/jpeg' } } },
   { method: 'POST', url: '/v1/stores/:slug/orders', tag: 'Pesanan pembeli', summary: 'Buat pesanan tanpa login', auth: 'public',
     feature: 'online_orders', params: s.params.slug, headers: s.headers.idempotency, body: s.createOrderBody,
     success: created(s.orderCreated), rateLimit: { max: 10, timeWindow: '10 minutes' } },
@@ -208,6 +212,13 @@ export const contract: RouteContract[] = [
   { method: 'PATCH', url: `${M}/products/:productId`, tag: 'Produk', summary: 'Ubah produk dan satuannya', auth: 'session',
     permission: 'produk.ubah', fieldFeatures: ['multi_unit', 'wholesale_price'], params: s.params.storeProduct,
     body: s.productPatchBody, success: ok(s.product) },
+  { method: 'PUT', url: `${M}/products/:productId/photo`, tag: 'Produk', summary: 'Pasang atau ganti foto produk (JPEG atau WebP, maksimal 400 KB, boleh tidak ada)',
+    auth: 'session', permission: 'produk.ubah', params: s.params.storeProduct, body: s.productPhotoBody, success: ok(s.productPhotoSaved),
+    bodyLimit: 640 * 1024, rateLimit: { max: 60, timeWindow: '10 minutes' } },
+  { method: 'DELETE', url: `${M}/products/:productId/photo`, tag: 'Produk', summary: 'Hapus foto produk',
+    auth: 'session', permission: 'produk.ubah', params: s.params.storeProduct, success: noContent },
+  { method: 'GET', url: `${M}/products/:productId/photo/:photoId`, tag: 'Produk', summary: 'Foto produk (alamatnya berubah bila fotonya diganti)',
+    auth: 'session', permission: 'produk.lihat', params: s.params.storeProductPhoto, success: { status: 200 as const, file: { contentType: 'image/jpeg' } } },
   { method: 'GET', url: `${M}/products/:productId/stock-movements`, tag: 'Stok', summary: 'Riwayat keluar masuk stok',
     auth: 'session', permission: 'stok.lihat', feature: 'basic_stock', params: s.params.storeProduct,
     query: s.stockMovementQuery, success: ok(s.stockMovementList) },

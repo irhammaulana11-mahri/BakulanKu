@@ -266,6 +266,25 @@ export const products = pgTable('produk', {
 ]);
 
 /**
+ * The photo of a product, at most one. The file itself is on the data disk (`PHOTO_DIR/<toko_id>/<id>.<jpg|webp>`, the name comes
+ * from this row, never from the client). A new photo is a new row, so its address changes and a browser never shows the old one.
+ */
+export const productPhotos = pgTable('produk_foto', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  contentType: text('tipe').notNull(),
+  size: integer('ukuran').notNull(),
+  createdBy: uuid('dibuat_oleh').references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: 'produk_foto_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  uniqueIndex('produk_foto_satu_per_produk').on(t.productId),
+  check('produk_foto_tipe', sql`${t.contentType} IN ('image/jpeg', 'image/webp')`),
+  check('produk_foto_ukuran', sql`${t.size} BETWEEN 1 AND 409600`),
+]);
+
+/**
  * Units a product is sold in. The database creates and renames the base row from `produk.satuan`.
  * A null price on the base unit means the price comes from `harga_harian`.
  */

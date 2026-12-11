@@ -46,7 +46,7 @@ const CATALOG = {
       name: 'Cabai Rawit Merah',
       categoryId: ID.catSayur,
       kind: 'timbang' as const,
-      priceDate: '2026-12-08',
+      photoId: null, priceDate: '2026-12-08',
       units: [{ id: ID.cabaiKg, name: 'kg', content: '1', isBase: true, price: 60_000, available: true, wholesale: null }],
     },
     {
@@ -54,7 +54,7 @@ const CATALOG = {
       name: 'Kopi Kapal Api',
       categoryId: ID.catMinuman,
       kind: 'kemasan' as const,
-      priceDate: null,
+      photoId: null, priceDate: null,
       units: [
         { id: ID.kopiSachet, name: 'sachet', content: '1', isBase: true, price: 1_500, available: true, wholesale: null },
         {
