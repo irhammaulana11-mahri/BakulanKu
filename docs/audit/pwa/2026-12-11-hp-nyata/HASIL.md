@@ -62,7 +62,7 @@ Belum diuji pada putaran ini: batas karyawan, QRIS, laporan untung rugi, multi-l
 | No | Tingkat | Temuan |
 |---|---|---|
 | 1 | Rendah | `start_url` `/`: membuka aplikasi terpasang menampilkan landing dengan tombol "Masuk" walau pedagang sudah login. Satu ketukan ekstra. Pertimbangkan arahkan pengguna yang sudah login ke `/pedagang` (bukan mengubah `start_url`, supaya identitas aplikasi tetap) |
-| 2 | Rendah | Halaman `/offline` tidak punya tombol "Coba lagi" dan tidak pulih sendiri saat sinyal kembali; pengguna harus tarik ke bawah atau membuka ulang |
+| 2 | Rendah | **Diperbaiki** (`fix/offline-retry-link`): halaman `/offline` kini punya tautan "Coba lagi" (HTML biasa, tanpa JS karena hanya HTML dan CSS yang disimpan offline). Sebelumnya tidak ada tombol dan tidak pulih sendiri saat sinyal kembali |
 | 3 | Info | Menu Lainnya menampilkan Bon, Kulakan, dan Stok opname juga untuk Pemula; halamannya menjelaskan paketnya, jadi tidak error |
 | 4 | Info | HP uji berRAM 7,5 GB. Uji di HP 2 sampai 3 GB (sasaran A-20) tetap terbuka |
 
