@@ -160,7 +160,12 @@ const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
  */
 export const storeWaSettings = pgTable('pengaturan_wa_toko', {
   storeId: uuid('toko_id').primaryKey().references(() => stores.id),
-  sessionId: text('session_id').notNull(),
+  /** Which gateway the store's own session runs on. Rows from before the choice existed are Wazap. */
+  provider: text('penyedia').notNull().default('wazap'),
+  /** Wazap only; other gateways have no session. */
+  sessionId: text('session_id'),
+  /** Settings that are not secret (address, time limit). The key is never in here: it is sealed in `sealedKey`. */
+  config: jsonb('konfigurasi').$type<{ baseUrl?: string; timeoutMs?: number }>().notNull().default({}),
   sealedKey: bytea('kunci_tersegel').notNull(),
   keyVersion: integer('versi_kunci').notNull(),
   status: text('status').notNull().default('belum_diuji'),
@@ -168,7 +173,13 @@ export const storeWaSettings = pgTable('pengaturan_wa_toko', {
   updatedAt: timestamp('diubah_pada', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('diubah_oleh').references(() => users.id),
 }, (t) => [
+  check('pengaturan_wa_toko_penyedia', sql`${t.provider} IN ('wazap', 'starsender')`),
   check('pengaturan_wa_toko_sesi', sql`${t.sessionId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+  check('pengaturan_wa_toko_sesi_wazap', sql`${t.provider} <> 'wazap' OR ${t.sessionId} IS NOT NULL`),
+  // Only the two known keys, so a secret cannot be stored here by mistake or on purpose.
+  check('pengaturan_wa_toko_konfigurasi', sql`jsonb_typeof(${t.config}) = 'object' AND ${t.config} - ARRAY['baseUrl', 'timeoutMs'] = '{}'::jsonb
+    AND (${t.config}->>'baseUrl' IS NULL OR (jsonb_typeof(${t.config}->'baseUrl') = 'string' AND ${t.config}->>'baseUrl' ~ '^https://[a-z0-9.-]{1,150}(/[^[:space:]]{0,150})?$'))
+    AND (${t.config}->>'timeoutMs' IS NULL OR (jsonb_typeof(${t.config}->'timeoutMs') = 'number' AND (${t.config}->>'timeoutMs') ~ '^[0-9]{4,5}$'))`),
   check('pengaturan_wa_toko_versi', sql`${t.keyVersion} > 0`),
   check('pengaturan_wa_toko_status', sql`${t.status} IN ('belum_diuji', 'terhubung', 'gagal')`),
 ]);
@@ -706,14 +717,15 @@ export const waGateways = pgTable('gateway_wa', {
   updatedAt: at('diubah_pada').notNull().defaultNow(),
   updatedBy: uuid('diubah_oleh').references(() => users.id),
 }, (t) => [
-  check('gateway_wa_penyedia', sql`${t.provider} IN ('wazap', 'cloud_api', 'outbox')`),
+  check('gateway_wa_penyedia', sql`${t.provider} IN ('wazap', 'starsender', 'cloud_api', 'outbox')`),
   check('gateway_wa_alamat', sql`${t.baseUrl} ~ '^https?://[^[:space:]]{1,190}$'`),
   check('gateway_wa_sesi', sql`${t.sessionId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
   check('gateway_wa_batas_waktu', sql`${t.timeoutMs} BETWEEN 1000 AND 60000`),
   check('gateway_wa_status', sql`${t.status} IN ('belum_diuji', 'terhubung', 'gagal')`),
   check('gateway_wa_kunci_lengkap', sql`(${t.sealedKey} IS NULL) = (${t.keyVersion} IS NULL) AND (${t.keyVersion} IS NULL OR ${t.keyVersion} > 0)`),
   check('gateway_wa_aktif_lengkap', sql`NOT ${t.active} OR ${t.provider} = 'outbox'
-    OR (${t.provider} = 'wazap' AND ${t.baseUrl} IS NOT NULL AND ${t.sessionId} IS NOT NULL AND ${t.sealedKey} IS NOT NULL)`),
+    OR (${t.provider} = 'wazap' AND ${t.baseUrl} IS NOT NULL AND ${t.sessionId} IS NOT NULL AND ${t.sealedKey} IS NOT NULL)
+    OR (${t.provider} = 'starsender' AND ${t.baseUrl} IS NOT NULL AND ${t.sealedKey} IS NOT NULL)`),
   uniqueIndex('gateway_wa_satu_aktif').on(t.active).where(sql`aktif`),
 ]);
 
