@@ -161,4 +161,20 @@ test.describe('the photo of a product', () => {
     expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
   });
+
+  test('that fails to change on the edit page can be tried again from that page', async ({ page }) => {
+    const withPhoto = { ...products, items: products.items.map((p) => (p.id === PRODUCT.sabun ? { ...p, photoId: PHOTO_ID } : p)) };
+    await mockApi(page, merchantRoutes({
+      [`GET ${storePath('/products')}`]: () => withPhoto,
+      [`DELETE ${storePath(`/products/${PRODUCT.sabun}/photo`)}`]: () => fail(503, 'foto_belum_aktif', 'Foto belum bisa disimpan di server ini. Hubungi pengelola server.'),
+    }));
+    await serveImages(page);
+    await page.goto(`/pedagang/produk/${PRODUCT.sabun}/ubah`);
+    await page.getByRole('button', { name: 'Hapus foto' }).click();
+    await page.getByRole('button', { name: 'Simpan barang' }).click();
+    await expect(page.getByText('Sabun Lifebuoy sudah tersimpan, tetapi fotonya belum terunggah')).toBeVisible();
+    await page.getByRole('button', { name: 'Coba lagi' }).click();
+    await expect(page.getByRole('button', { name: 'Simpan barang' })).toBeVisible();
+    await expect(page.getByLabel('Nama barang')).toHaveValue('Sabun Lifebuoy');
+  });
 });

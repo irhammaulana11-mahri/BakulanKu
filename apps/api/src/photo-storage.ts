@@ -37,8 +37,14 @@ export function createDiskPhotoStorage(directory: string): PhotoStorage {
       const { folder, file } = where(key);
       await mkdir(folder, { recursive: true, mode: 0o750 });
       const part = `${file}.part`;
-      await writeFile(part, bytes, { mode: 0o640 });
-      await rename(part, file);
+      try {
+        await writeFile(part, bytes, { mode: 0o640 });
+        await rename(part, file);
+      } catch (error) {
+        // A full disk or a failed move must not leave a half file behind.
+        await rm(part, { force: true }).catch(() => undefined);
+        throw error;
+      }
     },
     async load(key) {
       try {

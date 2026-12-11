@@ -135,6 +135,6 @@ export function publicPhotoHandler(deps: { db: Database; photos?: PhotoStorage }
       id: s.productPhotos.id, storeId: s.productPhotos.storeId, contentType: s.productPhotos.contentType,
     }).from(s.productPhotos).innerJoin(s.stores, eq(s.stores.id, s.productPhotos.storeId))
       .where(and(eq(s.productPhotos.id, photoId), eq(s.productPhotos.productId, productId), eq(s.stores.slug, slug), eq(s.stores.status, 'aktif'))))[0]);
-    return sendPhoto(reply, deps.photos, row, 'public, max-age=86400');
+    return sendPhoto(reply, deps.photos, row, 'public, max-age=3600');
   };
 }

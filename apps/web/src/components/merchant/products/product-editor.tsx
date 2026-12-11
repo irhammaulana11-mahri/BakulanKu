@@ -299,8 +299,13 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
       <section role="alert" className="flex flex-col gap-3 rounded-lg border-2 border-primary-strong bg-primary-soft p-4">
         <p className="text-lg font-extrabold">{photoFailed.name} sudah tersimpan, tetapi fotonya belum terunggah</p>
         <p>{errorMessage(saveError)}</p>
-        <p className="text-sm text-muted-foreground">Barangnya tidak hilang. Foto bisa dipasang lagi dari halaman ubah barang.</p>
-        <Button asChild size="lg"><Link href={`/pedagang/produk/${photoFailed.id}/ubah`}>Pasang foto lagi</Link></Button>
+        <p className="text-sm text-muted-foreground">Barangnya tidak hilang. Foto bisa dicoba lagi.</p>
+        {editing ? (
+          // Already on this page: a link to it would change nothing, so go back to the form instead.
+          <Button size="lg" onClick={() => { setPhotoFailed(null); setSaveError(null); }}>Coba lagi</Button>
+        ) : (
+          <Button asChild size="lg"><Link href={`/pedagang/produk/${photoFailed.id}/ubah`}>Pasang foto lagi</Link></Button>
+        )}
         <Button asChild variant="outline"><Link href="/pedagang/produk">Ke daftar barang</Link></Button>
       </section>
     );

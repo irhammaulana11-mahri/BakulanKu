@@ -20,5 +20,7 @@ if [ -d "$DATA_DIR/backup/foto" ]; then
   install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR/foto"
   cp -a -n "$DATA_DIR/backup/foto/." "$DATA_DIR/foto/"
   chown -R "$APP_USER:$APP_USER" "$DATA_DIR/foto"
+  # cp -a copied the mode of the backup folder onto this one.
+  chmod 750 "$DATA_DIR/foto"
 fi
 echo "Selesai dipulihkan."
