@@ -4,8 +4,8 @@
  * `terhubung` when WAZAP took it, `gagal` when WAZAP refused it. A fault on our side (no private key, a sealed value that does
  * not open) is thrown and leaves the status alone: it says nothing about the owner's key.
  */
-import { phoneSchema, WA_TEST_QUEUE } from '@bakulanku/shared';
-import { WazapError } from '@bakulanku/wa';
+import { phoneSchema, WA_PROVIDER_IDS, WA_TEST_QUEUE } from '@bakulanku/shared';
+import { isGatewayError } from '@bakulanku/wa';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ export { WA_TEST_QUEUE };
 
 const storeJob = z.object({ storeId: z.uuid(), to: phoneSchema });
 /** A platform gateway, tested from the admin page: one message to the admin's own number. */
-const gatewayJob = z.object({ gateway: z.literal('wazap'), to: phoneSchema });
+const gatewayJob = z.object({ gateway: z.enum(WA_PROVIDER_IDS), to: phoneSchema });
 export const waTestJobSchema = z.union([storeJob, gatewayJob]);
 
 export const WA_GATEWAY_TEST_TEXT = 'Uji WhatsApp dari BakulanKu: gateway ini tersambung dan siap dipakai untuk semua pesan.';
@@ -34,7 +34,7 @@ export async function handleWaTest(data: unknown, stores: StoreSenders, gateways
     try {
       await opened.sender.sendText({ to: parsed.data.to, text: WA_GATEWAY_TEST_TEXT });
     } catch (error) {
-      if (error instanceof WazapError) {
+      if (isGatewayError(error)) {
         await gateways.record(parsed.data.gateway, 'gagal', opened.stamp);
         return 'gagal';
       }
@@ -50,7 +50,7 @@ export async function handleWaTest(data: unknown, stores: StoreSenders, gateways
     await session.sender.sendText({ to: parsed.data.to, text: WA_TEST_TEXT });
   } catch (error) {
     // Anything WAZAP answers or does not answer counts against the session; the owner can test again.
-    if (error instanceof WazapError) {
+    if (isGatewayError(error)) {
       await session.markFailed();
       return 'gagal';
     }

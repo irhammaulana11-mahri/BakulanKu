@@ -77,12 +77,12 @@ describe('who may use it', () => {
 });
 
 describe('the list', () => {
-  it('shows wazap and outbox as available, cloud_api as not yet, and nothing active at first', async () => {
+  it('shows wazap, starsender, fonnte, watzap and outbox as available, cloud_api as not yet, and nothing active at first', async () => {
     const response = await call('GET', URL_);
     expect(response.statusCode).toBe(200);
     const body = response.json();
     expect(body.activeId).toBeNull();
-    expect(body.gateways.map((x: { id: string; available: boolean }) => [x.id, x.available])).toEqual([['wazap', true], ['cloud_api', false], ['outbox', true]]);
+    expect(body.gateways.map((x: { id: string; available: boolean }) => [x.id, x.available])).toEqual([['wazap', true], ['starsender', true], ['fonnte', true], ['watzap', true], ['cloud_api', false], ['outbox', true]]);
     expect(wazap(body)).toMatchObject({ configured: false, keySet: false, status: null, active: false });
   });
 });
@@ -199,5 +199,112 @@ describe('switching a gateway on and off', () => {
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.code).toBe('gateway_hanya_pengembangan');
     expect(production).toBe(true);
+  });
+});
+
+describe('Fonnte and WatZap', () => {
+  const row = (body: { gateways: { id: string }[] }, id: string) => body.gateways.find((x) => x.id === id) as Record<string, unknown>;
+
+  it('Fonnte takes only a token and uses its own address', async () => {
+    await t.owner.db.execute(sql`delete from gateway_wa`);
+    const response = await call('PUT', `${URL_}/fonnte`, { apiKey: 'fonnte_token_rahasia_1', timeoutMs: 15000 });
+    expect(response.statusCode).toBe(200);
+    expect(row(response.json(), 'fonnte')).toMatchObject({ configured: true, keySet: true, status: 'belum_diuji', active: false, baseUrl: 'https://api.fonnte.com', sessionId: null });
+    expect(response.body).not.toContain('fonnte_token_rahasia_1');
+  });
+
+  it('WatZap needs the number key next to the account key, and keeps the key sealed', async () => {
+    const response = await call('PUT', `${URL_}/watzap`, { apiKey: 'watzap_kunci_akun_1', sessionId: 'NUMBERKEY1', timeoutMs: 15000 });
+    expect(response.statusCode).toBe(200);
+    expect(row(response.json(), 'watzap')).toMatchObject({ configured: true, keySet: true, baseUrl: 'https://api.watzap.id/v1', sessionId: 'NUMBERKEY1' });
+    expect(response.body).not.toContain('watzap_kunci_akun_1');
+    const [stored] = (await t.owner.db.execute(sql`select kunci_tersegel from gateway_wa where penyedia = 'watzap'`)).rows as { kunci_tersegel: Buffer }[];
+    expect(stored!.kunci_tersegel.includes(Buffer.from('watzap_kunci_akun_1'))).toBe(false);
+  });
+
+  it('refuses an address that is not public for both', async () => {
+    expect((await call('PUT', `${URL_}/watzap`, { apiKey: 'kunci_rahasia_123', sessionId: 'NUMBERKEY1', baseUrl: 'https://10.0.0.5/x' })).statusCode).toBe(400);
+  });
+});
+
+describe('StarSender', () => {
+  const STAR = { apiKey: 'ss_rahasia_perangkat_1' };
+  const star = (body: { gateways: { id: string }[] }) => body.gateways.find((x) => x.id === 'starsender') as Record<string, unknown>;
+  const markStarTested = async () => {
+    const [row] = (await t.owner.db.execute(sql`select diubah_pada from gateway_wa where penyedia = 'starsender'`)).rows as { diubah_pada: string }[];
+    await t.owner.db.execute(sql`select gateway_wa_tandai('starsender', 'terhubung', ${row!.diubah_pada}::timestamptz)`);
+  };
+
+  it('takes only a key: it uses its own address, has no session id, and starts untested and off', async () => {
+    await t.owner.db.execute(sql`delete from gateway_wa`);
+    const response = await call('PUT', `${URL_}/starsender`, { ...STAR, timeoutMs: 15000 });
+    expect(response.statusCode).toBe(200);
+    expect(star(response.json())).toMatchObject({
+      configured: true, keySet: true, status: 'belum_diuji', active: false, baseUrl: 'https://api.starsender.online/api', sessionId: null, timeoutMs: 15000,
+    });
+    expect(response.body).not.toContain(STAR.apiKey);
+    const [row] = (await t.owner.db.execute(sql`select kunci_tersegel from gateway_wa where penyedia = 'starsender'`)).rows as { kunci_tersegel: Buffer }[];
+    expect(row!.kunci_tersegel.includes(Buffer.from(STAR.apiKey))).toBe(false);
+  });
+
+  it('keeps an address of its own, and the key when a later save leaves it out', async () => {
+    const response = await call('PUT', `${URL_}/starsender`, { baseUrl: 'https://api.starsender.contoh.id/api', timeoutMs: 20000 });
+    expect(response.statusCode).toBe(200);
+    expect(star(response.json())).toMatchObject({ baseUrl: 'https://api.starsender.contoh.id/api', timeoutMs: 20000, keySet: true });
+    await call('PUT', `${URL_}/starsender`, { ...STAR, timeoutMs: 15000 });
+  });
+
+  it.each([
+    ['a session id', { ...STAR, sessionId: 'sesi-1' }],
+    ['plain http', { ...STAR, baseUrl: 'http://api.starsender.online/api' }],
+    ['a bare IP address', { ...STAR, baseUrl: 'https://10.0.0.5/api' }],
+    ['the metadata address', { ...STAR, baseUrl: 'https://169.254.169.254/latest' }],
+    ['a host in capitals', { ...STAR, baseUrl: 'https://API.StarSender.online/api' }],
+    ['the standard port written out', { ...STAR, baseUrl: 'https://api.starsender.online:443/api' }],
+    ['a name that is internal', { ...STAR, baseUrl: 'https://redis.internal/api' }],
+    ['another port', { ...STAR, baseUrl: 'https://api.contoh.id:8443/api' }],
+    ['a short key', { apiKey: 'pendek' }],
+  ])('refuses %s', async (_name, body) => {
+    expect((await call('PUT', `${URL_}/starsender`, body)).statusCode).toBe(400);
+  });
+
+  it('refuses a first setup without a key', async () => {
+    await t.owner.db.execute(sql`delete from gateway_wa`);
+    const response = await call('PUT', `${URL_}/starsender`, {});
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('kunci_wajib');
+  });
+
+  it('is tested by a message to the admin\'s own number, and switched on only after it passes', async () => {
+    await call('PUT', `${URL_}/starsender`, STAR);
+    cooling = false;
+    queued.length = 0;
+    expect((await call('POST', `${URL_}/starsender/test`)).statusCode).toBe(202);
+    expect(queued).toEqual([{ gateway: 'starsender', to: ADMIN_PHONE }]);
+    const early = await call('POST', `${URL_}/starsender/activate`);
+    expect(early.statusCode).toBe(409);
+    expect(early.json().error.code).toBe('gateway_belum_diuji');
+    await markStarTested();
+    const on = await call('POST', `${URL_}/starsender/activate`);
+    expect(on.json().activeId).toBe('starsender');
+    // Switching on one gateway switches the other off.
+    await call('PUT', `${URL_}/wazap`, GOOD);
+    await markTested();
+    expect((await call('POST', `${URL_}/wazap/activate`)).json().activeId).toBe('wazap');
+    expect(star((await call('GET', URL_)).json()).active).toBe(false);
+  });
+
+  it('switches off again when its address changes after activation', async () => {
+    await markStarTested();
+    expect((await call('POST', `${URL_}/starsender/activate`)).json().activeId).toBe('starsender');
+    const changed = await call('PUT', `${URL_}/starsender`, { baseUrl: 'https://api.contoh.id/api' });
+    expect(changed.json().activeId).toBeNull();
+    expect(star(changed.json()).status).toBe('belum_diuji');
+  });
+
+  it('audits the change without the key', async () => {
+    const rows = (await t.owner.db.execute(sql`select detail from audit_log where objek_id = 'starsender' and aksi = 'platform.gateway_wa_diubah'`)).rows as { detail: object }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain(STAR.apiKey);
   });
 });

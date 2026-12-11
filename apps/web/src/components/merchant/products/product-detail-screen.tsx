@@ -4,6 +4,8 @@ import { formatRupiah } from '@bakulanku/shared';
 import { Eye, EyeOff, Package, Pencil, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ProductPhoto } from '@/components/product-photo';
+import { photoUrl } from '@/lib/products/photo';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
@@ -129,6 +131,7 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
+            <ProductPhoto url={product.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null} name={product.name} className="size-40 self-center" />
             <Facts product={product} category={categories.find((c) => c.id === product.categoryId)} />
 
             {access.canEditProducts && (

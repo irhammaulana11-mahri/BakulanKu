@@ -5,7 +5,7 @@
  * transaction. The audit row never holds the key or an old value.
  */
 import { schema as s, sealSecret, type Transaction } from '@bakulanku/db';
-import type { apiSchema } from '@bakulanku/shared';
+import { waProviderUsesSession, type apiSchema } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { sessionIsLive } from '../session';
@@ -22,15 +22,20 @@ export interface WaSettingsDeps extends StoreDeps {
   test?: WaTestService;
 }
 
-const NONE: View = { configured: false, sessionId: null, status: null, testedAt: null };
+const NONE: View = { configured: false, provider: null, sessionId: null, baseUrl: null, timeoutMs: null, status: null, testedAt: null };
 
 async function viewOf(tx: Transaction, storeId: string): Promise<View> {
   // Only the columns the API role may read: the sealed key is not among them.
   const [row] = await tx.select({
-    sessionId: s.storeWaSettings.sessionId, status: s.storeWaSettings.status, testedAt: s.storeWaSettings.testedAt,
+    provider: s.storeWaSettings.provider, config: s.storeWaSettings.config, sessionId: s.storeWaSettings.sessionId,
+    status: s.storeWaSettings.status, testedAt: s.storeWaSettings.testedAt,
   }).from(s.storeWaSettings).where(eq(s.storeWaSettings.storeId, storeId));
   if (!row) return NONE;
-  return { configured: true, sessionId: row.sessionId, status: row.status as View['status'], testedAt: row.testedAt?.toISOString() ?? null };
+  return {
+    configured: true, provider: row.provider as View['provider'], sessionId: row.sessionId,
+    baseUrl: row.config.baseUrl ?? null, timeoutMs: row.config.timeoutMs ?? null,
+    status: row.status as View['status'], testedAt: row.testedAt?.toISOString() ?? null,
+  };
 }
 
 export function waSettingsHandlers(deps: WaSettingsDeps): Record<string, Handler> {
@@ -58,18 +63,21 @@ export function waSettingsHandlers(deps: WaSettingsDeps): Record<string, Handler
       const [before] = await tx.select({ id: s.storeWaSettings.storeId }).from(s.storeWaSettings)
         .where(eq(s.storeWaSettings.storeId, store.storeId));
       const sealedKey = sealSecret(body.apiKey, seal.publicKey, { storeId: store.storeId, version: seal.version });
+      // The settings that are not secret: only what the owner gave. The key never goes in here (the database refuses any other key).
+      const config = { ...(body.baseUrl !== undefined && { baseUrl: body.baseUrl }), ...(body.timeoutMs !== undefined && { timeoutMs: body.timeoutMs }) };
+      const sessionId = waProviderUsesSession(body.provider) ? body.sessionId! : null;
       // The database starts every new or changed session as `belum_diuji`, whatever is written here.
       await tx.insert(s.storeWaSettings).values({
-        storeId: store.storeId, sessionId: body.sessionId, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId,
+        storeId: store.storeId, provider: body.provider, sessionId, config, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId,
       }).onConflictDoUpdate({
         target: s.storeWaSettings.storeId,
-        set: { sessionId: body.sessionId, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId },
+        set: { provider: body.provider, sessionId, config, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId },
       });
       await tx.insert(s.auditLogs).values({
         actorUserId: userId, actorRole: store.role, action: 'wa.dipasang', category: 'pengaturan', storeId: store.storeId,
         objectType: 'wa_toko', objectId: store.storeId,
-        // No key and no earlier value: only whether this is the first time.
-        detail: { firstTime: !before, keyVersion: seal.version },
+        // No key and no earlier value: whether this is the first time, which gateway, and whether an own address was given.
+        detail: { firstTime: !before, keyVersion: seal.version, provider: body.provider, ownAddress: body.baseUrl !== undefined },
       });
       return viewOf(tx, store.storeId);
       });

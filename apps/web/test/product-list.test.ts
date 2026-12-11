@@ -42,7 +42,7 @@ describe('groupByCategory', () => {
 
 describe('stockLevel', () => {
   const tracked = (stock: string | null, minStock: string | null) =>
-    product({ kind: 'kemasan', unit: 'pcs', tracksStock: true, stock, minStock });
+    product({ kind: 'kemasan', unit: 'pcs', photoId: null, tracksStock: true, stock, minStock });
 
   it('says nothing when stock is not tracked or not visible', () => {
     expect(stockLevel(product(), { lowStockAlert: true })).toBeNull();

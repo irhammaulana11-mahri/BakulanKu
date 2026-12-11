@@ -190,6 +190,27 @@
       "when": 1796947342889,
       "tag": "0026_pasar_usulan",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796974902654,
+      "tag": "0027_gateway_wa_generik",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796991882942,
+      "tag": "0028_gateway_wa_fonnte_watzap",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796999803972,
+      "tag": "0029_produk_foto",
+      "breakpoints": true
     }
   ]
 }

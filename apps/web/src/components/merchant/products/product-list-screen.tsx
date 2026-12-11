@@ -22,6 +22,7 @@ import { TablePagination, useClientPagination } from '@/components/admin/table-p
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
+import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
@@ -31,6 +32,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
+import { photoUrl } from '@/lib/products/photo';
 import {
   KIND_LABELS, filterProducts, formatStockAmount, priceLabel, stockLevel, type Category, type CategoryFilter, type Product,
 } from '@/lib/products/list';
@@ -45,8 +47,9 @@ const STOCK_BADGES = {
   menipis: { label: 'Stok menipis', tone: 'warning' },
 } as const;
 
-function ProductCard({ product, categoryName, lowStockAlert, onPreview }: {
+function ProductCard({ product, categoryName, lowStockAlert, storeId, onPreview }: {
   product: Product;
+  storeId: string;
   categoryName?: string;
   lowStockAlert: boolean;
   onPreview: (product: Product) => void;
@@ -62,6 +65,7 @@ function ProductCard({ product, categoryName, lowStockAlert, onPreview }: {
           !product.isActive && 'bg-muted/50 text-muted-foreground',
         )}
       >
+        <ProductPhoto url={product.photoId ? photoUrl(storeId, product.id, product.photoId) : null} name={product.name} className="size-14" />
         <div className="min-w-0 flex-1">
           <p className="font-bold break-words">{product.name}</p>
           <p className="text-sm text-muted-foreground">
@@ -335,6 +339,7 @@ export function ProductListScreen() {
                 <ProductCard
                   key={p.id}
                   product={p}
+                  storeId={store.storeId}
                   categoryName={p.categoryId ? categoryMap.get(p.categoryId)?.name : undefined}
                   lowStockAlert={access.lowStockAlert}
                   onPreview={(item) => {

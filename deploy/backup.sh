@@ -15,5 +15,11 @@ mv "$out.part" "$out"
 if [ -d "$ETC_DIR" ]; then
   tar -czf "$DATA_DIR/backup/config/etc-$stamp.tar.gz" -C "$ETC_DIR" .
 fi
+# Photos never change once written (a new photo is a new file), so copying what is not there yet is a complete, cheap mirror. A photo
+# that was removed stays in the mirror: harmless, and it keeps every older database dump restorable with its files.
+if [ -d "$DATA_DIR/foto" ]; then
+  install -d -m 700 "$DATA_DIR/backup/foto"
+  cp -a -n "$DATA_DIR/foto/." "$DATA_DIR/backup/foto/"
+fi
 find "$DATA_DIR/backup" -type f \( -name '*.dump' -o -name '*.tar.gz' -o -name '*.part' \) -mtime +30 -delete
 echo "Backup: $out"

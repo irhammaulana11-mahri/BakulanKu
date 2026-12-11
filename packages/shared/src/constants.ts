@@ -9,6 +9,9 @@ export const SUBSTITUTE_ANSWERS = ['menunggu', 'disetujui', 'ditolak'] as const;
 export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
 export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
 export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;
+/** What a product photo may be: the app shrinks it on the phone, the server refuses anything else (bytes, not only the name). */
+export const PRODUCT_PHOTO_TYPES = ['image/jpeg', 'image/webp'] as const;
+export const PRODUCT_PHOTO_MAX_BYTES = 400 * 1024;
 export const STORE_STATUSES = ['aktif', 'nonaktif'] as const;
 /** Same values as the `kategori_audit` and `hasil_audit` enums in the database. */
 export const AUDIT_CATEGORIES = ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan'] as const;
@@ -29,10 +32,13 @@ export const WA_SESSION_STATUSES = ['belum_diuji', 'terhubung', 'gagal'] as cons
  */
 export const WA_GATEWAYS = [
   { id: 'wazap', available: true, devOnly: false },
+  { id: 'starsender', available: true, devOnly: false },
+  { id: 'fonnte', available: true, devOnly: false },
+  { id: 'watzap', available: true, devOnly: false },
   { id: 'cloud_api', available: false, devOnly: false },
   { id: 'outbox', available: true, devOnly: true },
 ] as const;
-export const WA_GATEWAY_IDS = ['wazap', 'cloud_api', 'outbox'] as const;
+export const WA_GATEWAY_IDS = ['wazap', 'starsender', 'fonnte', 'watzap', 'cloud_api', 'outbox'] as const;
 /** Plans that are paid for: an invoice or a price exists only for these (Pemula is free). */
 export const PAID_PLANS = ['pedagang', 'juragan'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;

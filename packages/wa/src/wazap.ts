@@ -4,6 +4,7 @@
  * body `{ session_id, to, type: 'text', message }`, `to` in international form without "+",
  * answer 202 `{ success: true, data: { job_id } }` (queued, not yet delivered).
  */
+import { GuardedFetchError } from './guarded-fetch';
 import type { TextMessage, WhatsAppSender } from './types';
 
 export interface WazapOptions {
@@ -14,6 +15,8 @@ export interface WazapOptions {
   /** The connected WhatsApp session (one linked number). */
   sessionId: string;
   timeoutMs?: number;
+  /** For an address someone else typed: a `fetch` that refuses private addresses (see guarded-fetch). Default: the global one. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -26,13 +29,13 @@ export class WazapError extends Error {
   /** False when sending again cannot help (bad key, rejected request); the worker then stops retrying. */
   readonly retryable: boolean;
 
-  constructor(message: string, { status, code }: { status?: number; code: string }) {
+  constructor(message: string, { status, code, retryable }: { status?: number; code: string; retryable?: boolean }) {
     super(`${message} (${status ?? 'no response'} ${code})`);
     this.name = 'WazapError';
     this.status = status;
     this.code = code;
     // 408 timeout, 409 session not connected / quota, 429 rate limit, 5xx: may work later.
-    this.retryable = status === undefined || status === 408 || status === 409 || status === 429 || status >= 500;
+    this.retryable = retryable ?? (status === undefined || status === 408 || status === 409 || status === 429 || status >= 500);
   }
 }
 
@@ -74,7 +77,7 @@ export class WazapAdapter implements WhatsAppSender {
 
     let response: Response;
     try {
-      response = await fetch(this.endpoint, {
+      response = await (this.options.fetch ?? fetch)(this.endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({ session_id: this.options.sessionId, to: to.replace(/^\+/, ''), type: 'text', message: text }),
@@ -82,6 +85,8 @@ export class WazapAdapter implements WhatsAppSender {
       });
     } catch (error) {
       // No `cause`: fetch errors can carry the request.
+      // The address itself was refused (not public, an IP number, not https): another try cannot help.
+      if (error instanceof GuardedFetchError && error.blocked) throw new WazapError('WAZAP address was refused', { code: 'BLOCKED', retryable: false });
       const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       throw new WazapError(timedOut ? 'WAZAP did not answer in time' : 'WAZAP could not be reached', {
         code: timedOut ? 'TIMEOUT' : 'NETWORK',

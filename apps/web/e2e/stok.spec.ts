@@ -90,7 +90,7 @@ test('a retry after a dropped connection reuses the same key', async ({ page }) 
 test('fractions only for weighed goods', async ({ page }) => {
   const tracked = {
     ...products,
-    items: products.items.map((p) => (p.id === PRODUCT.cabai ? { ...p, tracksStock: true, stock: '2.5' } : p)),
+    items: products.items.map((p) => (p.id === PRODUCT.cabai ? { ...p, photoId: null, tracksStock: true, stock: '2.5' } : p)),
   };
   const calls = await mockApi(page, stockRoutes({
     [`GET ${storePath('/products')}`]: () => tracked,

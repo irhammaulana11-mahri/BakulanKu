@@ -43,7 +43,7 @@ let unitSeed = 500;
 function product(n: number, fields: Partial<Product> & Pick<Product, 'name' | 'kind' | 'unit'>): Product {
   return {
     id: id(100 + n), categoryId: null, barcode: null, isActive: true, inStock: true, isTobacco: false,
-    tracksStock: fields.kind === 'kemasan', stock: null, minStock: null, price: 10000,
+    photoId: null, tracksStock: fields.kind === 'kemasan', stock: null, minStock: null, price: 10000,
     units: [{ id: id(unitSeed++), name: fields.unit, content: '1', isBase: true, wholesale: null, price: null, isActive: true }],
     ...fields,
   };
@@ -95,7 +95,7 @@ export function merchantRoutes(overrides: Routes = {}): Routes {
     [`GET ${M}/products`]: () => products,
     [`GET ${M}/daily-prices`]: () => dailyPrices,
     // Wrapped in `body`: the answer has a `status` field, which the mock would take for an HTTP status.
-    [`GET ${M}/wa-settings`]: () => ({ body: { configured: false, sessionId: null, status: null, testedAt: null } }),
+    [`GET ${M}/wa-settings`]: () => ({ body: { configured: false, provider: null, sessionId: null, baseUrl: null, timeoutMs: null, status: null, testedAt: null } }),
     [`GET ${M}/staff`]: () => ({ items: [], limit: 1 }),
     [`GET ${M}/qris`]: () => ({ configured: false, merchantName: null, payload: null, updatedAt: null }),
     [`GET ${M}/billing`]: () => ({ plan: 'pedagang', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null }),

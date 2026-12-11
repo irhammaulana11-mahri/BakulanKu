@@ -7,7 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
-  WA_GATEWAY_IDS,
+  WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES,
   WA_SESSION_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
@@ -20,6 +20,7 @@ import { PRODUCT_KINDS } from './product';
 import { quantitySchema } from './quantity';
 import { slugSchema } from './slug';
 import { stockBalanceSchema, stockQuantitySchema, unitNameSchema } from './units';
+import { isSafeGatewayUrl, WA_PROVIDER_IDS, waProviderUsesSession } from './wa-gateway-config';
 
 const id = z.uuid();
 const date = z.iso.date();
@@ -49,6 +50,8 @@ export const params = {
   storeStaff: z.object({ storeId: id, staffUserId: id }),
   storeOrder: z.object({ storeId: id, orderId: id }),
   storeProduct: z.object({ storeId: id, productId: id }),
+  storeProductPhoto: z.object({ storeId: id, productId: id, photoId: id }),
+  publicProductPhoto: z.object({ slug: slugSchema, productId: id, photoId: id }),
   storeExpense: z.object({ storeId: id, expenseId: id }),
   storeCashEntry: z.object({ storeId: id, entryId: id }),
   storeCategory: z.object({ storeId: id, categoryId: id }),
@@ -336,7 +339,7 @@ export const catalogQuery = z.object({ categoryId: id.optional(), q: z.string().
 export const publicProductList = z.object({
   categories: z.array(z.object({ id, name: z.string() })),
   items: z.array(z.object({
-    id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS),
+    id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), photoId: id.nullable(),
     /** Date of the daily price used; null when no unit is priced daily. */
     priceDate: date.nullable(),
     units: z.array(z.object({ ...productUnitFields, price, available: z.boolean() })).min(1),
@@ -480,6 +483,8 @@ export const product = z.object({
   id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), unit: z.string(),
   barcode: z.string().nullable(), isActive: z.boolean(), inStock: z.boolean(), isTobacco: z.boolean(),
   tracksStock: z.boolean(),
+  /** The photo's id: part of its address, so a new photo is a new address. Null without a photo. */
+  photoId: id.nullable(),
   /** In base units; may be negative. Null if untracked or without `stok.lihat`. */
   stock: stockBalanceSchema.nullable(),
   minStock: stockQuantitySchema.nullable(),
@@ -487,6 +492,13 @@ export const product = z.object({
   units: z.array(z.object({ ...productUnitFields, price: price.nullable(), isActive: z.boolean() })),
 });
 export const productList = list(product);
+
+/** The photo travels as base64 in JSON (about a third larger than the file); the server decodes it and checks the bytes. */
+export const productPhotoBody = z.strictObject({
+  contentType: z.enum(PRODUCT_PHOTO_TYPES),
+  data: z.string().min(100).max(Math.ceil((PRODUCT_PHOTO_MAX_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Foto tidak terbaca'),
+});
+export const productPhotoSaved = z.object({ photoId: id });
 
 /* ---------- stock ---------- */
 export const stockMovementQuery = z.object({ ...page });
@@ -660,13 +672,29 @@ export const storeQrisBody = z.strictObject({ payload: z.string().trim().min(1).
  */
 export const waSettings = z.object({
   configured: z.boolean(),
+  /** Which gateway the session is on; `null` until a session is set. */
+  provider: z.enum(WA_PROVIDER_IDS).nullable(),
+  /** Wazap only. */
   sessionId: z.string().nullable(),
+  /** `null`: the one the server uses (a Wazap session set before addresses could be chosen, or StarSender's own). */
+  baseUrl: z.string().nullable(),
+  timeoutMs: z.number().int().nullable(),
   status: z.enum(WA_SESSION_STATUSES).nullable(),
   testedAt: dateTime.nullable(),
 });
+/**
+ * The gateway is Wazap when none is named. The address must be a public https host name (see `isSafeGatewayUrl`); the server checks it
+ * again where it connects. `sessionId` belongs to Wazap only. The key is the only secret and goes nowhere but the sealed column.
+ */
 export const waSettingsBody = z.strictObject({
-  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
+  provider: z.enum(WA_PROVIDER_IDS).default('wazap'),
+  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung').optional(),
+  baseUrl: z.string().refine(isSafeGatewayUrl, 'Alamat harus diawali https:// dan berupa nama situs huruf kecil, tanpa kata sandi atau nomor port').optional(),
+  timeoutMs: z.number().int().min(1_000).max(60_000).optional(),
   apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi'),
+}).superRefine((value, context) => {
+  if (waProviderUsesSession(value.provider) && value.sessionId === undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'ID sesi wajib diisi.' });
+  if (!waProviderUsesSession(value.provider) && value.sessionId !== undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'Gateway ini tidak memakai ID sesi.' });
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });
@@ -691,19 +719,15 @@ export const waGateway = z.object({
   active: z.boolean(),
 });
 export const waGatewayList = z.object({ activeId: z.enum(WA_GATEWAY_IDS).nullable(), gateways: z.array(waGateway) });
-/** https only, no credentials in the address, and no bare IP or local name: the server calls this address. */
-const gatewayUrl = z.string().trim().max(190).superRefine((value, ctx) => {
-  let url: URL;
-  try { url = new URL(value); } catch { ctx.addIssue({ code: 'custom', message: 'Alamat tidak valid' }); return; }
-  const host = url.hostname;
-  const bareIp = /^[\d.]+$/.test(host) || host.includes(':');
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || bareIp || host === 'localhost' || !host.includes('.')) {
-    ctx.addIssue({ code: 'custom', message: 'Alamat harus diawali https:// dan berupa nama situs, tanpa kata sandi' });
-  }
-});
+/** The same check as a store's own address (`isSafeGatewayUrl`): the server calls this address. */
+const gatewayUrl = z.string().trim().max(190).refine(isSafeGatewayUrl, 'Alamat harus diawali https:// dan berupa nama situs huruf kecil, tanpa kata sandi atau nomor port');
+/**
+ * What each gateway needs is in `waProviderConfig` (shared): Wazap an address and a session id, StarSender only a key (its own
+ * address when none is given). The path says which gateway, so the rest is checked in the handler.
+ */
 export const waGatewayBody = z.strictObject({
-  baseUrl: gatewayUrl,
-  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
+  baseUrl: gatewayUrl.optional(),
+  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung').optional(),
   // Left out means the key stays as it is; the first setup needs one.
   apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi').optional(),
   timeoutMs: z.number().int().min(1000).max(60000).default(15000),

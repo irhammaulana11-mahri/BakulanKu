@@ -122,7 +122,7 @@ test('says so when the test fails, and keeps the gateway off', async ({ page }) 
   await mockApi(page, table);
   await page.goto('/admin/whatsapp');
   await page.getByRole('button', { name: 'Uji kirim ke nomor saya' }).click();
-  await expect(page.getByText(/Gagal diuji\. Periksa alamat/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Gagal diuji\. Periksa pengaturan/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('button', { name: 'Pakai gateway ini' }).first()).toBeDisabled();
 });
 

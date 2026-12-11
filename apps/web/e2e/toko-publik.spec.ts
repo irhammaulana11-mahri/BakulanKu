@@ -48,7 +48,7 @@ const CATALOG = {
       name: 'Cabai Rawit Merah',
       categoryId: ID.catSayur,
       kind: 'timbang' as const,
-      priceDate: '2026-12-07',
+      photoId: null, priceDate: '2026-12-07',
       units: [
         { id: ID.cabaiKg, name: 'kg', content: '1', isBase: true, price: 60_000, available: true, wholesale: null },
       ],
@@ -58,7 +58,7 @@ const CATALOG = {
       name: 'Kangkung Segar',
       categoryId: ID.catSayur,
       kind: 'satuan' as const,
-      priceDate: '2026-12-07',
+      photoId: null, priceDate: '2026-12-07',
       units: [
         { id: ID.kangkungIkat, name: 'ikat', content: '1', isBase: true, price: 3_500, available: true, wholesale: null },
       ],
@@ -68,7 +68,7 @@ const CATALOG = {
       name: 'Kopi Kapal Api',
       categoryId: ID.catMinuman,
       kind: 'kemasan' as const,
-      priceDate: null,
+      photoId: null, priceDate: null,
       units: [
         { id: ID.kopiSachet, name: 'sachet', content: '1', isBase: true, price: 1_500, available: true, wholesale: null },
         {
@@ -83,7 +83,7 @@ const CATALOG = {
       name: 'Sabun Lifebuoy',
       categoryId: ID.catSabun,
       kind: 'kemasan' as const,
-      priceDate: null,
+      photoId: null, priceDate: null,
       units: [
         { id: ID.sabunPcs, name: 'pcs', content: '1', isBase: true, price: 4_500, available: false, wholesale: null },
       ],
@@ -345,4 +345,17 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await expect(page.getByText('Toko tidak ditemukan atau sedang tidak aktif.')).toBeVisible();
     await checkScreen(page);
   });
+});
+
+test('shows the photo of a product in the catalogue, at a fixed size, and nothing for a product without one', async ({ page }) => {
+  const withPhoto = { ...CATALOG, items: CATALOG.items.map((item) => (item.id === ID.cabai ? { ...item, photoId: uuid(900) } : item)) };
+  await mockApi(page, storeRoutes({ [`GET /v1/stores/${SLUG}/products`]: () => ok(apiSchema.publicProductList, withPhoto) }));
+  await page.route('**/api/v1/stores/**/photo/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  await page.goto(`/${SLUG}`);
+  const photo = page.getByRole('img', { name: 'Cabai Rawit Merah' });
+  await expect(photo).toHaveAttribute('src', `/api/v1/stores/${SLUG}/products/${ID.cabai}/photo/${uuid(900)}`);
+  await expect(photo).toHaveAttribute('loading', 'lazy');
+  await expect(page.getByRole('img')).toHaveCount(1);
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await checkScreen(page);
 });

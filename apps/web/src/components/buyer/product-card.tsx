@@ -10,10 +10,12 @@ import {
 } from '@bakulanku/shared';
 import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cartLineKey, type CartItem, type PublicProduct } from '@/lib/buyer/cart';
 import { formatUnitContent, WEIGHED_QUICK_AMOUNTS } from '@/lib/buyer/catalog';
+import { publicPhotoUrl } from '@/lib/products/photo';
 import { stepQuantity } from '@/lib/quantity-step';
 import { cn } from '@/lib/utils';
 
@@ -21,13 +23,15 @@ interface ProductCardProps {
   product: PublicProduct;
   cartByLine: ReadonlyMap<string, CartItem>;
   acceptingOrders: boolean;
+  /** The store's link name: the photo's address in the public catalogue. */
+  slug: string;
   onSetQuantity: (product: PublicProduct, unitId: string, quantity: Quantity) => void;
 }
 
 const stepButtonClass =
   'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40';
 
-export function ProductCard({ product, cartByLine, acceptingOrders, onSetQuantity }: ProductCardProps) {
+export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQuantity }: ProductCardProps) {
   const defaultUnit = product.units.find((u) => u.available) ?? product.units[0]!;
   const [selectedUnitId, setSelectedUnitId] = useState(defaultUnit.id);
   const selectedUnit = product.units.find((u) => u.id === selectedUnitId) ?? defaultUnit;
@@ -61,6 +65,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, onSetQuantit
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
+          <ProductPhoto url={product.photoId ? publicPhotoUrl(slug, product.id, product.photoId) : null} name={product.name} className="size-20" />
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-extrabold leading-snug text-foreground break-words">{product.name}</h3>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">

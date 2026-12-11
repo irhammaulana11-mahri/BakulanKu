@@ -136,7 +136,7 @@ describe('the worker functions', () => {
   it('give one store its sealed key to the worker login', async () => {
     const r = await t.worker.pool.query('select * from wa_toko_untuk_kirim($1)', [storeA]);
     expect(r.rows).toHaveLength(1);
-    expect(Object.keys(r.rows[0]).sort()).toEqual(['diubah_pada', 'kunci_tersegel', 'session_id', 'status', 'versi_kunci']);
+    expect(Object.keys(r.rows[0]).sort()).toEqual(['diubah_pada', 'konfigurasi', 'kunci_tersegel', 'penyedia', 'session_id', 'status', 'versi_kunci']);
     expect(Buffer.isBuffer(r.rows[0].kunci_tersegel)).toBe(true);
     expect((await t.worker.pool.query('select * from wa_toko_untuk_kirim($1)', [storeB])).rows).toHaveLength(0);
   });

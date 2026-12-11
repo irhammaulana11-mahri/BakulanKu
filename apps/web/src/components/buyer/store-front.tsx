@@ -334,6 +334,7 @@ export function StoreFront({ slug }: { slug: string }) {
                     product={product}
                     cartByLine={cartByLine}
                     acceptingOrders={store.isAcceptingOrders}
+                    slug={slug}
                     onSetQuantity={handleProductQuantity}
                   />
                 ))}

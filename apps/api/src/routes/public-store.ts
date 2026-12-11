@@ -10,10 +10,13 @@ import type { z } from 'zod';
 import { todayIn, trimDecimal } from '../store-time';
 import type { Handler } from './auth';
 import { fail } from './errors';
+import type { PhotoStorage } from '../photo-storage';
+import { publicPhotoHandler } from './product-photos';
 
 export interface PublicStoreDeps {
   db: Database;
   now: () => Date;
+  photos?: PhotoStorage;
 }
 
 const ANONYMOUS = {};
@@ -60,6 +63,8 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
       };
     },
 
+    'GET /v1/stores/:slug/products/:productId/photo/:photoId': publicPhotoHandler(deps),
+
     'GET /v1/stores/:slug/products': async (request, reply) => {
       const { slug } = request.params as { slug: string };
       const query = request.query as z.infer<typeof apiSchema.catalogQuery>;
@@ -86,7 +91,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
 
         if (products.length === 0) return { categories, items: [], nextCursor: null };
         const ids = products.map((p) => p.id);
-        const [units, prices, availability] = await Promise.all([
+        const [units, prices, availability, photos] = await Promise.all([
           tx.select().from(s.productUnits)
             .where(and(inArray(s.productUnits.productId, ids), eq(s.productUnits.isActive, true)))
             .orderBy(desc(s.productUnits.isBase), asc(s.productUnits.content), asc(s.productUnits.name)),
@@ -96,6 +101,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
             .orderBy(s.dailyPrices.productId, desc(s.dailyPrices.date)),
           tx.execute<{ produk_satuan_id: string; tersedia: boolean }>(
             sql`select produk_satuan_id, tersedia from ketersediaan_produk(${store.id})`),
+          tx.select({ productId: s.productPhotos.productId, id: s.productPhotos.id }).from(s.productPhotos).where(inArray(s.productPhotos.productId, ids)),
         ]);
         const available = new Set(availability.rows.filter((r) => r.tersedia).map((r) => r.produk_satuan_id));
 
@@ -113,7 +119,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
             }];
           });
           return {
-            id: p.id, name: p.name, categoryId: p.categoryId, kind: p.kind,
+            id: p.id, name: p.name, categoryId: p.categoryId, kind: p.kind, photoId: photos.find((f) => f.productId === p.id)?.id ?? null,
             priceDate: usesDaily && daily ? daily.date : null, units: priced,
           };
         });
