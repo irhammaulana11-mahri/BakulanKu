@@ -59,7 +59,6 @@ export function BonScreen() {
       <PageHeader
         title="Bon pelanggan"
         subtitle={`Catat piutang pelanggan, cicilan, dan pengingat WhatsApp ${store.name}.`}
-        backHref="/pedagang/lainnya"
         action={enabled && canManage ? (
           <Button type="button" onClick={() => setAdding(true)} className="gap-1.5">
             <Plus aria-hidden className="size-4" />
