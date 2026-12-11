@@ -66,10 +66,17 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
       const body = request.body as z.infer<typeof apiSchema.registrationBody>;
       const registrationId = randomUUID();
       return asRegistration(deps, reply, registrationId, async (tx) => {
-        const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
-        if (!market) throw new Refused(400, 'pasar_tidak_ditemukan', 'Pasar tidak ditemukan. Pilih pasar dari daftar.');
+        // A listed market must exist; a typed one is only kept as a proposal, and the admin makes it on approval.
+        let market: { marketId: string } | { proposedMarketName: string; proposedMarketCity: string };
+        if ('marketId' in body) {
+          const [found] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
+          if (!found) throw new Refused(400, 'pasar_tidak_ditemukan', 'Pasar tidak ditemukan. Pilih pasar dari daftar.');
+          market = { marketId: body.marketId };
+        } else {
+          market = { proposedMarketName: body.customMarketName, proposedMarketCity: body.customMarketCity };
+        }
         await tx.insert(r).values({
-          id: registrationId, name: body.name, phone: body.phone, storeName: body.storeName, marketId: body.marketId,
+          id: registrationId, name: body.name, phone: body.phone, storeName: body.storeName, ...market,
           goodsCategory: body.goodsCategory, referralCode: body.referralCode || null,
         });
         // Last: when the code cannot be sent (too soon, queue down) the registration is rolled back.

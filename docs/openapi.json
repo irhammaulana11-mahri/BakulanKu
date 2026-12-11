@@ -2574,50 +2574,106 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 80
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "storeName": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "goodsCategory": {
+                        "type": "string",
+                        "enum": [
+                          "sayur_buah",
+                          "daging_ikan",
+                          "sembako",
+                          "bumbu_rempah",
+                          "lainnya"
+                        ]
+                      },
+                      "referralCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "marketId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "phone",
+                      "storeName",
+                      "goodsCategory",
+                      "marketId"
+                    ],
+                    "additionalProperties": false
                   },
-                  "phone": {
-                    "type": "string",
-                    "maxLength": 30
-                  },
-                  "storeName": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 80
-                  },
-                  "marketId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "goodsCategory": {
-                    "type": "string",
-                    "enum": [
-                      "sayur_buah",
-                      "daging_ikan",
-                      "sembako",
-                      "bumbu_rempah",
-                      "lainnya"
-                    ]
-                  },
-                  "referralCode": {
-                    "type": "string",
-                    "maxLength": 20
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "storeName": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "goodsCategory": {
+                        "type": "string",
+                        "enum": [
+                          "sayur_buah",
+                          "daging_ikan",
+                          "sembako",
+                          "bumbu_rempah",
+                          "lainnya"
+                        ]
+                      },
+                      "referralCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "customMarketName": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "customMarketCity": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "phone",
+                      "storeName",
+                      "goodsCategory",
+                      "customMarketName",
+                      "customMarketCity"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "name",
-                  "phone",
-                  "storeName",
-                  "marketId",
-                  "goodsCategory"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -4879,6 +4935,15 @@
                           "marketName": {
                             "type": "string"
                           },
+                          "customMarketCity": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "isNewMarket": {
+                            "type": "boolean"
+                          },
                           "goodsCategory": {
                             "type": "string",
                             "enum": [
@@ -4928,6 +4993,8 @@
                           "phone",
                           "storeName",
                           "marketName",
+                          "customMarketCity",
+                          "isNewMarket",
                           "goodsCategory",
                           "referralCode",
                           "status",

@@ -97,10 +97,17 @@ export const meResponse = z.object({
 
 /* ---------- markets and merchant registration ---------- */
 export const marketList = z.object({ items: z.array(z.object({ id, name: z.string(), city: z.string() })) });
-export const registrationBody = z.strictObject({
-  name, phone: phoneSchema, storeName: name, marketId: id,
+const registrationFields = {
+  name, phone: phoneSchema, storeName: name,
   goodsCategory: z.enum(GOODS_CATEGORIES), referralCode: z.string().trim().max(20).optional(),
-});
+};
+/** The name or city of a market the applicant types because it is not listed: 2 to 80 characters once trimmed. */
+const typedMarketText = z.string().trim().min(2).max(80);
+/** A listed market (`marketId`), or one typed by name and city (`customMarketName` and `customMarketCity`): never both, never neither. */
+export const registrationBody = z.union([
+  z.strictObject({ ...registrationFields, marketId: id }),
+  z.strictObject({ ...registrationFields, customMarketName: typedMarketText, customMarketCity: typedMarketText }),
+]);
 export const registrationCreated = otpSent.extend({ registrationId: id });
 export const registrationVerifyBody = z.strictObject({ code: otpCode });
 export const registrationStatus = z.object({
@@ -137,7 +144,13 @@ export const adminRegistrationQuery = z.object({
   status: z.enum(REGISTRATION_STATUSES).default('menunggu_verifikasi'), ...page,
 });
 export const adminRegistrationList = list(z.object({
-  id, name: z.string(), phone: z.string(), storeName: z.string(), marketName: z.string(),
+  id, name: z.string(), phone: z.string(), storeName: z.string(),
+  /** The listed market's name, or the name the applicant typed when `isNewMarket`. */
+  marketName: z.string(),
+  /** The city the applicant typed for a market that is not listed; null for a listed market. */
+  customMarketCity: z.string().nullable(),
+  /** True when the market is not listed yet: approving makes it, or uses the one with the same name and city. */
+  isNewMarket: z.boolean(),
   goodsCategory: z.enum(GOODS_CATEGORIES), referralCode: z.string().nullable(),
   status: z.enum(REGISTRATION_STATUSES), otpVerifiedAt: dateTime.nullable(), createdAt: dateTime,
 }));

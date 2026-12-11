@@ -193,7 +193,10 @@ export const merchantRegistrations = pgTable('pendaftaran_pedagang', {
   name: text('nama').notNull(),
   phone: text('no_wa').notNull(),
   storeName: text('nama_toko').notNull(),
-  marketId: uuid('pasar_id').notNull().references(() => markets.id),
+  /** A listed market, or null when the applicant typed one (then the proposal below is set). Exactly one of the two. */
+  marketId: uuid('pasar_id').references(() => markets.id),
+  proposedMarketName: text('nama_pasar_usulan'),
+  proposedMarketCity: text('kota_pasar_usulan'),
   goodsCategory: goodsCategory('jenis_dagangan').notNull(),
   referralCode: text('kode_referral'),
   status: registrationStatus('status').notNull().default('menunggu_otp'),
@@ -205,6 +208,10 @@ export const merchantRegistrations = pgTable('pendaftaran_pedagang', {
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex('pendaftaran_aktif_per_nomor').on(t.phone).where(sql`status = 'menunggu_verifikasi'`),
+  check('pendaftaran_pasar', sql`(${t.marketId} IS NOT NULL AND ${t.proposedMarketName} IS NULL AND ${t.proposedMarketCity} IS NULL)
+    OR (${t.marketId} IS NULL AND ${t.proposedMarketName} IS NOT NULL AND ${t.proposedMarketCity} IS NOT NULL
+      AND char_length(btrim(${t.proposedMarketName})) BETWEEN 2 AND 80
+      AND char_length(btrim(${t.proposedMarketCity})) BETWEEN 2 AND 80)`),
 ]);
 
 /** Merchant-editable. `tobacco` is fixed once created: the app has no right to update it. */

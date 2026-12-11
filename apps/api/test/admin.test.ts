@@ -442,7 +442,7 @@ describe('a market that is not listed', () => {
   it('makes no market when the admin rejects it', async () => {
     const before = await marketCount();
     const { id } = await proposal('Pasar Depok', 'Surakarta');
-    expect((await reject(id, 'Pasar tidak dikenal')).statusCode).toBe(200);
+    expect((await reject(id, 'Pasar tidak dikenal')).statusCode).toBe(204);
     expect(await marketsNamed('Pasar Depok')).toEqual([]);
     expect(await marketCount()).toBe(before);
   });

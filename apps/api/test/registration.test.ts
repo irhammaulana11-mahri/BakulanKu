@@ -323,10 +323,9 @@ describe('privacy', () => {
 });
 
 describe('a market that is not listed', () => {
-  const custom = (overrides: Record<string, unknown> = {}) => {
-    const { marketId: _marketId, ...rest } = form();
-    return { ...rest, customMarketName: 'Pasar Legi', customMarketCity: 'Solo', ...overrides };
-  };
+  // `marketId: undefined` is left out of the JSON, so the body names no listed market.
+  const custom = (overrides: Record<string, unknown> = {}) =>
+    form({ marketId: undefined, customMarketName: 'Pasar Legi', customMarketCity: 'Solo', ...overrides });
   const marketCount = async () => (await t.owner.db.select().from(s.markets)).length;
 
   it('keeps the name and city as a proposal, without making a market yet', async () => {
@@ -351,7 +350,7 @@ describe('a market that is not listed', () => {
   });
 
   it.each([
-    ['a listed market and a proposal together', { marketId: pasarWage.id }],
+    ['a listed market and a proposal together', { marketId: 'LISTED' }],
     ['a name without a city', { customMarketCity: undefined }],
     ['a city without a name', { customMarketName: undefined }],
     ['a one-letter name', { customMarketName: 'P' }],
@@ -359,7 +358,7 @@ describe('a market that is not listed', () => {
     ['a name longer than 80 characters', { customMarketName: 'P'.repeat(81) }],
     ['a one-letter city', { customMarketCity: 'S' }],
   ])('refuses %s before sending anything', async (_label, overrides) => {
-    const body = custom(overrides);
+    const body = custom(overrides.marketId === 'LISTED' ? { ...overrides, marketId: pasarWage.id } : overrides);
     const before = await marketCount();
     const response = await post(R, body);
     expect(response.statusCode).toBe(400);
