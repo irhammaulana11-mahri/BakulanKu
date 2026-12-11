@@ -394,3 +394,10 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Server: `PHOTO_DIR` di `app.env` (setup.sh menuliskannya; tanpa itu produksi memakai `/srv/data/bakulanku/foto`). `backup.sh` menyalin foto yang belum ada ke `backup/foto`, `restore.sh` mengembalikan yang hilang.
 - **Untuk BK-FE:** perombakan UI di folder utama menyentuh `product-editor.tsx`, `product-list-screen.tsx` dan `store-front.tsx`/`product-card.tsx`. Pertahankan `PhotoField` (kolom foto di formulir, boleh kosong), `ProductPhoto` (gambar kecil ukuran tetap di daftar, detail, dan kartu katalog), serta alur simpan: barang disimpan dulu, foto dikirim sesudahnya, dan bila foto gagal barangnya tetap tersimpan.
 - Belum ada: foto untuk produk tembakau tidak tampil publik (disengaja); pembersihan berkas yatim bila proses mati di tengah unggah (berkas tanpa baris di `produk_foto`) belum ada tugas terjadwal.
+
+## Kasir: API penjualan di lapak (12 Des 2026), PR 1 dari 3
+- Branch `feature/pos-sales`. `POST /v1/merchant/stores/:storeId/pos-sales` (izin `kasir.transaksi`, bawaan karyawan, header `Idempotency-Key`). Satu transaksi database: pesanan `kasir` langsung `selesai`, pembayaran lunas (`tunai` atau `qris_di_lapak`), uang masuk di kas, stok keluar dan HPP.
+- Tanpa perubahan skema. Harga dibaca server (harga hari ini, satuan, grosir). Rokok boleh di sini saja. Stok dikunci berurutan; stok tidak cukup = 409 `stok_kurang`. Stok dihitung dari yang ada di rak, **tanpa memotong cadangan pesanan online** (barang sudah di tangan pembeli).
+- Kirim ulang dengan kunci sama = penjualan yang sama (200); kunci sama untuk barang lain = 409 `kunci_dipakai`.
+- **Belum ada:** layar Kasir (PR 2, setelah Antigravity selesai dengan tampilan barunya), scan barcode dan pembatalan transaksi kasir (PR 3), bon dari Kasir. Tidak ada transaksi tanpa internet.
+- **Untuk BK-FE (PR 2):** endpoint web `createPosSale` sudah ada di `endpoints.ts` (idempoten).

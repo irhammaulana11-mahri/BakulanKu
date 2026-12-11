@@ -418,6 +418,16 @@ export const pickupBody = z.strictObject({
   paymentChannel: z.enum(PAYMENT_CHANNELS).exclude(['qris_online']),
 });
 
+/**
+ * A sale made face to face at the stall (Kasir): the buyer is standing there, so it is finished and paid in one step.
+ * Prices are never accepted; the server prices every line.
+ */
+export const posSaleBody = z.strictObject({
+  items: z.array(z.strictObject({ productId: id, unitId: id, quantity: positiveQuantity })).min(1).max(50),
+  /** How the buyer paid at the stall. Online QRIS is not a stall payment. */
+  paymentChannel: z.enum(PAYMENT_CHANNELS).exclude(['qris_online']),
+});
+
 /* ---------- categories ---------- */
 const categoryName = z.string().trim().min(2).max(40);
 export const category = z.object({ id, name: z.string(), sortOrder: z.int(), isTobacco: z.boolean() });

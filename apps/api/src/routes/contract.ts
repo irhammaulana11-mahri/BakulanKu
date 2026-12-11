@@ -196,6 +196,9 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: `${M}/pickups`, tag: 'Pesanan pedagang', summary: 'Scan kode ambil: selesai dan masuk buku kas',
     auth: 'session', permission: 'pesanan.proses', feature: 'pay_at_pickup', params: s.params.storeId, body: s.pickupBody,
     success: ok(s.merchantOrder), rateLimit: { max: 30, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/pos-sales`, tag: 'Kasir', summary: 'Jual langsung di lapak: selesai, dibayar, masuk kas, stok berkurang (satu transaksi)',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeId, headers: s.headers.idempotency, body: s.posSaleBody,
+    success: created(s.merchantOrder), rateLimit: { max: 120, timeWindow: '10 minutes' } },
 
   /* categories, products, stock and daily prices */
   { method: 'GET', url: `${M}/categories`, tag: 'Kategori', summary: 'Daftar kategori', auth: 'session',

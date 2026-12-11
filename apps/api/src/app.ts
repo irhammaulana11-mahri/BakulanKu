@@ -44,6 +44,7 @@ import { productPhotoHandlers } from './routes/product-photos';
 import { buyerOrderHandlers } from './routes/buyer-orders';
 import { merchantOrderHandlers } from './routes/merchant-orders';
 import { pickupHandlers } from './routes/pickups';
+import { posSaleHandlers } from './routes/pos-sales';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { registrationHandlers } from './routes/registration';
@@ -190,6 +191,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
+    ...posSaleHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...productPhotoHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
     ...(services.orders && buyerOrderHandlers({
       db: services.db, gate: services.orders, now: services.now ?? (() => new Date()), notify: services.notify,

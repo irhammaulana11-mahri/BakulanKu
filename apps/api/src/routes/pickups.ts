@@ -20,7 +20,7 @@ type PickupBody = z.infer<typeof apiSchema.pickupBody>;
 type Order = typeof s.orders.$inferSelect;
 
 /** Takes the sold goods out of stock and records what each line cost, by weighted average. */
-async function takeFromStock(tx: Transaction, order: Order, userId: string) {
+export async function takeFromStock(tx: Transaction, order: Order, userId: string) {
   const lines = await tx.select({ item: s.orderItems, tracksStock: s.products.tracksStock }).from(s.orderItems)
     .innerJoin(s.products, eq(s.products.id, s.orderItems.productId))
     .where(and(eq(s.orderItems.orderId, order.id), eq(s.orderItems.status, 'tersedia')));

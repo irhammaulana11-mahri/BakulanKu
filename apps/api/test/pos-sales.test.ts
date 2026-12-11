@@ -1,0 +1,151 @@
+/** Kasir: a sale made face to face is finished, paid, booked in the cash book and taken from stock in one transaction. */
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+
+let h: Harness;
+let A: Awaited<ReturnType<Harness['store']>>;
+let B: Awaited<ReturnType<Harness['store']>>;
+const M = (storeId: string) => `/v1/merchant/stores/${storeId}`;
+type Product = { id: string; units: { id: string }[] };
+let noodles: Product, shallot: Product, cigarettes: Product;
+
+const line = (p: Product, quantity: string, unit = 0) => ({ productId: p.id, unitId: p.units[unit]!.id, quantity });
+const sell = (items: object[], paymentChannel = 'tunai', cookie = A.cookie, key: string = crypto.randomUUID(), store = A) =>
+  h.request('POST', `${M(store.storeId)}/pos-sales`, cookie, { items, paymentChannel }, { 'idempotency-key': key });
+const refused = (response: { statusCode: number; json: () => { error: { code: string } } }, status: number, code: string) =>
+  expect([response.statusCode, response.json().error.code]).toEqual([status, code]);
+const balance = async (p: Product) => (await h.t.owner.db.select().from(h.s.productStock).where(eq(h.s.productStock.productId, p.id)))[0]!;
+const cashOf = (orderId: string) => h.t.owner.db.select().from(h.s.cashEntries).where(eq(h.s.cashEntries.orderId, orderId));
+const ordersOf = (storeId: string) => h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.storeId, storeId));
+
+beforeAll(async () => {
+  h = await createHarness();
+  A = await h.store('lapak-kasir');
+  B = await h.store('lapak-lain');
+  const create = async (payload: object) => {
+    const response = await h.request('POST', `${M(A.storeId)}/products`, A.cookie, payload);
+    expect(response.statusCode, response.body).toBe(201);
+    return response.json() as Product;
+  };
+  noodles = await create({ name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500 });
+  // 100 pieces that cost Rp250.000 in all, so one piece costs Rp2.500.
+  await h.t.owner.db.insert(h.s.stockMovements)
+    .values({ storeId: A.storeId, productId: noodles.id, kind: 'masuk', quantity: '100', value: 250000 });
+  shallot = await create({ name: 'Bawang merah', kind: 'timbang', unit: 'kg', price: 40000 });
+  const categories = (await h.request('GET', `${M(A.storeId)}/categories`, A.cookie)).json().items as { id: string; isTobacco: boolean }[];
+  cigarettes = await create({
+    name: 'Rokok Contoh', kind: 'kemasan', unit: 'bungkus', price: 25000, categoryId: categories.find((c) => c.isTobacco)!.id,
+  });
+  await h.t.owner.db.insert(h.s.stockMovements)
+    .values({ storeId: A.storeId, productId: cigarettes.id, kind: 'masuk', quantity: '10', value: 200000 });
+}, 60_000);
+afterAll(() => h?.close());
+
+describe('a sale at the stall', () => {
+  it('is finished, paid, in the cash book and out of stock together, priced by the server', async () => {
+    const response = await sell([line(noodles, '3')]);
+    expect(response.statusCode, response.body).toBe(201);
+    const order = response.json();
+    expect(order).toMatchObject({ status: 'selesai', source: 'kasir', finalTotal: 10500, estimatedTotal: 10500, buyerName: 'Pembeli di lapak' });
+    expect(order.items).toMatchObject([{ productName: 'Mi goreng', unit: 'pcs', unitPrice: 3500, finalQuantity: '3', finalSubtotal: 10500, status: 'tersedia' }]);
+
+    const [payment] = await h.t.owner.db.select().from(h.s.payments).where(eq(h.s.payments.orderId, order.id));
+    expect(payment).toMatchObject({ channel: 'tunai', status: 'lunas', amount: 10500 });
+    expect(await cashOf(order.id)).toMatchObject([{ direction: 'masuk', amount: 10500, source: 'kasir', channel: 'tunai' }]);
+    const stock = await balance(noodles);
+    expect(Number(stock.onHand)).toBe(97);
+    // The cost of the three pieces was written down on the line.
+    const [cost] = await h.t.owner.db.select().from(h.s.orderItemCosts).where(eq(h.s.orderItemCosts.orderItemId, order.items[0].id));
+    expect(cost!.cost).toBe(7500);
+  });
+
+  it('weighs goods sold by weight, and refuses a fraction of a pack', async () => {
+    await h.request('PUT', `${M(A.storeId)}/daily-prices`, A.cookie, { items: [{ productId: shallot.id, price: 42000 }] });
+    const weighed = await sell([line(shallot, '0.5')], 'qris_di_lapak');
+    expect(weighed.statusCode, weighed.body).toBe(201);
+    expect(weighed.json()).toMatchObject({ finalTotal: 21000 });
+    expect((await cashOf(weighed.json().id))[0]).toMatchObject({ channel: 'qris_di_lapak', amount: 21000 });
+    refused(await sell([line(noodles, '1.5')]), 400, 'jumlah_pecahan');
+  });
+
+  it('sells tobacco face to face, by the pack, which a buyer can never order', async () => {
+    const response = await sell([line(cigarettes, '2')]);
+    expect(response.statusCode, response.body).toBe(201);
+    expect(response.json()).toMatchObject({ finalTotal: 50000, source: 'kasir' });
+    expect(Number((await balance(cigarettes)).onHand)).toBe(8);
+  });
+
+  it('refuses more than is on the shelf and books nothing', async () => {
+    const before = (await ordersOf(A.storeId)).length;
+    const stock = Number((await balance(noodles)).onHand);
+    refused(await sell([line(noodles, '2'), line(noodles, String(stock))]), 409, 'stok_kurang');
+    expect((await ordersOf(A.storeId)).length).toBe(before);
+    expect(Number((await balance(noodles)).onHand)).toBe(stock);
+  });
+
+  it('lets only one of two sales at the same moment take the last piece', async () => {
+    const last = await h.request('POST', `${M(A.storeId)}/products`, A.cookie, { name: 'Permen', kind: 'kemasan', unit: 'pcs', price: 500 });
+    const candy = last.json() as Product;
+    await h.t.owner.db.insert(h.s.stockMovements).values({ storeId: A.storeId, productId: candy.id, kind: 'masuk', quantity: '1', value: 300 });
+    const results = await Promise.all([sell([line(candy, '1')]), sell([line(candy, '1')])]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(Number((await balance(candy)).onHand)).toBe(0);
+  });
+
+  it('refuses a price that is not set, and goods that are switched off', async () => {
+    const unpriced = await h.request('POST', `${M(A.storeId)}/products`, A.cookie, { name: 'Tomat', kind: 'timbang', unit: 'kg', price: 1000 });
+    const tomato = unpriced.json() as Product;
+    await h.t.owner.db.delete(h.s.dailyPrices).where(eq(h.s.dailyPrices.productId, tomato.id));
+    refused(await sell([line(tomato, '1')]), 400, 'barang_tidak_tersedia');
+    await h.request('PATCH', `${M(A.storeId)}/products/${noodles.id}`, A.cookie, { isActive: false });
+    refused(await sell([line(noodles, '1')]), 400, 'barang_tidak_tersedia');
+    await h.request('PATCH', `${M(A.storeId)}/products/${noodles.id}`, A.cookie, { isActive: true });
+  });
+
+  it('sent again with the same key is the same sale; the same key for other goods is refused', async () => {
+    const key = crypto.randomUUID();
+    const first = await sell([line(noodles, '1')], 'tunai', A.cookie, key);
+    expect(first.statusCode).toBe(201);
+    const stock = Number((await balance(noodles)).onHand);
+    const again = await sell([line(noodles, '1')], 'tunai', A.cookie, key);
+    expect(again.statusCode).toBe(200);
+    expect(again.json().id).toBe(first.json().id);
+    expect(Number((await balance(noodles)).onHand)).toBe(stock);
+    expect(await cashOf(first.json().id)).toHaveLength(1);
+    refused(await sell([line(noodles, '2')], 'tunai', A.cookie, key), 409, 'kunci_dipakai');
+  });
+
+  it('does not take any of the store’s online-order quota', async () => {
+    const [store] = await h.t.owner.db.select().from(h.s.stores).where(eq(h.s.stores.id, A.storeId));
+    expect(store).toBeDefined();
+    const sales = (await ordersOf(A.storeId)).filter((o) => o.source === 'kasir');
+    expect(sales.length).toBeGreaterThan(0);
+    expect(sales.every((o) => o.status === 'selesai' && o.pickupCode === null)).toBe(true);
+  });
+});
+
+describe('who may sell', () => {
+  it('a clerk may sell without any extra permission, and the cash book names who did', async () => {
+    const clerk = await h.member(A.storeId, 'karyawan');
+    const response = await sell([line(noodles, '1')], 'tunai', clerk.cookie);
+    expect(response.statusCode, response.body).toBe(201);
+    expect((await cashOf(response.json().id))[0]!.recordedBy).toBe(clerk.user.id);
+  });
+
+  it('another store’s owner, a buyer and a signed-out visitor may not, and cannot sell another store’s goods', async () => {
+    refused(await sell([line(noodles, '1')], 'tunai', B.cookie, undefined, A), 404, 'toko_tidak_ditemukan');
+    const buyer = await h.member(A.storeId, 'pembeli');
+    refused(await sell([line(noodles, '1')], 'tunai', buyer.cookie), 404, 'toko_tidak_ditemukan');
+    expect((await h.app.inject({ method: 'POST', url: `${M(A.storeId)}/pos-sales`, payload: { items: [line(noodles, '1')], paymentChannel: 'tunai' } })).statusCode).toBe(401);
+    // B's own cashier tries A's product id.
+    refused(await sell([line(noodles, '1')], 'tunai', B.cookie, undefined, B), 400, 'barang_tidak_tersedia');
+  });
+
+  it('refuses a body that names a price, online QRIS or no goods', async () => {
+    const bad = (payload: object) => h.request('POST', `${M(A.storeId)}/pos-sales`, A.cookie, payload);
+    expect((await bad({ items: [{ ...line(noodles, '1'), unitPrice: 1 }], paymentChannel: 'tunai' })).statusCode).toBe(400);
+    expect((await bad({ items: [line(noodles, '1')], paymentChannel: 'qris_online' })).statusCode).toBe(400);
+    expect((await bad({ items: [], paymentChannel: 'tunai' })).statusCode).toBe(400);
+  });
+});

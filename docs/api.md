@@ -124,6 +124,12 @@
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/cancel` | Batalkan dengan alasan (diaudit) | `pesanan.batalkan` |
 | `POST /v1/merchant/stores/{storeId}/pickups` | Scan kode ambil: selesai dan masuk buku kas | `pesanan.proses` |
 
+## Kasir
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `POST /v1/merchant/stores/{storeId}/pos-sales` | Jual langsung di lapak: selesai, dibayar, masuk kas, stok berkurang (satu transaksi) | `kasir.transaksi` |
+
 ## Kategori
 
 | Endpoint | Kegunaan | Akses |
