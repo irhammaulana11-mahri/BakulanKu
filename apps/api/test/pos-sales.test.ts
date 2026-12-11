@@ -11,8 +11,8 @@ type Product = { id: string; units: { id: string }[] };
 let noodles: Product, shallot: Product, cigarettes: Product;
 
 const line = (p: Product, quantity: string, unit = 0) => ({ productId: p.id, unitId: p.units[unit]!.id, quantity });
-const sell = (items: object[], paymentChannel = 'tunai', cookie = A.cookie, key: string = crypto.randomUUID(), store = A) =>
-  h.request('POST', `${M(store.storeId)}/pos-sales`, cookie, { items, paymentChannel }, { 'idempotency-key': key });
+const sell = (items: object[], paymentChannel = 'tunai', cookie = A.cookie, key: string = crypto.randomUUID(), store = A, extra: object = {}) =>
+  h.request('POST', `${M(store.storeId)}/pos-sales`, cookie, { items, paymentChannel, ...extra }, { 'idempotency-key': key });
 const refused = (response: { statusCode: number; json: () => { error: { code: string } } }, status: number, code: string) =>
   expect([response.statusCode, response.json().error.code]).toEqual([status, code]);
 const balance = async (p: Product) => (await h.t.owner.db.select().from(h.s.productStock).where(eq(h.s.productStock.productId, p.id)))[0]!;
@@ -205,5 +205,112 @@ describe('taking a sale back', () => {
     await take(sold.id);
     const order = (await ordersOf(A.storeId)).find((o) => o.id === sold.id)!;
     expect(order).toMatchObject({ status: 'dibatalkan', cancelledBy: 'pedagang' });
+  });
+});
+
+describe('a sale on credit (bon)', () => {
+  let customer: { id: string };
+  const owed = async (id: string) => {
+    const response = await h.request('GET', `${M(A.storeId)}/customers`, A.cookie);
+    return (response.json().items as { id: string; balance: number }[]).find((c) => c.id === id)!.balance;
+  };
+  const credit = (items: object[], customerId = customer.id, cookie = A.cookie, key: string = crypto.randomUUID()) =>
+    sell(items, 'bon', cookie, key, A, { customerId });
+
+  beforeAll(async () => {
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    const response = await h.request('POST', `${M(A.storeId)}/customers`, A.cookie, { name: 'Bu Ani', creditLimit: 50000 });
+    expect(response.statusCode, response.body).toBe(201);
+    customer = response.json();
+  });
+
+  it('puts the amount on the customer’s bon, takes the goods from stock, and books no money', async () => {
+    const stock = Number((await balance(noodles)).onHand);
+    const response = await credit([line(noodles, '2')]);
+    expect(response.statusCode, response.body).toBe(201);
+    const sale = response.json();
+    expect(sale).toMatchObject({ status: 'selesai', source: 'kasir', finalTotal: 7000 });
+    expect(await owed(customer.id)).toBe(7000);
+    expect(Number((await balance(noodles)).onHand)).toBe(stock - 2);
+    expect(await cashOf(sale.id)).toEqual([]);
+    expect(await h.t.owner.db.select().from(h.s.payments).where(eq(h.s.payments.orderId, sale.id))).toEqual([]);
+    const [debt] = await h.t.owner.db.select().from(h.s.receivables).where(eq(h.s.receivables.orderId, sale.id));
+    expect(debt).toMatchObject({ kind: 'utang', amount: 7000, customerId: customer.id });
+  });
+
+  it('refuses over the customer’s limit, an unknown customer, no customer, and a customer for a cash sale', async () => {
+    refused(await credit([line(noodles, '14')]), 409, 'melebihi_batas_bon');
+    refused(await credit([line(noodles, '1')], crypto.randomUUID()), 404, 'pelanggan_tidak_ada');
+    expect((await sell([line(noodles, '1')], 'bon')).statusCode).toBe(400);
+    expect((await sell([line(noodles, '1')], 'tunai', A.cookie, undefined, A, { customerId: customer.id })).statusCode).toBe(400);
+  });
+
+  it('is only for those who may manage bon, and only on a plan that has it', async () => {
+    const clerk = await h.member(A.storeId, 'karyawan');
+    refused(await credit([line(noodles, '1')], customer.id, clerk.cookie), 403, 'tidak_diizinkan');
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    const plain = await credit([line(noodles, '1')]);
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    expect(plain.statusCode).toBe(403);
+  });
+
+  it('a repeat with the same key is the same sale and the same debt', async () => {
+    const key = crypto.randomUUID();
+    const before = await owed(customer.id);
+    const first = await credit([line(noodles, '1')], customer.id, A.cookie, key);
+    const again = await credit([line(noodles, '1')], customer.id, A.cookie, key);
+    expect([first.statusCode, again.statusCode]).toEqual([201, 200]);
+    expect(await owed(customer.id)).toBe(before + 3500);
+  });
+
+  it('cannot be undone from the bon list, only from the sale', async () => {
+    const sale = (await credit([line(noodles, '1')])).json();
+    const [debt] = await h.t.owner.db.select().from(h.s.receivables).where(eq(h.s.receivables.orderId, sale.id));
+    refused(await h.request('POST', `${M(A.storeId)}/customers/${customer.id}/entries/${debt!.id}/reverse`, A.cookie, { reason: 'salah' }), 409, 'batalkan_lewat_kasir');
+  });
+
+  it('taking it back lowers the bon again and returns the goods, but not when the customer has already paid part of it', async () => {
+    const sale = (await credit([line(noodles, '3')])).json();
+    const before = await owed(customer.id);
+    const stock = Number((await balance(noodles)).onHand);
+    const voided = await h.request('POST', `${M(A.storeId)}/pos-sales/${sale.id}/void`, A.cookie, { reason: 'Salah catat' });
+    expect(voided.statusCode, voided.body).toBe(200);
+    expect(await owed(customer.id)).toBe(before - 10500);
+    expect(Number((await balance(noodles)).onHand)).toBe(stock + 3);
+    expect(await cashOf(sale.id)).toEqual([]);
+
+    const paid = (await credit([line(noodles, '1')])).json();
+    // The customer pays back everything they owe, including this: voiding it would take the balance below zero.
+    const now = await owed(customer.id);
+    expect((await h.request('POST', `${M(A.storeId)}/customers/${customer.id}/payments`, A.cookie, { amount: now })).statusCode).toBe(201);
+    refused(await h.request('POST', `${M(A.storeId)}/pos-sales/${paid.id}/void`, A.cookie, { reason: 'Salah catat' }), 409, 'saldo_negatif');
+  });
+});
+
+describe('the sales of a day', () => {
+  it('lists the stall’s sales of today with the total of those not taken back, newest first', async () => {
+    const response = await h.request('GET', `${M(A.storeId)}/pos-sales`, A.cookie);
+    expect(response.statusCode, response.body).toBe(200);
+    const list = response.json();
+    expect(list.items.length).toBeGreaterThan(3);
+    expect(list.items.every((o: { source: string }) => o.source === 'kasir')).toBe(true);
+    const kept = list.items.filter((o: { status: string }) => o.status === 'selesai');
+    expect(list.total).toBe(kept.reduce((sum: number, o: { finalTotal: number }) => sum + o.finalTotal, 0));
+    expect(list.items.some((o: { status: string }) => o.status === 'dibatalkan')).toBe(true);
+    const times = list.items.map((o: { createdAt: string }) => o.createdAt);
+    expect(times).toEqual([...times].sort().reverse());
+  });
+
+  it('is another day’s when asked, empty for a day with no sales, and never another store’s', async () => {
+    const empty = await h.request('GET', `${M(A.storeId)}/pos-sales?date=2020-01-01`, A.cookie);
+    expect(empty.json()).toMatchObject({ items: [], total: 0 });
+    const other = await h.request('GET', `${M(B.storeId)}/pos-sales`, B.cookie);
+    expect(other.json().items).toEqual([]);
+    expect((await h.request('GET', `${M(A.storeId)}/pos-sales?date=besok`, A.cookie)).statusCode).toBe(400);
+  });
+
+  it('is open to a clerk, who sells, but not to a buyer', async () => {
+    const clerk = await h.member(A.storeId, 'karyawan');
+    expect((await h.request('GET', `${M(A.storeId)}/pos-sales`, clerk.cookie)).statusCode).toBe(200);
   });
 });

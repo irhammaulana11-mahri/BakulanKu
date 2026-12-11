@@ -195,6 +195,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...productPhotoHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
     ...(services.orders && buyerOrderHandlers({
       db: services.db, gate: services.orders, now: services.now ?? (() => new Date()), notify: services.notify,
+      webUrl: services.webUrl ?? 'http://localhost:3000',
     })),
     ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

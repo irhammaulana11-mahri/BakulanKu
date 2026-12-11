@@ -47,7 +47,7 @@ const numberTaken = async (tx: Transaction, storeId: string, phone: string, exce
 };
 
 /** Locks the customer row so two entries at once cannot both pass the limit or the balance check, then returns it with its balance. */
-async function lockCustomer(tx: Transaction, storeId: string, customerId: string) {
+export async function lockCustomer(tx: Transaction, storeId: string, customerId: string) {
   const [row] = await tx.select().from(s.customers)
     .where(and(eq(s.customers.id, customerId), eq(s.customers.storeId, storeId))).for('update');
   if (!row) throw NOT_FOUND;
@@ -93,6 +93,8 @@ async function reverseEntry(tx: Transaction, request: FastifyRequest): Promise<R
     eq(s.receivables.id, entryId), eq(s.receivables.storeId, store.storeId), eq(s.receivables.customerId, customerId)));
   if (!entry) return refuse(404, 'catatan_tidak_ada', 'Catatan bon tidak ditemukan.');
   if (entry.reversesId) return refuse(409, 'catatan_pembalik', 'Ini sudah catatan pembatalan, tidak bisa dibatalkan lagi.');
+  // A sale at the stall also took goods from stock, so it is taken back there and the two never disagree.
+  if (entry.orderId) return refuse(409, 'batalkan_lewat_kasir', 'Bon ini dari penjualan Kasir. Batalkan penjualannya lewat Kasir supaya stok ikut kembali.');
   const [already] = await tx.select({ id: s.receivables.id }).from(s.receivables).where(eq(s.receivables.reversesId, entry.id));
   if (already) return refuse(409, 'sudah_dibatalkan', 'Catatan ini sudah dibatalkan.');
   // Undoing a debt that was already paid in part would leave the customer owing less than nothing.

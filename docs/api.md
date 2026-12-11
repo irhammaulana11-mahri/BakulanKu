@@ -129,6 +129,7 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `POST /v1/merchant/stores/{storeId}/pos-sales` | Jual langsung di lapak: selesai, dibayar, masuk kas, stok berkurang (satu transaksi) | `kasir.transaksi` |
+| `GET /v1/merchant/stores/{storeId}/pos-sales` | Penjualan kasir pada satu hari (hari ini bila tanpa tanggal), terbaru dulu | `kasir.transaksi` |
 | `POST /v1/merchant/stores/{storeId}/pos-sales/{orderId}/void` | Batalkan penjualan kasir: barang kembali ke stok, uang dibalik di buku kas (pemilik, diaudit) | `pesanan.batalkan` |
 
 ## Kategori

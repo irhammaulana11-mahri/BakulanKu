@@ -199,6 +199,8 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: `${M}/pos-sales`, tag: 'Kasir', summary: 'Jual langsung di lapak: selesai, dibayar, masuk kas, stok berkurang (satu transaksi)',
     auth: 'session', permission: 'kasir.transaksi', params: s.params.storeId, headers: s.headers.idempotency, body: s.posSaleBody,
     success: created(s.merchantOrder), rateLimit: { max: 120, timeWindow: '10 minutes' } },
+  { method: 'GET', url: `${M}/pos-sales`, tag: 'Kasir', summary: 'Penjualan kasir pada satu hari (hari ini bila tanpa tanggal), terbaru dulu',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeId, query: s.posSalesQuery, success: ok(s.posSaleList) },
   { method: 'POST', url: `${M}/pos-sales/:orderId/void`, tag: 'Kasir', summary: 'Batalkan penjualan kasir: barang kembali ke stok, uang dibalik di buku kas (pemilik, diaudit)',
     auth: 'session', permission: 'pesanan.batalkan', params: s.params.storeOrder, body: s.reasonBody, success: ok(s.merchantOrder) },
 

@@ -155,6 +155,7 @@ export const endpoints = {
   createPosSale: {
     method: 'POST', path: `${M}/pos-sales`, params: s.params.storeId, body: s.posSaleBody, response: s.merchantOrder, idempotent: true,
   },
+  listPosSales: { method: 'GET', path: `${M}/pos-sales`, params: s.params.storeId, query: s.posSalesQuery, response: s.posSaleList },
   voidPosSale: {
     method: 'POST', path: `${M}/pos-sales/:orderId/void`, params: s.params.storeOrder, body: s.reasonBody, response: s.merchantOrder,
   },

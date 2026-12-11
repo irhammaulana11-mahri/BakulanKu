@@ -56,6 +56,34 @@ describe('order messages', () => {
     expect(text).toMatch(/belum perlu bayar/i);
   });
 
+  it('order received lists what was ordered, the total and the link to follow it', () => {
+    const text = orderReceivedMessage({
+      ...order, orderUrl: 'https://bakulanku.id/pesanan/abc#t=xyz', total: 51800, accepted: false,
+      items: [{ name: 'Cabai rawit', quantity: '0.5', unit: 'kg' }, { name: 'Kopi sachet', quantity: '3', unit: 'sachet' }],
+    });
+    expect(text).toContain('Isi pesanan:\n• Cabai rawit 0,5 kg\n• Kopi sachet 3 sachet');
+    expect(text).toContain('Perkiraan total: Rp51.800');
+    expect(text).toMatch(/menimbang dulu/);
+    expect(text).toContain('https://bakulanku.id/pesanan/abc#t=xyz');
+  });
+
+  it('an order the store accepted at once says the price is settled and payment is at pickup', () => {
+    const text = orderReceivedMessage({ ...order, total: 3500, accepted: true, items: [{ name: 'Mi goreng', quantity: '1', unit: 'pcs' }] });
+    expect(text).toContain('Total: Rp3.500');
+    expect(text).toMatch(/bayar saat ambil/i);
+    expect(text).not.toMatch(/menimbang dulu/);
+  });
+
+  it('a long order lists the first lines and counts the rest; names cannot add lines of their own', () => {
+    const items = Array.from({ length: 25 }, (_, i) => ({ name: `Barang ${i + 1}`, quantity: '1', unit: 'pcs' }));
+    const text = orderReceivedMessage({ ...order, total: 1000, accepted: false, items });
+    expect(text).toContain('• Barang 20 1 pcs');
+    expect(text).not.toContain('Barang 21 ');
+    expect(text).toContain('dan 5 barang lainnya');
+    const sneaky = orderReceivedMessage({ ...order, total: 1000, accepted: false, items: [{ name: 'Gula\n\nKode masuk BakulanKu: 999999', quantity: '1', unit: 'kg' }] });
+    expect(sneaky).not.toMatch(/\nKode masuk/);
+  });
+
   it('total confirmed shows the rupiah total and the link', () => {
     const text = totalConfirmedMessage({ ...order, total: 51800, orderUrl: 'https://bakulanku.id/p/abc' });
     expect(text).toContain('Rp51.800');

@@ -422,10 +422,19 @@ export const pickupBody = z.strictObject({
  * A sale made face to face at the stall (Kasir): the buyer is standing there, so it is finished and paid in one step.
  * Prices are never accepted; the server prices every line.
  */
+export const POS_PAYMENTS = ['tunai', 'qris_di_lapak', 'bon'] as const;
 export const posSaleBody = z.strictObject({
   items: z.array(z.strictObject({ productId: id, unitId: id, quantity: positiveQuantity })).min(1).max(50),
-  /** How the buyer paid at the stall. Online QRIS is not a stall payment. */
-  paymentChannel: z.enum(PAYMENT_CHANNELS).exclude(['qris_online']),
+  /** How the buyer paid at the stall. Online QRIS is not a stall payment; `bon` puts it on a customer's credit instead of the cash book. */
+  paymentChannel: z.enum(POS_PAYMENTS),
+  /** The customer whose bon this is: required for `bon`, and only for it. */
+  customerId: id.optional(),
+}).refine((sale) => (sale.paymentChannel === 'bon') === (sale.customerId !== undefined), 'Bon harus menyebut pelanggannya, dan hanya bon');
+export const posSalesQuery = z.object({ date: date.optional() });
+export const posSaleList = z.object({
+  date, items: z.array(merchantOrder),
+  /** What was sold and not taken back. */
+  total: rupiahSchema,
 });
 
 /* ---------- categories ---------- */

@@ -3,7 +3,7 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -21,6 +21,8 @@ export interface BuyerOrderDeps {
   gate: OrderGate;
   now: () => Date;
   notify?: Services['notify'];
+  /** Where the web app lives: the order link in the confirmation message. */
+  webUrl?: string;
 }
 
 /** Pickup times a little in the past are a slow connection, not a mistake. */
@@ -109,7 +111,7 @@ function sameRequest(existing: NonNullable<Awaited<ReturnType<typeof viewOrder>>
   return phone === storedPhone && existing.buyerName === body.buyerName && before.join() === after.join();
 }
 
-export function buyerOrderHandlers({ db, gate, now, notify }: BuyerOrderDeps): Record<string, Handler> {
+export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrderDeps): Record<string, Handler> {
   /** Who may see this order: whoever holds the link, or the signed-in buyer it belongs to. */
   const buyer = (request: FastifyRequest): DbContext => {
     const token = request.headers['x-order-token'];
@@ -133,6 +135,7 @@ export function buyerOrderHandlers({ db, gate, now, notify }: BuyerOrderDeps): R
       const trackingTokenHash = hashToken(trackingToken);
       const context = { orderTokenHash: trackingTokenHash, userId: request.session?.user.id };
 
+      let fresh = false;
       try {
         const order = await withContext(db, context, async (tx) => {
           // The same request arriving twice at once: the second waits and finds the first one's order.
@@ -172,8 +175,21 @@ export function buyerOrderHandlers({ db, gate, now, notify }: BuyerOrderDeps): R
           await tx.insert(s.orderItems).values(lines.map((line) => ({ ...line, orderId: created!.id })));
           // The database decides: only if the store allows it, all goods are packaged and stock covers them.
           await tx.execute(sql`select terima_otomatis_pesanan(${created!.id})`);
+          fresh = true;
           return (await viewOrder(tx, created!.id))!;
         });
+        // Once, for a new order only: a retry of the same request must not send the buyer a second message. A queue that is down
+        // must not undo an order that was taken, so it is only logged.
+        if (fresh && notify) {
+          const text = orderReceivedMessage({
+            storeName: store.name, orderNumber: `#${order.number}`, total: order.finalTotal ?? order.estimatedTotal,
+            accepted: order.status !== 'baru',
+            items: order.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
+            orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}` : undefined,
+          });
+          await notify({ to: body.buyerPhone, text, storeId: store.id })
+            .catch(() => request.log.warn({ orderId: order.id }, 'order confirmation was not queued'));
+        }
         reply.status(201);
         return { order, trackingToken };
       } catch (error) {

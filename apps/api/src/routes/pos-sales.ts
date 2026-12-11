@@ -3,14 +3,15 @@
  * stock taken out and the cost of goods are written in one database transaction. Prices are read here, never accepted.
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
-import { parseQuantity, parseStock, priceLine, sumRupiah, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
+import { canUse, hasPermission, parseQuantity, parseStock, priceLine, sumRupiah, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { hashSessionToken } from '../session';
 import { trimDecimal } from '../store-time';
 import type { Handler } from './auth';
-import { view } from './merchant-orders';
+import { lockCustomer } from './customers';
+import { view, views } from './merchant-orders';
 import { takeFromStock } from './pickups';
 import { fail } from './errors';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
@@ -111,6 +112,16 @@ async function voidSale(tx: Transaction, request: FastifyRequest, now: Date) {
     if (corrected) return refuse(409, 'kas_sudah_dikoreksi', 'Uang masuk penjualan ini sudah dikoreksi di buku kas.');
   }
 
+  // A sale on credit has a debt instead of money: it is taken off the customer's bon, unless they have already paid part of it.
+  const [debt] = await tx.select().from(s.receivables).where(and(
+    eq(s.receivables.storeId, store.storeId), eq(s.receivables.orderId, orderId), eq(s.receivables.kind, 'utang'), sql`${s.receivables.reversesId} is null`));
+  if (debt) {
+    const { balance } = await lockCustomer(tx, store.storeId, debt.customerId);
+    const [undone] = await tx.select({ id: s.receivables.id }).from(s.receivables).where(eq(s.receivables.reversesId, debt.id));
+    if (undone) return refuse(409, 'bon_sudah_dibatalkan', 'Bon penjualan ini sudah dibatalkan lewat catatan bon.');
+    if (balance - debt.amount < 0) return refuse(409, 'saldo_negatif', 'Bon ini sebagian sudah dibayar. Batalkan pembayarannya dulu.');
+  }
+
   // What left the shelf with this sale comes back, with the cost it left with, in product order like every stock change.
   const out = await tx.select({ movement: s.stockMovements }).from(s.stockMovements)
     .innerJoin(s.orderItems, eq(s.orderItems.id, s.stockMovements.orderItemId))
@@ -135,6 +146,12 @@ async function voidSale(tx: Transaction, request: FastifyRequest, now: Date) {
     }).returning({ id: s.cashEntries.id });
     cashEntryId = reversal!.id;
   }
+  if (debt) {
+    await tx.insert(s.receivables).values({
+      storeId: store.storeId, customerId: debt.customerId, kind: 'bayar', amount: debt.amount, reversesId: debt.id, orderId,
+      note: reason, recordedBy: userId,
+    });
+  }
   await tx.update(s.orders).set({ status: 'dibatalkan', cancelledBy: 'pedagang', cancelReason: reason, updatedAt: now })
     .where(eq(s.orders.id, orderId));
   await audit('berhasil', { number: String(order.number), total: order.finalTotal, lines: out.length, cashEntryId });
@@ -149,6 +166,13 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
       const { store, userId } = context(request);
       let repeated = false;
       const sale = await inStore(deps, request, reply, async (tx, today) => {
+        const onCredit = body.paymentChannel === 'bon';
+        if (onCredit) {
+          if (!hasPermission(store, 'bon.kelola')) throw new Refused(403, 'tidak_diizinkan', 'Hanya pemilik toko yang boleh mencatat bon. Minta ke pemilik toko.');
+          if (!canUse('customer_credit', store, deps.now())) {
+            throw new Refused(403, 'fitur_paket', 'Bon pelanggan ada di paket Pedagang. Naikkan paket untuk memakainya.');
+          }
+        }
         // The same request arriving twice at once: the second waits and finds the first one's sale.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kasir:${store.storeId}:${key}`}, 0))`);
         const [earlier] = await tx.select({ id: s.orders.id }).from(s.orders)
@@ -159,7 +183,10 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
           const before = existing.items.map((i) => asKey(i.productId, i.unitId, i.requestedQuantity)).sort().join();
           const after = body.items.map((i) => asKey(i.productId, i.unitId, i.quantity)).sort().join();
           const [paid] = await tx.select({ channel: s.payments.channel }).from(s.payments).where(eq(s.payments.orderId, earlier.id));
-          if (existing.source !== 'kasir' || before !== after || (paid && paid.channel !== body.paymentChannel)) {
+          const [owedBy] = await tx.select({ customerId: s.receivables.customerId }).from(s.receivables)
+            .where(and(eq(s.receivables.orderId, earlier.id), eq(s.receivables.kind, 'utang')));
+          const sameWay = onCredit ? owedBy?.customerId === body.customerId : !owedBy && (!paid || paid.channel === body.paymentChannel);
+          if (existing.source !== 'kasir' || before !== after || !sameWay) {
             throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk penjualan lain. Muat ulang lalu coba lagi.');
           }
           repeated = true;
@@ -170,18 +197,30 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
         const lines = await priceLines(tx, store.storeId, today, body.items);
         await checkShelf(tx, lines);
         const total = sumRupiah(lines.map((l) => l.finalSubtotal));
+        const debtor = onCredit ? await lockCustomer(tx, store.storeId, body.customerId!) : null;
+        if (debtor) {
+          if (!debtor.customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');
+          if (debtor.customer.creditLimit !== null && debtor.balance + total > debtor.customer.creditLimit) {
+            throw new Refused(409, 'melebihi_batas_bon', 'Bon ini melewati batas bon pelanggan.');
+          }
+        }
         const [order] = await tx.insert(s.orders).values({
           storeId: store.storeId, buyerName: WALK_IN_BUYER, buyerPhone: '-', source: 'kasir', status: 'selesai',
           estimatedTotal: total, finalTotal: total, trackingTokenHash: hashSessionToken(crypto.randomUUID()),
           idempotencyKey: key, createdAt: now, completedAt: now, updatedAt: now,
         }).returning();
         await tx.insert(s.orderItems).values(lines.map(({ tracksStock: _tracks, content: _content, ...line }) => ({ ...line, orderId: order!.id })));
-        if (total > 0) {
+        if (debtor && total > 0) {
+          await tx.insert(s.receivables).values({
+            storeId: store.storeId, customerId: debtor.customer.id, kind: 'utang', amount: total, orderId: order!.id,
+            note: `Kasir #${order!.number}`, recordedBy: userId, idempotencyKey: key,
+          });
+        } else if (!debtor && total > 0) {
           await tx.insert(s.payments).values({
-            storeId: store.storeId, orderId: order!.id, channel: body.paymentChannel, status: 'lunas', amount: total, paidAt: now,
+            storeId: store.storeId, orderId: order!.id, channel: body.paymentChannel as 'tunai' | 'qris_di_lapak', status: 'lunas', amount: total, paidAt: now,
           });
           await tx.insert(s.cashEntries).values({
-            storeId: store.storeId, direction: 'masuk', amount: total, source: 'kasir', channel: body.paymentChannel,
+            storeId: store.storeId, direction: 'masuk', amount: total, source: 'kasir', channel: body.paymentChannel as 'tunai' | 'qris_di_lapak',
             orderId: order!.id, description: `Kasir #${order!.number}`, date: today, recordedBy: userId,
           });
         }
@@ -193,6 +232,19 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
       reply.status(repeated ? 200 : 201);
       return sale;
     },
+
+    [`GET ${M}/pos-sales`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
+      const { date = today } = request.query as z.infer<typeof apiSchema.posSalesQuery>;
+      const { store } = context(request);
+      const [row] = await tx.select({ timezone: s.stores.timezone }).from(s.stores).where(eq(s.stores.id, store.storeId));
+      // The day is the store's own, not the server's: a sale at 23:30 belongs to that evening.
+      const rows = await tx.select().from(s.orders).where(and(
+        eq(s.orders.storeId, store.storeId), eq(s.orders.source, 'kasir'),
+        sql`(${s.orders.createdAt} at time zone ${row!.timezone})::date = ${date}::date`))
+        .orderBy(desc(s.orders.createdAt), desc(s.orders.number)).limit(300);
+      const kept = rows.filter((o) => o.status === 'selesai');
+      return { date, items: await views(tx, store, rows), total: sumRupiah(kept.map((o) => o.finalTotal ?? 0)) };
+    }),
 
     [`POST ${M}/pos-sales/:orderId/void`]: async (request, reply) => {
       const outcome = await inStore(deps, request, reply, (tx) => voidSale(tx, request, deps.now()));
