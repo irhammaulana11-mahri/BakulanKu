@@ -8,19 +8,19 @@ const TABLE: Record<Feature, Record<Plan, boolean>> = {
   cashbook: { pemula: true, pedagang: true, juragan: true },
   pay_at_pickup: { pemula: true, pedagang: true, juragan: true },
   pos: { pemula: true, pedagang: true, juragan: true },
-  qris: { pemula: false, pedagang: true, juragan: true },
-  customer_credit: { pemula: false, pedagang: true, juragan: true },
-  profit_report: { pemula: false, pedagang: true, juragan: true },
+  qris: { pemula: true, pedagang: true, juragan: true },
+  customer_credit: { pemula: true, pedagang: true, juragan: true },
+  profit_report: { pemula: true, pedagang: true, juragan: true },
   excel_export: { pemula: false, pedagang: false, juragan: true },
   // CR-01 (PRD v0.3). A one-product stock correction is part of basic stock; opname is the bulk session.
   master_catalog: { pemula: true, pedagang: true, juragan: true },
   basic_stock: { pemula: true, pedagang: true, juragan: true },
-  multi_unit: { pemula: false, pedagang: true, juragan: true },
-  wholesale_price: { pemula: false, pedagang: true, juragan: true },
-  purchasing: { pemula: false, pedagang: true, juragan: true },
-  low_stock_alert: { pemula: false, pedagang: true, juragan: true },
-  stock_opname: { pemula: false, pedagang: true, juragan: true },
-  employees: { pemula: false, pedagang: true, juragan: true },
+  multi_unit: { pemula: true, pedagang: true, juragan: true },
+  wholesale_price: { pemula: true, pedagang: true, juragan: true },
+  purchasing: { pemula: true, pedagang: true, juragan: true },
+  low_stock_alert: { pemula: true, pedagang: true, juragan: true },
+  stock_opname: { pemula: true, pedagang: true, juragan: true },
+  employees: { pemula: true, pedagang: true, juragan: true },
   multi_stall: { pemula: false, pedagang: false, juragan: true },
   priority_support: { pemula: false, pedagang: false, juragan: true },
 };
@@ -34,7 +34,7 @@ describe('plans', () => {
     });
 
   it('has the PRD limits', () => {
-    expect(limitsFor({ plan: 'pemula' }, now)).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100, stalls: 1 });
+    expect(limitsFor({ plan: 'pemula' }, now)).toEqual({ ordersPerMonth: 100, employees: 1, activeProducts: 100, stalls: 1 });
     expect(limitsFor({ plan: 'pedagang' }, now)).toEqual({ ordersPerMonth: null, employees: 1, activeProducts: null, stalls: 1 });
     expect(limitsFor({ plan: 'juragan' }, now)).toEqual({ ordersPerMonth: null, employees: 5, activeProducts: null, stalls: 3 });
   });
@@ -83,8 +83,9 @@ describe('a paid plan that has run out (W-07d, stage 2)', () => {
     const lapsed = { plan: 'juragan', periodEndsAt: end } as const;
     expect(canUse('excel_export', lapsed, at(5))).toBe(true);
     expect(canUse('excel_export', lapsed, at(11))).toBe(false);
-    expect(canUse('purchasing', lapsed, at(11))).toBe(false);
-    expect(limitsFor(lapsed, at(11))).toEqual({ ordersPerMonth: 100, employees: 0, activeProducts: 100, stalls: 1 });
+    expect(canUse('purchasing', lapsed, at(11))).toBe(true);
+    expect(canUse('multi_stall', lapsed, at(11))).toBe(false);
+    expect(limitsFor(lapsed, at(11))).toEqual({ ordersPerMonth: 100, employees: 1, activeProducts: 100, stalls: 1 });
   });
 
   it('lets a trial that is still running lift a lapsed store, the same way it lifts any Pemula store', () => {

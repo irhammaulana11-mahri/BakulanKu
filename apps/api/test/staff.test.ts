@@ -103,12 +103,10 @@ describe('adding', () => {
     expect((await add(J)).statusCode).toBe(409);
   });
 
-  it('is not available on Pemula: 403 fitur_paket, nothing created', async () => {
+  it('is open to Pemula, with the same one-employee limit as Pedagang', async () => {
     const P = await h.store('st-i');
-    const res = await add(P as never);
-    expect(res.statusCode).toBe(403);
-    expect(res.json().error.code).toBe('fitur_paket');
-    expect(await memberships(P.storeId)).toHaveLength(0);
+    expect((await add(P as never)).statusCode).toBe(201);
+    expect(await memberships(P.storeId)).toHaveLength(1);
   });
 
   it.each([
@@ -216,7 +214,7 @@ describe('listing', () => {
     await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, A.storeId));
     const down = await h.request('GET', U(A.storeId), A.cookie);
     expect(down.statusCode).toBe(200);
-    expect(down.json()).toMatchObject({ limit: 0 });
+    expect(down.json()).toMatchObject({ limit: 1 });
     expect(down.json().items).toHaveLength(1);
   });
 });

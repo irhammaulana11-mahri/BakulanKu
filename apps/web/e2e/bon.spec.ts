@@ -113,7 +113,7 @@ test('the owner can switch the reminder off for a customer, and the screen says 
   await expect.poll(() => sent).toEqual({ remindersOn: false });
 });
 
-test('an employee who may only look sees no buttons; without access sees a note; Pemula sees the plan hint', async ({ page }) => {
+test('an employee who may only look sees no buttons; without access sees a note; Pemula has the screen too', async ({ page }) => {
   await mockApi(page, ownerRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'bon.lihat']) }));
   await page.goto('/pedagang/bon');
   await expect(page.getByRole('button', { name: 'Tambah pelanggan' })).toHaveCount(0);
@@ -129,6 +129,7 @@ test('an employee who may only look sees no buttons; without access sees a note;
   const free = await page.context().newPage();
   const calls = await mockApi(free, ownerRoutes({ 'GET /v1/me': () => me({ plan: 'pemula' }) }));
   await free.goto('/pedagang/bon');
-  await expect(free.getByText('Fitur ini ada di paket Pedagang')).toBeVisible();
-  expect(calls.filter((c) => c.path.includes('/customers'))).toHaveLength(0);
+  // Pemula has every Pedagang feature: no upgrade hint, and the customers are asked for.
+  await expect.poll(() => calls.filter((c) => c.path.includes('/customers')).length).toBeGreaterThan(0);
+  await expect(free.getByText('Fitur ini ada di paket Pedagang')).toHaveCount(0);
 });

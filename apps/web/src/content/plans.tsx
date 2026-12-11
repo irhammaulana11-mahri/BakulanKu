@@ -7,11 +7,11 @@ import { InDevelopment } from '@/components/info/in-development';
 export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: string[] }[] = [
   {
     plan: 'pemula', price: formatRupiah(0), period: 'selamanya',
-    points: ['Link toko dan pesanan', 'Hingga 100 pesanan per bulan', 'Hingga 100 produk', 'Bayar saat ambil, bisa dengan QRIS milik Anda sendiri', 'Catat kas dan pengeluaran', 'Laporan uang masuk dan keluar per periode', '1 pengguna'],
+    points: ['Semua fitur Pedagang', 'Hingga 100 transaksi per bulan (pesanan online dan penjualan Kasir)', 'Hingga 100 produk', '1 akun karyawan dengan izin yang Anda atur'],
   },
   {
     plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
-    points: ['Pesanan tanpa batas', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', 'Catat kulakan, modal barang dihitung otomatis', 'Stok opname dan peringatan stok menipis', 'Laporan untung rugi', 'Bon pelanggan: catat, terima cicilan, dan pengingat lewat WhatsApp', `Uji coba ${TRIAL_DAYS} hari`],
+    points: ['Transaksi dan produk tanpa batas', 'Link toko, pesanan, dan Kasir untuk pembeli di lapak', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', 'Catat kulakan, modal barang dihitung otomatis', 'Stok opname dan peringatan stok menipis', 'Laporan untung rugi', 'Bon pelanggan: catat, terima cicilan, dan pengingat lewat WhatsApp', `Uji coba ${TRIAL_DAYS} hari`],
   },
   {
     plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
@@ -29,7 +29,6 @@ export interface ComparisonRow { label: string; hint?: string; cells: Record<Pla
 export interface ComparisonGroup { title: string; rows: ComparisonRow[] }
 
 const everyone = (value: ComparisonCell): Record<Plan, ComparisonCell> => ({ pemula: value, pedagang: value, juragan: value });
-const paid: Record<Plan, ComparisonCell> = { pemula: false, pedagang: true, juragan: true };
 
 /**
  * The plan comparison of the landing page. Numbers come from `limitsFor`, so the page cannot drift from what the API enforces.
@@ -40,7 +39,8 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
     title: 'Pesanan dan toko',
     rows: [
       { label: 'Link toko dan pesanan online', cells: everyone(true) },
-      { label: 'Pesanan per bulan', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).ordersPerMonth)])) as Record<Plan, string> },
+      { label: 'Kasir untuk pembeli yang datang ke lapak', cells: everyone(true) },
+      { label: 'Transaksi per bulan (pesanan online dan Kasir)', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).ordersPerMonth)])) as Record<Plan, string> },
       { label: 'Produk aktif', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).activeProducts)])) as Record<Plan, string> },
       { label: 'Bayar saat ambil: tunai atau QRIS milik Anda', hint: 'QRIS didaftarkan sendiri oleh pedagang, uang langsung ke rekening Anda, dan Anda yang memastikan uang masuk.', cells: everyone(true) },
       { label: 'Jumlah lapak', cells: Object.fromEntries(PLANS.map((p) => [p, limits(p).stalls === 1 ? '1 lapak' : `Sampai ${limits(p).stalls} lapak`])) as Record<Plan, string> },
@@ -50,11 +50,11 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
     title: 'Uang dan stok',
     rows: [
       { label: 'Catat kas dan pengeluaran, laporan uang masuk dan keluar', cells: everyone(true) },
-      { label: 'Multi-satuan dan harga grosir', cells: paid },
-      { label: 'Kulakan dan modal barang dihitung otomatis', cells: paid },
-      { label: 'Laporan untung rugi', cells: paid },
-      { label: 'Stok opname dan peringatan stok menipis', cells: paid },
-      { label: 'Bon pelanggan dengan pengingat WhatsApp', cells: paid },
+      { label: 'Multi-satuan dan harga grosir', cells: everyone(true) },
+      { label: 'Kulakan dan modal barang dihitung otomatis', cells: everyone(true) },
+      { label: 'Laporan untung rugi', cells: everyone(true) },
+      { label: 'Stok opname dan peringatan stok menipis', cells: everyone(true) },
+      { label: 'Bon pelanggan dengan pengingat WhatsApp', cells: everyone(true) },
       { label: 'Unduh laporan kas ke Excel', cells: { pemula: false, pedagang: false, juragan: true } },
     ],
   },

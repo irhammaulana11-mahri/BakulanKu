@@ -75,12 +75,14 @@ describe('monthly order quota', () => {
     expect(await can(id, new Date('2027-01-05T05:00:00Z'))).toBe(true);
   });
 
-  it('does not count cancelled orders or sales at the stall', async () => {
+  it('does not count cancelled orders, but counts sales at the stall with the online orders', async () => {
     const id = await store();
     await orders(id, 100, { status: 'dibatalkan' });
-    await orders(id, 100, { source: 'kasir' });
-    await orders(id, 99);
+    await orders(id, 50, { source: 'kasir' });
+    await orders(id, 49);
     expect(await can(id)).toBe(true);
+    await orders(id, 1, { source: 'kasir' });
+    expect(await can(id)).toBe(false);
   });
 
   it('says no for an inactive or unknown store', async () => {

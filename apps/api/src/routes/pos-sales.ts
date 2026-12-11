@@ -2,7 +2,7 @@
  * Kasir: a buyer standing at the stall. The sale is finished and paid on the spot, so the order, its payment, the cash book, the
  * stock taken out and the cost of goods are written in one database transaction. Prices are read here, never accepted.
  */
-import { schema as s, type Transaction } from '@bakulanku/db';
+import { schema as s, storeCanTakeOrder, type Transaction } from '@bakulanku/db';
 import { canUse, hasPermission, parseQuantity, parseStock, priceLine, sumRupiah, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
@@ -197,6 +197,10 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
         const lines = await priceLines(tx, store.storeId, today, body.items);
         await checkShelf(tx, lines);
         const total = sumRupiah(lines.map((l) => l.finalSubtotal));
+        // Sales at the stall count toward the month's transactions with the online orders (Pemula: 100). Takes the store's lock.
+        if (!(await storeCanTakeOrder(tx, store.storeId, deps.now()))) {
+          throw new Refused(409, 'transaksi_penuh', 'Batas transaksi bulan ini sudah penuh. Naikkan paket untuk menambah, atau tunggu bulan depan.');
+        }
         const debtor = onCredit ? await lockCustomer(tx, store.storeId, body.customerId!) : null;
         if (debtor) {
           if (!debtor.customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');

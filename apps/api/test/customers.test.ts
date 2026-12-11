@@ -90,11 +90,10 @@ describe('customers', () => {
     expect((await h.request('GET', U(B), B.cookie)).json().items.map((x: { name: string }) => x.name)).not.toContain('Milik A');
   });
 
-  it('need the Pedagang plan', async () => {
+  it('are open to Pemula too', async () => {
     const free = await paid('pemula');
-    const res = await add(free, { name: 'Tidak bisa' });
-    expect(res.statusCode).toBe(403);
-    expect(res.json().error.code).toBe('fitur_paket');
+    const res = await add(free, { name: 'Bisa di Pemula' });
+    expect(res.statusCode).toBe(201);
   });
 });
 

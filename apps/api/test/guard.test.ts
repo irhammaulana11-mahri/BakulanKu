@@ -15,7 +15,7 @@ import { createTestRedis } from './redis';
 const WEB = 'https://bakulanku.test';
 const PAID: RouteContract = {
   method: 'GET', url: '/v1/merchant/stores/:storeId/tes-laporan', tag: 'Tes', summary: 'Rute tes berbayar',
-  auth: 'session', permission: 'kas.lihat_laporan', feature: 'profit_report', success: { status: 200 },
+  auth: 'session', permission: 'kas.lihat_laporan', feature: 'excel_export', success: { status: 200 },
 };
 
 let t: TestDatabase;
@@ -141,13 +141,13 @@ describe('plans', () => {
     const response = await call(PAID, { cookie: cookies.ownerA! });
     expect(response.statusCode).toBe(403);
     expect(response.json().error).toMatchObject({ code: 'fitur_paket' });
-    expect(response.json().error.message).toMatch(/Pedagang/);
+    expect(response.json().error.message).toMatch(/Juragan/);
   });
 
-  it('allows it during the trial and on a paid plan', async () => {
+  it('still refuses it during the trial (the trial is Pedagang) and allows it on Juragan', async () => {
     await setPlan({ plan: 'pemula', trialEndsAt: new Date(Date.now() + 86_400_000) });
-    expect(passed(await call(PAID, { cookie: cookies.ownerA! }))).toBe(true);
-    await setPlan({ plan: 'pedagang', trialEndsAt: null });
+    expect(passed(await call(PAID, { cookie: cookies.ownerA! }))).toBe(false);
+    await setPlan({ plan: 'juragan', trialEndsAt: null });
     expect(passed(await call(PAID, { cookie: cookies.ownerA! }))).toBe(true);
     await setPlan({ plan: 'pemula' });
   });

@@ -9,16 +9,18 @@ export const FEATURES = [
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
-const FREE: readonly Feature[] = [
-  'online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos', 'master_catalog', 'basic_stock',
-];
+/**
+ * Pemula has every feature of Pedagang (PO decision, 12 Des 2026). What differs is the number of transactions a month
+ * (`ordersPerMonth`, online orders and Kasir sales together) and the 100 active products.
+ */
 const PEDAGANG: readonly Feature[] = [
-  ...FREE, 'qris', 'customer_credit', 'profit_report', 'employees',
+  'online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos', 'master_catalog', 'basic_stock',
+  'qris', 'customer_credit', 'profit_report', 'employees',
   'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
 ];
 
 const PLAN_FEATURES: Record<Plan, readonly Feature[]> = {
-  pemula: FREE,
+  pemula: PEDAGANG,
   pedagang: PEDAGANG,
   juragan: [...PEDAGANG, 'excel_export', 'multi_stall', 'priority_support'],
 };
@@ -34,12 +36,12 @@ export interface PlanLimits {
 }
 
 const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  pemula: { ordersPerMonth: 100, employees: 0, activeProducts: 100, stalls: 1 },
+  pemula: { ordersPerMonth: 100, employees: 1, activeProducts: 100, stalls: 1 },
   pedagang: { ordersPerMonth: null, employees: 1, activeProducts: null, stalls: 1 },
   juragan: { ordersPerMonth: null, employees: 5, activeProducts: null, stalls: 3 },
 };
 
-/** Monthly online-order limit per plan, for the database check (null means unlimited). */
+/** Monthly transaction limit per plan (online orders and Kasir sales), for the database check (null means unlimited). */
 export const ORDER_LIMITS: Record<Plan, number | null> = {
   pemula: PLAN_LIMITS.pemula.ordersPerMonth,
   pedagang: PLAN_LIMITS.pedagang.ordersPerMonth,

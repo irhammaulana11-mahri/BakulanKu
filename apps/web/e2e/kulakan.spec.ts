@@ -79,7 +79,7 @@ test('the owner cancels with a reason; a refusal is shown and the sheet stays', 
   expect(body).toEqual({ reason: 'Barang tidak jadi dikirim' });
 });
 
-test('an employee with the grant records but cannot cancel; without it sees no access; Pemula sees the plan hint', async ({ page }) => {
+test('an employee with the grant records but cannot cancel; without it sees no access; Pemula has the screen too', async ({ page }) => {
   await mockApi(page, ownerRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'kulakan.catat']) }));
   await page.goto('/pedagang/kulakan');
   await page.getByRole('button', { name: /Rp\s?48\.000/ }).click();
@@ -94,6 +94,6 @@ test('an employee with the grant records but cannot cancel; without it sees no a
   const free = await page.context().newPage();
   const calls = await mockApi(free, ownerRoutes({ 'GET /v1/me': () => me({ plan: 'pemula' }) }));
   await free.goto('/pedagang/kulakan');
-  await expect(free.getByText('Fitur ini ada di paket Pedagang')).toBeVisible();
-  expect(calls.filter((c) => c.path.endsWith('/purchases'))).toHaveLength(0);
+  await expect.poll(() => calls.filter((c) => c.path.endsWith('/purchases')).length).toBeGreaterThan(0);
+  await expect(free.getByText('Fitur ini ada di paket Pedagang')).toHaveCount(0);
 });

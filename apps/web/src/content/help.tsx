@@ -102,7 +102,7 @@ export const helpPage: InfoPageContent = {
             [
               'Berapa biayanya?',
               <P key="a">
-                Paket Pemula gratis selamanya, hingga 100 pesanan per bulan. Paket Pedagang Rp29.000 per bulan dan Juragan
+                Paket Pemula gratis selamanya dan punya semua fitur Pedagang, dibatasi 100 transaksi per bulan (pesanan online dan penjualan Kasir) dan 100 produk. Paket Pedagang Rp29.000 per bulan dan Juragan
                 Rp59.000 per bulan. Toko baru mendapat uji coba paket Pedagang {TRIAL_DAYS} hari. Rincian ada di Syarat
                 Layanan, bagian Paket.
               </P>,

@@ -96,8 +96,9 @@ export const termsPage: InfoPageContent = {
           <List>
             <Item>Satu nomor WhatsApp bisa mengirim paling banyak {ORDERS_PER_PHONE_PER_HOUR} pesanan per jam, untuk mencegah pesanan iseng.</Item>
             <Item>
-              Toko di paket Pemula menerima hingga 100 pesanan online per bulan. Setelah itu, pesanan baru ditolak dengan pesan
-              untuk menghubungi pedagang lewat WhatsApp.
+              Toko di paket Pemula punya semua fitur Pedagang dan menerima hingga 100 transaksi per bulan: pesanan online dan penjualan
+              Kasir dihitung bersama. Setelah itu, pesanan online baru ditolak dengan pesan untuk menghubungi pedagang lewat
+              WhatsApp, dan penjualan Kasir baru ditolak sampai bulan berikutnya atau sampai paket dinaikkan.
             </Item>
           </List>
         </>

@@ -15,7 +15,7 @@ import { createTestRedis } from './redis';
 const WEB = 'https://bakulanku.test';
 const SENSITIVE_PAID: RouteContract = {
   method: 'GET', url: '/v1/merchant/stores/:storeId/tes-sensitif-berbayar', tag: 'Tes', summary: 'Rute tes sensitif berbayar',
-  auth: 'session', permission: 'kas.koreksi', feature: 'profit_report', success: { status: 200 },
+  auth: 'session', permission: 'kas.koreksi', feature: 'excel_export', success: { status: 200 },
 };
 const T0 = new Date('2026-12-09T05:00:00Z');
 const at = (minutes: number, seconds = 0) => new Date(T0.getTime() + minutes * 60_000 + seconds * 1000);

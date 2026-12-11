@@ -245,13 +245,9 @@ describe('a sale on credit (bon)', () => {
     expect((await sell([line(noodles, '1')], 'tunai', A.cookie, undefined, A, { customerId: customer.id })).statusCode).toBe(400);
   });
 
-  it('is only for those who may manage bon, and only on a plan that has it', async () => {
+  it('is only for those who may manage bon', async () => {
     const clerk = await h.member(A.storeId, 'karyawan');
     refused(await credit([line(noodles, '1')], customer.id, clerk.cookie), 403, 'tidak_diizinkan');
-    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, A.storeId));
-    const plain = await credit([line(noodles, '1')]);
-    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
-    expect(plain.statusCode).toBe(403);
   });
 
   it('a repeat with the same key is the same sale and the same debt', async () => {
@@ -312,5 +308,31 @@ describe('the sales of a day', () => {
   it('is open to a clerk, who sells, but not to a buyer', async () => {
     const clerk = await h.member(A.storeId, 'karyawan');
     expect((await h.request('GET', `${M(A.storeId)}/pos-sales`, clerk.cookie)).statusCode).toBe(200);
+  });
+});
+
+describe('the monthly transaction limit', () => {
+  it('counts sales at the stall with online orders, and refuses the sale past the limit on Pemula', async () => {
+    const store = await h.store('toko-batas-kasir');
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, store.storeId));
+    const product = (await h.request('POST', `${M(store.storeId)}/products`, store.cookie, {
+      name: 'Permen', kind: 'kemasan', unit: 'pcs', price: 500, initialStock: '1000',
+    })).json();
+    // The fixture store already has one order, so 98 more leave exactly one place.
+    const [{ id: userId }] = await h.t.owner.db.select({ id: h.s.users.id }).from(h.s.users).limit(1) as [{ id: string }];
+    await h.t.owner.db.insert(h.s.orders).values(Array.from({ length: 98 }, (_, i) => ({
+      storeId: store.storeId, buyerName: 'x', buyerPhone: '+628120000000', source: 'kasir' as const, status: 'selesai' as const,
+      estimatedTotal: 1, finalTotal: 1, trackingTokenHash: `bukan-token-${i}-${crypto.randomUUID()}`, createdAt: new Date(), buyerUserId: userId,
+    })));
+    const one = { productId: product.id, unitId: product.units[0].id, quantity: '1' };
+    const first = await sell([one], 'tunai', store.cookie, undefined, store);
+    expect(first.statusCode, first.body).toBe(201);
+    refused(await sell([one], 'tunai', store.cookie, undefined, store), 409, 'transaksi_penuh');
+    // The same request again is not a new transaction: it still answers.
+    const key = crypto.randomUUID();
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, store.storeId));
+    expect((await sell([one], 'tunai', store.cookie, key, store)).statusCode).toBe(201);
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, store.storeId));
+    expect((await sell([one], 'tunai', store.cookie, key, store)).statusCode).toBe(200);
   });
 });

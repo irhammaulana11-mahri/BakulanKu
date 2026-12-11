@@ -42,24 +42,24 @@ describe('merchantAccess', () => {
     });
   });
 
-  it('hides multi-unit, wholesale and low-stock marks on Pemula, with its 100 product limit', () => {
+  it('gives Pemula the same features as Pedagang, with its 100 product limit', () => {
     const access = merchantAccess(store({ plan: 'pemula' }), NOW);
-    expect(access).toMatchObject({ multiUnit: false, wholesale: false, lowStockAlert: false, productLimit: 100 });
+    expect(access).toMatchObject({ multiUnit: true, wholesale: true, lowStockAlert: true, productLimit: 100 });
     // Basic stock is on every plan, so a Pemula owner can still correct one product.
     expect(access).toMatchObject({ canSeeStock: true, canAdjustStock: true });
   });
 
-  it('treats a Pemula store in its trial as Pedagang until the trial ends', () => {
+  it('lifts the product limit of a Pemula store while its trial runs', () => {
     const trial = store({ plan: 'pemula', trialEndsAt: '2026-12-20T00:00:00.000Z' });
     expect(merchantAccess(trial, NOW)).toMatchObject({ multiUnit: true, wholesale: true, productLimit: null });
-    expect(merchantAccess(trial, new Date('2026-12-21T00:00:00Z'))).toMatchObject({ multiUnit: false, productLimit: 100 });
+    expect(merchantAccess(trial, new Date('2026-12-21T00:00:00Z'))).toMatchObject({ multiUnit: true, productLimit: 100 });
   });
 
   it('applies the same rule as the API when the paid period has run out (W-07d, stage 2)', () => {
     const lapsed = store({ plan: 'pedagang', periodEndsAt: '2026-11-20T00:00:00.000Z' });
     // Ten days of grace from 20 Nov end on 30 Nov.
     expect(merchantAccess(lapsed, new Date('2026-11-29T23:59:59Z'))).toMatchObject({ multiUnit: true, wholesale: true, productLimit: null });
-    expect(merchantAccess(lapsed, new Date('2026-11-30T00:00:00Z'))).toMatchObject({ multiUnit: false, wholesale: false, productLimit: 100 });
+    expect(merchantAccess(lapsed, new Date('2026-11-30T00:00:00Z'))).toMatchObject({ multiUnit: true, wholesale: true, productLimit: 100 });
     // A plan with no end date never lapses, and an older /me without the field behaves the same.
     expect(merchantAccess(store({ periodEndsAt: null }), NOW)).toMatchObject({ multiUnit: true, productLimit: null });
     expect(merchantAccess(store(), NOW)).toMatchObject({ multiUnit: true, productLimit: null });

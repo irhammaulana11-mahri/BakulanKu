@@ -15,7 +15,7 @@ import { createTestRedis } from './redis';
 const WEB = 'https://bakulanku.test';
 const REPORT: RouteContract = {
   method: 'GET', url: '/v1/merchant/stores/:storeId/tes-laporan', tag: 'Tes', summary: 'Rute tes yang butuh paket Pedagang',
-  auth: 'session', permission: 'kas.lihat_laporan', feature: 'profit_report', success: { status: 200 },
+  auth: 'session', permission: 'kas.lihat_laporan', feature: 'excel_export', success: { status: 200 },
 };
 const clock = { now: new Date('2026-12-09T05:00:00Z') };
 let t: TestDatabase;
@@ -204,7 +204,7 @@ describe('what a downgrade does (canUse stays the only decider)', () => {
   const report = (cookie: string) => call('GET', `/v1/merchant/stores/${stores.a}/tes-laporan`, cookie);
 
   it('opens a paid feature when the plan is raised, and closes it again when the plan is lowered, with data kept', async () => {
-    await change(stores.a!, { ...BODY, plan: 'pedagang', ticketNumber: 'TKT-2003' });
+    await change(stores.a!, { ...BODY, plan: 'juragan', ticketNumber: 'TKT-2003' });
     // The test route has no handler: getting past the guard answers 501, a refusal answers 403.
     expect((await report(cookies.owner!)).statusCode).toBe(501);
     const productsBefore = (await t.owner.db.select().from(s.products).where(eq(s.products.storeId, stores.a!))).length;

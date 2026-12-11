@@ -31,13 +31,14 @@ const audits = (productId: string) => h.t.owner.db.select().from(h.s.auditLogs)
 const packaged = (name: string, initialStock = '0') => product({ name, kind: 'kemasan', unit: 'pcs', price: 3500, initialStock });
 
 describe('stock adjustments', () => {
-  it('goods in adds stock, keeps a movement and writes the audit log in the same go', async () => {
+  // Goods in is refused where purchasing exists (every plan now): stock goes up by a recount, or by Kulakan.
+  it('a recount sets the stock, keeps a movement and writes the audit log in the same go', async () => {
     const p = await packaged('Mi goreng', '10');
-    const response = await adjust({ productId: p.id, kind: 'masuk', quantity: '24', reason: 'Datang dari sales' });
+    const response = await adjust({ productId: p.id, kind: 'penyesuaian', countedQuantity: '34', reason: 'Datang dari sales' });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({
       stock: '34',
-      movement: { kind: 'masuk', quantity: '24', reason: 'Datang dari sales', recordedByName: A.owner.name, orderNumber: null },
+      movement: { kind: 'penyesuaian', quantity: '24', reason: 'Datang dari sales', recordedByName: A.owner.name, orderNumber: null },
     });
     expect((await balance(p.id)).onHand).toBe('34.000');
     const logs = await audits(p.id);
@@ -45,7 +46,7 @@ describe('stock adjustments', () => {
     expect(logs[0]).toMatchObject({
       action: 'stok.koreksi', category: 'keuangan', actorUserId: A.owner.id, storeId: A.storeId,
       objectType: 'produk', reason: 'Datang dari sales',
-      detail: { kind: 'masuk', quantity: '24', before: '10', after: '34' },
+      detail: { kind: 'penyesuaian', before: '10', after: '34' },
     });
   });
 
@@ -76,7 +77,7 @@ describe('stock adjustments', () => {
 
   it('weighed goods take fractions; counted goods do not', async () => {
     const rice = await product({ name: 'Beras curah', kind: 'timbang', unit: 'kg', price: 13000, tracksStock: true });
-    const ok = await adjust({ productId: rice.id, kind: 'masuk', quantity: '25.5', reason: 'Karung baru' });
+    const ok = await adjust({ productId: rice.id, kind: 'penyesuaian', countedQuantity: '25.5', reason: 'Karung baru' });
     expect(ok.json()).toMatchObject({ stock: '25.5' });
     const p = await packaged('Telur puyuh', '10');
     const refused = await adjust({ productId: p.id, kind: 'rusak', quantity: '0.5', reason: 'Pecah separuh' });
@@ -86,14 +87,14 @@ describe('stock adjustments', () => {
   });
 
   it('refuses products whose stock is not tracked', async () => {
-    const response = await adjust({ productId: A.productId, kind: 'masuk', quantity: '5', reason: 'Tomat datang' });
+    const response = await adjust({ productId: A.productId, kind: 'rusak', quantity: '5', reason: 'Tomat busuk' });
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe('stok_tidak_dicatat');
   });
 
   it('another store’s product is not found, and its stock is untouched', async () => {
     const foreign = await packaged('Rahasia toko A', '5');
-    const response = await adjust({ productId: foreign.id, kind: 'masuk', quantity: '5', reason: 'Coba-coba' }, B);
+    const response = await adjust({ productId: foreign.id, kind: 'rusak', quantity: '5', reason: 'Coba-coba' }, B);
     expect(response.statusCode).toBe(404);
     expect(response.json().error.code).toBe('produk_tidak_ada');
     expect((await balance(foreign.id)).onHand).toBe('5.000');
@@ -112,13 +113,13 @@ describe('stock adjustments', () => {
   it('sending the same request again does not count twice', async () => {
     const p = await packaged('Minyak goreng 1 L', '6');
     const key = { 'idempotency-key': 'stok-ulang-0001' };
-    const body = { productId: p.id, kind: 'masuk', quantity: '12', reason: 'Kiriman agen' };
+    const body = { productId: p.id, kind: 'rusak', quantity: '2', reason: 'Kemasan bocor' };
     const first = await adjust(body, A, A.cookie, key);
     const again = await adjust(body, A, A.cookie, key);
     expect(again.statusCode).toBe(201);
     expect(again.json().movement.id).toBe(first.json().movement.id);
-    expect(again.json().stock).toBe('18');
-    expect((await balance(p.id)).onHand).toBe('18.000');
+    expect(again.json().stock).toBe('4');
+    expect((await balance(p.id)).onHand).toBe('4.000');
     expect(await audits(p.id)).toHaveLength(1);
     const reused = await adjust({ ...body, quantity: '1' }, A, A.cookie, key);
     expect(reused.statusCode).toBe(409);
@@ -166,8 +167,8 @@ describe('stock history', () => {
   });
 
   it('pages through long histories', async () => {
-    const p = await packaged('Permen', '1');
-    for (let i = 0; i < 4; i++) await adjust({ productId: p.id, kind: 'masuk', quantity: '1', reason: `Tambah ${i}` });
+    const p = await packaged('Permen', '10');
+    for (let i = 0; i < 4; i++) await adjust({ productId: p.id, kind: 'rusak', quantity: '1', reason: `Tambah ${i}` });
     const first = (await history(p.id, A, A.cookie, '?limit=3')).json();
     expect(first.items).toHaveLength(3);
     expect(first.items[0].reason).toBe('Tambah 3');

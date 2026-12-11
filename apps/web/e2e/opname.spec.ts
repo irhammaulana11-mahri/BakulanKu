@@ -65,13 +65,13 @@ test('a fraction of a pack is refused on the screen before anything is sent', as
   expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(0);
 });
 
-test('an employee sees it is for the owner; Pemula sees the plan hint', async ({ page }) => {
+test('an employee sees it is for the owner; Pemula has the screen too', async ({ page }) => {
   await mockApi(page, routes({ 'GET /v1/me': () => staff(['pesanan.lihat']) }));
   await page.goto('/pedagang/opname');
   await expect(page.getByText('Hanya untuk pemilik')).toBeVisible();
   const free = await page.context().newPage();
   const calls = await mockApi(free, routes({ 'GET /v1/me': () => me({ plan: 'pemula' }) }));
   await free.goto('/pedagang/opname');
-  await expect(free.getByText('Fitur ini ada di paket Pedagang')).toBeVisible();
-  expect(calls.filter((c) => c.path.includes('/stock-takes'))).toHaveLength(0);
+  await expect.poll(() => calls.filter((c) => c.path.includes('/stock-takes')).length).toBeGreaterThan(0);
+  await expect(free.getByText('Fitur ini ada di paket Pedagang')).toHaveCount(0);
 });

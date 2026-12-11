@@ -101,10 +101,9 @@ describe('the profit report', () => {
 });
 
 describe('who sees it', () => {
-  it('Pemula gets 403 fitur_paket; an employee gets 403; another store sees nothing of it', async () => {
+  it('Pemula may read it; an employee gets 403; another store sees nothing of it', async () => {
     const P1 = await fresh('pemula');
-    const res = await report(P1, P);
-    expect([res.statusCode, res.json().error.code]).toEqual([403, 'fitur_paket']);
+    expect((await report(P1, P)).statusCode).toBe(200);
     const A = await fresh();
     await sold(A, '2026-12-02T03:00:00Z', [['Mi', 5_000, 3_000]]);
     const staff = await h.member(A.storeId, 'karyawan', { 'produk.ubah': true });

@@ -424,3 +424,10 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - **Struk:** `/pedagang/kasir/struk/[orderId]`, dicetak dengan `window.print()`, CSS cetak menyembunyikan menu.
 - Tautan "Chat WhatsApp" disembunyikan di detail pesanan bila sumbernya `kasir`.
 - **Perlu keputusan PO:** CLAUDE.md aturan 16 masih menyebut "bon dari Kasir" belum ada; sekarang sudah ada, jadi kalimatnya perlu diubah (bon dari pesanan tetap belum ada).
+
+## Paket: Pemula disamakan dengan Pedagang (12 Des 2026), menunggu persetujuan PO untuk migrasi 0030
+- Keputusan PO: Pemula punya semua fitur Pedagang; yang beda hanya jumlah transaksi (100 per bulan, pesanan online dan penjualan Kasir dihitung bersama) dan batas 100 produk. Akun karyawan Pemula jadi 1 (sama dengan Pedagang). Juragan tetap: Excel, 3 lapak, 5 karyawan, bantuan prioritas.
+- Kode: `packages/shared/src/plans.ts` (Pemula memakai daftar fitur Pedagang), kuota di `POST /pos-sales` (`409 transaksi_penuh`), teks paket di landing, bantuan, syarat, dan tagihan.
+- **Migrasi `0030_kuota_transaksi_kasir.sql` (skema): hanya menghapus pengecualian `sumber <> 'kasir'` pada fungsi `toko_bisa_terima_pesanan`. Belum dijalankan di DB dev `bakulanku`; hanya dipakai DB tes. Perlu persetujuan PO sebelum merge dan sebelum dijalankan di mana pun.**
+- Efek samping: "Barang masuk" manual di Stok ditolak untuk semua paket (`pakai_kulakan`), karena kulakan kini ada di semua paket; stok naik lewat Kulakan atau hitung ulang. Masa uji coba 30 hari kini hanya mengangkat batas 100 produk dan 100 transaksi.
+- Tes: 5 spec e2e (bon, kulakan, opname, produk, untung-rugi) disesuaikan karena petunjuk "naik paket" untuk Pemula tidak muncul lagi. 35 spec e2e lain sudah gagal sebelum perubahan ini (usang terhadap redesign Antigravity), tidak disentuh.

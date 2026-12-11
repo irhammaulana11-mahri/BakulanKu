@@ -186,15 +186,15 @@ describe('plan comparison', () => {
   const cell = (label: RegExp, plan: 'pemula' | 'pedagang' | 'juragan') => PLAN_COMPARISON.flatMap((g) => g.rows).find((r) => label.test(r.label))!.cells[plan];
 
   it('takes its numbers from the plan limits the API enforces', () => {
-    expect([cell(/Pesanan per bulan/, 'pemula'), cell(/Pesanan per bulan/, 'pedagang')]).toEqual(['100', 'Tanpa batas']);
+    expect([cell(/Transaksi per bulan/, 'pemula'), cell(/Transaksi per bulan/, 'pedagang')]).toEqual(['100', 'Tanpa batas']);
     expect([cell(/Produk aktif/, 'pemula'), cell(/Produk aktif/, 'juragan')]).toEqual(['100', 'Tanpa batas']);
     expect([cell(/Jumlah lapak/, 'pemula'), cell(/Jumlah lapak/, 'juragan')]).toEqual(['1 lapak', 'Sampai 3 lapak']);
-    expect([cell(/Akun karyawan/, 'pemula'), cell(/Akun karyawan/, 'pedagang'), cell(/Akun karyawan/, 'juragan')]).toEqual(['Hanya pemilik', '1 akun', '5 akun per lapak']);
+    expect([cell(/Akun karyawan/, 'pemula'), cell(/Akun karyawan/, 'pedagang'), cell(/Akun karyawan/, 'juragan')]).toEqual(['1 akun', '1 akun', '5 akun per lapak']);
   });
 
-  it('puts the paid features on Pedagang and above, Excel and priority help on Juragan only, and the merchant QRIS on every plan', () => {
+  it('gives every plan the Pedagang features, Excel and priority help on Juragan only, and the merchant QRIS on every plan', () => {
     for (const label of [/Multi-satuan/, /Kulakan/, /untung rugi/, /Stok opname/, /Bon pelanggan/]) {
-      expect([cell(label, 'pemula'), cell(label, 'pedagang'), cell(label, 'juragan')]).toEqual([false, true, true]);
+      expect([cell(label, 'pemula'), cell(label, 'pedagang'), cell(label, 'juragan')]).toEqual([true, true, true]);
     }
     for (const label of [/Excel/, /Bantuan prioritas/]) {
       expect([cell(label, 'pemula'), cell(label, 'pedagang'), cell(label, 'juragan')]).toEqual([false, false, true]);
