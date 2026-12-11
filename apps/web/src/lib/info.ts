@@ -11,7 +11,7 @@ export interface InfoSection {
 }
 
 export interface InfoPageContent {
-  path: '/kebijakan-privasi' | '/syarat-layanan' | '/bantuan';
+  path: '/kebijakan-privasi' | '/syarat-layanan' | '/bantuan' | '/aplikasi';
   title: string;
   description: string;
   /** YYYY-MM-DD, shown as "Terakhir diperbarui". Change it whenever the text changes. */
@@ -20,11 +20,14 @@ export interface InfoPageContent {
   sections: InfoSection[];
   /** Legal pages number their sections so people can refer to them. */
   numbered?: boolean;
+  /** The "Draf" notice is about legal text. A page without legal text sets this to false. Default: true. */
+  legalDraft?: boolean;
 }
 
 /** Footer order. */
 export const INFO_LINKS = [
   { href: '/bantuan', label: 'Bantuan' },
+  { href: '/aplikasi', label: 'Pasang aplikasi' },
   { href: '/syarat-layanan', label: 'Syarat layanan' },
   { href: '/kebijakan-privasi', label: 'Kebijakan privasi' },
 ] as const;
@@ -64,7 +67,10 @@ export function formatUpdatedDate(isoDate: string): string {
   return dateFormat.format(date);
 }
 
-export function infoMetadata(page: { title: string; description: string }, draft: boolean = INFO_PAGES_DRAFT): Metadata {
+export function infoMetadata(
+  page: { title: string; description: string; legalDraft?: boolean },
+  draft: boolean = INFO_PAGES_DRAFT && page.legalDraft !== false,
+): Metadata {
   const metadata = { title: page.title, description: page.description };
   return draft ? { ...metadata, robots: { index: false, follow: true } } : metadata;
 }

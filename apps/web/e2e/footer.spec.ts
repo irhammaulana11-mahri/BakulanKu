@@ -18,7 +18,7 @@ for (const [name, width, height, columns] of [['desktop', 1440, 900, 4], ['table
     await page.goto('/');
     const footer = page.getByRole('contentinfo');
     await expect(footer.getByRole('heading', { level: 2 })).toHaveText(['Menu cepat', 'Informasi', 'Kontak kami']);
-    await expect(footer.getByRole('navigation', { name: 'Informasi' }).getByRole('link')).toHaveText(['Bantuan', 'Syarat layanan', 'Kebijakan privasi']);
+    await expect(footer.getByRole('navigation', { name: 'Informasi' }).getByRole('link')).toHaveText(['Bantuan', 'Pasang aplikasi', 'Syarat layanan', 'Kebijakan privasi']);
     const chat = footer.getByRole('link', { name: 'Chat WhatsApp' });
     await expect(chat).toHaveAttribute('href', /^https:\/\/wa\.me\/6281234567890\?text=/);
     await expect(footer).toContainText(`© ${new Date().getFullYear()} BakulanKu`);

@@ -5,6 +5,8 @@ const PAGES = [
   { path: '/kebijakan-privasi', title: 'Kebijakan Privasi', shot: 'kebijakan-privasi' },
   { path: '/syarat-layanan', title: 'Syarat Layanan', shot: 'syarat-layanan' },
   { path: '/bantuan', title: 'Bantuan', shot: 'bantuan' },
+  // No legal text, so no "Draf" notice.
+  { path: '/aplikasi', title: 'Pasang Aplikasi', shot: 'aplikasi', draft: false },
 ];
 
 for (const info of PAGES) {
@@ -16,7 +18,9 @@ for (const info of PAGES) {
 
     test('shows the draft notice, the date and an Indonesian title', async ({ page }) => {
       await expect(page).toHaveTitle(`${info.title} · BakulanKu`);
-      await expect(page.getByRole('note').getByText('Draf — menunggu persetujuan')).toBeVisible();
+      const notice = page.getByRole('note').getByText('Draf — menunggu persetujuan');
+      if (info.draft === false) await expect(notice).toHaveCount(0);
+      else await expect(notice).toBeVisible();
       await expect(page.getByText(/Terakhir diperbarui \d{1,2} \w+ \d{4}/)).toBeVisible();
       await page.screenshot({ path: `${SCREENSHOTS}/${info.shot}-atas-360.png` });
     });
@@ -56,7 +60,7 @@ for (const info of PAGES) {
       await expect(page.locator(last)).toBeInViewport();
     });
 
-    test('links to the other two pages from the footer', async ({ page }) => {
+    test('links to the other information pages from the footer', async ({ page }) => {
       const footer = page.getByRole('contentinfo').getByRole('navigation', { name: 'Informasi' });
       for (const other of PAGES) {
         const link = footer.getByRole('link', { name: other.title, exact: false });
@@ -85,7 +89,7 @@ test('help answers open with a tap and the support number is a placeholder', asy
   await expect(page.getByText('«[belum ditentukan: nomor WhatsApp bantuan]»').first()).toBeVisible();
 });
 
-test('landing page footer links to the three information pages', async ({ page }) => {
+test('landing page footer links to the information pages', async ({ page }) => {
   await page.route('**/api/v1/markets', (route) => route.fulfill({ json: { items: [] } }));
   await page.goto('/');
   const footer = page.getByRole('contentinfo');

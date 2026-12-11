@@ -3,6 +3,7 @@ import path from 'node:path';
 import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, SESSION_RULES, TRIAL_DAYS } from '@bakulanku/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { appPage } from '@/content/app';
 import { helpPage } from '@/content/help';
 import { IN_DEVELOPMENT, PLAN_COMPARISON, PLAN_OFFERS } from '@/content/plans';
 import { privacyPage } from '@/content/privacy';
@@ -10,7 +11,7 @@ import { termsPage } from '@/content/terms';
 import { pendingFacts } from '@/lib/info';
 import type { InfoPageContent } from '@/lib/info';
 
-const pages: Record<string, InfoPageContent> = { privacy: privacyPage, terms: termsPage, help: helpPage };
+const pages: Record<string, InfoPageContent> = { privacy: privacyPage, terms: termsPage, help: helpPage, app: appPage };
 
 /** Everything a reader sees on the page, as plain text. */
 function text(page: InfoPageContent): string {
