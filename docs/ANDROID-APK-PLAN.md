@@ -36,9 +36,10 @@ Pemilik: BK-FE = Antigravity, BK-BE = Claude Code, BK-ORCH = Claude Code. Satu t
 | A-01 | Merge WA gateway ke `main` | BK-INT | A-00 lulus; PO setuju |
 
 ### Fase 1 — PWA siap pasang (tanpa skema, auth, atau pembayaran)
+Status 11 Des 2026: **A-10, A-11, A-12 dikerjakan** di branch `feature/pwa-manifest` (belum diuji di HP nyata). Daftar cek uji perangkat: `docs/audit/pwa/CHECKLIST-PERANGKAT.md`.
 | ID | Tugas | Pemilik | Selesai bila |
 |---|---|---|---|
-| A-10 | Manifest: `id`, `scope`, ikon `maskable` 512, `screenshots` (360×800 dan 1080×1920), `shortcuts` (Pesanan, Kasir, Uang masuk), `categories`, `orientation: portrait` | BK-FE | Lighthouse "Installable" lulus; dialog install Chrome Android rapi |
+| A-10 | Manifest: `id`, `scope`, ikon `maskable` 512, `screenshots` (360×800 dan 1080×1920), `shortcuts` (Pesanan, Kasir, Kas), `categories`, `orientation: portrait` | BK-FE | Lighthouse "Installable" lulus; dialog install Chrome Android rapi |
 | A-11 | Halaman `/offline` dan `sw.js` ditinjau: hanya cache aset statis dan halaman cadangan; tidak ada antrean transaksi | BK-FE, review BK-BE | Tes e2e: reload offline menampilkan `/offline`; tidak ada klaim offline di UI |
 | A-12 | Jaring pengaman Android: viewport, `theme-color`, safe-area, back button, pull-to-refresh tidak mengganggu | BK-FE | Alur pesanan pembeli dan papan pesanan pedagang selesai di 360–390px |
 
