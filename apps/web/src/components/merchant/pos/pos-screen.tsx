@@ -1,7 +1,8 @@
 'use client';
 
-import { formatRupiah } from '@bakulanku/shared';
-import { ShoppingBasket } from 'lucide-react';
+import { canUse, formatRupiah } from '@bakulanku/shared';
+import { History, ShoppingBasket } from 'lucide-react';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { ProductPhoto } from '@/components/product-photo';
@@ -15,6 +16,7 @@ import { filterProducts, type CategoryFilter, type Product } from '@/lib/product
 import { fetchCatalog } from '@/lib/products/fetch';
 import { photoUrl } from '@/lib/products/photo';
 import { useLoad } from '@/lib/use-load';
+import { storePlan } from '@/lib/merchant/access';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { BarcodeScanner } from './barcode-scanner';
@@ -127,7 +129,12 @@ export function PosScreen() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-24">
-      <PageHeader title="Kasir" subtitle="Penjualan langsung di lapak" backHref="/pedagang/pesanan" />
+      <PageHeader
+        title="Kasir"
+        subtitle="Penjualan langsung di lapak"
+        backHref="/pedagang/pesanan"
+        action={<Button asChild variant="outline"><Link href="/pedagang/kasir/riwayat"><History aria-hidden />Hari ini</Link></Button>}
+      />
       <p role="status" className="sr-only">{added ? `${added} ditambahkan` : ''}</p>
       {body}
       {count > 0 && (
@@ -144,6 +151,7 @@ export function PosScreen() {
         onOpenChange={setPaying}
         storeId={store.storeId}
         canVoid={store.permissions.includes('pesanan.batalkan')}
+        canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
         lines={priced.lines}
         total={priced.total}
         onChange={(next) => { setLines(next); if (next.length === 0) setPaying(false); }}

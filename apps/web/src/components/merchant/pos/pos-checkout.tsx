@@ -1,11 +1,13 @@
 'use client';
 
 import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { CircleCheck, Minus, Plus, Trash2 } from 'lucide-react';
+import { CircleCheck, Minus, Plus, Printer, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { useLoad } from '@/lib/use-load';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { ChoiceChips, FieldError, RupiahField } from '@/components/ui/form-controls';
+import { ChoiceChips, FieldError, RupiahField, SelectField } from '@/components/ui/form-controls';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
@@ -18,12 +20,14 @@ const stepOf = (line: PricedLine) => (isWeighed(line.product, line.unit) ? '0.1'
 const stepButton = 'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
 
 /** The sale so far, how it is paid, and the receipt once the server has booked it. */
-export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total, onChange, onDone }: {
+export function PosCheckout({ open, onOpenChange, storeId, canVoid, canCredit, lines, total, onChange, onDone }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   storeId: string;
   /** The owner may take a sale back (a sensitive action: the server asks for the WhatsApp code and writes the audit log). */
   canVoid: boolean;
+  /** The owner on a plan with bon: the sale may go on a customer's credit instead of being paid now. */
+  canCredit: boolean;
   lines: readonly PricedLine[];
   total: number;
   onChange: (lines: SaleLine[]) => void;
@@ -32,16 +36,25 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
 }) {
   const [channel, setChannel] = useState<PaymentChannel>('tunai');
   const [received, setReceived] = useState<number | null>(null);
+  const [customerId, setCustomerId] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [taking, setTaking] = useState(false);
-  const [receipt, setReceipt] = useState<{ order: Receipt; change: number | null; channel: PaymentChannel; voided: boolean } | null>(null);
+  const [receipt, setReceipt] = useState<{ order: Receipt; change: number | null; channel: PaymentChannel; voided: boolean; customerName: string | null } | null>(null);
   // One key per sale: pressing "Selesai" again after a bad connection is the same sale, never a second one. Changing the sale makes a new one.
   const key = useRef<{ for: string; value: string } | null>(null);
 
-  const signature = JSON.stringify([channel, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
+  const customers = useLoad(
+    (signal) => api.request('listCustomers', { params: { storeId }, query: { limit: 100, onlyOwing: 'false' }, signal }),
+    open && channel === 'bon' ? `${storeId}:bon` : null,
+  );
+  const debtors = customers.data?.items ?? [];
+  const debtor = debtors.find((c) => c.id === customerId) ?? null;
+  const overLimit = debtor !== null && debtor.creditLimit !== null && debtor.balance + total > debtor.creditLimit;
+  const signature = JSON.stringify([channel, customerId, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
   const change = channel === 'tunai' ? changeDue(total, received) : null;
   const short = channel === 'tunai' && received !== null && received < total;
+  const needsCustomer = channel === 'bon' && (debtor === null || overLimit);
 
   const setQuantity = (target: PricedLine, direction: 'up' | 'down') => {
     const next = stepQuantity(target.line.quantity, direction, { step: stepOf(target), min: '0', max: '999999' });
@@ -55,11 +68,11 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
     try {
       const order = await api.request('createPosSale', {
         params: { storeId },
-        body: buildSaleBody(lines.map((l) => l.line), channel),
+        body: buildSaleBody(lines.map((l) => l.line), channel, customerId),
         idempotencyKey: key.current.value,
       });
       key.current = null;
-      setReceipt({ order, change, channel, voided: false });
+      setReceipt({ order, change, channel, voided: false, customerName: debtor?.name ?? null });
     } catch (error) {
       setFailure(error);
     } finally {
@@ -71,6 +84,7 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
     setReceipt(null);
     setReceived(null);
     setChannel('tunai');
+    setCustomerId('');
     setFailure(null);
     onDone();
   }
@@ -91,6 +105,11 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
       footer={receipt ? (
         <div className="flex flex-col gap-2">
           <Button size="lg" className="w-full" onClick={startNew}>Penjualan baru</Button>
+          {!receipt.voided && (
+            <Button asChild size="lg" variant="outline" className="w-full">
+              <Link href={`/pedagang/kasir/struk/${receipt.order.id}`} target="_blank"><Printer aria-hidden />Cetak struk</Link>
+            </Button>
+          )}
           {canVoid && !receipt.voided && (
             <Button size="lg" variant="outline" className="w-full" onClick={() => setTaking(true)}>Batalkan penjualan ini</Button>
           )}
@@ -98,7 +117,7 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
       ) : (
         <div className="flex flex-col gap-2">
           {failure !== null && <FormError message={errorMessage(failure)} />}
-          <Button size="lg" className="w-full" loading={saving} disabled={saving || lines.length === 0 || short} onClick={() => void finish()}>
+          <Button size="lg" className="w-full" loading={saving} disabled={saving || lines.length === 0 || short || needsCustomer} onClick={() => void finish()}>
             Selesai · {formatRupiah(total)}
           </Button>
         </div>
@@ -114,7 +133,11 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
         <div className="flex flex-col items-center gap-3 p-6 text-center" role="status">
           <CircleCheck aria-hidden className="size-14 text-success-strong" />
           <p className="text-3xl font-extrabold tabular-nums">{formatRupiah(receipt.order.finalTotal ?? total)}</p>
-          <p className="text-muted-foreground">Dibayar {PAYMENT_LABELS[receipt.channel]}. Sudah masuk ke Uang masuk dan stok berkurang.</p>
+          <p className="text-muted-foreground">
+            {receipt.channel === 'bon'
+              ? `Dicatat sebagai bon ${receipt.customerName ?? ''}. Stok berkurang, uangnya belum masuk sampai dibayar.`
+              : `Dibayar ${PAYMENT_LABELS[receipt.channel]}. Sudah masuk ke Uang masuk dan stok berkurang.`}
+          </p>
           {receipt.change !== null && receipt.change > 0 && (
             <p className="rounded-xl bg-primary-soft px-4 py-3 text-xl font-extrabold text-primary-strong">Kembalian {formatRupiah(receipt.change)}</p>
           )}
@@ -164,7 +187,7 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
           <ChoiceChips
             legend="Dibayar dengan"
             name="bayar-kasir"
-            options={(['tunai', 'qris_di_lapak'] as const).map((value) => ({ value, label: PAYMENT_LABELS[value] }))}
+            options={(canCredit ? ['tunai', 'qris_di_lapak', 'bon'] as const : ['tunai', 'qris_di_lapak'] as const).map((value) => ({ value, label: PAYMENT_LABELS[value] }))}
             value={channel}
             onChange={setChannel}
           />
@@ -178,6 +201,29 @@ export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total
               </div>
               {change !== null && change > 0 && <p className="text-lg font-extrabold text-primary-strong">Kembalian {formatRupiah(change)}</p>}
               {short && <FieldError>Uang dari pembeli kurang dari total.</FieldError>}
+            </div>
+          )}
+          {channel === 'bon' && (
+            <div className="flex flex-col gap-3">
+              {customers.error ? (
+                <FieldError>Daftar pelanggan belum bisa dimuat. Coba lagi sebentar.</FieldError>
+              ) : debtors.length === 0 && !customers.loading ? (
+                <p className="text-sm text-muted-foreground">
+                  Belum ada pelanggan. Tambahkan dulu di <Link className="font-semibold text-primary-strong underline" href="/pedagang/bon">Bon pelanggan</Link>.
+                </p>
+              ) : (
+                <SelectField
+                  label="Bon atas nama"
+                  value={customerId}
+                  onChange={setCustomerId}
+                  options={[{ value: '', label: 'Pilih pelanggan' }, ...debtors.filter((c) => c.isActive).map((c) => ({
+                    value: c.id, label: c.balance > 0 ? `${c.name} · utang ${formatRupiah(c.balance)}` : c.name,
+                  }))]}
+                  error={overLimit ? 'Bon ini melewati batas bon pelanggan.' : undefined}
+                  hint={debtor && debtor.creditLimit !== null && !overLimit ? `Batas bon ${formatRupiah(debtor.creditLimit)}.` : undefined}
+                />
+              )}
+              <p className="text-sm text-muted-foreground">Barang dibawa sekarang, dibayar nanti. Belum ada uang masuk di buku kas.</p>
             </div>
           )}
           {channel === 'qris_di_lapak' && (

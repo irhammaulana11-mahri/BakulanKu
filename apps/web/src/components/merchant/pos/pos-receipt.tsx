@@ -1,0 +1,67 @@
+'use client';
+
+import { formatQuantity, formatRupiah } from '@bakulanku/shared';
+import { Printer } from 'lucide-react';
+import { ErrorBlock } from '@/components/error-block';
+import { Button } from '@/components/ui/button';
+import { StatusBlock } from '@/components/ui/status-block';
+import { api } from '@/lib/api';
+import { useLoad } from '@/lib/use-load';
+import { useMerchantStore } from '../merchant-store';
+import { PageHeader } from '../page-header';
+
+const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+
+/** A receipt that prints on a thermal printer or an ordinary page: the rest of the screen is hidden when printing (see globals.css). */
+export function PosReceipt({ orderId }: { orderId: string }) {
+  const { store } = useMerchantStore();
+  const loaded = useLoad((signal) => api.request('getMerchantOrder', { params: { storeId: store.storeId, orderId }, signal }), `${store.storeId}:${orderId}`);
+  const order = loaded.data;
+
+  let body;
+  if (loaded.error) body = <ErrorBlock error={loaded.error} onRetry={loaded.reload} retrying={loaded.loading} />;
+  else if (!order) body = <StatusBlock kind="loading" title="Memuat struk…" />;
+  else if (order.source !== 'kasir') body = <StatusBlock kind="error" title="Bukan penjualan Kasir" description="Struk hanya untuk penjualan di Kasir." />;
+  else {
+    const lines = order.items.filter((item) => item.status === 'tersedia');
+    body = (
+      <article aria-label={`Struk penjualan ${order.number}`} className="mx-auto w-full max-w-[80mm] rounded-xl border bg-card p-4 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black">
+        <div className="text-center">
+          <p className="text-base font-extrabold">{store.name}</p>
+          <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(order.createdAt))}</p>
+          <p className="text-xs text-muted-foreground print:text-black">Penjualan #{order.number}</p>
+          {order.status === 'dibatalkan' && <p className="mt-1 font-extrabold uppercase">Dibatalkan</p>}
+        </div>
+        <ul className="mt-3 flex flex-col gap-1.5 border-y border-dashed py-3">
+          {lines.map((item) => (
+            <li key={item.id}>
+              <p className="font-semibold break-words">{item.productName}</p>
+              <p className="flex justify-between gap-2 tabular-nums">
+                <span>{formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit)} × {formatRupiah(item.unitPrice)}</span>
+                <span>{formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex justify-between gap-2 text-base font-extrabold tabular-nums">
+          <span>Total</span><span>{formatRupiah(order.finalTotal ?? order.estimatedTotal)}</span>
+        </p>
+        <p className="mt-4 text-center text-xs">Terima kasih sudah berbelanja.</p>
+      </article>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-md px-4 pb-24 print:max-w-none print:p-0">
+      <div data-no-print>
+        <PageHeader title="Struk" backHref="/pedagang/kasir/riwayat" />
+      </div>
+      {body}
+      {order && order.source === 'kasir' && (
+        <div data-no-print className="mt-4">
+          <Button size="lg" className="w-full" onClick={() => window.print()}><Printer aria-hidden />Cetak struk</Button>
+        </div>
+      )}
+    </main>
+  );
+}

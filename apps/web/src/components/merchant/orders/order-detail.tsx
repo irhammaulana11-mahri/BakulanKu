@@ -147,7 +147,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         title={order.buyerName}
         backHref={BACK}
         subtitle={`Pesanan #${order.number} · via ${sourceLabel(order.source)} · ${pickupText(order)}`}
-        action={(
+        // A sale at the stall has no buyer number ('-'): there is nobody to chat with.
+        action={order.source === 'kasir' ? undefined : (
           <Button
             asChild
             variant="ghost"

@@ -22,7 +22,7 @@ export interface PricedLine {
   wholesale: boolean;
 }
 
-export const PAYMENT_LABELS: Record<PaymentChannel, string> = { tunai: 'Tunai', qris_di_lapak: 'QRIS' };
+export const PAYMENT_LABELS: Record<PaymentChannel, string> = { tunai: 'Tunai', qris_di_lapak: 'QRIS', bon: 'Bon' };
 
 /** What the unit costs per piece of it: the base unit follows the product's (daily) price, the others have their own. */
 export const unitPrice = (product: Product, unit: Unit): number | null => (unit.isBase ? product.price : unit.price);
@@ -87,9 +87,10 @@ export function priceSale(lines: readonly SaleLine[], products: readonly Product
 
 export const hasTobacco = (priced: readonly PricedLine[]) => priced.some((l) => l.product.isTobacco);
 
-export const buildSaleBody = (lines: readonly SaleLine[], paymentChannel: PaymentChannel) => ({
+export const buildSaleBody = (lines: readonly SaleLine[], paymentChannel: PaymentChannel, customerId?: string) => ({
   items: lines.map(({ productId, unitId, quantity }) => ({ productId, unitId, quantity })),
   paymentChannel,
+  ...(paymentChannel === 'bon' && customerId ? { customerId } : {}),
 });
 
 /** Change to give back; null while the money given is less than the total. */

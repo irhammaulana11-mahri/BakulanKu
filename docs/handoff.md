@@ -416,3 +416,11 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Koreksi buku kas untuk baris `kasir` kini ditolak (409 `batalkan_lewat_kasir`), supaya uang dan stok tidak berpisah (sama dengan bon dan pengeluaran).
 - Tombol "Batalkan penjualan ini" ada di struk Kasir (hanya pemilik). **Belum ada** daftar penjualan Kasir hari ini untuk membatalkan penjualan lama: harus lewat layar baru dari Antigravity bila PO mau.
 - Tautan WA di detail pesanan web untuk penjualan kasir masih perlu disembunyikan (nomor `-`).
+
+## Kasir: bon, riwayat, struk, dan pesan WA pesanan (12 Des 2026), sebelum merge
+- **Pesan WA ke pembeli setelah pesan lewat link toko:** isi pesanan (nama dan jumlah, maks 20 baris lalu "dan N barang lainnya"), total, tautan pantau pesanan. Dikirim sekali per pesanan baru (ulangan kunci yang sama tidak mengirim lagi), lewat sesi WA toko. Bila pesanan langsung diterima otomatis, teksnya "Total … Bayar saat ambil"; bila belum, "pedagang akan menimbang dulu, belum perlu bayar". Antrean WA yang mati hanya dicatat di log, pesanan tetap jadi. File: `packages/shared/src/messages.ts` (`orderReceivedMessage`), `apps/api/src/routes/buyer-orders.ts`.
+- **Bon dari Kasir:** `paymentChannel: 'bon'` + `customerId` di `POST /pos-sales`. Tidak ada perubahan skema: catatan `piutang` (utang) terhubung ke pesanan lewat `pesanan_id`, tanpa baris kas dan tanpa `payments`. Butuh izin `bon.kelola` dan paket dengan `customer_credit`; menghormati batas bon pelanggan. Pembatalan penjualan bon mengurangi bon (catatan pembalik) dan menolak bila bon sudah sebagian dibayar (`saldo_negatif`). Pembatalan catatan bon yang berasal dari Kasir lewat daftar bon ditolak (`batalkan_lewat_kasir`) supaya stok ikut kembali.
+- **Riwayat:** `GET /pos-sales?date=` (hari toko, terbaru dulu, total yang tidak dibatalkan) dan layar `/pedagang/kasir/riwayat` dengan tombol Batalkan untuk pemilik.
+- **Struk:** `/pedagang/kasir/struk/[orderId]`, dicetak dengan `window.print()`, CSS cetak menyembunyikan menu.
+- Tautan "Chat WhatsApp" disembunyikan di detail pesanan bila sumbernya `kasir`.
+- **Perlu keputusan PO:** CLAUDE.md aturan 16 masih menyebut "bon dari Kasir" belum ada; sekarang sudah ada, jadi kalimatnya perlu diubah (bon dari pesanan tetap belum ada).

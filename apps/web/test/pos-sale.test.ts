@@ -54,6 +54,12 @@ describe('the sale in progress', () => {
     });
   });
 
+  it('names the customer only for a sale on credit', () => {
+    const lines = [{ productId: 'p1', unitId: 'u1', quantity: '1' }];
+    expect(buildSaleBody(lines, 'bon', 'c1')).toEqual({ items: lines, paymentChannel: 'bon', customerId: 'c1' });
+    expect(buildSaleBody(lines, 'tunai', 'c1')).toEqual({ items: lines, paymentChannel: 'tunai' });
+  });
+
   it('knows when tobacco is in the sale', () => {
     const cig = product('p3', { isTobacco: true });
     expect(hasTobacco(priceSale([{ productId: 'p3', unitId: 'p3-u', quantity: '1' }], [cig]).lines)).toBe(true);
