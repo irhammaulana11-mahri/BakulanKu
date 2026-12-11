@@ -14538,6 +14538,8 @@
                           "enum": [
                             "wazap",
                             "starsender",
+                            "fonnte",
+                            "watzap",
                             "cloud_api",
                             "outbox"
                           ]
@@ -14557,6 +14559,8 @@
                             "enum": [
                               "wazap",
                               "starsender",
+                              "fonnte",
+                              "watzap",
                               "cloud_api",
                               "outbox"
                             ]
@@ -14960,6 +14964,8 @@
               "enum": [
                 "wazap",
                 "starsender",
+                "fonnte",
+                "watzap",
                 "cloud_api",
                 "outbox"
               ]
@@ -14989,6 +14995,8 @@
                           "enum": [
                             "wazap",
                             "starsender",
+                            "fonnte",
+                            "watzap",
                             "cloud_api",
                             "outbox"
                           ]
@@ -15008,6 +15016,8 @@
                             "enum": [
                               "wazap",
                               "starsender",
+                              "fonnte",
+                              "watzap",
                               "cloud_api",
                               "outbox"
                             ]
@@ -15378,6 +15388,8 @@
               "enum": [
                 "wazap",
                 "starsender",
+                "fonnte",
+                "watzap",
                 "cloud_api",
                 "outbox"
               ]
@@ -15688,6 +15700,8 @@
               "enum": [
                 "wazap",
                 "starsender",
+                "fonnte",
+                "watzap",
                 "cloud_api",
                 "outbox"
               ]
@@ -15717,6 +15731,8 @@
                           "enum": [
                             "wazap",
                             "starsender",
+                            "fonnte",
+                            "watzap",
                             "cloud_api",
                             "outbox"
                           ]
@@ -15736,6 +15752,8 @@
                             "enum": [
                               "wazap",
                               "starsender",
+                              "fonnte",
+                              "watzap",
                               "cloud_api",
                               "outbox"
                             ]
@@ -16119,6 +16137,8 @@
                           "enum": [
                             "wazap",
                             "starsender",
+                            "fonnte",
+                            "watzap",
                             "cloud_api",
                             "outbox"
                           ]
@@ -16138,6 +16158,8 @@
                             "enum": [
                               "wazap",
                               "starsender",
+                              "fonnte",
+                              "watzap",
                               "cloud_api",
                               "outbox"
                             ]
@@ -31262,7 +31284,9 @@
                           "type": "string",
                           "enum": [
                             "wazap",
-                            "starsender"
+                            "starsender",
+                            "fonnte",
+                            "watzap"
                           ]
                         },
                         {
@@ -31612,7 +31636,9 @@
                     "type": "string",
                     "enum": [
                       "wazap",
-                      "starsender"
+                      "starsender",
+                      "fonnte",
+                      "watzap"
                     ]
                   },
                   "sessionId": {
@@ -31676,7 +31702,9 @@
                           "type": "string",
                           "enum": [
                             "wazap",
-                            "starsender"
+                            "starsender",
+                            "fonnte",
+                            "watzap"
                           ]
                         },
                         {
@@ -32048,7 +32076,9 @@
                           "type": "string",
                           "enum": [
                             "wazap",
-                            "starsender"
+                            "starsender",
+                            "fonnte",
+                            "watzap"
                           ]
                         },
                         {

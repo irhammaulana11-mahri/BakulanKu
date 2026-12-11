@@ -5,7 +5,7 @@
  * transaction. The audit row never holds the key or an old value.
  */
 import { schema as s, sealSecret, type Transaction } from '@bakulanku/db';
-import type { apiSchema } from '@bakulanku/shared';
+import { waProviderUsesSession, type apiSchema } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { sessionIsLive } from '../session';
@@ -65,7 +65,7 @@ export function waSettingsHandlers(deps: WaSettingsDeps): Record<string, Handler
       const sealedKey = sealSecret(body.apiKey, seal.publicKey, { storeId: store.storeId, version: seal.version });
       // The settings that are not secret: only what the owner gave. The key never goes in here (the database refuses any other key).
       const config = { ...(body.baseUrl !== undefined && { baseUrl: body.baseUrl }), ...(body.timeoutMs !== undefined && { timeoutMs: body.timeoutMs }) };
-      const sessionId = body.provider === 'wazap' ? body.sessionId! : null;
+      const sessionId = waProviderUsesSession(body.provider) ? body.sessionId! : null;
       // The database starts every new or changed session as `belum_diuji`, whatever is written here.
       await tx.insert(s.storeWaSettings).values({
         storeId: store.storeId, provider: body.provider, sessionId, config, sealedKey, keyVersion: seal.version, updatedAt: now, updatedBy: userId,

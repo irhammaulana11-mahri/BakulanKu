@@ -265,3 +265,30 @@ test('a failed StarSender test names StarSender, and an editor opened on it star
   // The key is never shown again: it has to be typed anew.
   await expect(section(page).getByLabel('Kunci API perangkat StarSender')).toHaveValue('');
 });
+
+test('chooses WatZap (a number key next to the account key) and Fonnte (only a token)', async ({ page }) => {
+  const calls = await mockApi(page, routes({
+    [`GET ${URL()}`]: () => reply(NONE),
+    [`PUT ${URL()}`]: () => reply(apiSchema.waSettings.parse({ configured: true, provider: 'watzap', sessionId: 'NUMBERKEY1', baseUrl: null, timeoutMs: null, status: 'belum_diuji', testedAt: null })),
+  }));
+  await page.goto('/pedagang/lainnya');
+  await section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' }).click();
+  await section(page).getByLabel('Layanan WhatsApp').selectOption('fonnte');
+  await expect(section(page).getByLabel('ID sesi')).toHaveCount(0);
+  await expect(section(page).getByLabel('Token perangkat Fonnte')).toHaveAttribute('type', 'password');
+  await section(page).getByLabel('Layanan WhatsApp').selectOption('watzap');
+  await expect(section(page).getByLabel('Number Key WatZap')).toBeVisible();
+  await expect(section(page).getByLabel('API Key akun WatZap')).toHaveAttribute('type', 'password');
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+  // The number key is needed before anything is sent.
+  await section(page).getByLabel('API Key akun WatZap').fill('kunci-akun-123');
+  await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Isi Number Key' })).toBeVisible();
+  expect(writes(calls, 'PUT')).toHaveLength(0);
+  await section(page).getByLabel('Number Key WatZap').fill('NUMBERKEY1');
+  await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
+  await expect(section(page).getByText('NUMBERKEY1', { exact: true })).toBeVisible();
+  expect(writes(calls, 'PUT').map((c) => c.body)).toEqual([{ provider: 'watzap', sessionId: 'NUMBERKEY1', apiKey: 'kunci-akun-123' }]);
+});

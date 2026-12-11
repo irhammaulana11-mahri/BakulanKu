@@ -275,7 +275,8 @@ function KeyedForm({ gateway, provider, busy, setBusy, onList }: {
 }) {
   const definition = waProviderDefinition(provider);
   const addressField = definition.fields.find((field) => field.key === 'baseUrl');
-  const needsSession = definition.fields.some((field) => field.key === 'sessionId');
+  const sessionField = definition.fields.find((field) => field.key === 'sessionId');
+  const needsSession = sessionField !== undefined;
   const [baseUrl, setBaseUrl] = useState(gateway.baseUrl ?? (provider === 'wazap' ? WAZAP_ADDRESS : ''));
   const [sessionId, setSessionId] = useState(gateway.sessionId ?? '');
   const [apiKey, setApiKey] = useState('');
@@ -303,7 +304,7 @@ function KeyedForm({ gateway, provider, busy, setBusy, onList }: {
       }
     }
     if (addressField?.required && !address) next.baseUrl ??= 'Isi alamat API';
-    if (needsSession && !sessionId.trim()) next.sessionId ??= 'Isi ID sesi';
+    if (needsSession && !sessionId.trim()) next.sessionId ??= `Isi ${sessionField?.label ?? 'ID sesi'}`;
     if (!gateway.keySet && !apiKey.trim()) next.apiKey ??= 'Isi kunci API untuk pengaturan pertama';
     setErrors(next);
     if (!parsed.success || Object.keys(next).length > 0) return;
@@ -330,8 +331,8 @@ function KeyedForm({ gateway, provider, busy, setBusy, onList }: {
       {needsSession && (
         <TextField
           subtle
-          label="ID sesi"
-          hint="Sesi WhatsApp yang sudah tersambung di Wazap. Huruf, angka, garis bawah, atau tanda hubung."
+          label={sessionField!.label}
+          hint={provider === 'wazap' ? 'Sesi WhatsApp yang sudah tersambung di Wazap. Huruf, angka, garis bawah, atau tanda hubung.' : sessionField!.hint}
           autoComplete="off" maxLength={64}
           value={sessionId} error={errors.sessionId} disabled={saving}
           onChange={(event) => edited(setSessionId)(event.target.value)}
@@ -356,7 +357,7 @@ function KeyedForm({ gateway, provider, busy, setBusy, onList }: {
         onChange={(event) => edited(setSeconds)(event.target.value)}
       />
       <p className="text-sm text-muted-foreground">
-        Mengubah alamat, ID sesi, batas waktu, atau kunci mematikan gateway ini sampai diuji lagi.
+        Mengubah alamat, ID sesi atau Number Key, batas waktu, atau kunci mematikan gateway ini sampai diuji lagi.
       </p>
       <Button type="submit" loading={saving} disabled={busy !== undefined && !saving}>Simpan</Button>
       <p role="status" className="font-semibold">{saved && 'Tersimpan. Uji dulu sebelum dipakai.'}</p>

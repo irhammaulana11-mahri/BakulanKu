@@ -57,6 +57,16 @@ describe('a store session on another gateway', () => {
     expect(await causeOf(t.owner.db.insert(s.storeWaSettings).values(STAR({ provider: 'telegram' })))).toMatch(/pengaturan_wa_toko_penyedia/);
   });
 
+  it('keeps Fonnte without a session id, and refuses WatZap without its number key', async () => {
+    await clear();
+    await asOwner((tx) => tx.insert(s.storeWaSettings).values(STAR({ provider: 'fonnte' })));
+    expect(await stored()).toMatchObject({ provider: 'fonnte', sessionId: null });
+    await clear();
+    expect(await causeOf(t.owner.db.insert(s.storeWaSettings).values(STAR({ provider: 'watzap' })))).toMatch(/pengaturan_wa_toko_sesi_wazap/);
+    await t.owner.db.insert(s.storeWaSettings).values(STAR({ provider: 'watzap', sessionId: 'NUMBERKEY1' }));
+    expect(await stored()).toMatchObject({ provider: 'watzap', sessionId: 'NUMBERKEY1' });
+  });
+
   it.each([
     ['a key that rides along', { apiKey: 'rahasia' }],
     ['a token', { token: 'rahasia' }],
@@ -178,6 +188,30 @@ describe('the platform list', () => {
     expect(await insert('alamat', ['https://api.starsender.online/api'])).toMatch(/gateway_wa_aktif_lengkap/);
     expect(await insert('kunci_tersegel, versi_kunci', [SEALED, 1])).toMatch(/gateway_wa_aktif_lengkap/);
     expect(await insert('alamat, kunci_tersegel, versi_kunci', ['https://api.starsender.online/api', SEALED, 1])).toBe('allowed');
+  });
+
+  it('stores Fonnte and WatZap; WatZap, like Wazap, needs its number key to be switched on', async () => {
+    await t.owner.db.delete(s.waGateways);
+    await asAdmin((tx) => tx.insert(s.waGateways).values({ provider: 'fonnte', baseUrl: 'https://api.fonnte.com', ...KEYED, updatedBy: adminId }));
+    await asAdmin((tx) => tx.insert(s.waGateways).values({ provider: 'watzap', baseUrl: 'https://api.watzap.id/v1', sessionId: 'NUMBERKEY1', ...KEYED, updatedBy: adminId }));
+    const insert = async (values: string) => {
+      const client = await t.owner.pool.connect();
+      try {
+        await client.query('begin');
+        await client.query('set local session_replication_role = replica');
+        await client.query('delete from gateway_wa where penyedia = $1', ['watzap']);
+        await client.query(`insert into gateway_wa (penyedia, aktif, alamat, kunci_tersegel, versi_kunci${values ? ', session_id' : ''}) values ('watzap', true, 'https://api.watzap.id/v1', $1, 1${values ? ", 'NUMBERKEY1'" : ''})`, [SEALED]);
+        await client.query('rollback');
+        return 'allowed';
+      } catch (error) {
+        await client.query('rollback');
+        return (error as Error).message;
+      } finally {
+        client.release();
+      }
+    };
+    expect(await insert('')).toMatch(/gateway_wa_aktif_lengkap/);
+    expect(await insert('with')).toBe('allowed');
   });
 
   it('still refuses a gateway that is not on the list', async () => {

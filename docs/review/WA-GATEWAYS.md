@@ -28,3 +28,12 @@ Rentang IPv4 dan IPv6 yang ditolak, DNS rebinding (satu lookup untuk pemeriksaan
 - Kode kegagalan StarSender tidak terdokumentasi; baru terbukti dengan uji kirim memakai akun asli.
 - Platform memakai kolom tetap (`alamat`, `session_id`, `batas_waktu_ms`), bukan jsonb: gateway yang butuh bidang lain memerlukan perubahan skema.
 - Migrasi 0027 belum dijalankan di database dev atau server mana pun.
+
+## Tambahan: Fonnte dan WatZap (11 Des 2026)
+
+Belum direview Antigravity (review di atas mencakup sampai StarSender). Review kedua diperlukan sebelum merge.
+
+- **Fonnte** (`packages/wa/src/fonnte.ts`): `POST https://api.fonnte.com/send`, header `Authorization: <token>`, isi form `target`, `message`, `countryCode`. Id pesan dari `id[0]`. `token invalid` dianggap penolakan akhir (401). Alasan lain (kuota, target salah) tidak dicoba ulang dan tidak masuk pesan galat. Dokumentasi tidak memuat kode HTTP, batas kirim, atau idempotensi.
+- **WatZap** (`packages/wa/src/watzap.ts`): `POST https://api.watzap.id/v1/send_message`, tanpa header otorisasi: `api_key` dan `number_key` ada di isi JSON, jadi **kunci akun tetap disegel** dan Number Key disimpan di kolom `session_id` (pengenal, tidak berguna tanpa kunci akun). HTTP selalu 200, jadi hasil dibaca dari `status`: `1002/1003/1004` penolakan akhir, `1005` nomor offline dan `false` batas kirim dicoba ulang, `1001/3001` tidak. Tidak ada id pesan maupun idempotensi; kegagalan jaringan setelah timeout bisa mengirim dua kali (panduan WatZap sendiri: jangan kirim ulang otomatis).
+- Migrasi `0028_gateway_wa_fonnte_watzap`: hanya memperluas daftar `penyedia` dan syarat `session_id` (wajib untuk Wazap dan WatZap). Tidak mengubah data atau hak akses.
+- Semua alamat yang diketik pedagang atau admin tetap lewat `isSafeGatewayUrl` dan `createGuardedFetch`.

@@ -53,7 +53,8 @@ function Editor({ settings, onSaved, onCancel }: { settings: WaSettings; onSaved
 
   const definition = waProviderDefinition(form.provider);
   const addressField = definition.fields.find((field) => field.key === 'baseUrl');
-  const needsSession = definition.fields.some((field) => field.key === 'sessionId');
+  const sessionField = definition.fields.find((field) => field.key === 'sessionId');
+  const needsSession = sessionField !== undefined;
   // Changing the gateway keeps what was typed for the others, but only what this gateway uses is sent.
   const switchProvider = (value: string) => change({ provider: value as WaProviderId });
 
@@ -63,7 +64,7 @@ function Editor({ settings, onSaved, onCancel }: { settings: WaSettings; onSaved
         {WA_PROVIDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </SelectField>
       {needsSession && (
-        <FieldShell label={`ID sesi ${definition.label}`} hint={`Ada di dashboard ${definition.label}, di sesi WhatsApp lapak Anda.`}>
+        <FieldShell label={`${sessionField!.label} ${definition.label}`} hint={form.provider === 'wazap' ? `Ada di dashboard ${definition.label}, di sesi WhatsApp lapak Anda.` : sessionField!.hint}>
           {({ id, describedBy }) => (
             <input id={id} type="text" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false}
               value={form.sessionId} onChange={(event) => change({ sessionId: event.target.value })} className={inputClass} />
@@ -191,7 +192,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
         <div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1">
             <dt className="text-sm font-semibold text-muted-foreground">Layanan</dt><dd className="font-semibold">{providerName(data.provider)}</dd>
-            {data.sessionId && (<><dt className="text-sm font-semibold text-muted-foreground">ID sesi</dt><dd className="break-all font-semibold">{data.sessionId}</dd></>)}
+            {data.sessionId && (<><dt className="text-sm font-semibold text-muted-foreground">{data.provider === 'watzap' ? 'Number Key' : 'ID sesi'}</dt><dd className="break-all font-semibold">{data.sessionId}</dd></>)}
             {data.baseUrl && (<><dt className="text-sm font-semibold text-muted-foreground">Alamat</dt><dd className="break-all font-semibold">{hostOf(data.baseUrl)}</dd></>)}
             <dt className="text-sm font-semibold text-muted-foreground">Status</dt>
             <dd><Badge tone={status === 'terhubung' ? 'success' : status === 'gagal' ? 'warning' : 'neutral'}>{WA_STATUS_LABEL[status]}</Badge></dd>
@@ -201,7 +202,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
         </div>
       ) : (
         <p className="rounded-lg border bg-card p-3">
-          Pesan ke pembeli dikirim lewat WhatsApp BakulanKu. Anda bisa memakai sesi WhatsApp lapak sendiri lewat Wazap atau StarSender.
+          Pesan ke pembeli dikirim lewat WhatsApp BakulanKu. Anda bisa memakai sesi WhatsApp lapak sendiri lewat Wazap, StarSender, Fonnte, atau WatZap.
         </p>
       )}
       {notice && <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">{notice}</p>}

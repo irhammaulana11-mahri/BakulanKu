@@ -6,8 +6,8 @@
  * the connection is made, and is checked once more here. Nothing of the key is kept or logged.
  */
 import { openSecret, SealError, type Database } from '@bakulanku/db';
-import { isSafeGatewayUrl, WA_DEFAULT_TIMEOUT_MS } from '@bakulanku/shared';
-import { createGuardedFetch, createWhatsAppSender, isGatewayError, STARSENDER_DEFAULT_URL, type WhatsAppSender } from '@bakulanku/wa';
+import { isSafeGatewayUrl, WA_DEFAULT_TIMEOUT_MS, waProviderDefaultUrl, waProviderUsesSession, type WaProviderId } from '@bakulanku/shared';
+import { createGuardedFetch, createKeyedSender, isGatewayError, type WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
 
 /** The server cannot use the store's session (no private key for its version, or the sealed value does not open): a fault of ours, not of the store's key. */
@@ -19,7 +19,7 @@ export class StoreSenderConfigurationError extends Error {
 }
 
 interface SessionRow {
-  penyedia: 'wazap' | 'starsender'; konfigurasi: { baseUrl?: string; timeoutMs?: number } | null; session_id: string | null;
+  penyedia: WaProviderId; konfigurasi: { baseUrl?: string; timeoutMs?: number } | null; session_id: string | null;
   kunci_tersegel: Buffer; versi_kunci: number; status: string; diubah_pada: Date | string;
 }
 
@@ -38,7 +38,7 @@ export interface StoreSenderDeps {
 }
 
 export interface StoreSenderOptions {
-  provider: 'wazap' | 'starsender';
+  provider: WaProviderId;
   baseUrl: string;
   apiKey: string;
   sessionId?: string;
@@ -56,9 +56,7 @@ export interface StoreSession {
 }
 
 export function createStoreSenders(deps: StoreSenderDeps) {
-  const build = deps.buildSender ?? ((options): WhatsAppSender => options.provider === 'starsender'
-    ? createWhatsAppSender({ provider: 'starsender', baseUrl: options.baseUrl, apiKey: options.apiKey, timeoutMs: options.timeoutMs, fetch: options.fetch })
-    : createWhatsAppSender({ provider: 'wazap', baseUrl: options.baseUrl, apiKey: options.apiKey, sessionId: options.sessionId!, timeoutMs: options.timeoutMs, fetch: options.fetch }));
+  const build = deps.buildSender ?? ((options): WhatsAppSender => createKeyedSender(options));
   const guarded = deps.guardedFetch ?? createGuardedFetch();
 
   async function read(storeId: string): Promise<SessionRow | undefined> {
@@ -88,13 +86,13 @@ export function createStoreSenders(deps: StoreSenderDeps) {
         baseUrl = wazap.baseUrl;
         timeoutMs = config.timeoutMs ?? wazap.timeoutMs;
       } else {
-        baseUrl = config.baseUrl ?? STARSENDER_DEFAULT_URL;
+        baseUrl = config.baseUrl ?? waProviderDefaultUrl(row.penyedia) ?? '';
         // The database and the API have checked this text already; it is checked again where it is used.
         if (!isSafeGatewayUrl(baseUrl)) throw new StoreSenderConfigurationError('The address of a store session is not allowed');
         timeoutMs = config.timeoutMs ?? WA_DEFAULT_TIMEOUT_MS;
         fetchFor = guarded;
       }
-      if (row.penyedia === 'wazap' && !row.session_id) throw new StoreSenderConfigurationError('A Wazap session has no session id');
+      if (waProviderUsesSession(row.penyedia) && !row.session_id) throw new StoreSenderConfigurationError('This gateway needs a session id or number key');
       const privateKey = deps.privateKeys[row.versi_kunci];
       if (!privateKey) throw new StoreSenderConfigurationError(`No private key for sealing version ${row.versi_kunci}`);
       let apiKey: string;

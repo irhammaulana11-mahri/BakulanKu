@@ -20,7 +20,7 @@ import { PRODUCT_KINDS } from './product';
 import { quantitySchema } from './quantity';
 import { slugSchema } from './slug';
 import { stockBalanceSchema, stockQuantitySchema, unitNameSchema } from './units';
-import { isSafeGatewayUrl, WA_PROVIDER_IDS } from './wa-gateway-config';
+import { isSafeGatewayUrl, WA_PROVIDER_IDS, waProviderUsesSession } from './wa-gateway-config';
 
 const id = z.uuid();
 const date = z.iso.date();
@@ -682,8 +682,8 @@ export const waSettingsBody = z.strictObject({
   timeoutMs: z.number().int().min(1_000).max(60_000).optional(),
   apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi'),
 }).superRefine((value, context) => {
-  if (value.provider === 'wazap' && value.sessionId === undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'ID sesi wajib diisi.' });
-  if (value.provider !== 'wazap' && value.sessionId !== undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'Gateway ini tidak memakai ID sesi.' });
+  if (waProviderUsesSession(value.provider) && value.sessionId === undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'ID sesi wajib diisi.' });
+  if (!waProviderUsesSession(value.provider) && value.sessionId !== undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'Gateway ini tidak memakai ID sesi.' });
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });

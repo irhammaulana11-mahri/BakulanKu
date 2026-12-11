@@ -4,7 +4,7 @@
  * gateway untested and off, lets only a tested one be switched on, and audits each change without the key.
  */
 import { schema as s, sealSecret } from '@bakulanku/db';
-import { WA_GATEWAYS, WA_PROVIDER_IDS, waProviderConfig, type apiSchema, type WaProviderId } from '@bakulanku/shared';
+import { WA_GATEWAYS, WA_PROVIDER_IDS, waProviderConfig, waProviderUsesSession, type apiSchema, type WaProviderId } from '@bakulanku/shared';
 import { eq, ne } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
@@ -65,10 +65,10 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
       // What this gateway needs, and nothing else: StarSender takes no session id, and without an address it uses its own.
       const config = waProviderConfig(id).safeParse({
         ...(body.baseUrl !== undefined && { baseUrl: body.baseUrl }),
-        ...(id === 'wazap' && { sessionId: body.sessionId }),
+        ...(waProviderUsesSession(id) && { sessionId: body.sessionId }),
         timeoutMs: body.timeoutMs,
       });
-      if (!config.success || (id !== 'wazap' && body.sessionId !== undefined)) {
+      if (!config.success || (!waProviderUsesSession(id) && body.sessionId !== undefined)) {
         return fail(reply, 400, 'data_tidak_valid', id === 'wazap' ? 'Isi alamat API dan ID sesi dengan benar.' : 'Pengaturan gateway ini belum benar. Periksa alamat dan batas waktunya.');
       }
       if (body.apiKey && !deps.seal) {
@@ -79,7 +79,7 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
         if (!before && !body.apiKey) throw new Refused(400, 'kunci_wajib', 'Isi kunci API untuk pengaturan pertama.');
         const now = deps.now();
         const values = {
-          baseUrl: config.data.baseUrl, sessionId: id === 'wazap' ? body.sessionId : null, timeoutMs: config.data.timeoutMs, updatedAt: now, updatedBy: adminId,
+          baseUrl: config.data.baseUrl, sessionId: waProviderUsesSession(id) ? body.sessionId : null, timeoutMs: config.data.timeoutMs, updatedAt: now, updatedBy: adminId,
           ...(body.apiKey && deps.seal && { sealedKey: sealSecret(body.apiKey, deps.seal.publicKey, { storeId: `gateway:${id}`, version: deps.seal.version }), keyVersion: deps.seal.version }),
         };
         await tx.insert(g).values({ provider: id, ...values }).onConflictDoUpdate({ target: g.provider, set: values });

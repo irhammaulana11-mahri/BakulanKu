@@ -6,13 +6,14 @@
  * used for one gateway, and never logged.
  */
 import { openSecret, SealError, type Database } from '@bakulanku/db';
-import { createGuardedFetch, createWhatsAppSender, type TextMessage, type WhatsAppSender } from '@bakulanku/wa';
+import { createGuardedFetch, createKeyedSender, createWhatsAppSender, type TextMessage, type WhatsAppSender } from '@bakulanku/wa';
+import { waProviderUsesSession, WA_PROVIDER_IDS } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
 
 export const gatewayKeyContext = (provider: string, version: number) => ({ storeId: `gateway:${provider}`, version });
 
 interface GatewayRow {
-  penyedia: 'wazap' | 'starsender' | 'cloud_api' | 'outbox';
+  penyedia: 'wazap' | 'starsender' | 'fonnte' | 'watzap' | 'cloud_api' | 'outbox';
   alamat: string | null; session_id: string | null; batas_waktu_ms: number;
   kunci_tersegel: Buffer | null; versi_kunci: number | null; status: string; diubah_pada: Date | string;
 }
@@ -72,8 +73,8 @@ export function createPlatformSender(deps: PlatformSenderDeps) {
       return { sender: deps.outbox(), stamp: row.diubah_pada };
     }
     const { alamat: baseUrl, kunci_tersegel: sealed, versi_kunci: version, session_id: sessionId } = row;
-    // StarSender has no session id; Wazap needs one.
-    if ((row.penyedia !== 'wazap' && row.penyedia !== 'starsender') || !baseUrl || !sealed || !version || (row.penyedia === 'wazap' && !sessionId)) {
+    // Wazap and WatZap need a session id or number key; the others have none.
+    if (!(WA_PROVIDER_IDS as readonly string[]).includes(row.penyedia) || !baseUrl || !sealed || !version || (waProviderUsesSession(row.penyedia) && !sessionId)) {
       throw new GatewayConfigurationError(`The ${row.penyedia} gateway is not complete`);
     }
     const privateKey = deps.privateKeys[version];
@@ -84,6 +85,9 @@ export function createPlatformSender(deps: PlatformSenderDeps) {
     } catch (error) {
       if (error instanceof SealError) throw new GatewayConfigurationError('A sealed gateway key could not be opened');
       throw error;
+    }
+    if (row.penyedia === 'fonnte' || row.penyedia === 'watzap') {
+      return { sender: createKeyedSender({ provider: row.penyedia, baseUrl, apiKey, sessionId: sessionId ?? undefined, timeoutMs: row.batas_waktu_ms, fetch: guarded }), stamp: row.diubah_pada };
     }
     if (row.penyedia === 'starsender') {
       return { sender: buildStarSender({ baseUrl, apiKey, timeoutMs: row.batas_waktu_ms, fetch: guarded }), stamp: row.diubah_pada };

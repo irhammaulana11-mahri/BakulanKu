@@ -248,6 +248,28 @@ describe('POST test', () => {
   });
 });
 
+describe('a session on Fonnte or WatZap', () => {
+  it('keeps a Fonnte session without a session id', async () => {
+    const C = await h.store('wa-fonnte');
+    const res = await put({ provider: 'fonnte', apiKey: KEY }, C, C);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ configured: true, provider: 'fonnte', sessionId: null, baseUrl: null });
+    expect(res.body).not.toContain(KEY);
+    expect((await put({ provider: 'fonnte', apiKey: KEY, sessionId: 'x1' }, C, C)).statusCode).toBe(400);
+  });
+
+  it('keeps a WatZap session only with its number key, and seals the account key', async () => {
+    const C = await h.store('wa-watzap');
+    expect((await put({ provider: 'watzap', apiKey: KEY }, C, C)).statusCode).toBe(400);
+    const res = await put({ provider: 'watzap', apiKey: KEY, sessionId: 'NUMBERKEY1' }, C, C);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ provider: 'watzap', sessionId: 'NUMBERKEY1' });
+    const stored = (await row(C))!;
+    expect(stored).toMatchObject({ provider: 'watzap', sessionId: 'NUMBERKEY1', config: {} });
+    expect(openSecret(stored.sealedKey, keys.privateKey, { storeId: C.storeId, version: 1 })).toBe(KEY);
+  });
+});
+
 describe('a session on StarSender, or on an address of the owner\'s own', () => {
   const star = { provider: 'starsender', apiKey: KEY };
 

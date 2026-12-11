@@ -77,12 +77,12 @@ describe('who may use it', () => {
 });
 
 describe('the list', () => {
-  it('shows wazap, starsender and outbox as available, cloud_api as not yet, and nothing active at first', async () => {
+  it('shows wazap, starsender, fonnte, watzap and outbox as available, cloud_api as not yet, and nothing active at first', async () => {
     const response = await call('GET', URL_);
     expect(response.statusCode).toBe(200);
     const body = response.json();
     expect(body.activeId).toBeNull();
-    expect(body.gateways.map((x: { id: string; available: boolean }) => [x.id, x.available])).toEqual([['wazap', true], ['starsender', true], ['cloud_api', false], ['outbox', true]]);
+    expect(body.gateways.map((x: { id: string; available: boolean }) => [x.id, x.available])).toEqual([['wazap', true], ['starsender', true], ['fonnte', true], ['watzap', true], ['cloud_api', false], ['outbox', true]]);
     expect(wazap(body)).toMatchObject({ configured: false, keySet: false, status: null, active: false });
   });
 });
@@ -199,6 +199,31 @@ describe('switching a gateway on and off', () => {
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.code).toBe('gateway_hanya_pengembangan');
     expect(production).toBe(true);
+  });
+});
+
+describe('Fonnte and WatZap', () => {
+  const row = (body: { gateways: { id: string }[] }, id: string) => body.gateways.find((x) => x.id === id) as Record<string, unknown>;
+
+  it('Fonnte takes only a token and uses its own address', async () => {
+    await t.owner.db.execute(sql`delete from gateway_wa`);
+    const response = await call('PUT', `${URL_}/fonnte`, { apiKey: 'fonnte_token_rahasia_1', timeoutMs: 15000 });
+    expect(response.statusCode).toBe(200);
+    expect(row(response.json(), 'fonnte')).toMatchObject({ configured: true, keySet: true, status: 'belum_diuji', active: false, baseUrl: 'https://api.fonnte.com', sessionId: null });
+    expect(response.body).not.toContain('fonnte_token_rahasia_1');
+  });
+
+  it('WatZap needs the number key next to the account key, and keeps the key sealed', async () => {
+    const response = await call('PUT', `${URL_}/watzap`, { apiKey: 'watzap_kunci_akun_1', sessionId: 'NUMBERKEY1', timeoutMs: 15000 });
+    expect(response.statusCode).toBe(200);
+    expect(row(response.json(), 'watzap')).toMatchObject({ configured: true, keySet: true, baseUrl: 'https://api.watzap.id/v1', sessionId: 'NUMBERKEY1' });
+    expect(response.body).not.toContain('watzap_kunci_akun_1');
+    const [stored] = (await t.owner.db.execute(sql`select kunci_tersegel from gateway_wa where penyedia = 'watzap'`)).rows as { kunci_tersegel: Buffer }[];
+    expect(stored!.kunci_tersegel.includes(Buffer.from('watzap_kunci_akun_1'))).toBe(false);
+  });
+
+  it('refuses an address that is not public for both', async () => {
+    expect((await call('PUT', `${URL_}/watzap`, { apiKey: 'kunci_rahasia_123', sessionId: 'NUMBERKEY1', baseUrl: 'https://10.0.0.5/x' })).statusCode).toBe(400);
   });
 });
 

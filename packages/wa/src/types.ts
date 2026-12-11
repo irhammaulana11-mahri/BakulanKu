@@ -7,6 +7,6 @@ export interface TextMessage {
 }
 
 export interface WhatsAppSender {
-  readonly provider: 'baileys' | 'cloud_api' | 'wazap' | 'starsender' | 'outbox';
+  readonly provider: 'baileys' | 'cloud_api' | 'wazap' | 'starsender' | 'fonnte' | 'watzap' | 'outbox';
   sendText(message: TextMessage): Promise<{ messageId: string }>;
 }

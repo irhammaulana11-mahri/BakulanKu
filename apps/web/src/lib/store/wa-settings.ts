@@ -1,4 +1,4 @@
-import { apiSchema, isSafeGatewayUrl, WA_PROVIDER_IDS, waProviderDefinition, type WaProviderId } from '@bakulanku/shared';
+import { apiSchema, isSafeGatewayUrl, WA_PROVIDER_IDS, waProviderDefinition, waProviderUsesSession, type WaProviderId } from '@bakulanku/shared';
 import type { RequestInput, ResponseOf } from '@/lib/api';
 
 export type WaSettings = ResponseOf<'getWaSettings'>;
@@ -33,11 +33,12 @@ export function waBody(form: WaForm): { body: WaBody } | { error: string } {
   const apiKey = form.apiKey.trim();
   const baseUrl = form.baseUrl.trim();
   const seconds = form.seconds.trim();
-  const needsSession = form.provider === 'wazap';
+  const needsSession = waProviderUsesSession(form.provider);
+  const sessionLabel = form.provider === 'watzap' ? 'Number Key' : 'ID sesi';
   if (needsSession) {
-    if (!sessionId) return { error: 'Isi ID sesi' };
-    if (!/^[A-Za-z0-9_-]+$/.test(sessionId)) return { error: 'ID sesi hanya boleh huruf, angka, garis bawah, dan tanda hubung' };
-    if (sessionId.length > 64) return { error: 'ID sesi terlalu panjang (maksimal 64 karakter)' };
+    if (!sessionId) return { error: `Isi ${sessionLabel}` };
+    if (!/^[A-Za-z0-9_-]+$/.test(sessionId)) return { error: `${sessionLabel} hanya boleh huruf, angka, garis bawah, dan tanda hubung` };
+    if (sessionId.length > 64) return { error: `${sessionLabel} terlalu panjang (maksimal 64 karakter)` };
   }
   if (baseUrl && !isSafeGatewayUrl(baseUrl)) return { error: 'Alamat API harus diawali https:// dan berupa nama situs huruf kecil, tanpa kata sandi atau nomor port' };
   let timeoutMs: number | undefined;

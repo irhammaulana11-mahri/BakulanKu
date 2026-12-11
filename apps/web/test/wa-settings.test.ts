@@ -56,7 +56,7 @@ describe('a session on another gateway', () => {
   });
 
   it('offers exactly the gateways of the shared list', () => {
-    expect(WA_PROVIDER_OPTIONS.map((option) => option.value)).toEqual(['wazap', 'starsender']);
+    expect(WA_PROVIDER_OPTIONS.map((option) => option.value)).toEqual(['wazap', 'starsender', 'fonnte', 'watzap']);
   });
 });
 

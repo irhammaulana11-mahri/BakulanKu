@@ -5,11 +5,16 @@
  */
 import { z } from 'zod';
 
-export const WA_PROVIDER_IDS = ['wazap', 'starsender'] as const;
+export const WA_PROVIDER_IDS = ['wazap', 'starsender', 'fonnte', 'watzap'] as const;
 export type WaProviderId = (typeof WA_PROVIDER_IDS)[number];
+
+/** Gateways that also need an identifier of the connected number or session next to the key (kept in the `session_id` column). */
+export const waProviderUsesSession = (id: string): boolean => id === 'wazap' || id === 'watzap';
 
 export const WA_DEFAULT_TIMEOUT_MS = 15_000;
 const STARSENDER_URL = 'https://api.starsender.online/api';
+const FONNTE_URL = 'https://api.fonnte.com';
+const WATZAP_URL = 'https://api.watzap.id/v1';
 
 /**
  * A gateway address the server will call, so it must not be a way into our own network. Plain https on the standard port, a real
@@ -47,7 +52,13 @@ const sessionId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const CONFIGS = {
   wazap: z.object({ baseUrl: address, sessionId, timeoutMs: timeoutMs.default(WA_DEFAULT_TIMEOUT_MS) }).strict(),
   starsender: z.object({ baseUrl: address.default(STARSENDER_URL), timeoutMs: timeoutMs.default(WA_DEFAULT_TIMEOUT_MS) }).strict(),
+  fonnte: z.object({ baseUrl: address.default(FONNTE_URL), timeoutMs: timeoutMs.default(WA_DEFAULT_TIMEOUT_MS) }).strict(),
+  watzap: z.object({ baseUrl: address.default(WATZAP_URL), sessionId, timeoutMs: timeoutMs.default(WA_DEFAULT_TIMEOUT_MS) }).strict(),
 } as const;
+
+/** The hosted address of a gateway that has one (Wazap is always given an address). */
+export const waProviderDefaultUrl = (id: WaProviderId): string | undefined =>
+  id === 'starsender' ? STARSENDER_URL : id === 'fonnte' ? FONNTE_URL : id === 'watzap' ? WATZAP_URL : undefined;
 
 export const waProviderConfig = <Id extends WaProviderId>(id: Id): (typeof CONFIGS)[Id] => CONFIGS[id];
 
@@ -90,6 +101,27 @@ const DEFINITIONS: Record<WaProviderId, WaProviderDefinition> = {
     ],
     secretLabel: 'Kunci API perangkat',
     secretHint: 'Ada di menu Perangkat pada dashboard StarSender.',
+  },
+  fonnte: {
+    id: 'fonnte',
+    label: 'Fonnte',
+    description: 'Gateway di fonnte.com. Isi token perangkat (nomor WhatsApp) dari akun Fonnte Anda.',
+    fields: [
+      { key: 'baseUrl', label: 'Alamat API', hint: `Biarkan kosong untuk memakai ${FONNTE_URL}`, required: false, placeholder: FONNTE_URL },
+    ],
+    secretLabel: 'Token perangkat',
+    secretHint: 'Ada di menu Device pada dashboard Fonnte. Siapa pun yang memegang token bisa mengirim pesan dari nomor Anda.',
+  },
+  watzap: {
+    id: 'watzap',
+    label: 'WatZap',
+    description: 'Gateway di watzap.id. Isi Number Key nomor yang dipakai, dan API Key akun dari area member WatZap.',
+    fields: [
+      { key: 'baseUrl', label: 'Alamat API', hint: `Biarkan kosong untuk memakai ${WATZAP_URL}`, required: false, placeholder: WATZAP_URL },
+      { key: 'sessionId', label: 'Number Key', hint: 'Ada di menu WhatsApp, tab API, pada nomor yang dipakai.', required: true },
+    ],
+    secretLabel: 'API Key akun',
+    secretHint: 'Ada di menu Integrations, API Key, di area member WatZap.',
   },
 };
 

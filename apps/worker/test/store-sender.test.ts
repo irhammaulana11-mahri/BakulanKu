@@ -193,6 +193,17 @@ describe('a session on another gateway or on an address of the store\'s own', ()
     expect(stub.sendText).toHaveBeenCalledOnce();
   });
 
+  it('builds Fonnte at its hosted address with no session id, and WatZap with its number key', async () => {
+    const f = await store('terhubung', { gateway: { provider: 'fonnte', sessionId: null } });
+    const fStub = own();
+    await handleNotification(message(f.storeId), platform(), 'kunci-1', senders(fStub));
+    expect(fStub.built).toEqual([{ provider: 'fonnte', baseUrl: 'https://api.fonnte.com', apiKey: KEY, timeoutMs: 15000, fetch: GUARDED }]);
+    const w = await store('terhubung', { gateway: { provider: 'watzap', sessionId: 'NUMBERKEY1' } });
+    const wStub = own();
+    await handleNotification(message(w.storeId), platform(), 'kunci-1', senders(wStub));
+    expect(wStub.built).toEqual([{ provider: 'watzap', baseUrl: 'https://api.watzap.id/v1', apiKey: KEY, sessionId: 'NUMBERKEY1', timeoutMs: 15000, fetch: GUARDED }]);
+  });
+
   it('uses the address and time limit the store gave, and still goes through the guarded fetch', async () => {
     const a = await store('terhubung', { gateway: { ...STAR, config: { baseUrl: 'https://api.contoh.id/api', timeoutMs: 22000 } } });
     const stub = own();

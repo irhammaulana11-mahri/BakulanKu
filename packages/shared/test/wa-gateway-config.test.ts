@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  WA_PROVIDER_IDS, isSafeGatewayUrl, waProviderConfig, waProviderDefinition,
+  WA_PROVIDER_IDS, isSafeGatewayUrl, waProviderConfig, waProviderDefaultUrl, waProviderDefinition, waProviderUsesSession,
 } from '../src/wa-gateway-config';
 
 describe('gateway address safety', () => {
@@ -45,8 +45,8 @@ describe('gateway address safety', () => {
 });
 
 describe('the gateways a store or the platform can set up', () => {
-  it('lists Wazap and StarSender', () => {
-    expect([...WA_PROVIDER_IDS]).toEqual(['wazap', 'starsender']);
+  it('lists Wazap, StarSender, Fonnte and WatZap', () => {
+    expect([...WA_PROVIDER_IDS]).toEqual(['wazap', 'starsender', 'fonnte', 'watzap']);
     for (const id of WA_PROVIDER_IDS) {
       const definition = waProviderDefinition(id);
       expect(definition.label).not.toBe('');
@@ -67,8 +67,22 @@ describe('the gateways a store or the platform can set up', () => {
     expect(parsed).toEqual({ baseUrl: 'https://api.starsender.online/api', timeoutMs: 15_000 });
   });
 
-  it.each(['wazap', 'starsender'] as const)('refuses an unsafe address and a bad time limit for %s', (id) => {
-    const base = id === 'wazap' ? { sessionId: 'lapak_1' } : {};
+  it('lets Fonnte run on its hosted address, and WatZap on its own once it has a number key', () => {
+    expect(waProviderConfig('fonnte').parse({})).toEqual({ baseUrl: 'https://api.fonnte.com', timeoutMs: 15_000 });
+    expect(waProviderConfig('watzap').safeParse({}).success).toBe(false);
+    expect(waProviderConfig('watzap').parse({ sessionId: 'NUMBERKEY1' })).toEqual({ baseUrl: 'https://api.watzap.id/v1', sessionId: 'NUMBERKEY1', timeoutMs: 15_000 });
+    expect(waProviderConfig('fonnte').safeParse({ sessionId: 'x' }).success).toBe(false);
+  });
+
+  it('says which gateways keep a session id or number key, and what its default address is', () => {
+    expect(WA_PROVIDER_IDS.filter(waProviderUsesSession)).toEqual(['wazap', 'watzap']);
+    expect(waProviderUsesSession('outbox')).toBe(false);
+    expect(WA_PROVIDER_IDS.map((id) => waProviderDefaultUrl(id))).toEqual([undefined, 'https://api.starsender.online/api', 'https://api.fonnte.com', 'https://api.watzap.id/v1']);
+    expect(waProviderDefinition('watzap').fields.map((f) => f.key)).toEqual(['baseUrl', 'sessionId']);
+  });
+
+  it.each(['wazap', 'starsender', 'fonnte', 'watzap'] as const)('refuses an unsafe address and a bad time limit for %s', (id) => {
+    const base = id === 'wazap' || id === 'watzap' ? { sessionId: 'lapak_1' } : {};
     const schema = waProviderConfig(id);
     expect(schema.safeParse({ ...base, baseUrl: 'https://127.0.0.1/api' }).success).toBe(false);
     expect(schema.safeParse({ ...base, baseUrl: 'https://api.contoh.id/api', timeoutMs: 999 }).success).toBe(false);

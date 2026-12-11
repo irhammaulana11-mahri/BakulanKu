@@ -240,3 +240,38 @@ describe('StarSender as the platform gateway', () => {
     expect(await status()).toMatchObject({ status: 'belum_diuji' });
   });
 });
+
+describe('Fonnte and WatZap as the platform gateway', () => {
+  const calls: Array<{ url: string; init: RequestInit }> = [];
+  const spy = (async (url: string, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return new Response(JSON.stringify(String(url).includes('watzap') ? { status: '200' } : { status: true, id: ['9001'] }));
+  }) as unknown as typeof fetch;
+  const withSpy = () => createPlatformSender({
+    db: t.worker.db, privateKeys: { 1: keys.privateKey }, fallback: fake('env'), cacheMs: 0, log: () => {}, guardedFetch: spy,
+  });
+  const save = async (values: Partial<typeof s.waGateways.$inferInsert> & { provider: 'fonnte' | 'watzap' }) => {
+    await t.owner.db.delete(s.waGateways);
+    await t.owner.db.insert(s.waGateways).values({
+      baseUrl: values.provider === 'fonnte' ? 'https://api.fonnte.com' : 'https://api.watzap.id/v1', timeoutMs: 9000, keyVersion: 1,
+      sealedKey: sealSecret(KEY, keys.publicKey, gatewayKeyContext(values.provider, 1)), ...values,
+    });
+    await pass();
+  };
+
+  it('sends through Fonnte with the token as the header, over the guarded fetch', async () => {
+    calls.length = 0;
+    await save({ provider: 'fonnte' });
+    await expect(withSpy().sender.sendText(message)).resolves.toEqual({ messageId: '9001' });
+    expect(calls[0]!.url).toBe('https://api.fonnte.com/send');
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe(KEY);
+  });
+
+  it('sends through WatZap with the number key from the session column and the account key in the body', async () => {
+    calls.length = 0;
+    await save({ provider: 'watzap', sessionId: 'NUMBERKEY1' });
+    await withSpy().sender.sendText(message);
+    expect(calls[0]!.url).toBe('https://api.watzap.id/v1/send_message');
+    expect(JSON.parse(String(calls[0]!.init.body))).toMatchObject({ api_key: KEY, number_key: 'NUMBERKEY1', phone_no: '6281234562210' });
+  });
+});
