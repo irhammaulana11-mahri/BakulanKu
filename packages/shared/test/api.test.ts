@@ -446,3 +446,50 @@ describe('prices, platform bank account and manual invoices (W-07d, stage 3b)', 
     expect(accepts(api.adminInvoice, { ...old, cycle: 'mingguan' })).toBe(false);
   });
 });
+
+describe('merchant sign-up with a market that is not listed', () => {
+  const base = { name: 'Bu Yati', phone: '081234562210', storeName: 'Sembako Bu Yati', goodsCategory: 'sembako' };
+  const listed = { ...base, marketId: id() };
+  const custom = { ...base, customMarketName: 'Pasar Legi', customMarketCity: 'Solo' };
+
+  it('takes a listed market, or a name and a city, and nothing else', () => {
+    expect(accepts(api.registrationBody, listed)).toBe(true);
+    expect(accepts(api.registrationBody, custom)).toBe(true);
+  });
+
+  it('refuses both at once, or neither', () => {
+    expect(accepts(api.registrationBody, { ...custom, marketId: id() })).toBe(false);
+    expect(accepts(api.registrationBody, base)).toBe(false);
+  });
+
+  it('refuses a name without a city, and a city without a name', () => {
+    expect(accepts(api.registrationBody, { ...base, customMarketName: 'Pasar Legi' })).toBe(false);
+    expect(accepts(api.registrationBody, { ...base, customMarketCity: 'Solo' })).toBe(false);
+  });
+
+  it('keeps the name and city between 2 and 80 characters once trimmed', () => {
+    expect(accepts(api.registrationBody, { ...custom, customMarketName: 'P' })).toBe(false);
+    expect(accepts(api.registrationBody, { ...custom, customMarketName: '  P  ' })).toBe(false);
+    expect(accepts(api.registrationBody, { ...custom, customMarketCity: 'S' })).toBe(false);
+    expect(accepts(api.registrationBody, { ...custom, customMarketName: 'P'.repeat(81) })).toBe(false);
+    expect(accepts(api.registrationBody, { ...custom, customMarketName: 'P'.repeat(80) })).toBe(true);
+  });
+
+  it('trims what it keeps, and refuses a field of its own', () => {
+    expect(api.registrationBody.parse({ ...custom, customMarketName: '  Pasar Legi ', customMarketCity: ' Solo  ' }))
+      .toMatchObject({ customMarketName: 'Pasar Legi', customMarketCity: 'Solo' });
+    expect(accepts(api.registrationBody, { ...custom, status: 'disetujui' })).toBe(false);
+  });
+
+  it('shows the admin which market is new, and the city it was typed with', () => {
+    const item = {
+      id: id(), name: 'Bu Yati', phone: '081234562210', storeName: 'Sembako Bu Yati', marketName: 'Pasar Legi',
+      goodsCategory: 'sembako', referralCode: null, status: 'menunggu_verifikasi', otpVerifiedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    const parse = (extra: object) => api.adminRegistrationList.safeParse({ items: [{ ...item, ...extra }], nextCursor: null });
+    expect(parse({ isNewMarket: true, customMarketCity: 'Solo' }).success).toBe(true);
+    expect(parse({ isNewMarket: false, customMarketCity: null }).success).toBe(true);
+    expect(parse({}).success).toBe(false);
+  });
+});

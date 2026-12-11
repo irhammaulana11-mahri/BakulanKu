@@ -145,7 +145,7 @@ describe('the queue', () => {
     expect(items.find((i) => i.id === second.id)).toEqual({
       id: second.id, name: 'Pak Darto', phone: e164(second.phone), storeName: 'Ikan Pak Darto', marketName: 'Pasar Wage',
       goodsCategory: 'daging_ikan', referralCode: null, status: 'menunggu_verifikasi',
-      otpVerifiedAt: clock.now.toISOString(), createdAt: expect.any(String),
+      otpVerifiedAt: clock.now.toISOString(), createdAt: expect.any(String), customMarketCity: null, isNewMarket: false,
     });
     expect(items.find((i) => i.id === first.id)).toMatchObject({ referralCode: 'WAGE01' });
 
@@ -358,5 +358,92 @@ describe('privacy', () => {
       for (const form of [phone, phone.slice(1), e164(phone).slice(1)]) expect(written).not.toContain(form);
     }
     for (const code of codes) expect(written).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
+  });
+});
+
+describe('a market that is not listed', () => {
+  const proposal = (name: string, city: string, overrides: Record<string, unknown> = {}) =>
+    signUp({ marketId: undefined, customMarketName: name, customMarketCity: city, ...overrides });
+  const marketsNamed = async (name: string, city?: string) =>
+    (await t.owner.db.select().from(s.markets)).filter((m) =>
+      m.name.trim().toLowerCase() === name.toLowerCase() && (city === undefined || m.city.trim().toLowerCase() === city.toLowerCase()));
+  const marketCount = async () => (await t.owner.db.select().from(s.markets)).length;
+  const marketAudit = (marketId: string) => t.owner.db.select().from(s.auditLogs)
+    .where(and(eq(s.auditLogs.objectType, 'pasar'), eq(s.auditLogs.objectId, marketId)));
+
+  it('stays in the queue under the name that was typed, marked as new, with its city', async () => {
+    const listed = await signUp();
+    const typed = await proposal('Pasar Legi', 'Solo');
+    const items = (await queue('?limit=100')).json().items as Record<string, unknown>[];
+    expect(items.find((i) => i.id === typed.id)).toMatchObject({
+      marketName: 'Pasar Legi', customMarketCity: 'Solo', isNewMarket: true,
+    });
+    expect(items.find((i) => i.id === listed.id)).toMatchObject({
+      marketName: 'Pasar Wage', customMarketCity: null, isNewMarket: false,
+    });
+  });
+
+  it('makes the market when the admin approves, puts the store in it and writes an audit entry', async () => {
+    const before = await marketCount();
+    const { id } = await proposal('Pasar Ngarsopuro', 'Surakarta');
+    expect(await marketsNamed('Pasar Ngarsopuro')).toEqual([]);
+
+    const response = await approve(id, 'lapak-ngarsopuro');
+    expect(response.statusCode).toBe(200);
+    const [created] = await marketsNamed('Pasar Ngarsopuro', 'Surakarta');
+    expect(created).toBeDefined();
+    expect(await marketCount()).toBe(before + 1);
+    const [store] = await storesWithSlug('lapak-ngarsopuro');
+    expect(store).toMatchObject({ marketId: created!.id });
+    expect(await marketAudit(created!.id)).toMatchObject([{
+      action: 'pasar.dibuat', actorUserId: adminId, actorRole: 'admin_platform', category: 'pengaturan', result: 'berhasil',
+    }]);
+  });
+
+  it('uses the market that is already there when the name and city match, whatever the case or spaces', async () => {
+    const before = await marketCount();
+    const { id } = await proposal('  PASAR wage ', 'purwokerto  ');
+    expect((await approve(id, 'lapak-wage-kedua')).statusCode).toBe(200);
+    expect(await marketCount()).toBe(before);
+    expect((await storesWithSlug('lapak-wage-kedua'))[0]).toMatchObject({ marketId: market.id });
+    expect(await marketAudit(market.id)).toEqual([]);
+  });
+
+  it('the same name in another city is another market', async () => {
+    const before = await marketCount();
+    const { id } = await proposal('Pasar Wage', 'Solo');
+    expect((await approve(id, 'lapak-wage-solo')).statusCode).toBe(200);
+    expect(await marketCount()).toBe(before + 1);
+    expect((await storesWithSlug('lapak-wage-solo'))[0]!.marketId).not.toBe(market.id);
+  });
+
+  it('two approvals for the same new market at the same moment make one market', async () => {
+    const first = await proposal('Pasar Kliwon', 'Surakarta');
+    const second = await proposal(' pasar kliwon', 'SURAKARTA ');
+    const answers = await Promise.all([approve(first.id, 'lapak-kliwon-satu'), approve(second.id, 'lapak-kliwon-dua')]);
+    expect(answers.map((a) => a.statusCode)).toEqual([200, 200]);
+    const made = await marketsNamed('Pasar Kliwon', 'Surakarta');
+    expect(made).toHaveLength(1);
+    const stores = await storesWithSlug('lapak-kliwon-satu', 'lapak-kliwon-dua');
+    expect(stores.map((st) => st.marketId)).toEqual([made[0]!.id, made[0]!.id]);
+    expect(await marketAudit(made[0]!.id)).toHaveLength(1);
+  });
+
+  it('leaves no market behind when the approval is refused', async () => {
+    const before = await marketCount();
+    const { id } = await proposal('Pasar Gede', 'Surakarta');
+    const taken = await approve(id, 'lapak-lama');
+    expect(taken.statusCode).toBe(409);
+    expect(await marketsNamed('Pasar Gede')).toEqual([]);
+    expect(await marketCount()).toBe(before);
+    expect((await row(id)).status).toBe('menunggu_verifikasi');
+  });
+
+  it('makes no market when the admin rejects it', async () => {
+    const before = await marketCount();
+    const { id } = await proposal('Pasar Depok', 'Surakarta');
+    expect((await reject(id, 'Pasar tidak dikenal')).statusCode).toBe(200);
+    expect(await marketsNamed('Pasar Depok')).toEqual([]);
+    expect(await marketCount()).toBe(before);
   });
 });
