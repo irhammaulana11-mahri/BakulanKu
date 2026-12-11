@@ -51,7 +51,7 @@ Status 11 Des 2026: **A-10, A-11, A-12 dikerjakan** di branch `feature/pwa-manif
 | A-22 | Uji tiga sudut paket (Pemula, Pedagang, Juragan): menu dan batas sesuai `canUse()` | BK-QA | Matriks hasil tersimpan |
 
 ### Fase 3 — APK TWA yang diunduh dari web (disetujui PO; tanpa Play Store)
-Status 11 Des 2026: **A-32 kerangka dikerjakan** di `feature/a32-twa-scaffold` (`tools/twa/`: konfigurasi Bubblewrap dan README, belum dibangun karena domain dan keystore belum ada). **A-35 dikerjakan** di `feature/a35-aplikasi-page` (halaman `/aplikasi`: langkah pasang lewat Chrome, "butuh internet", APK di Dalam Pengembangan tanpa tombol unduh; `aplikasi` dan `unduh` masuk `RESERVED_SLUGS`; tautan "Pasang aplikasi" di footer). Tombol unduh, sidik jari, dan langkah izin per merek HP menunggu A-34. A-30, A-31, A-33, A-34, A-36, A-37 belum.
+Status 11 Des 2026: **A-32 kerangka dikerjakan** di `feature/a32-twa-scaffold` (`tools/twa/`: konfigurasi Bubblewrap dan README, belum dibangun karena domain dan keystore belum ada). **A-35 dikerjakan** di `feature/a35-aplikasi-page` (halaman `/aplikasi`: langkah pasang lewat Chrome, "butuh internet", APK di Dalam Pengembangan tanpa tombol unduh; `aplikasi` dan `unduh` masuk `RESERVED_SLUGS`; tautan "Pasang aplikasi" di footer). Tombol unduh, sidik jari, dan langkah izin per merek HP menunggu A-34. **A-37 prosedur pembaruan ditulis** di `docs/ANDROID-APK-UPDATE.md`. A-30, A-31, A-33, A-34, A-36 belum.
 
 Keputusan PO (11 Des 2026): aplikasi **tidak diunggah ke Play Store**. Pengguna mengunduh APK dari tautan di web. Domain menyusul, jadi A-30 menunggu.
 
