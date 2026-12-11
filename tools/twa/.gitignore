@@ -1,0 +1,11 @@
+# Build output and signing material never enter the repo (CLAUDE.md rule 8).
+*.apk
+*.aab
+*.idsig
+build/
+app/
+gradle/
+gradlew*
+*.keystore
+*.jks
+keystore.properties
