@@ -123,7 +123,7 @@ pnpm --filter @bakulanku/api admin:set-password -- --email nama@contoh.id   # ga
 pnpm --filter @bakulanku/api admin:reset-totp -- --phone 08xx            # HP admin hilang/ganti: kunci baru, kunci lama mati
 ```
 
-Tanpa Docker: `scripts/dev-postgres.sh start` menjalankan PostgreSQL 16 lokal di port 5433 (ganti port `5432` → `5433` di `.env`), dan jalankan Redis lokal dengan `redis-server`.
+Tanpa Docker: `scripts/dev-postgres.sh start` menjalankan PostgreSQL 16 lokal di port yang tertulis di `.env` (`DATABASE_MIGRATION_URL`; bila tidak ada, 5433; `PGPORT_DEV` menimpa), dan jalankan Redis lokal dengan `redis-server`.
 
 
 ## Aturan kerja lintas AI agent
