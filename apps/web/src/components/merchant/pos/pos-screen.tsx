@@ -10,13 +10,14 @@ import { Button } from '@/components/ui/button';
 import { ChoiceChips } from '@/components/ui/form-controls';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
-import { addToSale, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type SaleLine } from '@/lib/pos/sale';
+import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type SaleLine } from '@/lib/pos/sale';
 import { filterProducts, type CategoryFilter, type Product } from '@/lib/products/list';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { photoUrl } from '@/lib/products/photo';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { BarcodeScanner } from './barcode-scanner';
 import { PosCheckout } from './pos-checkout';
 import { PosPicker } from './pos-picker';
 
@@ -57,6 +58,19 @@ export function PosScreen() {
     else setPicking(product);
   }
 
+  const [scanNote, setScanNote] = useState<string | null>(null);
+
+  /** A scanned or typed barcode: the goods go in the sale, or the person is told there are none with that code. */
+  function scanned(code: string) {
+    const product = findByBarcode(products, code);
+    if (!product) { setScanNote(`Tidak ada barang dengan barcode ${code.trim()}.`); return; }
+    const reason = unsellableReason(product);
+    if (reason) { setScanNote(`${product.name}: ${reason.toLocaleLowerCase('id')}.`); return; }
+    setScanNote(null);
+    setQ('');
+    tap(product);
+  }
+
   let body;
   if (catalog.error) body = <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />;
   else if (!catalog.data) body = <StatusBlock kind="loading" title="Memuat barang…" />;
@@ -69,7 +83,19 @@ export function PosScreen() {
     const shown = filterProducts(products, { q, categoryId }).filter((p) => p.isActive);
     body = (
       <div className="flex flex-col gap-4">
-        <TextField label="Cari barang" type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Misal: rokok, gula" />
+        <div className="flex flex-col gap-2">
+          <TextField
+            label="Cari barang atau scan barcode"
+            type="search"
+            value={q}
+            onChange={(event) => { setQ(event.target.value); setScanNote(null); }}
+            // A barcode scanner types the code and presses Enter.
+            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (/^\d{4,}$/.test(q.trim())) scanned(q); } }}
+            placeholder="Misal: rokok, gula"
+          />
+          <BarcodeScanner onScan={scanned} />
+          {scanNote && <p role="status" className="text-sm font-semibold text-primary-strong">{scanNote}</p>}
+        </div>
         {filters.length > 2 && <ChoiceChips legend="Kategori" name="kategori-kasir" options={filters} value={categoryId} onChange={setCategoryId} />}
         {shown.length === 0 ? (
           <StatusBlock kind="empty" title="Tidak ada barang yang cocok" description="Coba kata lain atau pilih kategori Semua." />
@@ -117,6 +143,7 @@ export function PosScreen() {
         open={paying}
         onOpenChange={setPaying}
         storeId={store.storeId}
+        canVoid={store.permissions.includes('pesanan.batalkan')}
         lines={priced.lines}
         total={priced.total}
         onChange={(next) => { setLines(next); if (next.length === 0) setPaying(false); }}

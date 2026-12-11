@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { ChoiceChips, FieldError, RupiahField } from '@/components/ui/form-controls';
+import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
 import { buildSaleBody, changeDue, hasTobacco, isWeighed, PAYMENT_LABELS, quickAmounts, type PaymentChannel, type PricedLine, type SaleLine } from '@/lib/pos/sale';
@@ -17,10 +18,12 @@ const stepOf = (line: PricedLine) => (isWeighed(line.product, line.unit) ? '0.1'
 const stepButton = 'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
 
 /** The sale so far, how it is paid, and the receipt once the server has booked it. */
-export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChange, onDone }: {
+export function PosCheckout({ open, onOpenChange, storeId, canVoid, lines, total, onChange, onDone }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   storeId: string;
+  /** The owner may take a sale back (a sensitive action: the server asks for the WhatsApp code and writes the audit log). */
+  canVoid: boolean;
   lines: readonly PricedLine[];
   total: number;
   onChange: (lines: SaleLine[]) => void;
@@ -31,7 +34,8 @@ export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChang
   const [received, setReceived] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [receipt, setReceipt] = useState<{ order: Receipt; change: number | null; channel: PaymentChannel } | null>(null);
+  const [taking, setTaking] = useState(false);
+  const [receipt, setReceipt] = useState<{ order: Receipt; change: number | null; channel: PaymentChannel; voided: boolean } | null>(null);
   // One key per sale: pressing "Selesai" again after a bad connection is the same sale, never a second one. Changing the sale makes a new one.
   const key = useRef<{ for: string; value: string } | null>(null);
 
@@ -55,7 +59,7 @@ export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChang
         idempotencyKey: key.current.value,
       });
       key.current = null;
-      setReceipt({ order, change, channel });
+      setReceipt({ order, change, channel, voided: false });
     } catch (error) {
       setFailure(error);
     } finally {
@@ -78,13 +82,19 @@ export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChang
   };
 
   return (
+    <>
     <PreviewDrawer
       open={open}
       onOpenChange={close}
-      title={receipt ? `Penjualan #${receipt.order.number} selesai` : 'Penjualan'}
+      title={receipt ? `Penjualan #${receipt.order.number} ${receipt.voided ? 'dibatalkan' : 'selesai'}` : 'Penjualan'}
       subtitle={receipt ? undefined : `${lines.length} jenis barang`}
       footer={receipt ? (
-        <Button size="lg" className="w-full" onClick={startNew}>Penjualan baru</Button>
+        <div className="flex flex-col gap-2">
+          <Button size="lg" className="w-full" onClick={startNew}>Penjualan baru</Button>
+          {canVoid && !receipt.voided && (
+            <Button size="lg" variant="outline" className="w-full" onClick={() => setTaking(true)}>Batalkan penjualan ini</Button>
+          )}
+        </div>
       ) : (
         <div className="flex flex-col gap-2">
           {failure !== null && <FormError message={errorMessage(failure)} />}
@@ -95,6 +105,12 @@ export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChang
       )}
     >
       {receipt ? (
+        receipt.voided ? (
+          <div className="flex flex-col items-center gap-3 p-6 text-center" role="status">
+            <p className="text-xl font-extrabold">Penjualan dibatalkan</p>
+            <p className="text-muted-foreground">Barangnya kembali ke stok dan uangnya dibalik di buku kas. Tercatat di riwayat aktivitas.</p>
+          </div>
+        ) : (
         <div className="flex flex-col items-center gap-3 p-6 text-center" role="status">
           <CircleCheck aria-hidden className="size-14 text-success-strong" />
           <p className="text-3xl font-extrabold tabular-nums">{formatRupiah(receipt.order.finalTotal ?? total)}</p>
@@ -103,6 +119,7 @@ export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChang
             <p className="rounded-xl bg-primary-soft px-4 py-3 text-xl font-extrabold text-primary-strong">Kembalian {formatRupiah(receipt.change)}</p>
           )}
         </div>
+        )
       ) : (
         <div className="flex flex-col gap-5 p-5">
           <ul className="flex flex-col gap-3">
@@ -169,5 +186,20 @@ export function PosCheckout({ open, onOpenChange, storeId, lines, total, onChang
         </div>
       )}
     </PreviewDrawer>
+      <ReasonSheet
+        open={taking}
+        onOpenChange={setTaking}
+        title="Batalkan penjualan ini?"
+        description="Barangnya kembali ke stok dan uangnya dibalik di buku kas. Pembatalan tercatat di riwayat aktivitas."
+        label="Alasan pembatalan"
+        placeholder="Contoh: Pembeli batal, barang dikembalikan"
+        submitLabel="Ya, batalkan"
+        onSubmitReason={async (reason) => {
+          if (!receipt) return;
+          await api.request('voidPosSale', { params: { storeId, orderId: receipt.order.id }, body: { reason } });
+          setReceipt({ ...receipt, voided: true });
+        }}
+      />
+    </>
   );
 }

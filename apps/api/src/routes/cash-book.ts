@@ -156,6 +156,10 @@ async function correct(tx: Transaction, request: FastifyRequest): Promise<Return
   if (original.source === 'bayar_bon') {
     return refuse(409, 'batalkan_lewat_bon', 'Ini uang masuk dari bayar bon. Batalkan lewat catatan bon pelanggan.');
   }
+  // Taking a sale at the stall back also returns the goods to the shelf, so the two never disagree.
+  if (original.source === 'kasir') {
+    return refuse(409, 'batalkan_lewat_kasir', 'Ini uang masuk dari penjualan Kasir. Batalkan penjualannya lewat Kasir supaya stok ikut kembali.');
+  }
   const [corrected] = await tx.select({ id: s.cashEntries.id }).from(s.cashEntries)
     .where(eq(s.cashEntries.reversesId, original.id));
   if (corrected) return refuse(409, 'sudah_dikoreksi', 'Transaksi ini sudah dikoreksi.');

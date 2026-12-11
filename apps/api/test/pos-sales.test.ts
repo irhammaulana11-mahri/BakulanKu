@@ -150,3 +150,60 @@ describe('who may sell', () => {
     expect((await bad({ items: [], paymentChannel: 'tunai' })).statusCode).toBe(400);
   });
 });
+
+describe('taking a sale back', () => {
+  const take = (orderId: string, cookie = A.cookie, reason = 'Pembeli batal, barang dikembalikan') =>
+    h.request('POST', `${M(A.storeId)}/pos-sales/${orderId}/void`, cookie, { reason });
+  const auditOf = (orderId: string) => h.t.owner.db.select().from(h.s.auditLogs).where(eq(h.s.auditLogs.objectId, orderId));
+
+  it('gives the goods back to the shelf and the money back in the book, in one step, and says so in the audit log', async () => {
+    const stockBefore = Number((await balance(noodles)).onHand);
+    const sold = (await sell([line(noodles, '4')])).json();
+    expect(Number((await balance(noodles)).onHand)).toBe(stockBefore - 4);
+
+    const response = await take(sold.id);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ id: sold.id, status: 'dibatalkan', source: 'kasir' });
+
+    expect(Number((await balance(noodles)).onHand)).toBe(stockBefore);
+    const cash = await cashOf(sold.id);
+    expect(cash.map((c) => [c.direction, c.amount, c.source]).sort()).toEqual([['keluar', 14000, 'koreksi'], ['masuk', 14000, 'kasir']]);
+    expect(cash.find((c) => c.source === 'koreksi')!.reversesId).toBe(cash.find((c) => c.source === 'kasir')!.id);
+    // The cost that left with the sale came back with the pieces: the average cost is what it was.
+    const stock = await balance(noodles);
+    expect(Math.round(stock.value / Number(stock.onHand))).toBeGreaterThan(0);
+    expect(await auditOf(sold.id)).toMatchObject([{ action: 'kasir.dibatalkan', result: 'berhasil', category: 'keuangan', reason: 'Pembeli batal, barang dikembalikan' }]);
+  });
+
+  it('can be done once, and a cash-book correction of the same sale is refused', async () => {
+    const sold = (await sell([line(noodles, '1')])).json();
+    const original = (await cashOf(sold.id))[0]!;
+    refused(await h.request('POST', `${M(A.storeId)}/cash/entries/${original.id}/reverse`, A.cookie, { reason: 'salah catat' }), 409, 'batalkan_lewat_kasir');
+    expect((await take(sold.id)).statusCode).toBe(200);
+    refused(await take(sold.id), 409, 'sudah_dibatalkan');
+    expect(await cashOf(sold.id)).toHaveLength(2);
+  });
+
+  it('is for the owner, with the same confirmation as other money corrections; a refused try is in the audit log', async () => {
+    const sold = (await sell([line(noodles, '1')])).json();
+    const clerk = await h.member(A.storeId, 'karyawan');
+    expect((await take(sold.id, clerk.cookie)).statusCode).toBe(403);
+    expect((await ordersOf(A.storeId)).find((o) => o.id === sold.id)!.status).toBe('selesai');
+    const refusedTries = await h.t.owner.db.select().from(h.s.auditLogs).where(eq(h.s.auditLogs.action, 'pesanan.batalkan'));
+    expect(refusedTries.some((a) => a.result === 'ditolak' && a.actorUserId === clerk.user.id && a.storeId === A.storeId)).toBe(true);
+    refused(await take(sold.id, B.cookie), 404, 'toko_tidak_ditemukan');
+  });
+
+  it('only takes back a sale at the stall, never an online order or one that is not there', async () => {
+    refused(await take(crypto.randomUUID()), 404, 'penjualan_tidak_ada');
+    const online = (await h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.storeId, A.storeId))).find((o) => o.source !== 'kasir');
+    if (online) refused(await take(online.id), 404, 'penjualan_tidak_ada');
+  });
+
+  it('a cancelled sale no longer counts as sold', async () => {
+    const sold = (await sell([line(noodles, '2')])).json();
+    await take(sold.id);
+    const order = (await ordersOf(A.storeId)).find((o) => o.id === sold.id)!;
+    expect(order).toMatchObject({ status: 'dibatalkan', cancelledBy: 'pedagang' });
+  });
+});

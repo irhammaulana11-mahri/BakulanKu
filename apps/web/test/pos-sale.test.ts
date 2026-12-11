@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '@/lib/products/list';
 import {
-  addToSale, buildSaleBody, changeDue, hasTobacco, priceSale, quickAmounts, removeLine, sellableUnits, setLineQuantity, unsellableReason,
+  addToSale, buildSaleBody, changeDue, findByBarcode, hasTobacco, priceSale, quickAmounts, removeLine, sellableUnits, setLineQuantity, unsellableReason,
 } from '@/lib/pos/sale';
 
 const unit = (id: string, extra: object = {}) => ({ id, name: 'pcs', content: '1', isBase: true, wholesale: null, price: null, isActive: true, ...extra });
@@ -90,5 +90,15 @@ describe('cash', () => {
   it('suggests the exact amount and the notes people hand over', () => {
     expect(quickAmounts(23500)).toEqual([23500, 24000, 25000, 30000]);
     expect(quickAmounts(0)).toEqual([]);
+  });
+});
+
+describe('barcodes', () => {
+  const withCode = product('p9', { barcode: '8999909000012' });
+  it('finds the product with exactly that code, ignoring spaces around it', () => {
+    expect(findByBarcode([noodles, withCode], ' 8999909000012\n')?.id).toBe('p9');
+    expect(findByBarcode([noodles, withCode], '8999909000013')).toBeNull();
+    expect(findByBarcode([noodles, withCode], '8999')).toBeNull();
+    expect(findByBarcode([noodles, withCode], '')).toBeNull();
   });
 });

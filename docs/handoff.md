@@ -409,3 +409,10 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - `PreviewDrawer`: tombol tutup dinaikkan ke 48px (aturan tombol ≥ 48px).
 - **Untuk BK-FE:** pertahankan alur, idempotensi, dan teks "Anda"; tampilan boleh dipoles. Tautan WA di detail pesanan web perlu disembunyikan untuk `source === 'kasir'` (nomor pembeli `-`): belum dikerjakan.
 - **Belum ada:** scan barcode, pembatalan transaksi kasir, bon dari Kasir, struk cetak/bagikan.
+
+## Kasir: barcode dan pembatalan (12 Des 2026), PR 3 dari 3
+- **Barcode:** ketik atau scan (pemindai USB/Bluetooth mengetik kode lalu Enter) di kolom cari: kode angka ≥ 4 digit yang sama persis dengan barcode barang langsung memasukkannya. Tombol "Scan barcode" memakai kamera lewat `BarcodeDetector` dan hanya tampil bila browser mendukung (Chrome Android); tanpa itu tidak ada tombol, pemindai/keyboard tetap jalan. Belum diuji di perangkat nyata.
+- **Pembatalan:** `POST /v1/merchant/stores/:storeId/pos-sales/:orderId/void` (izin `pesanan.batalkan`: hanya pemilik, minta kode WA, audit `kasir.dibatalkan` termasuk percobaan yang ditolak). Satu transaksi: stok kembali dengan modal saat keluar (`stok_mutasi` penyesuaian), uang dibalik di kas (`koreksi`, bertanggal sama dengan aslinya), pesanan jadi `dibatalkan`. Dua kali = 409 `sudah_dibatalkan`.
+- Koreksi buku kas untuk baris `kasir` kini ditolak (409 `batalkan_lewat_kasir`), supaya uang dan stok tidak berpisah (sama dengan bon dan pengeluaran).
+- Tombol "Batalkan penjualan ini" ada di struk Kasir (hanya pemilik). **Belum ada** daftar penjualan Kasir hari ini untuk membatalkan penjualan lama: harus lewat layar baru dari Antigravity bila PO mau.
+- Tautan WA di detail pesanan web untuk penjualan kasir masih perlu disembunyikan (nomor `-`).

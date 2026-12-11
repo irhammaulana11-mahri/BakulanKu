@@ -91,4 +91,41 @@ test.describe('Kasir', () => {
     // Switched-off goods are not on the screen at all.
     await expect(page.getByRole('button', { name: /Tomat/ })).toHaveCount(0);
   });
+
+  test('adds goods by a typed or scanned barcode, and says when there are none with that code', async ({ page }) => {
+    const coded = { ...products, items: products.items.map((p) => (p.id === PRODUCT.kopi ? { ...p, barcode: '8999909000012' } : p)) };
+    await mockApi(page, merchantRoutes({ [`GET ${storePath('/products')}`]: () => coded }));
+    await page.goto('/pedagang/kasir');
+    const search = page.getByLabel('Cari barang atau scan barcode');
+    await search.fill('8999909000012');
+    await search.press('Enter');
+    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+    await expect(search).toHaveValue('');
+    await search.fill('1234567890123');
+    await search.press('Enter');
+    await expect(page.getByText('Tidak ada barang dengan barcode 1234567890123.')).toBeVisible();
+    // Ordinary words with Enter are just a search.
+    await search.fill('kopi');
+    await search.press('Enter');
+    await expect(page.getByText(/Tidak ada barang dengan barcode kopi/)).toHaveCount(0);
+  });
+
+  test('the owner can take the sale back from the receipt, with a reason; the server does the reversal', async ({ page }) => {
+    let voidBody: unknown;
+    const calls = await mockApi(page, merchantRoutes({
+      ...route((r) => sale(r.postDataJSON(), 1500)),
+      [`POST ${storePath(`/pos-sales/${SALE_ID}/void`)}`]: (r) => { voidBody = r.postDataJSON(); return { body: { ...sale({ items: [] }, 1500).body, status: 'dibatalkan' } }; },
+    }));
+    await page.goto('/pedagang/kasir');
+    await page.getByRole('button', { name: /Kopi sachet/ }).click();
+    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await page.getByRole('button', { name: /Selesai/ }).click();
+    await page.getByRole('button', { name: 'Batalkan penjualan ini' }).click();
+    await page.getByLabel('Alasan pembatalan').fill('Pembeli batal');
+    await page.getByRole('button', { name: 'Ya, batalkan' }).click();
+    await expect(page.getByRole('heading', { name: 'Penjualan #57 dibatalkan' })).toBeVisible();
+    expect(voidBody).toEqual({ reason: 'Pembeli batal' });
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2);
+    await expect(page.getByRole('button', { name: 'Batalkan penjualan ini' })).toHaveCount(0);
+  });
 });

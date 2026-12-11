@@ -109,3 +109,10 @@ export function quickAmounts(total: number): number[] {
   }
   return [...amounts].sort((a, b) => a - b).slice(0, 4);
 }
+
+/** The product whose barcode is exactly what was scanned or typed, or null. Spaces around the code do not count. */
+export function findByBarcode(products: readonly Product[], code: string): Product | null {
+  const wanted = code.trim();
+  if (wanted.length < 4) return null;
+  return products.find((p) => p.barcode === wanted) ?? null;
+}
