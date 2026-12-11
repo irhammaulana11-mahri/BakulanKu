@@ -60,7 +60,7 @@ for (const info of PAGES) {
       await expect(page.locator(last)).toBeInViewport();
     });
 
-    test('links to the other two pages from the footer', async ({ page }) => {
+    test('links to the other information pages from the footer', async ({ page }) => {
       const footer = page.getByRole('contentinfo').getByRole('navigation', { name: 'Informasi' });
       for (const other of PAGES) {
         const link = footer.getByRole('link', { name: other.title, exact: false });
@@ -89,7 +89,7 @@ test('help answers open with a tap and the support number is a placeholder', asy
   await expect(page.getByText('«[belum ditentukan: nomor WhatsApp bantuan]»').first()).toBeVisible();
 });
 
-test('landing page footer links to the three information pages', async ({ page }) => {
+test('landing page footer links to the information pages', async ({ page }) => {
   await page.route('**/api/v1/markets', (route) => route.fulfill({ json: { items: [] } }));
   await page.goto('/');
   const footer = page.getByRole('contentinfo');

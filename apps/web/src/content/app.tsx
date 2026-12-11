@@ -78,7 +78,7 @@ export const appPage: InfoPageContent = {
       body: (
         <>
           <P>Pastikan Chrome sudah versi terbaru dan Anda membuka alamat BakulanKu yang resmi. Bila tetap gagal, hubungi kami lewat WhatsApp.</P>
-          <Link href="/bantuan" className="mt-2 flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4">
+          <Link href="/bantuan" className="mt-2 inline-flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4">
             Buka halaman Bantuan
           </Link>
         </>
