@@ -349,7 +349,7 @@ describe('a market that is not listed', () => {
     expect(await row(id)).toMatchObject({ marketId: pasarWage.id, proposedMarketName: null, proposedMarketCity: null });
   });
 
-  it.each([
+  it.each<[string, Record<string, unknown>]>([
     ['a listed market and a proposal together', { marketId: 'LISTED' }],
     ['a name without a city', { customMarketCity: undefined }],
     ['a city without a name', { customMarketName: undefined }],

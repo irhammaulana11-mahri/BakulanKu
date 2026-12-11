@@ -3,7 +3,6 @@ import type { z } from 'zod';
 
 /** Sentinel value in the market dropdown when the merchant's market is not yet listed. */
 export const OTHER_MARKET = '__other__';
-const PLACEHOLDER_MARKET_ID = '00000000-0000-4000-8000-000000000000';
 
 export const EMPTY_FORM = {
   name: '',
@@ -19,11 +18,7 @@ export const EMPTY_FORM = {
 export type FormValues = typeof EMPTY_FORM;
 export type FormErrors = Partial<Record<keyof FormValues, string>>;
 
-type BaseRegistration = Omit<z.output<typeof apiSchema.registrationBody>, 'marketId'>;
-export type RegistrationBody = BaseRegistration & (
-  | { marketId: string; customMarketName?: never; customMarketCity?: never }
-  | { marketId?: never; customMarketName: string; customMarketCity: string }
-);
+export type RegistrationBody = z.output<typeof apiSchema.registrationBody>;
 
 const MESSAGES: Record<keyof FormValues, string> = {
   name: 'Isi nama Anda, minimal 2 huruf.',
@@ -36,46 +31,18 @@ const MESSAGES: Record<keyof FormValues, string> = {
   referralCode: 'Kode referral paling panjang 20 huruf.',
 };
 
-const isValidCustomText = (value: string) => value.length >= 2 && value.length <= 80;
-
-/** The contract decides what is valid; this only puts its refusals into words, per field. */
+/** The contract decides what is valid; this picks the part of it that matches the choice and puts its refusals into words, per field. */
 export function checkRegistration(values: FormValues): { body: RegistrationBody; errors?: never } | { errors: FormErrors; body?: never } {
-  const { referralCode, customMarketName, customMarketCity, ...rest } = values;
-  const isOther = values.marketId === OTHER_MARKET;
-  const payload = {
-    ...rest,
-    marketId: isOther ? PLACEHOLDER_MARKET_ID : values.marketId,
-    ...(referralCode.trim() ? { referralCode } : {}),
-  };
-  const parsed = apiSchema.registrationBody.safeParse(payload);
-  const errors: FormErrors = parsed.success
-    ? {}
-    : Object.fromEntries(parsed.error.issues.map((issue) => {
+  const { referralCode, customMarketName, customMarketCity, marketId, ...rest } = values;
+  const common = { ...rest, ...(referralCode.trim() ? { referralCode } : {}) };
+  const parsed = marketId === OTHER_MARKET
+    ? apiSchema.registrationByCustomMarket.safeParse({ ...common, customMarketName, customMarketCity })
+    : apiSchema.registrationByMarketId.safeParse({ ...common, marketId });
+  if (parsed.success) return { body: parsed.data };
+  return {
+    errors: Object.fromEntries(parsed.error.issues.map((issue) => {
       const field = issue.path[0] as keyof FormValues;
       return [field, MESSAGES[field]];
-    }));
-
-  const marketName = customMarketName.trim();
-  const marketCity = customMarketCity.trim();
-  if (isOther) {
-    if (!isValidCustomText(marketName)) errors.customMarketName = MESSAGES.customMarketName;
-    if (!isValidCustomText(marketCity)) errors.customMarketCity = MESSAGES.customMarketCity;
-  }
-
-  if (Object.keys(errors).length > 0 || !parsed.success) return { errors };
-  if (isOther) {
-    const { name, phone, storeName, goodsCategory, referralCode: code } = parsed.data;
-    return {
-      body: {
-        name,
-        phone,
-        storeName,
-        goodsCategory,
-        ...(code ? { referralCode: code } : {}),
-        customMarketName: marketName,
-        customMarketCity: marketCity,
-      },
-    };
-  }
-  return { body: parsed.data };
+    })),
+  };
 }
