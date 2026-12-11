@@ -7,7 +7,7 @@ test.use({ serviceWorkers: 'block' });
 
 const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
 const registration = (n: number, storeName: string) => ({
-  id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi',
+  id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi', customMarketCity: null, isNewMarket: false,
   goodsCategory: 'sayur_buah', referralCode: n === 1 ? 'PASAR01' : null, status: 'menunggu_verifikasi',
   otpVerifiedAt: '2026-12-07T01:05:00.000Z', createdAt: '2026-12-07T01:00:00.000Z',
 });
@@ -45,6 +45,20 @@ test('lists the queue, filters by status and loads the next page', async ({ page
 
   await page.getByRole('tab', { name: /Ditolak/ }).click();
   await expect(page.getByText('Belum ada pendaftaran di sini.')).toBeVisible();
+});
+
+test('marks a market that is not listed yet, and shows the city that was typed', async ({ page }) => {
+  const typed = { ...registration(4, 'Batik Bu Rini'), marketName: 'Pasar Klewer', customMarketCity: 'Surakarta', isNewMarket: true };
+  await mockApi(page, {
+    ...base,
+    'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [typed, first], nextCursor: null }),
+  });
+  await page.goto('/admin');
+  const row = page.getByRole('button', { name: /Batik Bu Rini/ }).first();
+  await expect(row).toBeVisible();
+  await expect(page.getByText('Pasar baru')).toHaveCount(1);
+  await row.click();
+  await expect(page.getByText('Pasar Klewer, Surakarta (belum terdaftar)')).toBeVisible();
 });
 
 test('approves with the suggested link, after showing why another link is refused', async ({ page }) => {

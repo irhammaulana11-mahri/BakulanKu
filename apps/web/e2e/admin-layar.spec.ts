@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'block' });
 
 const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
 const registration = (n: number, storeName: string, status = 'menunggu_verifikasi') => ({
-  id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi',
+  id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi', customMarketCity: null, isNewMarket: false,
   goodsCategory: 'sayur_buah', referralCode: null, status,
   otpVerifiedAt: '2026-12-07T01:05:00.000Z', createdAt: '2026-12-07T01:00:00.000Z',
 });
