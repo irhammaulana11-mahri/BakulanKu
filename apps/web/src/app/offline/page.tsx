@@ -15,7 +15,7 @@ export default function Page() {
         title="Tidak ada sinyal"
         description="Halaman ini butuh internet. Periksa sinyal Anda, lalu buka lagi."
         action={
-          // eslint-disable-next-line @next/next/no-html-link-for-pages -- must reload the current URL without client JS
+          // A plain link on purpose: it must reload the current URL without any client JS (the offline page has none).
           <a href="" className={buttonVariants()}>
             Coba lagi
           </a>
