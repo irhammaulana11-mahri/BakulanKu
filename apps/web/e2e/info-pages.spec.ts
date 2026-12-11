@@ -5,6 +5,8 @@ const PAGES = [
   { path: '/kebijakan-privasi', title: 'Kebijakan Privasi', shot: 'kebijakan-privasi' },
   { path: '/syarat-layanan', title: 'Syarat Layanan', shot: 'syarat-layanan' },
   { path: '/bantuan', title: 'Bantuan', shot: 'bantuan' },
+  // No legal text, so no "Draf" notice.
+  { path: '/aplikasi', title: 'Pasang Aplikasi', shot: 'aplikasi', draft: false },
 ];
 
 for (const info of PAGES) {
@@ -16,7 +18,9 @@ for (const info of PAGES) {
 
     test('shows the draft notice, the date and an Indonesian title', async ({ page }) => {
       await expect(page).toHaveTitle(`${info.title} · BakulanKu`);
-      await expect(page.getByRole('note').getByText('Draf — menunggu persetujuan')).toBeVisible();
+      const notice = page.getByRole('note').getByText('Draf — menunggu persetujuan');
+      if (info.draft === false) await expect(notice).toHaveCount(0);
+      else await expect(notice).toBeVisible();
       await expect(page.getByText(/Terakhir diperbarui \d{1,2} \w+ \d{4}/)).toBeVisible();
       await page.screenshot({ path: `${SCREENSHOTS}/${info.shot}-atas-360.png` });
     });

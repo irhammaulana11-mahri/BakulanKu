@@ -16,6 +16,9 @@ describe('slug', () => {
   it.each(['Sayur', 'a', '-x-', 'a--b', 'a b', 'ab/..', 'x'.repeat(61)])('rejects %s', (s) => {
     expect(slugSchema.safeParse(s).success).toBe(false);
   });
+  it.each(['aplikasi', 'unduh'])('keeps the Android download path %s for the app', (s) => {
+    expect(slugSchema.safeParse(s).success).toBe(false);
+  });
   it('rejects every app route', () => {
     for (const s of RESERVED_SLUGS) expect(slugSchema.safeParse(s).success).toBe(false);
   });

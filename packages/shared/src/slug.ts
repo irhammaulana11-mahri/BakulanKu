@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /** Top-level web paths. A store may not take one of these as its link. */
 export const RESERVED_SLUGS = [
-  'admin', 'api', 'akun', 'bantuan', 'beranda', 'bon', 'contoh-ui', 'daftar', 'harga', 'icons', 'kebijakan-privasi',
-  'koordinator', 'masuk', 'offline', 'pedagang', 'pesanan', 'syarat-layanan', 'toko',
+  'admin', 'aplikasi', 'api', 'akun', 'bantuan', 'beranda', 'bon', 'contoh-ui', 'daftar', 'harga', 'icons', 'kebijakan-privasi',
+  'koordinator', 'masuk', 'offline', 'pedagang', 'pesanan', 'syarat-layanan', 'toko', 'unduh',
 ] as const;
 
 export const slugSchema = z

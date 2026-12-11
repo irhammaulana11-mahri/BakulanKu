@@ -20,7 +20,7 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
       <main className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-10 lg:pt-12 lg:pb-20">
         <div className="lg:grid lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-9 lg:col-start-4 lg:row-start-1">
-            {INFO_PAGES_DRAFT && (
+            {INFO_PAGES_DRAFT && page.legalDraft !== false && (
               <div role="note" className="mb-6 rounded-2xl border-2 border-dashed border-primary-strong bg-card p-4">
                 <p className="font-extrabold text-primary-strong">Draf — menunggu persetujuan</p>
                 <p className="mt-1 text-sm leading-6">
