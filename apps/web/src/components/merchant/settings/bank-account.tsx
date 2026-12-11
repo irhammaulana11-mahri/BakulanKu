@@ -1,29 +1,50 @@
 'use client';
 
 import { BANK_NAMES } from '@bakulanku/shared';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Pencil, Plus } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FieldShell, inputClass, SelectField } from '@/components/ui/form-controls';
+import { NoticeBadge } from '@/components/ui/notice-badge';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
+import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
+import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { bankBody, emptyBankForm, formOf, type BankAccount, type BankForm } from '@/lib/store/bank-account';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 
-const BANK_OPTIONS = [{ value: '', label: 'Pilih bank' }, ...BANK_NAMES.map((name) => ({ value: name, label: name }))];
-
-function Editor({ account, onSaved, onCancel }: { account: BankAccount; onSaved: (next: BankAccount) => void; onCancel: () => void }) {
+function BankEditorDrawer({
+  open,
+  onOpenChange,
+  account,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  account: BankAccount;
+  onSaved: (next: BankAccount) => void;
+}) {
   const { store } = useMerchantStore();
+  const formId = useId();
   const [form, setForm] = useState<BankForm>(() => (account.configured ? formOf(account) : emptyBankForm));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const formRef = useRef<HTMLFormElement>(null);
-  // The button that opened the form is gone: keyboard and screen reader users land on the first field.
-  useEffect(() => { formRef.current?.querySelector('select')?.focus(); }, []);
 
-  const change = (values: Partial<BankForm>) => { setForm((now) => ({ ...now, ...values })); setError(''); };
+  useEffect(() => {
+    if (open) {
+      setForm(account.configured ? formOf(account) : emptyBankForm);
+      setError('');
+    }
+  }, [open, account]);
+
+  const change = (values: Partial<BankForm>) => {
+    setForm((now) => ({ ...now, ...values }));
+    setError('');
+  };
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -31,41 +52,78 @@ function Editor({ account, onSaved, onCancel }: { account: BankAccount; onSaved:
     if ('error' in result) return setError(result.error);
     setSending(true);
     setError('');
-    let next: BankAccount | undefined;
     try {
-      // If a code is needed, the api client asks for it and sends this same request again.
-      next = await api.request('changeBankAccount', { params: { storeId: store.storeId }, body: result.body });
+      const next = await api.request('changeBankAccount', { params: { storeId: store.storeId }, body: result.body });
+      onSaved(next);
+      onOpenChange(false);
     } catch (failure) {
       setError(errorMessage(failure));
+    } finally {
+      setSending(false);
     }
-    setSending(false);
-    if (next) onSaved(next);
   }
 
   return (
-    <form ref={formRef} onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <SelectField label="Bank" value={form.bankName} onChange={(bankName) => change({ bankName })} options={BANK_OPTIONS} />
-      <FieldShell label="Nomor rekening" hint={account.configured ? 'Ketik ulang nomor lengkapnya. Nomor lama tidak ditampilkan demi keamanan.' : undefined}>
-        {({ id, describedBy }) => (
-          <input id={id} type="text" aria-describedby={describedBy} inputMode="numeric" autoComplete="off" value={form.accountNumber}
-            onChange={(event) => change({ accountNumber: event.target.value })} className={inputClass} />
-        )}
-      </FieldShell>
-      <FieldShell label="Nama pemilik rekening">
-        {({ id, describedBy }) => (
-          <input id={id} type="text" aria-describedby={describedBy} autoComplete="off" value={form.accountHolder}
-            onChange={(event) => change({ accountHolder: event.target.value })} className={inputClass} />
-        )}
-      </FieldShell>
-      <p className="text-sm text-muted-foreground">
-        Mengganti rekening meminta kode WhatsApp, dan perangkat lain yang sedang masuk dengan akun Anda akan keluar otomatis.
-      </p>
-      <FormError message={error} />
-      <div className="flex gap-3">
-        <Button type="button" variant="outline" size="lg" className="flex-1" onClick={onCancel}>Batal</Button>
-        <Button type="submit" size="lg" className="flex-1" loading={sending}>Simpan rekening</Button>
-      </div>
-    </form>
+    <PreviewDrawer
+      open={open}
+      onOpenChange={(next) => !sending && onOpenChange(next)}
+      title={account.configured ? 'Ubah rekening toko' : 'Tambah rekening toko'}
+      subtitle="Rekening ini tercatat untuk administrasi lapak Anda."
+      footer={(
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={sending}
+            onClick={() => onOpenChange(false)}
+            className="border border-border bg-card text-foreground hover:bg-surface"
+          >
+            Batal
+          </Button>
+          <Button type="submit" form={formId} loading={sending}>
+            Simpan rekening
+          </Button>
+        </div>
+      )}
+    >
+      <form id={formId} onSubmit={save} noValidate className="flex flex-col gap-4">
+        <SelectField
+          subtle
+          label="Bank"
+          value={form.bankName}
+          onChange={(event) => change({ bankName: event.target.value })}
+        >
+          <option value="">Pilih bank</option>
+          {BANK_NAMES.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </SelectField>
+
+        <TextField
+          subtle
+          label="Nomor rekening"
+          inputMode="numeric"
+          autoComplete="off"
+          hint={account.configured ? 'Ketik ulang nomor lengkapnya. Nomor lama tidak ditampilkan demi keamanan.' : undefined}
+          value={form.accountNumber}
+          onChange={(event) => change({ accountNumber: event.target.value })}
+        />
+
+        <TextField
+          subtle
+          label="Nama pemilik rekening"
+          autoComplete="off"
+          value={form.accountHolder}
+          onChange={(event) => change({ accountHolder: event.target.value })}
+        />
+
+        <p className="rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
+          Mengganti rekening meminta verifikasi kode WhatsApp, dan perangkat lain yang sedang masuk dengan akun Anda akan keluar otomatis.
+        </p>
+
+        <FormError message={error} />
+      </form>
+    </PreviewDrawer>
   );
 }
 
@@ -73,37 +131,69 @@ function Summary({ account, canChange }: { account: BankAccount; canChange: bool
   const [editing, setEditing] = useState(false);
   const [data, setData] = useState(account);
   const [saved, setSaved] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
-  const leftEditor = useRef(false);
-  // Back from the form: put focus on the summary, so it does not fall to the top of the page.
-  useEffect(() => { if (!editing && leftEditor.current) top.current?.focus(); }, [editing]);
 
-  if (editing && canChange) {
-    const close = () => { leftEditor.current = true; setEditing(false); };
-    return <Editor account={data} onCancel={close} onSaved={(next) => { setData(next); setSaved(true); close(); }} />;
-  }
   return (
-    <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
+    <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card">
+      <NoticeBadge
+        message={saved ? 'Rekening disimpan. Perangkat lain keluar otomatis demi keamanan.' : undefined}
+        onDismiss={() => setSaved(false)}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-base font-extrabold">Rekening Tujuan</h3>
+          <Badge tone={data.configured ? 'success' : 'neutral'}>
+            {data.configured ? 'Tersimpan' : 'Belum diisi'}
+          </Badge>
+        </div>
+
+        {canChange && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => { setSaved(false); setEditing(true); }}
+            className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface"
+          >
+            {data.configured ? <Pencil aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}
+            {data.configured ? 'Ubah' : 'Tambah rekening'}
+          </Button>
+        )}
+      </div>
+
       {data.configured ? (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border bg-card p-3">
-          <dt className="text-sm font-semibold text-muted-foreground">Bank</dt><dd className="font-semibold">{data.bankName}</dd>
-          <dt className="text-sm font-semibold text-muted-foreground">Nomor</dt><dd className="font-semibold">{data.accountNumberMasked}</dd>
-          <dt className="text-sm font-semibold text-muted-foreground">Atas nama</dt><dd className="font-semibold">{data.accountHolder}</dd>
+        <dl className="divide-y">
+          <div className="flex items-center justify-between gap-4 py-2.5 first:pt-0">
+            <dt className="text-sm text-muted-foreground">Bank</dt>
+            <dd className="text-sm font-bold text-foreground">{data.bankName}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-sm text-muted-foreground">Nomor rekening</dt>
+            <dd className="text-sm font-extrabold tabular-nums text-foreground">{data.accountNumberMasked}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2.5 last:pb-0">
+            <dt className="text-sm text-muted-foreground">Atas nama</dt>
+            <dd className="text-right text-sm font-bold text-foreground">{data.accountHolder}</dd>
+          </div>
         </dl>
       ) : (
-        <p className="rounded-lg border bg-card p-3">Rekening belum diisi.</p>
-      )}
-      {saved && (
-        <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">
-          Rekening disimpan. Perangkat lain keluar otomatis demi keamanan.
+        <p className="py-2 text-sm text-muted-foreground">
+          Belum ada rekening yang tersimpan untuk lapak ini.
         </p>
       )}
-      <p className="text-sm text-muted-foreground">Rekening ini belum ditampilkan ke pembeli dan belum dipakai untuk pembayaran apa pun.</p>
-      {canChange && (
-        <Button type="button" variant="outline" size="lg" onClick={() => { setSaved(false); setEditing(true); }}>
-          {data.configured ? 'Ubah rekening' : 'Isi rekening'}
-        </Button>
-      )}
+
+      <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+        Rekening ini belum ditampilkan ke pembeli dan belum dipakai untuk pembayaran otomatis apa pun.
+      </p>
+
+      <BankEditorDrawer
+        open={editing}
+        onOpenChange={setEditing}
+        account={data}
+        onSaved={(next) => {
+          setData(next);
+          setSaved(true);
+        }}
+      />
     </div>
   );
 }

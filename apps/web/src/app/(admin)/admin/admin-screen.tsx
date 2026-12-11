@@ -15,17 +15,16 @@ import { ADMIN_LOGIN } from '@/lib/login';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
 import { TotpForm } from './totp-form';
-import { WaGateways } from './wa-gateways';
 
 const SECTIONS = {
   summary: {
-    href: '/admin/ringkasan',
+    href: '/admin',
     menu: 'Dashboard',
     title: 'Dashboard Platform',
     description: 'Pantau ringkasan pendaftaran pedagang, status toko, dan aktivitas keamanan hari ini.',
   },
   registrations: {
-    href: '/admin',
+    href: '/admin/verifikasi',
     menu: 'Verifikasi pedagang',
     title: 'Verifikasi Pedagang',
     description: 'Periksa data calon lapak dan ambil keputusan persetujuan atau penolakan.',
@@ -48,17 +47,11 @@ const SECTIONS = {
     title: 'Catatan Audit',
     description: 'Telusuri riwayat tindakan sensitif dan percobaan akses yang ditolak di platform.',
   },
-  whatsapp: {
-    href: '/admin/whatsapp',
-    menu: 'Pengaturan WhatsApp',
-    title: 'Pengaturan WhatsApp',
-    description: 'Konfigurasi dan uji gateway pengirim kode OTP serta kabar pesanan WhatsApp.',
-  },
   settings: {
     href: '/admin/pengaturan',
     menu: 'Pengaturan',
     title: 'Pengaturan Platform',
-    description: 'Atur profil publik footer, harga paket langganan, dan rekening penerima.',
+    description: 'Atur profil publik footer, harga paket langganan, rekening penerima, dan WhatsApp gateway.',
   },
 } as const;
 type Section = keyof typeof SECTIONS;
@@ -145,7 +138,6 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
     );
   } else if (gate.state === 'needs-code') content = <TotpForm onVerified={check} onAccessLost={accessLost} />;
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
-  else if (section === 'whatsapp') content = <WaGateways onAccessLost={accessLost} />;
   else if (section === 'stores') {
     content = detailId ? <StoreDetail storeId={detailId} onAccessLost={accessLost} /> : <StoreDirectory onAccessLost={accessLost} />;
   } else if (section === 'summary') {
@@ -171,8 +163,8 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
       onLogout={logout}
       notifications={notifications}
     >
-      {/* Full-width workspace for tables and charts; forms stay readable. */}
-      {isWideContent ? content : <div className="max-w-2xl">{content}</div>}
+      {/* Full-width workspace for tables and charts; gate/error states stay centered. */}
+      {isWideContent ? content : <div className="mx-auto w-full max-w-md py-6">{content}</div>}
     </AdminShell>
   );
 }

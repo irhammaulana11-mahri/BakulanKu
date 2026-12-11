@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { PackagePlus } from 'lucide-react';
+import { ArrowLeft, PackagePlus } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AmountField, ChoiceChips, FieldError } from '@/components/ui/form-controls';
-import { Sheet } from '@/components/ui/sheet';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
 import type { MerchantAccess } from '@/lib/merchant/access';
@@ -81,13 +81,12 @@ function History({ storeId, product, added }: { storeId: string; product: Produc
 
 const emptyDraft = (kind: AdjustKind = 'masuk'): AdjustmentDraft => ({ kind, amount: '', reason: '' });
 
-function AdjustSheet({ open, onOpenChange, storeId, product, purchasing, onSaved }: {
+function AdjustStockForm({ storeId, product, purchasing, onCancel, onSaved }: {
   /** Goods arriving are recorded as a purchase, so their cost is known. */
   purchasing: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   storeId: string;
   product: Product;
+  onCancel: () => void;
   onSaved: (result: ResponseOf<'adjustStock'>) => void;
 }) {
   const fractions = product.kind === 'timbang';
@@ -129,12 +128,19 @@ function AdjustSheet({ open, onOpenChange, storeId, product, purchasing, onSaved
   }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={`Ubah stok ${product.name}`}
-      description={`Stok sekarang ${formatStockAmount(product.stock ?? '0', product.unit)}. Perubahan dicatat dan tidak bisa dihapus.`}
-    >
+    <div className="rounded-2xl border bg-card p-4 shadow-card">
+      <div className="mb-4 flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <h3 className="text-base font-extrabold">Ubah stok {product.name}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Stok sekarang {formatStockAmount(product.stock ?? '0', product.unit)}. Perubahan dicatat dan tidak bisa dihapus.
+          </p>
+        </div>
+        <Button type="button" variant="ghost" onClick={onCancel} className="shrink-0 gap-1.5">
+          <ArrowLeft aria-hidden className="size-4" />
+          Batal
+        </Button>
+      </div>
       <form id="ubah-stok" noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
         <ChoiceChips
           legend="Jenis perubahan"
@@ -166,12 +172,17 @@ function AdjustSheet({ open, onOpenChange, storeId, product, purchasing, onSaved
               </Button>
             ))}
           </div>
-          <TextField label="Alasan" value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} error={errors.reason} />
+          <TextField subtle label="Alasan" value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} error={errors.reason} />
         </div>
         {saveError !== null && <FieldError>{errorMessage(saveError)}</FieldError>}
-        <Button type="submit" size="lg" loading={saving}>Simpan perubahan stok</Button>
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={saving} className="border border-border bg-card text-foreground hover:bg-surface">
+            Batal
+          </Button>
+          <Button type="submit" loading={saving}>Simpan perubahan stok</Button>
+        </div>
       </form>
-    </Sheet>
+    </div>
   );
 }
 
@@ -182,7 +193,7 @@ export function StockSection({ storeId, product, access, onStock }: {
   access: MerchantAccess;
   onStock: (stock: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [added, setAdded] = useState<Movement[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -202,36 +213,16 @@ export function StockSection({ storeId, product, access, onStock }: {
   const negative = product.stock.startsWith('-');
   return (
     <section aria-labelledby="stok" className="flex flex-col gap-3">
+      <NoticeBadge message={notice} onDismiss={() => setNotice(null)} />
       <h2 id="stok" className="text-lg font-extrabold">Stok</h2>
-      <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-        <p className="text-sm font-semibold text-muted-foreground">Stok sekarang</p>
-        <p className="flex flex-wrap items-center gap-2">
-          <span className="text-3xl font-extrabold tabular-nums">{formatStockAmount(product.stock, product.unit)}</span>
-          {level === 'habis' && <Badge tone="warning">Stok habis</Badge>}
-          {level === 'menipis' && <Badge tone="warning">Stok menipis</Badge>}
-        </p>
-        {product.minStock !== null && access.lowStockAlert && (
-          <p className="text-sm text-muted-foreground">Minimum {formatStockAmount(product.minStock, product.unit)}</p>
-        )}
-        {negative && (
-          <p className="text-sm text-primary-strong">Catatan stok minus: barang keluar lebih banyak dari yang tercatat. Hitung ulang agar cocok dengan rak.</p>
-        )}
-        {notice && <p role="status" className="font-semibold text-success-strong">{notice}</p>}
-        {access.canAdjustStock && (
-          <Button onClick={() => { setNotice(null); setOpen(true); }}>
-            <PackagePlus aria-hidden />Ubah stok
-          </Button>
-        )}
-      </div>
-      {access.canAdjustStock && (
-        <AdjustSheet
-          open={open}
-          onOpenChange={setOpen}
+      {editing && access.canAdjustStock ? (
+        <AdjustStockForm
           storeId={storeId}
           product={product}
           purchasing={access.purchasing}
+          onCancel={() => setEditing(false)}
           onSaved={(result) => {
-            setOpen(false);
+            setEditing(false);
             onStock(result.stock);
             if (result.movement) setAdded((list) => [result.movement!, ...list]);
             setNotice(result.movement
@@ -239,9 +230,31 @@ export function StockSection({ storeId, product, access, onStock }: {
               : 'Jumlahnya sudah cocok, tidak ada perubahan.');
           }}
         />
+      ) : (
+        <>
+          <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+            <p className="text-sm font-semibold text-muted-foreground">Stok sekarang</p>
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="text-3xl font-extrabold tabular-nums">{formatStockAmount(product.stock, product.unit)}</span>
+              {level === 'habis' && <Badge tone="warning">Stok habis</Badge>}
+              {level === 'menipis' && <Badge tone="warning">Stok menipis</Badge>}
+            </p>
+            {product.minStock !== null && access.lowStockAlert && (
+              <p className="text-sm text-muted-foreground">Minimum {formatStockAmount(product.minStock, product.unit)}</p>
+            )}
+            {negative && (
+              <p className="text-sm text-primary-strong">Catatan stok minus: barang keluar lebih banyak dari yang tercatat. Hitung ulang agar cocok dengan rak.</p>
+            )}
+            {access.canAdjustStock && (
+              <Button onClick={() => { setNotice(null); setEditing(true); }}>
+                <PackagePlus aria-hidden />Ubah stok
+              </Button>
+            )}
+          </div>
+          <h3 className="font-bold">Riwayat stok</h3>
+          <History storeId={storeId} product={product} added={added} />
+        </>
       )}
-      <h3 className="font-bold">Riwayat stok</h3>
-      <History storeId={storeId} product={product} added={added} />
     </section>
   );
 }

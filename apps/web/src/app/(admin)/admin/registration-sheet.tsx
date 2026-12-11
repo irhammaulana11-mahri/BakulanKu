@@ -3,8 +3,9 @@
 import { apiSchema } from '@bakulanku/shared';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Sheet } from '@/components/ui/sheet';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { TextField } from '@/components/ui/text-field';
 import { ApiError, api, errorMessage } from '@/lib/api';
@@ -84,51 +85,86 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   ];
 
   return (
-    <Sheet open onOpenChange={(open) => !open && !busy && onClose()} title={storeName}>
-      <dl className="space-y-2">
-        {details.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="font-semibold break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <PreviewDrawer
+      open
+      onOpenChange={(open) => !open && !busy && onClose()}
+      title={storeName}
+      subtitle={`Pendaftar: ${registration.name} (${registration.phone})`}
+    >
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-surface/60 px-4 py-3">
+          <span className="text-xs font-semibold text-muted-foreground">Status pendaftaran</span>
+          <Badge tone={status === 'menunggu_verifikasi' ? 'warning' : status === 'disetujui' ? 'success' : 'neutral'}>
+            {STATUS_LABELS[status]}
+          </Badge>
+        </div>
 
-      {status === 'menunggu_verifikasi' && !rejecting && (
-        <form onSubmit={approve} noValidate className="mt-5 flex flex-col gap-3">
-          <TextField
-            label="Link toko"
-            hint={`Alamat toko: …/${slug}`}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={60}
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            error={fieldError}
-          />
-          <FormError message={error} />
-          <Button type="submit" variant="success" size="lg" loading={busy}>Setujui</Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => switchTo(true)}>Tolak pendaftaran</Button>
-        </form>
-      )}
+        <dl className="divide-y rounded-2xl border bg-card px-4">
+          {details.slice(1).map(([label, value]) => (
+            <div key={label} className="flex items-start justify-between gap-4 py-3">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="text-right text-sm font-semibold break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
 
-      {status === 'menunggu_verifikasi' && rejecting && (
-        <form onSubmit={reject} noValidate className="mt-5 flex flex-col gap-3">
-          <TextAreaField
-            label="Alasan penolakan"
-            hint="Dikirim ke pendaftar lewat WhatsApp."
-            maxLength={300}
-            autoFocus
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            error={fieldError}
-          />
-          <FormError message={error} />
-          <Button type="submit" variant="destructive" size="lg" loading={busy}>Kirim penolakan</Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => switchTo(false)}>Batal</Button>
-        </form>
-      )}
-    </Sheet>
+        {status === 'menunggu_verifikasi' && !rejecting && (
+          <form onSubmit={approve} noValidate className="flex flex-col gap-4 rounded-2xl border bg-surface/40 p-4">
+            <TextField
+              subtle
+              label="Link toko"
+              hint={`Alamat toko: …/${slug}`}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={60}
+              value={slug}
+              onChange={(event) => setSlug(event.target.value)}
+              error={fieldError}
+            />
+            <FormError message={error} />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => switchTo(true)}
+                className="border border-border bg-card text-destructive hover:bg-surface"
+              >
+                Tolak pendaftaran
+              </Button>
+              <Button type="submit" variant="success" loading={busy}>Setujui</Button>
+            </div>
+          </form>
+        )}
+
+        {status === 'menunggu_verifikasi' && rejecting && (
+          <form onSubmit={reject} noValidate className="flex flex-col gap-4 rounded-2xl border bg-surface/40 p-4">
+            <TextAreaField
+              label="Alasan penolakan"
+              hint="Dikirim ke pendaftar lewat WhatsApp."
+              maxLength={300}
+              autoFocus
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              error={fieldError}
+            />
+            <FormError message={error} />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => switchTo(false)}
+                className="border border-border bg-card text-foreground hover:bg-surface"
+              >
+                Batal
+              </Button>
+              <Button type="submit" variant="destructive" loading={busy}>Kirim penolakan</Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </PreviewDrawer>
   );
 }

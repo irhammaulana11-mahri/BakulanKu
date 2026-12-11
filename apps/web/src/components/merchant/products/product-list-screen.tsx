@@ -1,44 +1,72 @@
 'use client';
 
-import { ChevronRight, Plus, Tags } from 'lucide-react';
+import { formatRupiah } from '@bakulanku/shared';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Package,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Tag,
+  Tags,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
+import { AdminStatCard } from '@/components/admin/stat-card';
+import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
+import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChoiceChips } from '@/components/ui/form-controls';
+import { NoticeBadge } from '@/components/ui/notice-badge';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
+import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
+import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
 import {
-  KIND_LABELS, filterProducts, formatStockAmount, groupByCategory, priceLabel, stockLevel, type CategoryFilter, type Product,
+  KIND_LABELS, filterProducts, formatStockAmount, priceLabel, stockLevel, type Category, type CategoryFilter, type Product,
 } from '@/lib/products/list';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { useMerchantStore } from '../merchant-store';
+import { StockSection } from './stock-section';
 
 const STOCK_BADGES = {
   habis: { label: 'Stok habis', tone: 'warning' },
   menipis: { label: 'Stok menipis', tone: 'warning' },
 } as const;
 
-function ProductRow({ product, lowStockAlert }: { product: Product; lowStockAlert: boolean }) {
+function ProductCard({ product, categoryName, lowStockAlert, onPreview }: {
+  product: Product;
+  categoryName?: string;
+  lowStockAlert: boolean;
+  onPreview: (product: Product) => void;
+}) {
   const level = stockLevel(product, { lowStockAlert });
   return (
     <li>
-      <Link
-        href={`/pedagang/produk/${product.id}`}
+      <button
+        type="button"
+        onClick={() => onPreview(product)}
         className={cn(
-          'flex min-h-16 items-center gap-3 rounded-lg border p-3 focus-visible:outline-2 focus-visible:outline-ring',
-          // Dimmed without opacity, so the text keeps its contrast.
-          product.isActive ? 'bg-card' : 'border-dashed bg-muted text-muted-foreground',
+          'flex min-h-16 w-full cursor-pointer items-center gap-3 p-4 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring',
+          !product.isActive && 'bg-muted/50 text-muted-foreground',
         )}
       >
         <div className="min-w-0 flex-1">
           <p className="font-bold break-words">{product.name}</p>
           <p className="text-sm text-muted-foreground">
             {priceLabel(product)}
+            {categoryName && <> · {categoryName}</>}
             {product.stock !== null && <> · Stok {formatStockAmount(product.stock, product.unit)}</>}
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -49,92 +77,387 @@ function ProductRow({ product, lowStockAlert }: { product: Product; lowStockAler
           </div>
         </div>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-      </Link>
+      </button>
     </li>
   );
 }
 
 export function ProductListScreen() {
   const { store, access } = useMerchantStore();
+  const wide = useWide();
   const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal), store.storeId);
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState<CategoryFilter>('semua');
+  const [notice, setNotice] = useState('');
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [confirmToggle, setConfirmToggle] = useState(false);
+  const [toggling, setToggling] = useState(false);
+  const [toggleError, setToggleError] = useState('');
 
-  const products = catalog.data?.products ?? [];
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('notice');
+    if (param) {
+      setNotice(param);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  const products = useMemo(() => catalog.data?.products ?? [], [catalog.data]);
+  const categories = useMemo(() => catalog.data?.categories ?? [], [catalog.data]);
+  const categoryMap = useMemo(() => new Map<string, Category>(categories.map((c) => [c.id, c])), [categories]);
+  const previewProduct = useMemo(() => products.find((p) => p.id === previewId) ?? null, [products, previewId]);
+
   const activeCount = products.filter((p) => p.isActive).length;
+  const lowOrEmptyCount = products.filter((p) => {
+    const level = stockLevel(p, { lowStockAlert: access.lowStockAlert });
+    return (level && level !== 'aman') || (!p.inStock && !p.tracksStock);
+  }).length;
+
   const atLimit = access.productLimit !== null && activeCount >= access.productLimit;
   const canAdd = access.canEditProducts && !atLimit;
-  const addButton = canAdd && (
-    <Button asChild>
-      <Link href="/pedagang/produk/baru"><Plus aria-hidden />Tambah</Link>
-    </Button>
-  );
+  const hasDailyPrices = products.some((p) => p.isActive && p.kind !== 'kemasan');
 
-  let body;
-  if (catalog.error) body = <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />;
-  else if (!catalog.data) body = <StatusBlock kind="loading" title="Memuat barang…" />;
-  else if (products.length === 0) {
-    body = (
-      <StatusBlock
-        kind="empty"
-        title="Belum ada barang"
-        description={access.canEditProducts ? 'Tambahkan barang yang Anda jual. Harga bisa diubah kapan saja.' : 'Pemilik lapak belum menambahkan barang.'}
-        action={canAdd && <Button asChild><Link href="/pedagang/produk/baru"><Plus aria-hidden />Tambah barang</Link></Button>}
-      />
-    );
-  } else {
-    const { categories } = catalog.data;
-    const used = categories.filter((c) => products.some((p) => p.categoryId === c.id));
-    const filters = [
-      { value: 'semua', label: 'Semua' },
-      ...used.map((c) => ({ value: c.id, label: c.name })),
-      ...(products.some((p) => !p.categoryId) ? [{ value: 'tanpa', label: 'Tanpa kategori' }] : []),
-    ];
-    const groups = groupByCategory(filterProducts(products, { q, categoryId }), categories);
-    const hasDailyPrices = products.some((p) => p.isActive && p.kind !== 'kemasan');
-    body = (
-      <div className="flex flex-col gap-4">
-        {hasDailyPrices && (
-          <Link
-            href="/pedagang/produk/harga"
-            className="flex min-h-16 items-center gap-3 rounded-lg bg-primary-soft p-3 text-primary-strong focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <Tags aria-hidden className="size-6 shrink-0" />
-            <span className="flex-1">
-              <span className="block font-bold">Harga hari ini</span>
-              <span className="text-sm">Cek harga barang timbang dan satuan</span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
-          </Link>
-        )}
-        <TextField label="Cari barang" type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Misal: cabai" />
-        {filters.length > 2 && (
-          <ChoiceChips legend="Kategori" name="kategori" options={filters} value={categoryId} onChange={setCategoryId} />
-        )}
-        {groups.length === 0 ? (
-          <StatusBlock kind="empty" title="Tidak ada barang yang cocok" description="Coba kata lain atau pilih kategori Semua." />
-        ) : groups.map((group) => (
-          <section key={group.key} aria-labelledby={`grup-${group.key}`} className="flex flex-col gap-2">
-            <h2 id={`grup-${group.key}`} className="text-lg font-extrabold">{group.title}</h2>
-            <ul className="flex flex-col gap-2">
-              {group.items.map((p) => <ProductRow key={p.id} product={p} lowStockAlert={access.lowStockAlert} />)}
-            </ul>
-          </section>
-        ))}
-      </div>
-    );
+  const filtered = useMemo(
+    () => filterProducts(products, { q, categoryId }),
+    [products, q, categoryId],
+  );
+  const paged = useClientPagination(filtered, 10);
+
+  const usedCategories = categories.filter((c) => products.some((p) => p.categoryId === c.id));
+  const hasUncategorized = products.some((p) => !p.categoryId);
+
+  async function toggleActive() {
+    if (!previewProduct) return;
+    setToggling(true);
+    setToggleError('');
+    try {
+      const nextActive = !previewProduct.isActive;
+      await api.request('updateProduct', {
+        params: { storeId: store.storeId, productId: previewProduct.id },
+        body: { isActive: nextActive },
+      });
+      setNotice(nextActive ? `${previewProduct.name} diaktifkan kembali.` : `${previewProduct.name} dinonaktifkan dari katalog.`);
+      setConfirmToggle(false);
+      setPreviewId(null);
+      catalog.reload();
+    } catch (failure) {
+      setToggleError(errorMessage(failure));
+      setConfirmToggle(false);
+    } finally {
+      setToggling(false);
+    }
   }
 
   return (
-    <main className="mx-auto max-w-md px-4 pb-24">
-      <PageHeader title="Produk" subtitle={store.name} action={catalog.data && products.length > 0 && addButton} />
-      {access.productLimit !== null && catalog.data && (
-        <p className={cn('mb-3 text-sm', atLimit ? 'font-semibold text-primary-strong' : 'text-muted-foreground')}>
-          {activeCount} dari {access.productLimit} barang aktif.
-          {atLimit && access.canEditProducts && ' Batas paket Pemula sudah penuh: nonaktifkan barang yang jarang laku, atau naikkan paket.'}
-        </p>
+    <main className="w-full space-y-6 pb-24 lg:pb-4">
+      <PageHeader
+        title="Produk"
+        subtitle={store.name}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {hasDailyPrices && (
+              <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
+                <Link href="/pedagang/produk/harga">
+                  <Tags aria-hidden className="size-4 text-primary-strong" />
+                  Harga hari ini
+                </Link>
+              </Button>
+            )}
+            <Button type="button" variant="ghost" loading={catalog.loading} onClick={catalog.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
+              <RefreshCw aria-hidden className="size-4" />
+              Segarkan
+            </Button>
+            {canAdd && (
+              <Button asChild className="gap-1.5 text-sm">
+                <Link href="/pedagang/produk/baru">
+                  <Plus aria-hidden className="size-4" />
+                  Tambah barang
+                </Link>
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {catalog.data && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <AdminStatCard
+            icon={Package}
+            label="Total produk"
+            value={products.length}
+            hint={access.productLimit !== null ? `Batas paket: ${access.productLimit} aktif` : 'Semua kategori lapak'}
+            tone="primary"
+          />
+          <AdminStatCard
+            icon={CheckCircle2}
+            label="Produk aktif"
+            value={activeCount}
+            hint={atLimit ? 'Batas paket Pemula penuh' : 'Siap dijual di katalog'}
+            tone={atLimit ? 'warning' : 'success'}
+          />
+          <AdminStatCard
+            icon={AlertTriangle}
+            label="Perlu perhatian stok"
+            value={lowOrEmptyCount}
+            hint="Stok menipis, habis, atau kosong"
+            tone={lowOrEmptyCount > 0 ? 'warning' : 'neutral'}
+          />
+        </div>
       )}
-      {body}
+
+      <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
+
+      {catalog.error ? (
+        <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />
+      ) : !catalog.data ? (
+        <StatusBlock kind="loading" title="Memuat barang…" />
+      ) : products.length === 0 ? (
+        <StatusBlock
+          kind="empty"
+          title="Belum ada barang"
+          description={access.canEditProducts ? 'Tambahkan barang yang Anda jual. Harga bisa diubah kapan saja.' : 'Pemilik lapak belum menambahkan barang.'}
+          action={canAdd && <Button asChild><Link href="/pedagang/produk/baru"><Plus aria-hidden />Tambah barang</Link></Button>}
+        />
+      ) : (
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+          <div className="grid items-end gap-3 border-b bg-card p-4 sm:grid-cols-[minmax(0,2fr)_1fr]">
+            <TextField
+              subtle
+              label="Cari barang"
+              type="search"
+              value={q}
+              onChange={(event) => {
+                setQ(event.target.value);
+                paged.setPage(1);
+              }}
+              placeholder="Nama barang atau kategori..."
+            />
+            <SelectField
+              subtle
+              label="Kategori"
+              value={categoryId}
+              onChange={(event) => {
+                setCategoryId(event.target.value as CategoryFilter);
+                paged.setPage(1);
+              }}
+            >
+              <option value="semua">Semua kategori</option>
+              {usedCategories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+              {hasUncategorized && <option value="tanpa">Tanpa kategori</option>}
+            </SelectField>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="p-4">
+              <StatusBlock kind="empty" title="Tidak ada barang yang cocok" description="Coba kata lain atau pilih Semua kategori." />
+            </div>
+          ) : wide ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <caption className="sr-only">Daftar produk lapak</caption>
+                <thead className="border-b bg-surface">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Kategori</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Harga</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Stok</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
+                    <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {paged.pageItems.map((product) => {
+                    const level = stockLevel(product, { lowStockAlert: access.lowStockAlert });
+                    const cat = product.categoryId ? categoryMap.get(product.categoryId)?.name : undefined;
+                    return (
+                      <tr key={product.id} className={cn('transition-colors hover:bg-surface/80', !product.isActive && 'bg-muted/40 text-muted-foreground')}>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setToggleError('');
+                              setPreviewId(product.id);
+                            }}
+                            className="cursor-pointer text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            {product.name}
+                          </button>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{KIND_LABELS[product.kind]}</span>
+                        </td>
+                        <td className="px-4 py-3 text-sm">{cat ?? 'Tanpa kategori'}</td>
+                        <td className="px-4 py-3 text-sm font-bold tabular-nums whitespace-nowrap">{priceLabel(product)}</td>
+                        <td className="px-4 py-3 text-sm tabular-nums whitespace-nowrap">
+                          {product.stock !== null ? formatStockAmount(product.stock, product.unit) : 'Tidak dicatat'}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex flex-wrap gap-1.5">
+                            {product.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
+                            {!product.inStock && !product.tracksStock && <Badge tone="warning">Kosong</Badge>}
+                            {level && level !== 'aman' && <Badge tone={STOCK_BADGES[level].tone}>{STOCK_BADGES[level].label}</Badge>}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Pratinjau ${product.name}`}
+                              title="Pratinjau detail"
+                              onClick={() => {
+                                setToggleError('');
+                                setPreviewId(product.id);
+                              }}
+                              className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
+                            >
+                              <Eye aria-hidden className="size-4" />
+                            </Button>
+                            {access.canEditProducts && (
+                              <Button asChild variant="ghost" size="icon" className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
+                                <Link href={`/pedagang/produk/${product.id}/ubah`} aria-label={`Ubah ${product.name}`} title="Ubah barang">
+                                  <Pencil aria-hidden className="size-4" />
+                                </Link>
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {paged.pageItems.map((p) => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  categoryName={p.categoryId ? categoryMap.get(p.categoryId)?.name : undefined}
+                  lowStockAlert={access.lowStockAlert}
+                  onPreview={(item) => {
+                    setToggleError('');
+                    setPreviewId(item.id);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+
+          <TablePagination
+            embedded
+            page={paged.page}
+            pageSize={paged.pageSize}
+            totalPages={paged.totalPages}
+            totalItems={paged.totalItems}
+            startIndex={paged.startIndex}
+            endIndex={paged.endIndex}
+            onPageChange={paged.setPage}
+            onPageSizeChange={paged.setPageSize}
+          />
+        </div>
+      )}
+
+      {/* Product Preview Drawer */}
+      <PreviewDrawer
+        open={previewProduct !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewId(null);
+        }}
+        title={previewProduct?.name ?? ''}
+        subtitle={previewProduct ? `${KIND_LABELS[previewProduct.kind]} · ${previewProduct.categoryId ? (categoryMap.get(previewProduct.categoryId)?.name ?? 'Tanpa kategori') : 'Tanpa kategori'}` : undefined}
+        footer={
+          previewProduct && access.canEditProducts ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setConfirmToggle(true)}
+                className={
+                  previewProduct.isActive
+                    ? 'gap-2 border border-border bg-card text-destructive hover:bg-primary-soft/40'
+                    : 'gap-2 border border-border bg-card text-success-strong hover:bg-success-soft/50'
+                }
+              >
+                {previewProduct.isActive ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
+                {previewProduct.isActive ? 'Nonaktifkan' : 'Aktifkan kembali'}
+              </Button>
+              <Button asChild className="gap-2">
+                <Link href={`/pedagang/produk/${previewProduct.id}/ubah`}>
+                  <Pencil aria-hidden className="size-4" />
+                  Ubah barang
+                </Link>
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {previewProduct && (
+          <div className="space-y-5">
+            <FormError message={toggleError} />
+
+            <div className="flex flex-wrap gap-1.5">
+              <Badge tone="outline">{KIND_LABELS[previewProduct.kind]}</Badge>
+              {previewProduct.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
+              {!previewProduct.inStock && !previewProduct.tracksStock && <Badge tone="warning">Kosong</Badge>}
+              {previewProduct.isTobacco && <Badge tone="warning">Hanya kasir</Badge>}
+            </div>
+
+            <section className="rounded-2xl border bg-surface p-4">
+              <dl className="divide-y">
+                <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                  <dt className="text-sm text-muted-foreground">Harga</dt>
+                  <dd className="text-base font-extrabold tabular-nums text-primary-strong">{priceLabel(previewProduct)}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Tag aria-hidden className="size-3.5" />
+                    Kategori
+                  </dt>
+                  <dd className="text-sm font-semibold">
+                    {previewProduct.categoryId ? (categoryMap.get(previewProduct.categoryId)?.name ?? 'Tanpa kategori') : 'Tanpa kategori'}
+                  </dd>
+                </div>
+                {previewProduct.units.filter((u) => !u.isBase && u.isActive).map((u) => (
+                  <div key={u.id} className="flex items-center justify-between gap-3 py-2 last:pb-0">
+                    <dt className="text-sm text-muted-foreground">Per {u.name}</dt>
+                    <dd className="text-sm font-semibold tabular-nums">
+                      {u.price === null ? '-' : formatRupiah(u.price)} · isi {u.content.replace('.', ',')} {previewProduct.unit}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section className="rounded-2xl border bg-card p-4">
+              <StockSection
+                storeId={store.storeId}
+                product={previewProduct}
+                access={access}
+                onStock={() => catalog.reload()}
+              />
+            </section>
+          </div>
+        )}
+      </PreviewDrawer>
+
+      <ConfirmDialog
+        open={confirmToggle && previewProduct !== null}
+        title={previewProduct?.isActive ? `Nonaktifkan ${previewProduct.name}?` : `Aktifkan ${previewProduct?.name ?? ''}?`}
+        description={
+          previewProduct?.isActive
+            ? 'Barang tidak akan tampil di katalog pembeli, tetapi riwayat pesanan dan kas tetap tersimpan.'
+            : 'Barang akan kembali tampil dan bisa dipesan oleh pembeli.'
+        }
+        confirmLabel={previewProduct?.isActive ? 'Ya, nonaktifkan' : 'Ya, aktifkan'}
+        cancelLabel="Batal"
+        tone={previewProduct?.isActive ? 'destructive' : 'default'}
+        loading={toggling}
+        onCancel={() => setConfirmToggle(false)}
+        onConfirm={toggleActive}
+      />
     </main>
   );
 }

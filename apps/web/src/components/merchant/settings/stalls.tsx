@@ -1,18 +1,21 @@
 'use client';
 
 import { GOODS_CATEGORIES, canUse, normalizePhone, phoneSchema } from '@bakulanku/shared';
-import { Plus } from 'lucide-react';
+import { Plus, Store } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/form-controls';
-import { Sheet } from '@/components/ui/sheet';
+import { NoticeBadge } from '@/components/ui/notice-badge';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { GOODS_LABELS } from '@/lib/goods';
 import { useLoad } from '@/lib/use-load';
+import { cn } from '@/lib/utils';
 import { UpgradeHint } from '../upgrade-hint';
 import { useMerchantStore } from '../merchant-store';
 
@@ -60,22 +63,41 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
   }
 
   return (
-    <Sheet open={open} onOpenChange={(next) => !submitting && onOpenChange(next)} title="Tambah lapak"
-      description="Lapak baru mulai kosong: barang, stok, kas, dan karyawannya sendiri. Paket Juragan Anda berlaku untuk semua lapak."
-      footer={<Button type="submit" form={formId} size="lg" className="w-full" loading={submitting}>Simpan lapak</Button>}>
+    <PreviewDrawer
+      open={open}
+      onOpenChange={(next) => !submitting && onOpenChange(next)}
+      title="Tambah lapak"
+      subtitle="Lapak baru mulai kosong: barang, stok, kas, dan karyawannya sendiri. Paket Juragan Anda berlaku untuk semua lapak."
+      footer={(
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={submitting}
+            onClick={() => onOpenChange(false)}
+            className="border border-border bg-card text-foreground hover:bg-surface"
+          >
+            Batal
+          </Button>
+          <Button type="submit" form={formId} loading={submitting}>
+            Simpan lapak
+          </Button>
+        </div>
+      )}
+    >
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <TextField label="Nama lapak" placeholder="Contoh: Sayur Bu Sri 2" value={form.name} error={errors.name} maxLength={80} onChange={(e) => set('name')(e.target.value)} />
+        <TextField subtle label="Nama lapak" placeholder="Contoh: Sayur Bu Sri 2" value={form.name} error={errors.name} maxLength={80} onChange={(e) => set('name')(e.target.value)} />
         {markets.error ? <ErrorBlock error={markets.error} onRetry={markets.reload} retrying={markets.loading} /> : null}
         <SelectField label="Pasar" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
           options={[{ value: '', label: markets.data ? 'Pilih pasar…' : 'Memuat pasar…' }, ...(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))]} />
         <SelectField label="Jenis dagangan" value={form.goodsCategory} onChange={set('goodsCategory')} error={errors.goodsCategory}
           options={[{ value: '', label: 'Pilih jenis dagangan' }, ...GOODS_CATEGORIES.map((c) => ({ value: c, label: GOODS_LABELS[c] }))]} />
-        <TextField label="Nomor los" optional placeholder="Contoh: B-12" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />
-        <TextField label="Nomor WhatsApp lapak" optional type="tel" inputMode="tel" autoComplete="off" placeholder="Kosong berarti nomor lapak utama" value={form.phone} error={errors.phone}
+        <TextField subtle label="Nomor los" optional placeholder="Contoh: B-12" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />
+        <TextField subtle label="Nomor WhatsApp lapak" optional type="tel" inputMode="tel" autoComplete="off" placeholder="Kosong berarti nomor lapak utama" value={form.phone} error={errors.phone}
           onChange={(e) => set('phone')(e.target.value)} />
         {submitError ? <FormError message={errorMessage(submitError)} /> : null}
       </form>
-    </Sheet>
+    </PreviewDrawer>
   );
 }
 
@@ -83,6 +105,7 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
 export function StallsSection() {
   const { store, stalls, chooseStall, reloadStalls } = useMerchantStore();
   const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState('');
   const isMain = !store.parentStoreId;
   const mayAdd = isMain && store.permissions.includes('lapak.kelola');
   const inPlan = canUse('multi_stall', storePlan(store));
@@ -90,31 +113,80 @@ export function StallsSection() {
   const full = list.data ? list.data.items.length >= list.data.limit : false;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card">
+      <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
+
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"
+        >
+          <Store className="size-5" />
+        </span>
+        <div>
+          <h3 className="text-base font-extrabold">Daftar Lapak</h3>
+          <p className="text-xs text-muted-foreground">
+            Pilih lapak yang sedang dikelola atau tambah lapak baru pada paket Juragan.
+          </p>
+        </div>
+      </div>
+
       {stalls.length > 1 ? (
         <ul className="flex flex-col gap-2">
-          {stalls.map((stall) => (
-            <li key={stall.storeId}>
-              <button type="button" onClick={() => chooseStall(stall.storeId)} aria-pressed={stall.storeId === store.storeId}
-                className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-2 aria-pressed:border-primary-strong">
-                <span className="font-bold">{stall.name}</span>
-                <span className="text-sm text-muted-foreground">{stall.storeId === store.storeId ? 'Sedang dipakai' : stall.asleep ? 'Tidur' : stall.parentStoreId ? 'Lapak tambahan' : 'Lapak utama'}</span>
-              </button>
-            </li>
-          ))}
+          {stalls.map((stall) => {
+            const current = stall.storeId === store.storeId;
+            return (
+              <li key={stall.storeId}>
+                <button
+                  type="button"
+                  onClick={() => chooseStall(stall.storeId)}
+                  aria-pressed={current}
+                  className={cn(
+                    'flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-ring',
+                    current
+                      ? 'border-primary bg-primary-soft/70 text-foreground'
+                      : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                  )}
+                >
+                  <span className="font-bold">{stall.name}</span>
+                  <Badge tone={current ? 'success' : 'outline'}>
+                    {current ? 'Sedang dipakai' : stall.asleep ? 'Tidur' : stall.parentStoreId ? 'Lapak tambahan' : 'Lapak utama'}
+                  </Badge>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {mayAdd && !inPlan ? <UpgradeHint feature="multi_stall" title="Lebih dari satu lapak">Kelola sampai 3 lapak dengan satu langganan.</UpgradeHint> : null}
       {mayAdd && inPlan ? (
         <>
-          <Button type="button" size="lg" variant="outline" disabled={full || list.loading || Boolean(list.error)} onClick={() => setAdding(true)}><Plus aria-hidden />Tambah lapak</Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={full || list.loading || Boolean(list.error)}
+            onClick={() => setAdding(true)}
+            className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+          >
+            <Plus aria-hidden className="size-4" />
+            Tambah lapak
+          </Button>
           {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} /> : null}
-          {full ? <p className="text-sm text-muted-foreground">Paket Anda sampai {list.data!.limit} lapak, dan semuanya sudah terpakai.</p> : null}
+          {full ? <p className="text-xs text-muted-foreground">Paket Anda sampai {list.data!.limit} lapak, dan semuanya sudah terpakai.</p> : null}
         </>
       ) : null}
-      {!isMain ? <p className="text-sm text-muted-foreground">Lapak baru ditambahkan dari lapak utama Anda.</p> : null}
-      <AddStall open={adding} onOpenChange={setAdding} storeId={store.storeId}
-        onSaved={(newId) => { reloadStalls(); chooseStall(newId); }} />
+      {!isMain ? <p className="text-xs text-muted-foreground">Lapak baru ditambahkan dari lapak utama Anda.</p> : null}
+      <AddStall
+        open={adding}
+        onOpenChange={setAdding}
+        storeId={store.storeId}
+        onSaved={(newId) => {
+          reloadStalls();
+          chooseStall(newId);
+          setNotice('Lapak baru berhasil ditambahkan.');
+        }}
+      />
     </div>
   );
 }

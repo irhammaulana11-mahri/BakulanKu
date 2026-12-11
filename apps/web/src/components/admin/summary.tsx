@@ -344,7 +344,7 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
           value={reg.waiting}
           hint={reg.oldestWaitingAt ? `Tertua sejak ${formatTime(reg.oldestWaitingAt)}` : 'Antrean kosong'}
           tone={reg.waiting > 0 ? 'warning' : 'success'}
-          href="/admin"
+          href="/admin/verifikasi"
           actionLabel="Buka antrean"
         />
         <AdminStatCard

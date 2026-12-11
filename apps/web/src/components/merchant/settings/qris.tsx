@@ -1,12 +1,17 @@
 'use client';
 
 import { checkStaticQris, QRIS_REFUSALS } from '@bakulanku/shared';
-import { useRef, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { QrCode } from '@/components/qr-code';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FieldShell, inputClass } from '@/components/ui/form-controls';
+import { FieldShell } from '@/components/ui/form-controls';
+import { NoticeBadge } from '@/components/ui/notice-badge';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
@@ -35,8 +40,19 @@ async function readPicture(file: File): Promise<string | null> {
   }
 }
 
-function Editor({ onSaved, onCancel }: { onSaved: (next: Qris) => void; onCancel: () => void }) {
+function QrisEditorDrawer({
+  open,
+  onOpenChange,
+  hasQris,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  hasQris: boolean;
+  onSaved: (next: Qris) => void;
+}) {
   const { store } = useMerchantStore();
+  const formId = useId();
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -44,11 +60,23 @@ function Editor({ onSaved, onCancel }: { onSaved: (next: Qris) => void; onCancel
   const checked = code.trim() ? checkStaticQris(code) : null;
   const picker = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (open) {
+      setCode('');
+      setNote('');
+      setError('');
+    }
+  }, [open]);
+
   async function pick(file: File | undefined) {
     if (!file) return;
     setError('');
     const found = await readPicture(file);
-    if (found) { setCode(found); setNote(''); return; }
+    if (found) {
+      setCode(found);
+      setNote('');
+      return;
+    }
     setNote(window.BarcodeDetector
       ? 'Kode di gambar itu tidak terbaca. Coba foto yang lebih jelas, atau tempel kodenya di bawah.'
       : 'HP ini belum bisa membaca kode dari gambar. Tempel kode QRIS Anda di bawah (bisa disalin dari aplikasi bank atau e-wallet).');
@@ -60,38 +88,104 @@ function Editor({ onSaved, onCancel }: { onSaved: (next: Qris) => void; onCancel
     if (!checked.ok) return setError(QRIS_REFUSALS[checked.reason]);
     setSending(true);
     setError('');
-    let next: Qris | undefined;
     try {
-      // A code may be asked for first: the api client asks and sends this same request again.
-      next = await api.request('saveQris', { params: { storeId: store.storeId }, body: { payload: code.trim() } });
+      const next = await api.request('saveQris', { params: { storeId: store.storeId }, body: { payload: code.trim() } });
+      onSaved(next);
+      onOpenChange(false);
     } catch (failure) {
       setError(errorMessage(failure));
+    } finally {
+      setSending(false);
     }
-    setSending(false);
-    if (next) onSaved(next);
   }
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <input ref={picker} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; void pick(file); }} />
-      <Button type="button" variant="outline" size="lg" onClick={() => picker.current?.click()}>Pilih gambar QRIS</Button>
-      {note && <p role="status" className="text-sm font-semibold">{note}</p>}
-      <FieldShell label="Atau tempel kode QRIS" hint="Pakai QRIS toko Anda yang tanpa nominal (QRIS statis), dari bank atau e-wallet yang Anda daftarkan sendiri.">
-        {({ id, describedBy }) => (
-          <textarea id={id} aria-describedby={describedBy} rows={4} autoComplete="off" spellCheck={false} value={code}
-            onChange={(event) => { setCode(event.target.value); setError(''); setNote(''); }} className={`${inputClass} h-auto py-2 font-mono text-sm`} />
-        )}
-      </FieldShell>
-      {checked && (checked.ok
-        ? <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">Nama di QRIS ini: {checked.merchantName}. Pastikan ini nama toko Anda.</p>
-        : <p role="alert" className="text-sm font-semibold text-destructive">{QRIS_REFUSALS[checked.reason]}</p>)}
-      <p className="text-sm text-muted-foreground">Mengganti QRIS mengubah ke mana pembeli mengirim uang, jadi Anda diminta kode WhatsApp dulu.</p>
-      <FormError message={error} />
-      <div className="flex gap-3">
-        <Button type="button" variant="outline" size="lg" className="flex-1" onClick={onCancel}>Batal</Button>
-        <Button type="submit" size="lg" className="flex-1" loading={sending}>Simpan QRIS</Button>
-      </div>
-    </form>
+    <PreviewDrawer
+      open={open}
+      onOpenChange={(next) => !sending && onOpenChange(next)}
+      title={hasQris ? 'Ganti QRIS toko' : 'Pasang QRIS toko'}
+      subtitle="Gunakan QRIS statis (tanpa nominal) milik lapak Anda."
+      footer={(
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={sending}
+            onClick={() => onOpenChange(false)}
+            className="border border-border bg-card text-foreground hover:bg-surface"
+          >
+            Batal
+          </Button>
+          <Button type="submit" form={formId} loading={sending}>
+            Simpan QRIS
+          </Button>
+        </div>
+      )}
+    >
+      <form id={formId} onSubmit={save} noValidate className="flex flex-col gap-4">
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            void pick(file);
+          }}
+        />
+
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-surface/60 px-4 py-4 text-center transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Upload aria-hidden className="size-5 text-primary-strong" />
+          <span className="text-sm font-bold text-foreground">Pilih gambar QRIS dari galeri</span>
+          <span className="text-xs text-muted-foreground">Sistem membaca kode QR statis secara otomatis</span>
+        </button>
+
+        {note && <p role="status" className="text-xs font-semibold text-foreground">{note}</p>}
+
+        <FieldShell
+          label="Atau tempel kode QRIS"
+          hint="Pakai QRIS toko Anda yang tanpa nominal (QRIS statis), dari bank atau e-wallet yang Anda daftarkan sendiri."
+        >
+          {({ id, describedBy }) => (
+            <textarea
+              id={id}
+              aria-describedby={describedBy}
+              rows={4}
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value);
+                setError('');
+                setNote('');
+              }}
+              className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring"
+            />
+          )}
+        </FieldShell>
+
+        {checked && (checked.ok ? (
+          <p role="status" className="rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-semibold text-success-strong">
+            Nama merchant terbaca: {checked.merchantName}. Pastikan sesuai dengan toko Anda.
+          </p>
+        ) : (
+          <p role="alert" className="text-xs font-semibold text-destructive">{QRIS_REFUSALS[checked.reason]}</p>
+        ))}
+
+        <p className="rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted-foreground">
+          Mengganti QRIS mengubah tujuan transfer pembeli, sehingga Anda diminta verifikasi kode WhatsApp terlebih dahulu.
+        </p>
+
+        <FormError message={error} />
+      </form>
+    </PreviewDrawer>
   );
 }
 
@@ -115,43 +209,100 @@ function Summary({ initial }: { initial: Qris }) {
       setConfirmRemove(false);
     } catch (failure) {
       setError(errorMessage(failure));
+      setConfirmRemove(false);
+    } finally {
+      setRemoving(false);
     }
-    setRemoving(false);
   }
 
-  if (editing) {
-    return <Editor onCancel={() => setEditing(false)} onSaved={(next) => { setData(next); setSaved('QRIS disimpan.'); setEditing(false); }} />;
-  }
   return (
-    <div className="flex flex-col gap-3">
-      {data.configured && data.payload ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-3">
-          <QrCode value={data.payload} label={`QRIS ${data.merchantName ?? ''}`} />
-          <p className="font-semibold">{data.merchantName}</p>
+    <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card">
+      <NoticeBadge message={saved} onDismiss={() => setSaved('')} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-base font-extrabold">QRIS Toko</h3>
+          <Badge tone={data.configured ? 'success' : 'neutral'}>
+            {data.configured ? 'Aktif' : 'Belum diisi'}
+          </Badge>
         </div>
-      ) : (
-        <p className="rounded-lg border bg-card p-3">QRIS belum diisi.</p>
-      )}
-      {saved && <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">{saved}</p>}
-      <p className="text-sm text-muted-foreground">
-        Ini QRIS yang Anda daftarkan sendiri. Pembeli bisa membayar ke sini saat mengambil pesanan, uang masuk langsung ke rekening Anda, dan BakulanKu tidak memegang dana.
-        Anda sendiri yang memastikan uangnya masuk dan menandai lunas. Belum ada konfirmasi otomatis.
-      </p>
-      <FormError message={error} />
-      {!canChange ? null : confirmRemove ? (
-        <div className="flex flex-col gap-2 rounded-lg border-2 border-destructive p-3">
-          <p className="font-semibold">Hapus QRIS dari toko ini?</p>
-          <div className="flex gap-3">
-            <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => setConfirmRemove(false)}>Batal</Button>
-            <Button type="button" size="lg" className="flex-1" loading={removing} onClick={remove}>Ya, hapus</Button>
+
+        {canChange && (
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => { setSaved(''); setEditing(true); }}
+              className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface"
+            >
+              {data.configured ? <Pencil aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}
+              {data.configured ? 'Ganti' : 'Pasang QRIS'}
+            </Button>
+            {data.configured && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Hapus QRIS"
+                title="Hapus QRIS"
+                onClick={() => { setSaved(''); setConfirmRemove(true); }}
+                className="text-destructive"
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {data.configured && data.payload ? (
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div className="shrink-0 self-center rounded-xl border border-border bg-white p-3 sm:self-start">
+            <QrCode value={data.payload} label={`QRIS ${data.merchantName ?? ''}`} />
+          </div>
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Nama merchant di QRIS</p>
+              <p className="mt-0.5 text-base font-extrabold text-foreground">{data.merchantName || '-'}</p>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Pembeli dapat memindai QRIS ini saat mengambil pesanan. Uang masuk langsung ke rekening Anda dan pelunasan tetap dikonfirmasi manual oleh Anda.
+            </p>
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <Button type="button" variant="outline" size="lg" onClick={() => { setSaved(''); setEditing(true); }}>{data.configured ? 'Ganti QRIS' : 'Isi QRIS'}</Button>
-          {data.configured && <Button type="button" variant="outline" size="lg" onClick={() => { setSaved(''); setConfirmRemove(true); }}>Hapus QRIS</Button>}
-        </div>
+        <p className="py-2 text-sm text-muted-foreground">
+          Belum ada QRIS statis yang terpasang. Pasang QRIS milik toko Anda agar pembeli bisa memindai saat mengambil pesanan.
+        </p>
       )}
+
+      <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+        BakulanKu tidak memegang dana pembayaran QRIS toko. Belum tersedia konfirmasi pembayaran otomatis.
+      </p>
+
+      <FormError message={error} />
+
+      <QrisEditorDrawer
+        open={editing}
+        onOpenChange={setEditing}
+        hasQris={data.configured}
+        onSaved={(next) => {
+          setData(next);
+          setSaved('QRIS toko disimpan.');
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmRemove}
+        title="Hapus QRIS dari toko ini?"
+        description="Pembeli tidak lagi melihat kode QRIS ini saat mengambil pesanan."
+        confirmLabel="Ya, hapus QRIS"
+        cancelLabel="Batal"
+        tone="destructive"
+        loading={removing}
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }

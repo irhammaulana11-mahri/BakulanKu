@@ -1,14 +1,19 @@
 'use client';
 
 import { canUse, formatRupiah } from '@bakulanku/shared';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Eye, Plus, Receipt, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
+import { AdminStatCard } from '@/components/admin/stat-card';
+import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { AdminTabs } from '@/components/admin/tabs';
+import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
 import { UpgradeHint } from '@/components/merchant/upgrade-hint';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChoiceChips } from '@/components/ui/form-controls';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api } from '@/lib/api';
@@ -21,6 +26,7 @@ type Filter = 'semua' | 'berutang';
 
 export function BonScreen() {
   const { store } = useMerchantStore();
+  const wide = useWide();
   const allowed = store.permissions.includes('bon.lihat');
   const canManage = store.permissions.includes('bon.kelola');
   const inPlan = canUse('customer_credit', storePlan(store));
@@ -28,6 +34,7 @@ export function BonScreen() {
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
 
   const enabled = allowed && inPlan;
   const q = search.trim();
@@ -40,39 +47,184 @@ export function BonScreen() {
     enabled ? `${store.storeId}:${filter}:${q}` : null,
   );
 
+  const items = list.data?.items ?? [];
+  const paged = useClientPagination(items, 10);
+  const owingCount = items.filter((c) => c.balance > 0).length;
+  const totalBalance = items.reduce((sum, c) => sum + c.balance, 0);
+
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28">
-      <PageHeader title="Bon pelanggan" subtitle={store.name} backHref="/pedagang/lainnya" />
+    <main className="flex w-full flex-col gap-5 pb-24 lg:pb-6">
+      <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
+
+      <PageHeader
+        title="Bon pelanggan"
+        subtitle={`Catat piutang pelanggan, cicilan, dan pengingat WhatsApp ${store.name}.`}
+        backHref="/pedagang/lainnya"
+        action={enabled && canManage ? (
+          <Button type="button" onClick={() => setAdding(true)} className="gap-1.5">
+            <Plus aria-hidden className="size-4" />
+            Tambah pelanggan
+          </Button>
+        ) : undefined}
+      />
+
       {!allowed ? (
         <StatusBlock kind="empty" title="Akses bon dibatasi" description="Anda belum punya izin melihat bon pelanggan. Hubungi pemilik lapak." />
       ) : !inPlan ? (
         <UpgradeHint feature="customer_credit" title="Bon pelanggan">Catat siapa yang bon, terima cicilan, dan kirim pengingat lewat WhatsApp.</UpgradeHint>
       ) : (
         <>
-          {canManage ? <Button type="button" size="lg" onClick={() => setAdding(true)}><Plus aria-hidden />Tambah pelanggan</Button> : null}
-          <TextField label="Cari pelanggan" type="search" placeholder="Nama pelanggan" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <ChoiceChips legend="Tampilkan" name="bon-filter" value={filter} onChange={setFilter}
-            options={[{ value: 'berutang', label: 'Masih bon' }, { value: 'semua', label: 'Semua pelanggan' }]} />
-          {list.error ? <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} /> : null}
-          {!list.data && !list.error ? <StatusBlock kind="loading" title="Memuat pelanggan…" /> : null}
-          {list.data && list.data.items.length === 0 ? (
-            <StatusBlock kind="empty" title={filter === 'berutang' && !q ? 'Tidak ada yang sedang bon' : 'Pelanggan tidak ditemukan'}
-              description={filter === 'berutang' && !q ? 'Pelanggan yang bon akan muncul di sini beserta sisa utangnya.' : 'Coba kata lain, atau tampilkan semua pelanggan.'} />
-          ) : null}
-          <ul className="flex flex-col gap-2">
-            {list.data?.items.map((customer) => (
-              <li key={customer.id}>
-                <button type="button" onClick={() => setViewing(customer.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring">
-                  <span>
-                    <span className="block font-bold">{customer.name}{customer.isActive ? '' : ' (nonaktif)'}</span>
-                    <span className="block text-sm text-muted-foreground">{customer.balance > 0 ? `Bon ${formatRupiah(customer.balance)}` : 'Tidak ada bon'}</span>
-                  </span>
-                  <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <CustomerSheet open={adding} onOpenChange={setAdding} storeId={store.storeId} onSaved={(id) => { list.reload(); setViewing(id); }} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <AdminStatCard icon={Users} label="Pelanggan dimuat" value={items.length} hint="Sesuai filter" tone="primary" />
+            <AdminStatCard icon={Receipt} label="Masih memiliki bon" value={owingCount} hint="Belum lunas" tone={owingCount > 0 ? 'warning' : 'success'} />
+            <AdminStatCard icon={Wallet} label="Total sisa bon" value={formatRupiah(totalBalance)} hint="Akumulasi daftar ini" tone="warning" />
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card p-4">
+              <div className="w-full sm:max-w-xs">
+                <TextField
+                  subtle
+                  label="Cari pelanggan"
+                  type="search"
+                  placeholder="Nama pelanggan…"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    paged.setPage(1);
+                  }}
+                />
+              </div>
+
+              <AdminTabs
+                ariaLabel="Filter daftar bon"
+                value={filter}
+                onChange={(next) => {
+                  setFilter(next);
+                  paged.setPage(1);
+                }}
+                items={[
+                  { id: 'berutang', label: 'Masih bon' },
+                  { id: 'semua', label: 'Semua pelanggan' },
+                ]}
+              />
+            </div>
+
+            {list.error ? (
+              <div className="p-4">
+                <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} />
+              </div>
+            ) : !list.data ? (
+              <div className="p-4">
+                <StatusBlock kind="loading" title="Memuat pelanggan…" />
+              </div>
+            ) : items.length === 0 ? (
+              <div className="p-5">
+                <StatusBlock
+                  kind="empty"
+                  title={filter === 'berutang' && !q ? 'Tidak ada yang sedang bon' : 'Pelanggan tidak ditemukan'}
+                  description={filter === 'berutang' && !q ? 'Pelanggan yang bon akan muncul di sini beserta sisa utangnya.' : 'Coba kata lain, atau tampilkan semua pelanggan.'}
+                />
+              </div>
+            ) : wide ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <caption className="sr-only">Daftar bon pelanggan</caption>
+                  <thead className="border-b bg-surface">
+                    <tr>
+                      <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Pelanggan</th>
+                      <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
+                      <th scope="col" className="px-5 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Sisa Bon</th>
+                      <th scope="col" className="px-5 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {paged.pageItems.map((customer) => (
+                      <tr key={customer.id} className="transition-colors hover:bg-surface/80">
+                        <td className="px-5 py-3">
+                          <button
+                            type="button"
+                            onClick={() => setViewing(customer.id)}
+                            className="cursor-pointer text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            {customer.name}
+                          </button>
+                          {!customer.isActive && (
+                            <span className="ml-2 text-xs text-muted-foreground">(nonaktif)</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3 whitespace-nowrap">
+                          <Badge tone={customer.balance > 0 ? 'warning' : 'success'}>
+                            {customer.balance > 0 ? 'Ada bon' : 'Lunas'}
+                          </Badge>
+                        </td>
+                        <td className="px-5 py-3 text-right text-sm font-extrabold tabular-nums whitespace-nowrap">
+                          {customer.balance > 0 ? formatRupiah(customer.balance) : 'Rp 0'}
+                        </td>
+                        <td className="px-5 py-3 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Lihat rincian ${customer.name}`}
+                            title="Lihat rincian"
+                            onClick={() => setViewing(customer.id)}
+                          >
+                            <Eye aria-hidden className="size-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <ul className="divide-y">
+                {paged.pageItems.map((customer) => (
+                  <li key={customer.id}>
+                    <button
+                      type="button"
+                      onClick={() => setViewing(customer.id)}
+                      className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 p-4 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span>
+                        <span className="block font-bold">{customer.name}{customer.isActive ? '' : ' (nonaktif)'}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {customer.balance > 0 ? `Bon ${formatRupiah(customer.balance)}` : 'Tidak ada bon'}
+                        </span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {items.length > 0 && (
+              <TablePagination
+                embedded
+                page={paged.page}
+                pageSize={paged.pageSize}
+                totalPages={paged.totalPages}
+                totalItems={paged.totalItems}
+                startIndex={paged.startIndex}
+                endIndex={paged.endIndex}
+                onPageChange={paged.setPage}
+                onPageSizeChange={paged.setPageSize}
+              />
+            )}
+          </div>
+
+          <CustomerSheet
+            open={adding}
+            onOpenChange={setAdding}
+            storeId={store.storeId}
+            onSaved={(id) => {
+              setNotice('Pelanggan baru ditambahkan.');
+              list.reload();
+              setViewing(id);
+            }}
+          />
           {viewing ? <CustomerDetail customerId={viewing} onClose={() => setViewing(null)} onChanged={list.reload} /> : null}
         </>
       )}

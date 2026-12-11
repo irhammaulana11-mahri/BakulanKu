@@ -224,7 +224,7 @@ export function AdminShell({
                       <ul className="space-y-2 text-sm">
                         <li>
                           <Link
-                            href="/admin"
+                            href="/admin/verifikasi"
                             onClick={() => setOpenMenu(null)}
                             className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
                           >
@@ -292,7 +292,7 @@ export function AdminShell({
                       </div>
                       <Link
                         role="menuitem"
-                        href="/admin/ringkasan"
+                        href="/admin"
                         onClick={() => setOpenMenu(null)}
                         className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
@@ -301,7 +301,7 @@ export function AdminShell({
                       </Link>
                       <Link
                         role="menuitem"
-                        href="/admin"
+                        href="/admin/verifikasi"
                         onClick={() => setOpenMenu(null)}
                         className="flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
                       >
@@ -430,8 +430,8 @@ export function AdminShell({
             <p>© {new Date().getFullYear()} BakulanKu · Panel Pengelola Platform</p>
             {showMenu && (
               <nav aria-label="Tautan cepat admin" className="flex flex-wrap items-center gap-2">
-                <Link href="/admin/ringkasan" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Dashboard</Link>
-                <Link href="/admin" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Verifikasi</Link>
+                <Link href="/admin" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Dashboard</Link>
+                <Link href="/admin/verifikasi" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Verifikasi</Link>
                 <Link href="/admin/toko" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Toko</Link>
                 <Link href="/admin/audit" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Audit</Link>
               </nav>

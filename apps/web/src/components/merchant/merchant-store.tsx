@@ -34,7 +34,7 @@ export function useMerchantStore(): MerchantStoreValue {
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto max-w-md px-4 pt-8 pb-24">
+    <main className="w-full pb-24 lg:pb-4">
       <h1 className="sr-only">Lapak saya</h1>
       {children}
     </main>
@@ -85,7 +85,7 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
   return (
     <MerchantStoreContext.Provider value={value}>
       {value.store.asleep ? (
-        <div role="status" className="mx-auto mt-3 max-w-md px-4">
+        <div role="status" className="mb-3">
           <div className="rounded-lg border border-dashed border-muted-foreground bg-muted p-3 text-sm">
             <p className="font-bold">Lapak ini sedang tidur</p>
             <p>Paket Juragan sedang tidak aktif, jadi lapak tambahan ini hanya bisa dilihat. Tidak ada pesanan baru yang masuk. Aktifkan lagi paket Juragan dari lapak utama untuk memakainya.</p>

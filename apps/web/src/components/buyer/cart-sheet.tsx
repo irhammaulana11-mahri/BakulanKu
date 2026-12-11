@@ -11,9 +11,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChoiceChips, SwitchField } from '@/components/ui/form-controls';
-import { RupiahAmount } from '@/components/ui/rupiah-amount';
-import { Sheet } from '@/components/ui/sheet';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
@@ -30,6 +28,7 @@ import {
 } from '@/lib/buyer/catalog';
 import { stepQuantity } from '@/lib/quantity-step';
 import { useHydrated } from '@/lib/use-hydrated';
+import { cn } from '@/lib/utils';
 
 type SheetStep = 'cart' | 'checkout' | 'done';
 
@@ -54,7 +53,7 @@ const EMPTY_FORM: CheckoutFormValues = {
 };
 
 const stepButtonClass =
-  'inline-flex size-12 shrink-0 items-center justify-center rounded-lg border-2 border-muted-foreground bg-card text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring';
 
 export function CartSheet({
   open,
@@ -139,7 +138,7 @@ export function CartSheet({
 
   const title =
     step === 'cart' ? 'Keranjang belanja' : step === 'checkout' ? 'Data pemesan' : 'Pesanan terkirim';
-  const description =
+  const subtitle =
     step === 'cart'
       ? `${store.name} · Bayar saat ambil di lapak`
       : step === 'checkout'
@@ -149,19 +148,21 @@ export function CartSheet({
   const canCheckout = store.isAcceptingOrders && lines.length > 0 && summary.unavailableCount === 0;
 
   return (
-    <Sheet
+    <PreviewDrawer
       open={open}
       onOpenChange={handleClose}
       title={title}
-      description={description}
+      subtitle={subtitle}
       footer={
         step === 'cart' ? (
-          <>
+          <div className="w-full space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-muted-foreground">
                 {summary.hasWeighedItems ? 'Perkiraan total' : 'Total belanja'}
               </span>
-              <RupiahAmount amount={summary.estimatedTotal} size="md" />
+              <span className="text-lg font-extrabold tabular-nums text-primary-strong">
+                {formatRupiah(summary.estimatedTotal)}
+              </span>
             </div>
             <Button
               type="button"
@@ -177,67 +178,82 @@ export function CartSheet({
             >
               Lanjut isi data pemesan
             </Button>
-          </>
+          </div>
         ) : step === 'checkout' ? (
-          <Button
-            type="submit"
-            form="buyer-checkout-form"
-            size="lg"
-            className="w-full"
-            loading={submitting}
-            disabled={!hydrated || !canCheckout}
-          >
-            Kirim pesanan
-          </Button>
+          <div className="grid w-full grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => setStep('cart')}
+              className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
+            >
+              <ArrowLeft aria-hidden className="size-4" />
+              Kembali
+            </Button>
+            <Button
+              type="submit"
+              form="buyer-checkout-form"
+              loading={submitting}
+              disabled={!hydrated || !canCheckout}
+            >
+              Kirim pesanan
+            </Button>
+          </div>
         ) : (
-          <>
+          <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => handleClose(false)}
+              className="border border-border bg-card text-foreground hover:bg-surface"
+            >
+              Kembali ke toko
+            </Button>
             {createdOrder && (
-              <Button asChild size="lg" className="w-full">
+              <Button asChild>
                 <Link href={buildOrderStatusHref(createdOrder.order.id, createdOrder.trackingToken)}>
                   Lihat status pesanan
                 </Link>
               </Button>
             )}
-            <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => handleClose(false)}>
-              Kembali ke toko
-            </Button>
-          </>
+          </div>
         )
       }
     >
       {step === 'cart' && (
         <div className="flex flex-col gap-4">
           {lines.length === 0 ? (
-            <p className="py-6 text-center text-base text-muted-foreground">
+            <p className="py-8 text-center text-sm text-muted-foreground">
               Keranjang masih kosong. Pilih barang dari daftar toko dulu.
             </p>
           ) : (
             <>
               {summary.unavailableCount > 0 && (
-                <div role="alert" className="rounded-lg bg-primary-soft p-3 text-sm font-semibold text-primary-strong">
+                <div role="alert" className="rounded-xl bg-primary-soft p-3 text-xs font-semibold text-primary-strong">
                   Ada {summary.unavailableCount} barang yang sedang habis atau tidak lagi dijual. Hapus dulu supaya bisa lanjut pesan.
                 </div>
               )}
 
-              <ul className="flex flex-col gap-3">
+              <ul className="divide-y rounded-2xl border bg-card">
                 {lines.map((line) => {
                   const stepSize: Quantity = line.weighed ? '0.25' : '1';
                   const contentText = formatUnitContent(line.unitContent, line.baseUnitName);
                   return (
-                    <li key={`${line.productId}:${line.unitId}`} className="rounded-lg border bg-surface p-3">
+                    <li key={`${line.productId}:${line.unitId}`} className="p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold leading-snug">{line.productName}</p>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-sm font-extrabold leading-snug text-foreground">{line.productName}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
                             {line.unitName}
                             {contentText ? ` · ${contentText}` : ''}
                             {line.appliedUnitPrice !== null && ` · ${formatRupiah(line.appliedUnitPrice)}`}
                           </p>
                           {line.wholesaleApplied && (
-                            <Badge tone="success" className="mt-1">Harga grosir</Badge>
+                            <Badge tone="success" className="mt-1.5">Harga grosir</Badge>
                           )}
                           {!line.available && (
-                            <Badge tone="warning" className="mt-1">
+                            <Badge tone="warning" className="mt-1.5">
                               {line.unavailableReason === 'habis' ? 'Sedang habis' : 'Tidak lagi dijual'}
                             </Badge>
                           )}
@@ -250,16 +266,16 @@ export function CartSheet({
                             onRemove(line.productId, line.unitId);
                           }}
                           aria-label={`Hapus ${line.productName}`}
-                          className="-mt-1 -mr-1 inline-flex size-12 shrink-0 items-center justify-center rounded-lg text-primary-strong hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                          className="-mt-1 -mr-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                         >
-                          <Trash2 aria-hidden className="size-5" />
+                          <Trash2 aria-hidden className="size-4" />
                         </button>
                       </div>
 
                       {line.available && (
                         <>
                           <div className="mt-3 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                            <div className="inline-flex items-center rounded-xl border border-border bg-surface/60 p-0.5">
                               <button
                                 type="button"
                                 className={stepButtonClass}
@@ -273,9 +289,9 @@ export function CartSheet({
                                   );
                                 }}
                               >
-                                <Minus aria-hidden className="size-5" />
+                                <Minus aria-hidden className="size-4" />
                               </button>
-                              <span className="min-w-16 text-center text-base font-extrabold tabular-nums">
+                              <span className="min-w-14 px-2 text-center text-sm font-extrabold tabular-nums">
                                 {formatQuantity(line.quantity, line.unitName)}
                               </span>
                               <button
@@ -291,24 +307,29 @@ export function CartSheet({
                                   );
                                 }}
                               >
-                                <Plus aria-hidden className="size-5" />
+                                <Plus aria-hidden className="size-4" />
                               </button>
                             </div>
-                            <span className="text-base font-extrabold tabular-nums text-foreground">
+                            <span className="text-sm font-extrabold tabular-nums text-foreground">
                               {formatRupiah(line.subtotal)}
                             </span>
                           </div>
 
-                          <SwitchField
-                            className="mt-3"
-                            label="Boleh diganti merek lain"
-                            description="Jika habis, pedagang boleh tawarkan pengganti untuk Anda setujui."
-                            checked={line.allowSubstitute}
-                            onChange={(checked) => {
-                              idempotencyKeyRef.current = null;
-                              onToggleSubstitute(line.productId, line.unitId, checked);
-                            }}
-                          />
+                          <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 border-t pt-2.5 text-xs">
+                            <span className="text-muted-foreground">
+                              <strong className="block font-semibold text-foreground">Boleh diganti merek lain</strong>
+                              Jika habis, pedagang boleh tawarkan pengganti.
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={line.allowSubstitute}
+                              onChange={(event) => {
+                                idempotencyKeyRef.current = null;
+                                onToggleSubstitute(line.productId, line.unitId, event.target.checked);
+                              }}
+                              className="size-5 shrink-0 cursor-pointer accent-primary"
+                            />
+                          </label>
                         </>
                       )}
                     </li>
@@ -316,11 +337,11 @@ export function CartSheet({
                 })}
               </ul>
 
-              <div className="flex items-start gap-3 rounded-lg border bg-card p-3">
-                <Store aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-strong" />
-                <div className="text-sm">
+              <div className="flex items-start gap-3 rounded-xl bg-surface/70 p-3.5 text-xs leading-relaxed text-muted-foreground">
+                <Store aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+                <div>
                   <p className="font-bold text-foreground">Bayar saat ambil di lapak</p>
-                  <p className="mt-0.5 text-muted-foreground">
+                  <p className="mt-0.5">
                     {summary.hasWeighedItems
                       ? 'Harga akhir menyesuaikan berat timbangan dan konfirmasi pedagang. Bayar tunai atau QRIS di lapak.'
                       : 'Harga tetap, menunggu konfirmasi stok dari pedagang. Bayar tunai atau QRIS di lapak.'}
@@ -334,32 +355,23 @@ export function CartSheet({
 
       {step === 'checkout' && (
         <form id="buyer-checkout-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Button
-            type="button"
-            variant="ghost"
-            className="self-start px-2"
-            onClick={() => setStep('cart')}
-          >
-            <ArrowLeft aria-hidden />
-            Kembali ke keranjang
-          </Button>
-
-          <div className="flex items-center justify-between gap-2 rounded-lg border bg-surface px-3 py-2.5 text-sm">
+          <div className="flex items-center justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3 text-sm">
             <span className="font-semibold text-muted-foreground">
               {summary.lineCount} barang · Bayar saat ambil
             </span>
-            <span className="text-base font-extrabold tabular-nums text-foreground">
+            <span className="text-base font-extrabold tabular-nums text-primary-strong">
               {formatRupiah(summary.estimatedTotal)}
             </span>
           </div>
 
           {errors.cart && (
-            <p role="alert" className="rounded-lg bg-primary-soft p-3 text-sm font-semibold text-primary-strong">
+            <p role="alert" className="rounded-xl bg-primary-soft p-3 text-xs font-semibold text-primary-strong">
               {errors.cart}
             </p>
           )}
 
           <TextField
+            subtle
             label="Nama Anda"
             autoComplete="name"
             placeholder="Contoh: Bu Rina"
@@ -369,23 +381,50 @@ export function CartSheet({
           />
 
           <PhoneField
+            subtle
             hint="Untuk kirim status pesanan dan kode ambil"
             value={form.buyerPhone}
             onChange={(event) => updateForm('buyerPhone', event.target.value)}
             error={errors.buyerPhone}
           />
 
-          <ChoiceChips
-            legend="Kapan mau diambil?"
-            name="pickup-choice"
-            options={PICKUP_CHOICES}
-            value={form.pickupChoice}
-            onChange={(value) => updateForm('pickupChoice', value)}
-            error={form.pickupChoice !== 'jam' ? errors.pickupTime : undefined}
-          />
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-bold text-foreground">Kapan mau diambil?</legend>
+            <div className="grid grid-cols-2 gap-2.5">
+              {PICKUP_CHOICES.map(({ value, label }) => {
+                const selected = form.pickupChoice === value;
+                return (
+                  <label
+                    key={value}
+                    className={cn(
+                      'relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-sm transition-colors',
+                      'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                      selected
+                        ? 'border-primary bg-primary-soft/80 font-bold text-primary-strong'
+                        : 'border-border bg-surface/60 font-semibold text-foreground hover:bg-surface',
+                    )}
+                  >
+                    <span>{label}</span>
+                    <input
+                      type="radio"
+                      name="pickup-choice"
+                      value={value}
+                      checked={selected}
+                      onChange={() => updateForm('pickupChoice', value)}
+                      className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            {form.pickupChoice !== 'jam' && errors.pickupTime && (
+              <FormError message={errors.pickupTime} />
+            )}
+          </fieldset>
 
           {form.pickupChoice === 'jam' && (
             <TextField
+              subtle
               type="time"
               label="Jam ambil hari ini"
               value={form.pickupTime}
@@ -407,26 +446,49 @@ export function CartSheet({
       )}
 
       {step === 'done' && createdOrder && (
-        <div className="flex flex-col items-center gap-3 py-4 text-center">
-          <CircleCheck aria-hidden className="size-12 text-success" />
-          <Badge tone="success" className="text-sm">#{createdOrder.order.number}</Badge>
-          <p className="text-base text-muted-foreground">
-            {createdOrder.order.status === 'bayar_saat_ambil'
-              ? 'Pesanan langsung diterima. Pedagang akan menyiapkan barang Anda.'
-              : 'Pesanan masuk ke pedagang untuk dicek ketersediaan dan harga akhirnya.'}
-          </p>
-          <div className="mt-1 w-full rounded-lg border bg-surface p-4">
-            <RupiahAmount
-              label={createdOrder.order.finalTotal !== null ? 'Total final' : 'Perkiraan total'}
-              amount={createdOrder.order.finalTotal ?? createdOrder.order.estimatedTotal}
-              size="lg"
-            />
-            <p className="mt-2 text-sm text-muted-foreground">
-              Kabar selanjutnya dan kode ambil akan dikirim ke WhatsApp Anda.
-            </p>
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-2xl border border-success/25 bg-success-soft/70 p-4">
+            <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-success-strong" />
+            <div>
+              <p className="text-sm font-extrabold text-success-strong">
+                Pesanan #{createdOrder.order.number} berhasil dikirim
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-foreground/85">
+                {createdOrder.order.status === 'bayar_saat_ambil'
+                  ? 'Pesanan langsung diterima. Pedagang akan segera menyiapkan barang Anda.'
+                  : 'Pesanan masuk ke pedagang untuk dicek ketersediaan dan harga akhirnya.'}
+              </p>
+            </div>
           </div>
+
+          <dl className="divide-y rounded-2xl border bg-card px-4">
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-sm text-muted-foreground">Nomor pesanan</dt>
+              <dd className="text-sm font-extrabold tabular-nums">#{createdOrder.order.number}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-sm text-muted-foreground">Toko</dt>
+              <dd className="text-sm font-bold">{store.name}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-sm text-muted-foreground">Pembayaran</dt>
+              <dd className="text-sm font-semibold">Bayar saat ambil (Tunai / QRIS)</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-sm font-semibold text-foreground">
+                {createdOrder.order.finalTotal !== null ? 'Total final' : 'Perkiraan total'}
+              </dt>
+              <dd className="text-lg font-extrabold tabular-nums text-primary-strong">
+                {formatRupiah(createdOrder.order.finalTotal ?? createdOrder.order.estimatedTotal)}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="rounded-xl bg-surface/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+            Kabar selanjutnya dan kode ambil akan dikirim ke nomor WhatsApp yang Anda daftarkan.
+          </p>
         </div>
       )}
-    </Sheet>
+    </PreviewDrawer>
   );
 }

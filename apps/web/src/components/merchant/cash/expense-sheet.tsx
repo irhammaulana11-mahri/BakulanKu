@@ -1,10 +1,11 @@
 'use client';
 
+import { MoreHorizontal, Receipt, ShoppingBag, Store, Truck, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { ChoiceChips, RupiahField } from '@/components/ui/form-controls';
-import { Sheet } from '@/components/ui/sheet';
+import { FieldError, RupiahField } from '@/components/ui/form-controls';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, newIdempotencyKey } from '@/lib/api';
 import {
@@ -12,10 +13,20 @@ import {
   buildExpenseBody,
   todayIsoDate,
   validateExpenseForm,
+  type ExpenseCategory,
   type ExpenseFormErrors,
   type ExpenseFormValues,
 } from '@/lib/merchant/cash';
 import { useHydrated } from '@/lib/use-hydrated';
+import { cn } from '@/lib/utils';
+
+const CATEGORY_ICONS: Record<ExpenseCategory, LucideIcon> = {
+  kulakan: ShoppingBag,
+  transport: Truck,
+  retribusi: Receipt,
+  sewa_lapak: Store,
+  lainnya: MoreHorizontal,
+};
 
 interface ExpenseSheetProps {
   open: boolean;
@@ -89,33 +100,70 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
   }
 
   return (
-    <Sheet
+    <PreviewDrawer
       open={open}
       onOpenChange={(next) => !submitting && onOpenChange(next)}
       title="Catat pengeluaran"
-      description="Otomatis tercatat sebagai uang keluar di buku kas."
+      subtitle="Otomatis tercatat sebagai uang keluar di buku kas."
       footer={(
-        <Button
-          type="submit"
-          form={formId}
-          size="lg"
-          className="w-full"
-          loading={submitting}
-          disabled={!hydrated}
-        >
-          Simpan pengeluaran
-        </Button>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={submitting}
+            onClick={() => onOpenChange(false)}
+            className="border border-border bg-card text-foreground hover:bg-surface"
+          >
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            loading={submitting}
+            disabled={!hydrated}
+          >
+            Simpan pengeluaran
+          </Button>
+        </div>
       )}
     >
       <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <ChoiceChips
-          legend="Kategori"
-          name="expense-category"
-          options={EXPENSE_CATEGORY_OPTIONS}
-          value={form.category}
-          onChange={(value) => update('category', value)}
-          error={errors.category}
-        />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-bold text-foreground">Kategori</legend>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {EXPENSE_CATEGORY_OPTIONS.map(({ value, label }) => {
+              const Icon = CATEGORY_ICONS[value];
+              const selected = form.category === value;
+              return (
+                <label
+                  key={value}
+                  className={cn(
+                    'relative flex min-h-14 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-colors',
+                    'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                    selected
+                      ? 'border-primary bg-primary-soft/80 font-bold text-primary-strong shadow-xs'
+                      : 'border-border bg-surface/60 font-semibold text-foreground hover:bg-card',
+                  )}
+                >
+                  <Icon
+                    aria-hidden
+                    className={cn('size-4 shrink-0', selected ? 'text-primary-strong' : 'text-muted-foreground')}
+                  />
+                  <span className="truncate">{label}</span>
+                  <input
+                    type="radio"
+                    name="expense-category"
+                    value={value}
+                    checked={selected}
+                    onChange={() => update('category', value)}
+                    className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0"
+                  />
+                </label>
+              );
+            })}
+          </div>
+          <FieldError>{errors.category}</FieldError>
+        </fieldset>
 
         <RupiahField
           label="Nominal pengeluaran"
@@ -125,6 +173,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
         />
 
         <TextField
+          subtle
           label="Catatan"
           optional
           placeholder="Contoh: Beli kantong plastik"
@@ -134,6 +183,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
         />
 
         <TextField
+          subtle
           type="date"
           label="Tanggal"
           max={today}
@@ -144,6 +194,6 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
 
         {submitError ? <FormError message={errorMessage(submitError)} /> : null}
       </form>
-    </Sheet>
+    </PreviewDrawer>
   );
 }

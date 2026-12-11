@@ -1,15 +1,15 @@
 'use client';
 
 import { apiSchema } from '@bakulanku/shared';
-import { CheckCircle2, MessageCircle, Radio } from 'lucide-react';
+import { Radio } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
-import { AdminStatCard } from '@/components/admin/stat-card';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription } from '@/components/ui/card';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
@@ -54,46 +54,30 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
     return <StatusBlock kind="loading" title="Memuat pengaturan WhatsApp…" />;
   }
   const active = data.gateways.find((gateway) => gateway.active);
-  const availableCount = data.gateways.filter((g) => g.available).length;
-  const testedOkCount = data.gateways.filter((g) => g.status === 'terhubung').length;
 
   const primaryGateway = data.gateways.find((g) => g.id === 'wazap');
   const secondaryGateways = data.gateways.filter((g) => g.id !== 'wazap');
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <AdminStatCard
-          icon={MessageCircle}
-          label="Gateway aktif"
-          value={active ? ABOUT[active.id].name : 'Bawaan server'}
-          hint="Dipakai untuk OTP & kabar pesanan"
-          tone={active ? 'success' : 'neutral'}
-        />
-        <AdminStatCard
-          icon={Radio}
-          label="Jalur tersedia"
-          value={availableCount}
-          hint={`Dari ${data.gateways.length} opsi gateway`}
-          tone="primary"
-        />
-        <AdminStatCard
-          icon={CheckCircle2}
-          label="Lolos uji kirim"
-          value={testedOkCount}
-          hint="Siap diaktifkan"
-          tone={testedOkCount > 0 ? 'success' : 'neutral'}
-        />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-surface/60 px-5 py-4" role="status">
+        <div className="flex items-start gap-3">
+          <Radio aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+          <div>
+            <p className="text-sm font-extrabold text-foreground">
+              {active ? `Gateway aktif: ${ABOUT[active.id].name}` : 'Gateway aktif: Pengaturan bawaan server'}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {active
+                ? 'Jika gateway ini gagal diuji lagi atau pengaturannya diubah, sistem otomatis kembali ke bawaan server.'
+                : 'Pengaturan bawaan server dipasang oleh pengelola server dan selalu siap sebagai cadangan.'}
+            </p>
+          </div>
+        </div>
+        <Badge tone={active ? 'success' : 'outline'}>
+          {active ? 'Kustom aktif' : 'Bawaan server'}
+        </Badge>
       </div>
-
-      <Card className="flex flex-col gap-1 rounded-2xl p-5 shadow-card" role="status">
-        <p className="font-bold">{active ? `Sekarang memakai: ${ABOUT[active.id].name}` : 'Sekarang memakai pengaturan bawaan server'}</p>
-        <p className="text-sm text-muted-foreground">
-          {active
-            ? 'Kalau gateway ini gagal diuji lagi atau pengaturannya diubah, otomatis kembali ke pengaturan bawaan server supaya kode masuk tetap terkirim.'
-            : 'Pengaturan bawaan server dipasang oleh pengelola server, dan tetap menjadi cadangan.'}
-        </p>
-      </Card>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {primaryGateway && (
@@ -101,18 +85,28 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
             <GatewayCard gateway={primaryGateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
           </div>
         )}
-        <div className="flex flex-col gap-5 lg:col-span-5">
-          {secondaryGateways.map((gateway) => (
-            <GatewayCard key={gateway.id} gateway={gateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
-          ))}
-        </div>
+        {secondaryGateways.length > 0 && (
+          <div className="overflow-hidden rounded-2xl border bg-card shadow-card lg:col-span-5">
+            <div className="border-b bg-card px-5 py-4">
+              <h3 className="text-base font-extrabold">Jalur Lainnya</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">Opsi gateway tambahan di sistem.</p>
+            </div>
+            <div className="divide-y">
+              {secondaryGateways.map((gateway) => (
+                <div key={gateway.id} className="p-5">
+                  <GatewayCard embedded gateway={gateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function GatewayCard({ gateway, onList, reload, onAccessLost }: {
-  gateway: Gateway; onList: (list: List) => void; reload: () => void; onAccessLost: (error: unknown) => void;
+function GatewayCard({ gateway, onList, reload, onAccessLost, embedded = false }: {
+  gateway: Gateway; onList: (list: List) => void; reload: () => void; onAccessLost: (error: unknown) => void; embedded?: boolean;
 }) {
   const about = ABOUT[gateway.id];
   const [busy, setBusy] = useState<'save' | 'test' | 'switch'>();
@@ -164,71 +158,80 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
 
   const switchTo = (call: () => Promise<List>) => guarded('switch', async () => onList(await call()));
 
-  return (
-    <Card className="flex flex-col gap-3">
+  const body = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold leading-snug">{about.name}</h2>
+        <h2 className="text-base font-extrabold leading-snug">{about.name}</h2>
         {statusBadge(gateway)}
       </div>
       <CardDescription>{about.text}</CardDescription>
 
-      {gateway.id === 'wazap' && <WazapForm gateway={gateway} busy={busy} setBusy={guarded} onList={onList} />}
-
-      {gateway.available && gateway.id !== 'wazap' && !gateway.active && (
-        <Button
-          variant="ghost"
-          className="border border-border bg-card text-foreground hover:bg-surface"
-          loading={busy === 'switch'}
-          onClick={() => setConfirmSwitch('activate')}
-        >
-          Pakai gateway ini
-        </Button>
+      {gateway.id === 'wazap' && (
+        <WazapForm
+          gateway={gateway}
+          busy={busy}
+          setBusy={guarded}
+          onList={onList}
+          footerActions={gateway.configured ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                className="border border-border bg-card text-foreground hover:bg-surface"
+                loading={busy === 'test'}
+                disabled={busy !== undefined && busy !== 'test'}
+                onClick={test}
+              >
+                Uji kirim ke nomor saya
+              </Button>
+              {!gateway.active ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="border border-border bg-card text-foreground hover:bg-surface"
+                  loading={busy === 'switch'}
+                  disabled={gateway.status !== 'terhubung' || (busy !== undefined && busy !== 'switch')}
+                  onClick={() => setConfirmSwitch('activate')}
+                >
+                  Pakai gateway ini
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="border border-border bg-card text-destructive hover:bg-surface"
+                  loading={busy === 'switch'}
+                  disabled={busy !== undefined && busy !== 'switch'}
+                  onClick={() => setConfirmSwitch('deactivate')}
+                >
+                  Kembali ke bawaan server
+                </Button>
+              )}
+            </>
+          ) : undefined}
+        />
       )}
 
-      {gateway.id === 'wazap' && gateway.configured && (
-        <div className="flex flex-col gap-2 border-t pt-3">
-          <p className="text-sm text-muted-foreground">
-            Uji mengirim satu pesan ke nomor WhatsApp Anda sendiri dengan pengaturan yang tersimpan di atas.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="ghost"
-              className="border border-border bg-card text-foreground hover:bg-surface"
-              loading={busy === 'test'}
-              disabled={busy !== undefined && busy !== 'test'}
-              onClick={test}
-            >
-              Uji kirim ke nomor saya
-            </Button>
-            {!gateway.active && (
-              <Button
-                loading={busy === 'switch'}
-                disabled={gateway.status !== 'terhubung' || (busy !== undefined && busy !== 'switch')}
-                onClick={() => setConfirmSwitch('activate')}
-              >
-                Pakai gateway ini
-              </Button>
-            )}
-          </div>
-          {!gateway.active && gateway.status !== 'terhubung' && (
-            <p className="text-sm text-muted-foreground">Tombol “Pakai gateway ini” aktif setelah gateway lolos uji.</p>
-          )}
+      {gateway.available && gateway.id !== 'wazap' && !gateway.active && (
+        <div>
+          <Button
+            type="button"
+            variant="ghost"
+            className="border border-border bg-card text-foreground hover:bg-surface"
+            loading={busy === 'switch'}
+            onClick={() => setConfirmSwitch('activate')}
+          >
+            Pakai gateway ini
+          </Button>
         </div>
       )}
 
-      {gateway.active && (
-        <Button
-          variant="ghost"
-          className="border border-border bg-card text-foreground hover:bg-surface"
-          loading={busy === 'switch'}
-          onClick={() => setConfirmSwitch('deactivate')}
-        >
-          Kembali ke pengaturan bawaan server
-        </Button>
+      {gateway.id === 'wazap' && gateway.configured && !gateway.active && gateway.status !== 'terhubung' && (
+        <p className="text-xs text-muted-foreground">Tombol “Pakai gateway ini” aktif setelah lolos uji kirim.</p>
       )}
 
       <FormError message={error} />
-      {notice && <p role="status" className="rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-bold text-success-strong">{notice}</p>}
+      <NoticeBadge message={notice} onDismiss={() => setNotice(undefined)} />
 
       <ConfirmDialog
         open={confirmSwitch !== null}
@@ -253,15 +256,22 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
           }
         }}
       />
-    </Card>
+    </>
   );
+
+  if (embedded) {
+    return <div className="flex flex-col gap-3">{body}</div>;
+  }
+
+  return <Card className="flex flex-col gap-4 rounded-2xl p-5 shadow-card">{body}</Card>;
 }
 
 type FieldErrors = Partial<Record<'baseUrl' | 'sessionId' | 'apiKey' | 'timeoutMs', string>>;
 
-function WazapForm({ gateway, busy, setBusy, onList }: {
+function WazapForm({ gateway, busy, setBusy, onList, footerActions }: {
   gateway: Gateway; busy: 'save' | 'test' | 'switch' | undefined;
   setBusy: (kind: 'save', work: () => Promise<void>) => Promise<void>; onList: (list: List) => void;
+  footerActions?: React.ReactNode;
 }) {
   const [baseUrl, setBaseUrl] = useState(gateway.baseUrl ?? DEFAULT_ADDRESS);
   const [sessionId, setSessionId] = useState(gateway.sessionId ?? '');
@@ -299,45 +309,59 @@ function WazapForm({ gateway, busy, setBusy, onList }: {
   const saving = busy === 'save';
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <TextField
-        subtle
-        label="Alamat API"
-        hint="Diawali https://, tanpa kata sandi di dalamnya. Contoh: https://api-wazap.bolinggo.org/api/v1"
-        inputMode="url" autoComplete="off" maxLength={190}
-        value={baseUrl} error={errors.baseUrl} disabled={saving}
-        onChange={(event) => edited(setBaseUrl)(event.target.value)}
-      />
-      <TextField
-        subtle
-        label="ID sesi"
-        hint="Sesi WhatsApp yang sudah tersambung di Wazap. Huruf, angka, garis bawah, atau tanda hubung."
-        autoComplete="off" maxLength={64}
-        value={sessionId} error={errors.sessionId} disabled={saving}
-        onChange={(event) => edited(setSessionId)(event.target.value)}
-      />
-      <TextField
-        subtle
-        label="Kunci API"
-        type="password" autoComplete="new-password" maxLength={256}
-        hint={gateway.keySet
-          ? 'Sudah tersimpan dan tidak bisa ditampilkan lagi. Kosongkan kalau tidak ingin menggantinya. Perlu izin pesan keluar (messages:send).'
-          : 'Dari akun Wazap Anda, dengan izin pesan keluar (messages:send). Disimpan tersegel dan tidak bisa dibaca lagi.'}
-        value={apiKey} error={errors.apiKey} disabled={saving}
-        onChange={(event) => edited(setApiKey)(event.target.value)}
-      />
-      <TextField
-        subtle
-        label="Batas waktu menunggu (detik)"
-        type="number" inputMode="numeric" min={1} max={60}
-        hint="Berapa lama menunggu jawaban gateway sebelum dianggap gagal. Bawaan 15."
-        value={seconds} error={errors.timeoutMs} disabled={saving}
-        onChange={(event) => edited(setSeconds)(event.target.value)}
-      />
-      <p className="text-sm text-muted-foreground">
-        Mengubah alamat, ID sesi, batas waktu, atau kunci mematikan gateway ini sampai diuji lagi.
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+        <div className="sm:col-span-8">
+          <TextField
+            subtle
+            label="Alamat API"
+            hint="Diawali https://. Contoh: https://api-wazap.bolinggo.org/api/v1"
+            inputMode="url" autoComplete="off" maxLength={190}
+            value={baseUrl} error={errors.baseUrl} disabled={saving}
+            onChange={(event) => edited(setBaseUrl)(event.target.value)}
+          />
+        </div>
+        <div className="sm:col-span-4">
+          <TextField
+            subtle
+            label="Batas waktu (detik)"
+            type="number" inputMode="numeric" min={1} max={60}
+            hint="Bawaan 15 detik."
+            value={seconds} error={errors.timeoutMs} disabled={saving}
+            onChange={(event) => edited(setSeconds)(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <TextField
+          subtle
+          label="ID sesi"
+          hint="Huruf, angka, garis bawah, atau tanda hubung."
+          autoComplete="off" maxLength={64}
+          value={sessionId} error={errors.sessionId} disabled={saving}
+          onChange={(event) => edited(setSessionId)(event.target.value)}
+        />
+        <TextField
+          subtle
+          label="Kunci API"
+          type="password" autoComplete="new-password" maxLength={256}
+          hint={gateway.keySet
+            ? 'Tersimpan. Kosongkan jika tidak diganti.'
+            : 'Izin pesan keluar (messages:send).'}
+          value={apiKey} error={errors.apiKey} disabled={saving}
+          onChange={(event) => edited(setApiKey)(event.target.value)}
+        />
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        Mengubah alamat, ID sesi, batas waktu, atau kunci menonaktifkan gateway ini sampai lolos uji kirim lagi.
       </p>
-      <Button type="submit" loading={saving} disabled={busy !== undefined && !saving}>Simpan</Button>
-      <p role="status" className="font-semibold">{saved && 'Tersimpan. Uji dulu sebelum dipakai.'}</p>
+
+      <div className="flex flex-wrap items-center gap-2.5 border-t pt-4">
+        <Button type="submit" loading={saving} disabled={busy !== undefined && !saving}>Simpan</Button>
+        {footerActions}
+      </div>
+      <NoticeBadge message={saved ? 'Tersimpan. Uji dulu sebelum dipakai.' : undefined} onDismiss={() => setSaved(false)} />
     </form>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { Sheet } from '@/components/ui/sheet';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextField } from '@/components/ui/text-field';
 import { errorMessage } from '@/lib/api';
 import { validateCashReason } from '@/lib/merchant/cash';
@@ -67,27 +68,40 @@ export function ReasonSheet({
   }
 
   return (
-    <Sheet
+    <PreviewDrawer
       open={open}
       onOpenChange={(next) => !submitting && onOpenChange(next)}
       title={title}
-      description={description}
       footer={(
-        <Button
-          type="submit"
-          form={formId}
-          variant="destructive"
-          size="lg"
-          className="w-full"
-          loading={submitting}
-          disabled={!hydrated}
-        >
-          {submitLabel}
-        </Button>
+        <div className="grid w-full grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => !submitting && onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="destructive"
+            loading={submitting}
+            disabled={!hydrated}
+          >
+            {submitLabel}
+          </Button>
+        </div>
       )}
     >
       <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary-soft/60 p-3.5 text-xs leading-relaxed text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary-dark" aria-hidden="true" />
+          <p>{description}</p>
+        </div>
         <TextField
+          subtle
+          autoFocus
           label={label}
           placeholder={placeholder}
           value={reason}
@@ -100,6 +114,6 @@ export function ReasonSheet({
         />
         {apiError ? <FormError message={errorMessage(apiError)} /> : null}
       </form>
-    </Sheet>
+    </PreviewDrawer>
   );
 }

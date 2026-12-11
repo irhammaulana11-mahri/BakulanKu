@@ -1,13 +1,14 @@
 'use client';
 
 import { BANK_NAMES, PLAN_LABELS } from '@bakulanku/shared';
-import { CheckCircle2, CreditCard, Landmark, ShieldCheck } from 'lucide-react';
+import { CreditCard, Landmark, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { WhyFields } from '@/components/admin/billing-sheets';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
@@ -86,12 +87,7 @@ function PricesForm({ initial, onAccessLost }: { initial: ResponseOf<'getPlanPri
           <Button type="submit" loading={saving}>Simpan harga</Button>
         </div>
 
-        {saved && (
-          <p role="status" className="inline-flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-bold text-success-strong">
-            <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-            Harga tersimpan dan tercatat di audit.
-          </p>
-        )}
+        <NoticeBadge message={saved ? 'Harga paket tersimpan dan tercatat di audit.' : undefined} onDismiss={() => setSaved(false)} />
       </form>
 
       <aside aria-label="Ringkasan harga berlaku" className="space-y-4 lg:col-span-5">
@@ -201,12 +197,7 @@ function PlatformAccountForm({ initial, onAccessLost }: { initial: ResponseOf<'g
           <Button type="submit" loading={saving}>Simpan rekening</Button>
         </div>
 
-        {saved && (
-          <p role="status" className="inline-flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-bold text-success-strong">
-            <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-            Rekening tersimpan dan tercatat di audit.
-          </p>
-        )}
+        <NoticeBadge message={saved ? 'Rekening penerima tersimpan dan tercatat di audit.' : undefined} onDismiss={() => setSaved(false)} />
       </form>
 
       <aside aria-label="Rekening penerima aktif" className="space-y-4 lg:col-span-5">

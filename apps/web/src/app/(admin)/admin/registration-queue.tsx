@@ -21,6 +21,7 @@ import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { isAccessLost } from './access';
@@ -117,7 +118,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost" className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface">
-            <Link href="/admin/ringkasan">
+            <Link href="/admin">
               Buka Dashboard
               <ArrowRight aria-hidden className="size-4" />
             </Link>
@@ -174,7 +175,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
 
       {/* Unified Queue Card */}
       <section aria-labelledby="queue-heading" className="space-y-4">
-        <p role="status" className="rounded-xl border-2 border-success bg-card p-3 font-semibold empty:hidden">{notice}</p>
+        <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
         {(() => {
           const tableHeader = (

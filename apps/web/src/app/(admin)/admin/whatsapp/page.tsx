@@ -1,8 +1,5 @@
-import type { Metadata } from 'next';
-import { AdminScreen } from '../admin-screen';
-
-export const metadata: Metadata = { title: 'Pengaturan WhatsApp', robots: { index: false, follow: false } };
+import { redirect } from 'next/navigation';
 
 export default function Page() {
-  return <AdminScreen section="whatsapp" />;
+  redirect('/admin/pengaturan?tab=whatsapp');
 }

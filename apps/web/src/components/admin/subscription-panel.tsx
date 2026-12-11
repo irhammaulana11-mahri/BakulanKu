@@ -8,9 +8,10 @@ import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { IssueInvoiceSheet, SettleInvoiceSheet } from '@/components/admin/billing-sheets';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { SelectField } from '@/components/ui/select-field';
-import { Sheet } from '@/components/ui/sheet';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
@@ -138,8 +139,8 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
             <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Berlaku sampai</dt>
               <dd className="font-semibold">{data.periodEndsAt ? formatTime(data.periodEndsAt) : 'Tanpa batas'}</dd></div>
           </dl>
-          {saved && <p role="status" className="font-semibold text-success">Paket toko sudah diubah dan tercatat di audit.</p>}
-          {note && <p role="status" className="font-semibold text-success">{note}</p>}
+          <NoticeBadge message={saved ? 'Paket toko sudah diubah dan tercatat di audit.' : undefined} onDismiss={() => setSaved(false)} />
+          <NoticeBadge message={note} onDismiss={() => setNote(undefined)} />
           <Button variant="outline" onClick={() => { setSaved(false); setNote(undefined); setEditing(true); }}>Ubah paket</Button>
           <p className="text-sm text-muted-foreground">
             Pembayaran langganan tidak bisa dilakukan lewat aplikasi. Pemilik toko transfer ke rekening platform, lalu Anda menandai tagihan lunas setelah uangnya masuk.
@@ -174,13 +175,17 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
             onDone={afterInvoice('Tagihan diterbitkan dan tercatat di audit.')} />
           <SettleInvoiceSheet storeId={storeId} invoice={settling?.invoice} mode={settling?.mode ?? 'pay'} onClose={() => setSettling(undefined)} onAccessLost={onAccessLost}
             onDone={afterInvoice(settling?.mode === 'cancel' ? 'Tagihan dibatalkan dan tercatat di audit.' : 'Tagihan ditandai lunas. Paket toko ikut diperbarui.')} />
-          <Sheet open={editing} onOpenChange={(next) => !next && setEditing(false)} title="Ubah paket toko"
-            description="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan.">
+          <PreviewDrawer
+            open={editing}
+            onOpenChange={(next) => !next && setEditing(false)}
+            title="Ubah paket toko"
+            subtitle="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan."
+          >
             {editing && (
               <ChangeForm storeId={storeId} current={data} onClose={() => setEditing(false)} onAccessLost={onAccessLost}
                 onSaved={(next) => { setData(next); setSaved(true); onChanged?.(next); }} />
             )}
-          </Sheet>
+          </PreviewDrawer>
         </>
       )}
     </section>

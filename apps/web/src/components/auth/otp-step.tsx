@@ -17,13 +17,14 @@ interface OtpStepProps {
   resendAfterSeconds: number;
   submitLabel: string;
   backLabel: string;
+  compact?: boolean;
   onVerify: (code: string) => Promise<void>;
   onResend: () => Promise<Sent>;
   onBack: () => void;
 }
 
 /** Enter the 6-digit WhatsApp code, or ask for a new one after the wait. Used by login and sign-up. */
-export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, onVerify, onResend, onBack }: OtpStepProps) {
+export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, compact = false, onVerify, onResend, onBack }: OtpStepProps) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState('');
@@ -69,36 +70,79 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, onV
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <p>
+      <p className={compact ? 'text-sm leading-relaxed text-muted-foreground' : undefined}>
         Kami kirim kode {OTP_LENGTH} angka lewat WhatsApp ke {phone ? <strong className="whitespace-nowrap">{phone}</strong> : 'nomor Anda'}.
         Jangan berikan kode itu kepada siapa pun.
       </p>
       <TextField
+        subtle={compact}
         label={`Kode ${OTP_LENGTH} angka`}
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus
+        maxLength={OTP_LENGTH}
+        placeholder={compact ? '••••••' : undefined}
+        className={compact ? 'text-center text-2xl font-extrabold tracking-[0.45em] tabular-nums' : undefined}
         value={code}
         onChange={(event) => setCode(digitsOnly(event.target.value))}
       />
       <FormError message={error} />
-      <p role="status" className="font-semibold text-success empty:hidden">{notice}</p>
-      <Button type="submit" size="lg" loading={busy === 'verify'} disabled={busy === 'resend'}>{submitLabel}</Button>
-      <Button
-        type="button"
-        variant="outline"
-        // One request at a time: a resend while verifying would replace the code being checked.
-        disabled={counting || busy !== undefined}
-        loading={busy === 'resend'}
-        onClick={() => run('resend', async () => {
-          const sent = await onResend();
-          startWait(sent.resendAfterSeconds);
-          setNotice('Kode baru sudah dikirim.');
-        })}
-      >
-        {wait > 0 ? `Kirim ulang kode (${wait} detik)` : 'Kirim ulang kode'}
-      </Button>
-      <Button type="button" variant="ghost" disabled={busy !== undefined} onClick={onBack}>{backLabel}</Button>
+      <p role="status" className="text-xs font-semibold text-success-strong empty:hidden">{notice}</p>
+      {compact ? (
+        <>
+          <div className="flex justify-center">
+            <button
+              type="button"
+              disabled={counting || busy !== undefined}
+              onClick={() => run('resend', async () => {
+                const sent = await onResend();
+                startWait(sent.resendAfterSeconds);
+                setNotice('Kode baru sudah dikirim.');
+              })}
+              className="cursor-pointer text-xs font-semibold text-primary-strong hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+            >
+              {busy === 'resend'
+                ? 'Mengirim ulang kode…'
+                : wait > 0
+                  ? `Kirim ulang kode (${wait} detik)`
+                  : 'Kirim ulang kode'}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy !== undefined}
+              onClick={onBack}
+              className="border border-border bg-card text-foreground hover:bg-surface"
+            >
+              {backLabel}
+            </Button>
+            <Button type="submit" loading={busy === 'verify'} disabled={busy === 'resend'}>
+              {submitLabel}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <Button type="submit" size="lg" loading={busy === 'verify'} disabled={busy === 'resend'}>{submitLabel}</Button>
+          <Button
+            type="button"
+            variant="outline"
+            // One request at a time: a resend while verifying would replace the code being checked.
+            disabled={counting || busy !== undefined}
+            loading={busy === 'resend'}
+            onClick={() => run('resend', async () => {
+              const sent = await onResend();
+              startWait(sent.resendAfterSeconds);
+              setNotice('Kode baru sudah dikirim.');
+            })}
+          >
+            {wait > 0 ? `Kirim ulang kode (${wait} detik)` : 'Kirim ulang kode'}
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy !== undefined} onClick={onBack}>{backLabel}</Button>
+        </>
+      )}
     </form>
   );
 }

@@ -1,17 +1,20 @@
 'use client';
 
 import { apiSchema } from '@bakulanku/shared';
-import { CheckCircle2 } from 'lucide-react';
+import { Globe, Landmark, MessageCircle, Tag } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { PlanPricesSettings, PlatformAccountSettings } from './billing-settings';
 import { isAccessLost } from './access';
+import { WaGateways } from './wa-gateways';
 import { useLoad } from '@/lib/use-load';
 
 type Settings = { supportPhone: string | null; appName: string | null; description: string | null; picEmail: string | null };
@@ -113,12 +116,7 @@ function ProfileForm({ initial, onAccessLost }: { initial: Settings; onAccessLos
         <div>
           <Button type="submit" loading={saving}>Simpan</Button>
         </div>
-        {saved && (
-          <p role="status" className="inline-flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-sm font-bold text-success-strong">
-            <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-            Tersimpan.
-          </p>
-        )}
+        <NoticeBadge message={saved ? 'Profil & footer tersimpan.' : undefined} onDismiss={() => setSaved(false)} />
       </form>
 
       <aside aria-label="Pratinjau footer" className="space-y-4 lg:col-span-5">
@@ -148,23 +146,71 @@ const MESSAGES: Record<keyof Settings, string> = {
   picEmail: 'Alamat email tidak valid',
 };
 
+type SettingsTab = 'profil' | 'paket' | 'rekening' | 'whatsapp';
+
+const SETTINGS_TABS: AdminTabItem<SettingsTab>[] = [
+  { id: 'profil', label: 'Profil & Footer', icon: Globe },
+  { id: 'paket', label: 'Harga Paket', icon: Tag },
+  { id: 'rekening', label: 'Rekening Penerima', icon: Landmark },
+  { id: 'whatsapp', label: 'WhatsApp Gateway', icon: MessageCircle },
+];
+
 export function SettingsForm({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
+  const [tab, setTab] = useState<SettingsTab>('profil');
   const { data, error, loading, reload } = useLoad(() => api.request('getPlatformSettings'), 'platform-settings');
   const accessLost = isAccessLost(error);
   useEffect(() => { if (accessLost) onAccessLost(error); }, [accessLost, error, onAccessLost]);
 
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('tab');
+    if (param === 'profil' || param === 'paket' || param === 'rekening' || param === 'whatsapp') {
+      setTab(param);
+    }
+  }, []);
+
+  if (tab === 'whatsapp') {
+    return (
+      <div className="space-y-6">
+        <div className="overflow-x-auto pb-1">
+          <AdminTabs
+            ariaLabel="Bagian pengaturan platform"
+            value={tab}
+            onChange={setTab}
+            items={SETTINGS_TABS}
+          />
+        </div>
+        <WaGateways onAccessLost={onAccessLost} />
+      </div>
+    );
+  }
+
   if (data) {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          <ProfileForm initial={data} onAccessLost={onAccessLost} />
+        <div className="overflow-x-auto pb-1">
+          <AdminTabs
+            ariaLabel="Bagian pengaturan platform"
+            value={tab}
+            onChange={setTab}
+            items={SETTINGS_TABS}
+          />
         </div>
-        <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          <PlanPricesSettings onAccessLost={onAccessLost} />
-        </div>
-        <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          <PlatformAccountSettings onAccessLost={onAccessLost} />
-        </div>
+
+        {tab === 'profil' && (
+          <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+            <ProfileForm initial={data} onAccessLost={onAccessLost} />
+          </div>
+        )}
+        {tab === 'paket' && (
+          <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+            <PlanPricesSettings onAccessLost={onAccessLost} />
+          </div>
+        )}
+        {tab === 'rekening' && (
+          <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+            <PlatformAccountSettings onAccessLost={onAccessLost} />
+          </div>
+        )}
       </div>
     );
   }

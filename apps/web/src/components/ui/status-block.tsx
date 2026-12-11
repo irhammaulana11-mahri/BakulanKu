@@ -48,11 +48,11 @@ export function StatusBlock({ kind, title, description, action, className }: Sta
   return (
     <div
       role={role}
-      className={cn('flex flex-col items-center gap-2 rounded-2xl border bg-card px-4 py-8 text-center shadow-card', className)}
+      className={cn('flex flex-col items-center gap-2.5 rounded-2xl border bg-card px-6 py-10 text-center shadow-card', className)}
     >
       <Icon aria-hidden className={cn('size-10', iconClass)} />
-      <p className="text-lg font-bold">{title}</p>
-      {description && <p className="max-w-xs text-base text-muted-foreground">{description}</p>}
+      <p className="text-lg font-extrabold">{title}</p>
+      {description && <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>}
       {action && <div className="mt-2 w-full max-w-xs [&>*]:w-full">{action}</div>}
     </div>
   );

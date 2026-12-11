@@ -1,12 +1,17 @@
 'use client';
 
+import { CheckCircle2, Cloud, MessageCircle, Radio, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
+import { AdminStatCard } from '@/components/admin/stat-card';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FieldShell, inputClass } from '@/components/ui/form-controls';
+import { Card, CardDescription } from '@/components/ui/card';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
+import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import {
   emptyWaForm, testFinished, waBody, waFormOf, WA_STATUS_EXPLANATION, WA_STATUS_LABEL, type WaForm, type WaSettings,
@@ -18,79 +23,82 @@ const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeSty
 const POLL_MS = 2_000;
 const POLL_TRIES = 15;
 
-function Editor({ settings, onSaved, onCancel }: { settings: WaSettings; onSaved: (next: WaSettings) => void; onCancel: () => void }) {
-  const { store } = useMerchantStore();
-  const [form, setForm] = useState<WaForm>(() => (settings.configured ? waFormOf(settings) : emptyWaForm));
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
-  const formRef = useRef<HTMLFormElement>(null);
-  // The button that opened the form is gone: keyboard and screen reader users land on the first field.
-  useEffect(() => { formRef.current?.querySelector('input')?.focus(); }, []);
-  const change = (values: Partial<WaForm>) => { setForm((now) => ({ ...now, ...values })); setError(''); };
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    const result = waBody(form);
-    if ('error' in result) return setError(result.error);
-    setSending(true);
-    setError('');
-    let next: WaSettings | undefined;
-    try {
-      // If a code is needed, the api client asks for it and sends this same request again.
-      next = await api.request('changeWaSettings', { params: { storeId: store.storeId }, body: result.body });
-    } catch (failure) {
-      setError(errorMessage(failure));
-    }
-    setSending(false);
-    if (next) onSaved(next);
-  }
-
-  return (
-    <form ref={formRef} onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <FieldShell label="ID sesi WAZAP" hint="Ada di dashboard WAZAP, di sesi WhatsApp lapak Anda.">
-        {({ id, describedBy }) => (
-          <input id={id} type="text" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false}
-            value={form.sessionId} onChange={(event) => change({ sessionId: event.target.value })} className={inputClass} />
-        )}
-      </FieldShell>
-      <FieldShell label="Kunci API WAZAP" hint={settings.configured ? 'Ketik ulang kunci API. Kunci lama tidak bisa ditampilkan lagi.' : 'Kunci disimpan terenkripsi dan tidak bisa dilihat lagi, termasuk oleh Anda.'}>
-        {({ id, describedBy }) => (
-          <input id={id} type="password" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false}
-            value={form.apiKey} onChange={(event) => change({ apiKey: event.target.value })} className={inputClass} />
-        )}
-      </FieldShell>
-      <p className="text-sm text-muted-foreground">
-        Menyimpan meminta kode WhatsApp. Setelah disimpan, sesi harus diuji dulu sebelum dipakai mengirim pesan.
-      </p>
-      <FormError message={error} />
-      <div className="flex gap-3">
-        <Button type="button" variant="outline" size="lg" className="flex-1" onClick={onCancel}>Batal</Button>
-        <Button type="submit" size="lg" className="flex-1" loading={sending}>Simpan sesi</Button>
-      </div>
-    </form>
-  );
-}
+const DEFAULT_WAZAP_URL = 'https://api-wazap.bolinggo.org/api/v1';
+const DEFAULT_TIMEOUT_SECONDS = '15';
 
 type Test = { kind: 'idle' } | { kind: 'running' } | { kind: 'done' } | { kind: 'slow' } | { kind: 'error'; message: string };
+type WaFieldErrors = Partial<Record<'sessionId' | 'apiKey', string>>;
+
+function statusBadge(data: WaSettings) {
+  if (!data.configured || !data.status) return <Badge tone="neutral">Belum diisi</Badge>;
+  if (data.status === 'terhubung') return <Badge tone="success">{WA_STATUS_LABEL[data.status]}</Badge>;
+  if (data.status === 'gagal') return <Badge tone="warning">{WA_STATUS_LABEL[data.status]}</Badge>;
+  return <Badge tone="warning">{WA_STATUS_LABEL[data.status]}</Badge>;
+}
 
 function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest: boolean; canChange: boolean }) {
   const { store } = useMerchantStore();
   const [data, setData] = useState(initial);
-  const [editing, setEditing] = useState(false);
-  const [confirmingRelease, setConfirmingRelease] = useState(false);
+  const [form, setForm] = useState<WaForm>(() => (initial.configured ? waFormOf(initial) : emptyWaForm));
+  const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<WaFieldErrors>({});
+  const [formError, setFormError] = useState('');
+  const [confirmRelease, setConfirmRelease] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [notice, setNotice] = useState('');
   const [test, setTest] = useState<Test>({ kind: 'idle' });
   const [actionError, setActionError] = useState('');
-  const top = useRef<HTMLDivElement>(null);
-  const leftEditor = useRef(false);
-  const confirmRef = useRef<HTMLDivElement>(null);
-  // One controller for every look at the result: leaving the screen, replacing or releasing the session stops the polling.
   const polling = useRef<AbortController | null>(null);
   useEffect(() => () => polling.current?.abort(), []);
-  useEffect(() => { if (confirmingRelease) confirmRef.current?.focus(); }, [confirmingRelease]);
-  // Back from the form: put focus on the summary, so it does not fall to the top of the page.
-  useEffect(() => { if (!editing && leftEditor.current) top.current?.focus(); }, [editing]);
+
+  const change = (values: Partial<WaForm>) => {
+    setForm((now) => ({ ...now, ...values }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      ...(values.sessionId !== undefined ? { sessionId: undefined } : {}),
+      ...(values.apiKey !== undefined ? { apiKey: undefined } : {}),
+    }));
+    setFormError('');
+  };
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const sessionId = form.sessionId.trim();
+    const apiKey = form.apiKey.trim();
+    const nextErrors: WaFieldErrors = {};
+    if (!sessionId) nextErrors.sessionId = 'Isi ID sesi';
+    else if (!/^[A-Za-z0-9_-]+$/.test(sessionId)) nextErrors.sessionId = 'Hanya huruf, angka, garis bawah, atau tanda hubung';
+    else if (sessionId.length > 64) nextErrors.sessionId = 'Maksimal 64 karakter';
+
+    if (!apiKey) nextErrors.apiKey = 'Isi kunci API';
+    else if (/\s/.test(apiKey)) nextErrors.apiKey = 'Kunci API tidak boleh ada spasi';
+    else if (apiKey.length < 8) nextErrors.apiKey = 'Kunci API terlalu pendek';
+    else if (apiKey.length > 256) nextErrors.apiKey = 'Maksimal 256 karakter';
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    const result = waBody(form);
+    if ('error' in result) return setFormError(result.error);
+    setSaving(true);
+    setFieldErrors({});
+    setFormError('');
+    setNotice('');
+    try {
+      const next = await api.request('changeWaSettings', { params: { storeId: store.storeId }, body: result.body });
+      polling.current?.abort();
+      setData(next);
+      setForm(next.configured ? waFormOf(next) : emptyWaForm);
+      setTest({ kind: 'idle' });
+      setNotice('Sesi disimpan. Uji kirim dulu supaya dipakai untuk pesan ke pembeli.');
+    } catch (failure) {
+      setFormError(errorMessage(failure));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function runTest() {
     const before = data;
@@ -107,7 +115,6 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
       if (signal.aborted) return;
       return setTest({ kind: 'error', message: errorMessage(failure) });
     }
-    // The worker sends the message and records the result; the answer only says it was queued.
     for (let attempt = 0; attempt < POLL_TRIES; attempt += 1) {
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, POLL_MS);
@@ -131,77 +138,261 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
     setReleasing(true);
     setActionError('');
     try {
-      // If a code is needed, the api client asks for it and sends this same request again.
       const next = await api.request('releaseWaSettings', { params: { storeId: store.storeId } });
       setData(next);
+      setForm(emptyWaForm);
       setNotice('Sesi WhatsApp lapak dilepas. Pesan ke pembeli lewat WhatsApp BakulanKu.');
-      setConfirmingRelease(false);
+      setConfirmRelease(false);
       setTest({ kind: 'idle' });
     } catch (failure) {
       setActionError(errorMessage(failure));
+      setConfirmRelease(false);
+    } finally {
+      setReleasing(false);
     }
-    setReleasing(false);
   }
 
-  if (editing && canChange) {
-    const close = () => { leftEditor.current = true; setEditing(false); };
-    return (
-      <Editor settings={data} onCancel={close}
-        onSaved={(next) => { polling.current?.abort(); setData(next); setTest({ kind: 'idle' }); setNotice('Sesi disimpan. Uji kirim dulu supaya dipakai untuk pesan ke pembeli.'); close(); }} />
-    );
-  }
+  const usingStoreSession = Boolean(data.configured && data.status === 'terhubung');
+  const testedLabel = data.testedAt ? dateTime.format(new Date(data.testedAt)) : 'Belum pernah';
+  const statusText = data.configured && data.status ? WA_STATUS_LABEL[data.status] : 'Bawaan server';
 
-  const status = data.status;
   return (
-    <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
-      {data.configured && status ? (
-        <div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1">
-            <dt className="text-sm font-semibold text-muted-foreground">ID sesi</dt><dd className="break-all font-semibold">{data.sessionId}</dd>
-            <dt className="text-sm font-semibold text-muted-foreground">Status</dt>
-            <dd><Badge tone={status === 'terhubung' ? 'success' : status === 'gagal' ? 'warning' : 'neutral'}>{WA_STATUS_LABEL[status]}</Badge></dd>
-            {data.testedAt && (<><dt className="text-sm font-semibold text-muted-foreground">Diuji</dt><dd className="font-semibold">{dateTime.format(new Date(data.testedAt))}</dd></>)}
-          </dl>
-          <p className="text-sm">{WA_STATUS_EXPLANATION[status]}</p>
-        </div>
-      ) : (
-        <p className="rounded-lg border bg-card p-3">
-          Pesan ke pembeli dikirim lewat WhatsApp BakulanKu. Anda bisa memakai sesi WhatsApp lapak sendiri lewat WAZAP.
-        </p>
-      )}
-      {notice && <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">{notice}</p>}
-      {test.kind === 'running' && <p role="status" className="rounded-lg border bg-card p-3">Menguji… pesan uji dikirim ke nomor WhatsApp Anda sendiri.</p>}
+    <div className="space-y-6">
+      <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
+      {test.kind === 'running' && <NoticeBadge tone="info" message="Menguji… pesan uji dikirim ke nomor WhatsApp Anda sendiri." />}
       {test.kind === 'done' && data.status === 'terhubung' && (
-        <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">Uji berhasil. Pesan uji masuk ke WhatsApp Anda.</p>
+        <NoticeBadge message="Uji berhasil. Pesan uji masuk ke WhatsApp Anda." />
       )}
-      {test.kind === 'done' && data.status === 'gagal' && <FormError message="Uji gagal. WAZAP menolak sesi atau kunci ini. Periksa ID sesi dan kunci API di WAZAP." />}
-      {test.kind === 'slow' && <p role="status" className="rounded-lg border bg-card p-3">Hasil uji belum masuk. Tunggu sebentar, lalu muat ulang halaman ini.</p>}
-      {test.kind === 'error' && <FormError message={test.message} />}
-      <FormError message={actionError} />
-      {confirmingRelease ? (
-        <div ref={confirmRef} tabIndex={-1} className="flex flex-col gap-3 rounded-lg border bg-card p-3 outline-none">
-          <p className="font-semibold">Lepas sesi WhatsApp lapak?</p>
-          <p className="text-sm text-muted-foreground">Pesan ke pembeli kembali lewat WhatsApp BakulanKu. Meminta kode WhatsApp.</p>
-          <div className="flex gap-3">
-            <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => { setConfirmingRelease(false); setTimeout(() => top.current?.focus(), 0); }}>Batal</Button>
-            <Button type="button" variant="destructive" size="lg" className="flex-1" loading={releasing} onClick={release}>Lepas sesi</Button>
+      {test.kind === 'slow' && <NoticeBadge tone="info" message="Hasil uji belum masuk. Tunggu sebentar, lalu muat ulang halaman ini." />}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStatCard
+          icon={MessageCircle}
+          label="Pengirim aktif"
+          value={usingStoreSession ? 'WhatsApp Lapak' : 'WhatsApp BakulanKu'}
+          hint={usingStoreSession ? `Sesi ${data.sessionId}` : 'Jalur bawaan platform'}
+          tone={usingStoreSession ? 'success' : 'primary'}
+        />
+        <AdminStatCard
+          icon={Radio}
+          label="Status sesi lapak"
+          value={statusText}
+          hint={data.configured ? 'Terdaftar di WAZAP' : 'Opsional per lapak'}
+          tone={data.status === 'terhubung' ? 'success' : data.status === 'gagal' ? 'warning' : 'neutral'}
+        />
+        <AdminStatCard
+          icon={CheckCircle2}
+          label="Uji kirim terakhir"
+          value={testedLabel}
+          hint="Kirim ke nomor Anda sendiri"
+          tone={data.testedAt ? 'success' : 'neutral'}
+        />
+      </div>
+
+      <Card className="flex flex-col gap-1 rounded-2xl p-5 shadow-card" role="status">
+        <p className="font-bold">
+          {usingStoreSession ? `Sekarang memakai: WhatsApp Lapak (${data.sessionId})` : 'Sekarang memakai: WhatsApp BakulanKu'}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {data.configured && data.status
+            ? WA_STATUS_EXPLANATION[data.status]
+            : 'Pesan ke pembeli dikirim lewat WhatsApp BakulanKu. Anda dapat menghubungkan nomor WhatsApp lapak sendiri lewat WAZAP.'}
+        </p>
+      </Card>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        {/* Left: Dynamic WAZAP Store Session Configuration */}
+        <Card className="flex flex-col gap-4 rounded-2xl p-5 shadow-card lg:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3.5">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"
+              >
+                <MessageCircle className="size-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold">WhatsApp Lapak (WAZAP)</h3>
+                <CardDescription>
+                  Pakai nomor WhatsApp lapak Anda sendiri untuk mengirim kabar pesanan dan pengingat bon.
+                </CardDescription>
+              </div>
+            </div>
+            {statusBadge(data)}
           </div>
+
+          {canChange ? (
+            <form onSubmit={save} noValidate className="flex flex-col gap-4">
+              <TextField
+                subtle
+                label="Alamat API"
+                hint="Alamat server WAZAP dikelola oleh admin platform."
+                inputMode="url"
+                readOnly
+                disabled
+                value={DEFAULT_WAZAP_URL}
+              />
+              <TextField
+                subtle
+                label="ID sesi"
+                hint="Sesi WhatsApp yang sudah tersambung di WAZAP. Huruf, angka, garis bawah, atau tanda hubung."
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                maxLength={64}
+                disabled={saving || test.kind === 'running'}
+                value={form.sessionId}
+                error={fieldErrors.sessionId}
+                onChange={(event) => change({ sessionId: event.target.value })}
+              />
+              <TextField
+                subtle
+                label="Kunci API"
+                type="password"
+                autoComplete="new-password"
+                autoCapitalize="off"
+                spellCheck={false}
+                maxLength={256}
+                hint={data.configured
+                  ? 'Sudah tersimpan dan tidak bisa ditampilkan lagi. Ketik ulang kunci API saat menyimpan perubahan. Perlu izin pesan keluar (messages:send).'
+                  : 'Dari akun WAZAP Anda, dengan izin pesan keluar (messages:send). Disimpan terenkripsi dan tidak bisa dibaca lagi.'}
+                disabled={saving || test.kind === 'running'}
+                value={form.apiKey}
+                error={fieldErrors.apiKey}
+                onChange={(event) => change({ apiKey: event.target.value })}
+              />
+              <TextField
+                subtle
+                label="Batas waktu menunggu (detik)"
+                type="number"
+                inputMode="numeric"
+                hint="Batas waktu bawaan platform (15 detik) sebelum pengiriman dianggap gagal."
+                readOnly
+                disabled
+                value={DEFAULT_TIMEOUT_SECONDS}
+              />
+              <p className="text-xs text-muted-foreground">
+                Mengubah ID sesi atau kunci meminta verifikasi kode WhatsApp dan menonaktifkan sesi sampai lolos uji kirim lagi.
+              </p>
+              <FormError message={formError} />
+
+              <div className="flex flex-wrap items-center gap-2.5 border-t pt-3">
+                <Button type="submit" loading={saving} disabled={test.kind === 'running'}>
+                  {data.configured ? 'Simpan perubahan sesi' : 'Simpan sesi'}
+                </Button>
+                {data.configured && canTest && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+                    loading={test.kind === 'running'}
+                    disabled={saving}
+                    onClick={runTest}
+                  >
+                    <Send aria-hidden className="size-4" />
+                    Uji kirim ke nomor saya
+                  </Button>
+                )}
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              {data.configured ? (
+                <dl className="divide-y rounded-xl border bg-surface/50 px-4">
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-sm text-muted-foreground">ID sesi</dt>
+                    <dd className="break-all font-bold">{data.sessionId}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-sm text-muted-foreground">Status</dt>
+                    <dd>{statusBadge(data)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="text-sm text-muted-foreground">Pengaturan sesi hanya dapat diubah oleh pemilik lapak.</p>
+              )}
+              {data.configured && canTest && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+                  loading={test.kind === 'running'}
+                  onClick={runTest}
+                >
+                  <Send aria-hidden className="size-4" />
+                  Uji kirim ke nomor saya
+                </Button>
+              )}
+            </div>
+          )}
+
+          {test.kind === 'done' && data.status === 'gagal' && (
+            <FormError message="Uji gagal. WAZAP menolak sesi atau kunci ini. Periksa ID sesi dan kunci API di WAZAP." />
+          )}
+          {test.kind === 'error' && <FormError message={test.message} />}
+          <FormError message={actionError} />
+        </Card>
+
+        {/* Right: Default & Alternative Gateways */}
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <Card className="flex flex-col gap-3 rounded-2xl p-5 shadow-card">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold">WhatsApp BakulanKu (Bawaan)</h3>
+                <CardDescription>
+                  Jalur bawaan platform yang selalu siap mengirim notifikasi pesanan dan OTP.
+                </CardDescription>
+              </div>
+              <Badge tone={!usingStoreSession ? 'success' : 'outline'}>
+                {!usingStoreSession ? 'Dipakai sekarang' : 'Cadangan otomatis'}
+              </Badge>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {usingStoreSession
+                ? 'Jika sesi WAZAP lapak dilepas atau gagal mengirim, sistem otomatis kembali ke WhatsApp BakulanKu.'
+                : 'Saat ini seluruh pesan pembeli dikirim lewat nomor resmi WhatsApp BakulanKu.'}
+            </p>
+            {data.configured && canChange && (
+              <div className="border-t pt-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full border border-border bg-card text-foreground hover:bg-surface"
+                  disabled={test.kind === 'running' || releasing}
+                  onClick={() => { setNotice(''); setConfirmRelease(true); }}
+                >
+                  Lepas sesi &amp; pakai WhatsApp BakulanKu
+                </Button>
+              </div>
+            )}
+          </Card>
+
+          <Card className="flex flex-col gap-2 rounded-2xl border-dashed bg-card/80 p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Cloud aria-hidden className="size-4 text-muted-foreground" />
+                <h3 className="text-sm font-extrabold">WhatsApp Cloud API (Resmi)</h3>
+              </div>
+              <Badge tone="outline">Dalam pengembangan</Badge>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Jalur resmi dari Meta untuk pengiriman pesan bisnis langsung. Belum tersedia untuk diaktifkan.
+            </p>
+          </Card>
         </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {data.configured && canTest && (
-            <Button type="button" size="lg" loading={test.kind === 'running'} onClick={runTest}>Uji kirim ke nomor saya</Button>
-          )}
-          {canChange && (
-            <Button type="button" variant="outline" size="lg" disabled={test.kind === 'running'} onClick={() => { setNotice(''); setEditing(true); }}>
-              {data.configured ? 'Ganti sesi' : 'Pasang WhatsApp lapak'}
-            </Button>
-          )}
-          {data.configured && canChange && (
-            <Button type="button" variant="ghost" size="lg" disabled={test.kind === 'running'} onClick={() => { setNotice(''); setConfirmingRelease(true); }}>Lepas sesi</Button>
-          )}
-        </div>
-      )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmRelease}
+        title="Lepas sesi WhatsApp lapak?"
+        description="Pesan ke pembeli akan kembali dikirim melalui WhatsApp BakulanKu. Aksi ini meminta konfirmasi kode WhatsApp."
+        confirmLabel="Ya, lepas sesi"
+        cancelLabel="Batal"
+        tone="destructive"
+        loading={releasing}
+        onCancel={() => setConfirmRelease(false)}
+        onConfirm={() => void release()}
+      />
     </div>
   );
 }

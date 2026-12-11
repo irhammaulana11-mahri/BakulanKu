@@ -8,6 +8,7 @@ import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { isStep, runAction } from '@/lib/orders/actions';
@@ -34,27 +35,42 @@ function Lines({ order, onWithdraw, sending }: {
   sending: boolean;
 }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="divide-y">
       {order.items.map((line) => {
         const replaced = order.items.find((i) => i.id === line.replacesItemId);
         const sold = line.status === 'tersedia';
         return (
-          <li key={line.id} className="flex flex-col gap-1 rounded-lg border bg-card p-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="min-w-0 font-bold break-words">{line.productName}</span>
-              <span className="shrink-0 font-extrabold">
+          <li key={line.id} className="flex flex-col gap-1.5 px-5 py-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 font-bold text-foreground break-words">{line.productName}</span>
+              <span className="shrink-0 font-extrabold tabular-nums">
                 {sold ? formatRupiah(line.finalSubtotal ?? line.estimatedSubtotal) : formatRupiah(0)}
               </span>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {formatQuantity((sold && line.finalQuantity) || line.requestedQuantity, line.unit)}
               {' · '}{formatRupiah(line.unitPrice)} / {line.unit}
             </p>
-            {line.status === 'habis' && !replaced && <Badge className="self-start" tone="warning">Habis</Badge>}
-            {line.status === 'diganti' && <Badge className="self-start" tone="warning">Diganti</Badge>}
-            {replaced && line.approval && <p className="text-sm">Pengganti {replaced.productName} · {ANSWERS[line.approval]}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              {line.status === 'habis' && !replaced && <Badge tone="warning">Habis</Badge>}
+              {line.status === 'diganti' && <Badge tone="warning">Diganti</Badge>}
+              {replaced && line.approval && (
+                <span className="text-xs font-medium text-muted-foreground">
+                  Pengganti {replaced.productName} · {ANSWERS[line.approval]}
+                </span>
+              )}
+            </div>
             {line.approval === 'menunggu' && onWithdraw && (
-              <Button variant="outline" loading={sending} onClick={() => onWithdraw(line)}>Tarik tawaran</Button>
+              <div className="pt-1">
+                <Button
+                  variant="ghost"
+                  loading={sending}
+                  onClick={() => onWithdraw(line)}
+                  className="border border-border bg-card text-xs text-foreground hover:bg-surface"
+                >
+                  Tarik tawaran
+                </Button>
+              </div>
             )}
           </li>
         );
@@ -99,7 +115,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
   if (!order) {
     return (
-      <main className="mx-auto max-w-md px-4 pb-24">
+      <main className="w-full pb-24 lg:pb-4">
         <PageHeader title="Pesanan" backHref={BACK} />
         {loaded.error
           ? <ErrorBlock error={loaded.error} onRetry={loaded.reload} retrying={loaded.loading} />
@@ -124,60 +140,143 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   };
 
   return (
-    <main className="mx-auto max-w-md px-4 pb-24">
-      <PageHeader title={order.buyerName} backHref={BACK}
-        subtitle={`#${order.number} · via ${sourceLabel(order.source)} · ${pickupText(order)}`} />
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <Badge tone={chip.tone}>{chip.label}</Badge>
-          <Button asChild variant="ghost" className="shrink-0 px-2 whitespace-nowrap">
+    <main className="w-full pb-24 lg:pb-6">
+      <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
+
+      <PageHeader
+        title={order.buyerName}
+        backHref={BACK}
+        subtitle={`Pesanan #${order.number} · via ${sourceLabel(order.source)} · ${pickupText(order)}`}
+        action={(
+          <Button
+            asChild
+            variant="ghost"
+            className="gap-2 border border-border bg-card text-foreground hover:bg-surface whitespace-nowrap"
+          >
             <a href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
-              <MessageCircle aria-hidden />Chat WhatsApp
+              <MessageCircle aria-hidden className="size-4 text-primary-strong" />
+              Chat WhatsApp
             </a>
           </Button>
-        </div>
-        {order.note && (
-          <p className="rounded-lg border border-dashed border-muted-foreground bg-muted p-3 text-sm break-words">Catatan pembeli: “{order.note}”</p>
         )}
-        {notice && <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">{notice}</p>}
+      />
+
+      <div className="space-y-4">
         <FormError message={error} />
 
         {confirming ? (
-          products.data
-            ? <ConfirmForm key={order.id} order={order} products={products.data} sending={sending}
-                onSend={(body) => send(() => api.request('confirmPrice', { params, body }), outcome)} />
-            : products.error
-              ? <ErrorBlock error={products.error} onRetry={products.reload} retrying={products.loading} />
-              : <StatusBlock kind="loading" title="Memuat harga hari ini…" />
+          <div className="space-y-4">
+            <div className="rounded-2xl border bg-card p-5 shadow-card">
+              {products.data
+                ? <ConfirmForm key={order.id} order={order} products={products.data} sending={sending}
+                    onSend={(body) => send(() => api.request('confirmPrice', { params, body }), outcome)} />
+                : products.error
+                  ? <ErrorBlock error={products.error} onRetry={products.reload} retrying={products.loading} />
+                  : <StatusBlock kind="loading" title="Memuat harga hari ini…" />}
+            </div>
+            {canCancel && (
+              <div className="flex justify-end">
+                <Button
+                  variant="ghost"
+                  onClick={() => setCancelling(true)}
+                  className="border border-border bg-card text-destructive hover:bg-surface"
+                >
+                  Batalkan pesanan
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
-          <>
-            <Lines order={order} sending={sending}
-              onWithdraw={canConfirm && order.status === 'konfirmasi_harga'
-                ? (line) => send(() => api.request('withdrawSubstitute', { params: { ...params, itemId: line.id } }), withdrawn)
-                : null} />
-            <p className="flex items-baseline justify-between gap-2">
-              <span className="text-muted-foreground">{order.finalTotal === null ? 'Perkiraan total' : 'Total'}</span>
-              <span className="text-2xl font-extrabold">{formatRupiah(order.finalTotal ?? order.estimatedTotal)}</span>
-            </p>
-            {order.status === 'siap_diambil' && (
-              <p className="rounded-lg bg-muted p-3">Minta kode ambil 4 angka dari pembeli saat barang diambil.</p>
-            )}
-            {action?.kind === 'serahkan' && (
-              <Button asChild size="lg"><Link href={pickupHref(order.id)}>{action.label}</Link></Button>
-            )}
-            {step && (
-              <Button size="lg" loading={sending}
-                onClick={() => send(() => runAction(store.storeId, order, step.kind), () => '')}>
-                {step.label}
-              </Button>
-            )}
-            {order.status === 'baru' && order.canAcceptDirectly && canConfirm && (
-              <Button variant="outline" onClick={() => setAdjusting(true)}>Ada barang habis? Ubah dulu</Button>
-            )}
-          </>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* Left: Order Items */}
+            <section aria-label="Daftar barang pesanan" className="overflow-hidden rounded-2xl border bg-card shadow-card lg:col-span-7">
+              <div className="flex items-center justify-between gap-2 border-b bg-card px-5 py-4">
+                <h2 className="text-base font-extrabold">Rincian Barang ({order.items.length})</h2>
+                <Badge tone={chip.tone}>{chip.label}</Badge>
+              </div>
+              <Lines
+                order={order}
+                sending={sending}
+                onWithdraw={canConfirm && order.status === 'konfirmasi_harga'
+                  ? (line) => send(() => api.request('withdrawSubstitute', { params: { ...params, itemId: line.id } }), withdrawn)
+                  : null}
+              />
+            </section>
+
+            {/* Right: Summary & Actions */}
+            <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:col-span-5">
+              <div className="space-y-4 rounded-2xl border bg-card p-5 shadow-card">
+                <h2 className="border-b pb-3 text-base font-extrabold">Ringkasan Pesanan</h2>
+
+                <dl className="divide-y text-sm">
+                  <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
+                    <dt className="text-muted-foreground">Status</dt>
+                    <dd><Badge tone={chip.tone}>{chip.label}</Badge></dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Jadwal ambil</dt>
+                    <dd className="font-semibold capitalize">{pickupText(order)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+                    <dt className="font-semibold text-foreground">{order.finalTotal === null ? 'Perkiraan total' : 'Total'}</dt>
+                    <dd className="text-xl font-extrabold tabular-nums text-primary-strong">
+                      {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+                    </dd>
+                  </div>
+                </dl>
+
+                {order.note && (
+                  <div className="rounded-xl bg-surface/70 p-3 text-xs leading-relaxed text-foreground">
+                    <span className="font-bold text-muted-foreground">Catatan pembeli: </span>
+                    “{order.note}”
+                  </div>
+                )}
+
+                {order.status === 'siap_diambil' && (
+                  <p className="rounded-xl bg-primary-soft/70 px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
+                    Minta kode ambil 4 angka dari pembeli saat barang diambil.
+                  </p>
+                )}
+
+                <div className="flex flex-col gap-2.5 border-t pt-3">
+                  {action?.kind === 'serahkan' && (
+                    <Button asChild size="lg" className="w-full"><Link href={pickupHref(order.id)}>{action.label}</Link></Button>
+                  )}
+                  {step && (
+                    <Button
+                      size="lg"
+                      className="w-full"
+                      loading={sending}
+                      onClick={() => send(() => runAction(store.storeId, order, step.kind), () => '')}
+                    >
+                      {step.label}
+                    </Button>
+                  )}
+                  {order.status === 'baru' && order.canAcceptDirectly && canConfirm && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => setAdjusting(true)}
+                      className="w-full border border-border bg-card text-foreground hover:bg-surface"
+                    >
+                      Ada barang habis? Ubah dulu
+                    </Button>
+                  )}
+                  {canCancel && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => setCancelling(true)}
+                      className="w-full text-destructive hover:bg-surface"
+                    >
+                      Batalkan pesanan
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </aside>
+          </div>
         )}
-        {canCancel && <Button variant="ghost" onClick={() => setCancelling(true)}>Batalkan pesanan</Button>}
       </div>
+
       <CancelSheet open={cancelling} buyerName={order.buyerName} sending={sending} onClose={() => setCancelling(false)}
         onCancel={(reason) => send(() => api.request('cancelMerchantOrder', { params, body: { reason } }),
           () => 'Pesanan dibatalkan. Pembeli sudah dikabari.')} />

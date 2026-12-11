@@ -1,14 +1,31 @@
 'use client';
 
-import { formatRupiah } from '@bakulanku/shared';
-import { ChevronRight, Hash } from 'lucide-react';
+import { formatQuantity, formatRupiah } from '@bakulanku/shared';
+import {
+  CheckCircle2,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  ExternalLink,
+  Eye,
+  Hash,
+  PackageCheck,
+  RefreshCw,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AdminStatCard } from '@/components/admin/stat-card';
+import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { AdminTabs } from '@/components/admin/tabs';
+import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
+import { TextField } from '@/components/ui/text-field';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { isStep, runAction } from '@/lib/orders/actions';
 import {
@@ -16,7 +33,6 @@ import {
 } from '@/lib/orders/board';
 import { canHandOver, pickupHref } from '@/lib/orders/pickup';
 import { useLoad } from '@/lib/use-load';
-import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { FirstStepsBanner } from '../settings/first-steps';
@@ -44,122 +60,487 @@ function useRefresh(reload: () => void) {
   }, [reload]);
 }
 
-function OrderCard({ order, onChanged }: {
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'PB';
+}
+
+function OrderActionButton({
+  order,
+  onChanged,
+  onError,
+  compact = false,
+}: {
   order: Order;
-  /** `result` is the order as the server now has it, when the action went through. */
-  onChanged: (result?: Order) => void;
+  onChanged: (result?: Order, message?: string) => void;
+  onError: (message: string) => void;
+  compact?: boolean;
 }) {
   const { store } = useMerchantStore();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const chip = orderChip(order);
   const action = nextAction(order, store.permissions);
   const href = `/pedagang/pesanan/${order.id}`;
-  const time = new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+  if (!action) return null;
 
   async function act() {
     if (!action || !isStep(action.kind)) return;
     setBusy(true);
-    setError('');
+    onError('');
     try {
-      onChanged(await runAction(store.storeId, order, action.kind));
+      const result = await runAction(store.storeId, order, action.kind);
+      onChanged(result, `Pesanan ${order.buyerName} diperbarui.`);
     } catch (failure) {
-      setError(errorMessage(failure));
-      // Reload only when the order changed under us, not when the signal dropped.
+      onError(errorMessage(failure));
       if (failure instanceof ApiError && failure.status === 409) onChanged();
     }
     setBusy(false);
   }
 
+  const sizeClass = compact ? 'min-h-10 px-3 text-xs' : '';
+  if (isStep(action.kind)) {
+    return (
+      <Button type="button" onClick={act} loading={busy} className={sizeClass}>
+        {action.label}
+      </Button>
+    );
+  }
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-xs">
-      <Link href={href} className="flex min-h-12 flex-col gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring">
-        <span className="flex items-baseline justify-between gap-2">
+    <Button asChild className={sizeClass}>
+      <Link href={action.kind === 'serahkan' ? pickupHref(order.id) : href}>{action.label}</Link>
+    </Button>
+  );
+}
+
+function OrderCard({ order, onChanged, onPreview }: {
+  order: Order;
+  onChanged: (result?: Order, message?: string) => void;
+  onPreview: (order: Order) => void;
+}) {
+  const [error, setError] = useState('');
+  const chip = orderChip(order);
+  const time = new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <li className="flex flex-col gap-3 p-4">
+      <button
+        type="button"
+        onClick={() => onPreview(order)}
+        className="flex min-h-12 w-full cursor-pointer flex-col gap-1.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <span className="flex w-full items-baseline justify-between gap-2">
           <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
           <span className="shrink-0 text-xs text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
         </span>
         <span className="text-sm text-muted-foreground">{itemsSummary(order.items)}</span>
-        <span className="flex items-center justify-between gap-2">
+        <span className="flex w-full items-center justify-between gap-2">
           <Badge tone={chip.tone}>{chip.label}</Badge>
-          <span className="flex items-center gap-1 font-extrabold">
+          <span className="flex items-center gap-1 font-extrabold tabular-nums">
             {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
             <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
           </span>
         </span>
-      </Link>
-      {action && (isStep(action.kind)
-        ? <Button onClick={act} loading={busy}>{action.label}</Button>
-        : <Button asChild><Link href={action.kind === 'serahkan' ? pickupHref(order.id) : href}>{action.label}</Link></Button>)}
+      </button>
+      <OrderActionButton order={order} onChanged={onChanged} onError={setError} />
       <FormError message={error} />
     </li>
   );
 }
 
+function OrderRow({ order, onChanged, onPreview }: {
+  order: Order;
+  onChanged: (result?: Order, message?: string) => void;
+  onPreview: (order: Order) => void;
+}) {
+  const [error, setError] = useState('');
+  const chip = orderChip(order);
+  const time = new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <>
+      <tr className="transition-colors hover:bg-surface/80">
+        <td className="px-4 py-3">
+          <button
+            type="button"
+            onClick={() => onPreview(order)}
+            className="flex cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
+              {initials(order.buyerName)}
+            </span>
+            <span>{order.buyerName}</span>
+          </button>
+        </td>
+        <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
+          {sourceLabel(order.source)} · <span className="tabular-nums">{time}</span>
+        </td>
+        <td className="max-w-xs px-4 py-3 text-sm text-muted-foreground">
+          <span className="line-clamp-2">{itemsSummary(order.items)}</span>
+        </td>
+        <td className="px-4 py-3 whitespace-nowrap">
+          <Badge tone={chip.tone}>{chip.label}</Badge>
+        </td>
+        <td className="px-4 py-3 text-sm font-extrabold tabular-nums whitespace-nowrap">
+          {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+        </td>
+        <td className="px-4 py-3 text-right">
+          <div className="inline-flex items-center justify-end gap-2">
+            <OrderActionButton compact order={order} onChanged={onChanged} onError={setError} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Pratinjau pesanan ${order.buyerName}`}
+              title="Pratinjau detail"
+              onClick={() => onPreview(order)}
+              className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
+            >
+              <Eye aria-hidden className="size-4" />
+            </Button>
+          </div>
+        </td>
+      </tr>
+      {error && (
+        <tr>
+          <td colSpan={6} className="px-4 pb-3">
+            <FormError message={error} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+const MONTH_KEY_FORMAT = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Jakarta' });
+
+function monthKeyOf(iso: string): string {
+  return MONTH_KEY_FORMAT.format(new Date(iso)).slice(0, 7);
+}
+
 export function OrderBoard() {
   const { store } = useMerchantStore();
+  const wide = useWide();
   const [tab, setTab] = useState<TabId>('baru');
+  const [search, setSearch] = useState('');
+  const [monthFilter, setMonthFilter] = useState<string>('');
+  const [notice, setNotice] = useState('');
+  const [previewOrderId, setPreviewOrderId] = useState<string | null>(null);
+  const [drawerError, setDrawerError] = useState('');
   const active = useLoad((signal) => fetchOrders(store.storeId, ACTIVE, signal), store.storeId);
   const finished = useLoad((signal) => fetchOrders(store.storeId, FINISHED, signal),
     tab === 'selesai' ? store.storeId : null);
   useRefresh(active.reload);
 
   /** Shows the new state at once, so a slow reload never leaves the old button to be tapped again. */
-  function changed(result?: Order) {
+  function changed(result?: Order, message?: string) {
+    if (message) setNotice(message);
     if (result && active.data) active.setData(active.data.map((o) => (o.id === result.id ? result : o)));
     active.reload();
+    if (tab === 'selesai') finished.reload();
   }
 
   const source = tab === 'selesai' ? finished : active;
   const current = BOARD_TABS.find((t) => t.id === tab)!;
   const inTab = (orders: Order[], statuses: readonly Order['status'][]) => orders.filter((o) => statuses.includes(o.status));
-  const shown = source.data ? sortForTab(tab, inTab(source.data, current.statuses)) : null;
+
+  const filtered = useMemo(() => {
+    if (!source.data) return null;
+    let base = sortForTab(tab, inTab(source.data, current.statuses));
+    if (tab === 'selesai' && monthFilter) {
+      base = base.filter((o) => monthKeyOf(o.createdAt) === monthFilter);
+    }
+    const q = search.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((o) =>
+      o.buyerName.toLowerCase().includes(q) || itemsSummary(o.items).toLowerCase().includes(q),
+    );
+  }, [source.data, tab, current.statuses, monthFilter, search]);
+
+  const paged = useClientPagination(filtered ?? [], 10);
+  const previewOrder = useMemo(
+    () => (source.data ?? []).find((o) => o.id === previewOrderId) ?? null,
+    [source.data, previewOrderId],
+  );
   const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
 
-  let body;
-  if (!shown) {
-    body = source.error
-      ? <ErrorBlock error={source.error} onRetry={source.reload} retrying={source.loading} />
-      : <StatusBlock kind="loading" title="Memuat pesanan…" />;
-  } else if (shown.length === 0) {
-    body = <StatusBlock kind="empty" title={current.empty} />;
-  } else {
-    body = (
-      <ul className="flex flex-col gap-3">
-        {shown.map((order) => <OrderCard key={order.id} order={order} onChanged={changed} />)}
-      </ul>
-    );
-  }
+  const countFor = (id: TabId) => {
+    if (!active.data || id === 'selesai') return undefined;
+    const target = BOARD_TABS.find((t) => t.id === id);
+    return target ? inTab(active.data, target.statuses).length : undefined;
+  };
 
   return (
-    <main className="mx-auto max-w-md px-4 pb-24">
-      <PageHeader title="Pesanan" subtitle={`${today} · ${store.name}`}
-        action={canHandOver(store) && (
-          <Button asChild variant="outline" className="shrink-0 whitespace-nowrap">
-            <Link href={pickupHref()}><Hash aria-hidden />Kode ambil</Link>
-          </Button>
-        )} />
-      <FirstStepsBanner />
-      <div role="group" aria-label="Status pesanan" className="mb-3 grid grid-cols-4 gap-1.5">
-        {BOARD_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              'flex min-h-14 flex-col items-center justify-center rounded-xl text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              tab === t.id ? 'bg-foreground text-background shadow-xs' : 'bg-chip text-foreground hover:bg-accent',
+    <main className="w-full space-y-6 pb-24 lg:pb-4">
+      <PageHeader
+        title="Pesanan"
+        subtitle={`${today} · ${store.name}`}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {canHandOver(store) && (
+              <Button asChild variant="ghost" className="shrink-0 gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
+                <Link href={pickupHref()}>
+                  <Hash aria-hidden className="size-4 text-primary-strong" />
+                  Kode ambil
+                </Link>
+              </Button>
             )}
-          >
-            {t.label}{' '}
-            {t.id !== 'selesai' && <span className="text-base tabular-nums">{active.data ? inTab(active.data, t.statuses).length : '–'}</span>}
-          </button>
-        ))}
+            <Button type="button" variant="default" loading={source.loading} onClick={source.reload} className="gap-2 text-sm">
+              <RefreshCw aria-hidden className="size-4" />
+              Segarkan
+            </Button>
+          </div>
+        }
+      />
+
+      <FirstStepsBanner />
+
+      {/* 4 KPI Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminStatCard
+          icon={ClipboardList}
+          label="Pesanan baru"
+          value={countFor('baru') ?? 0}
+          hint="Perlu ditimbang / konfirmasi"
+          tone={(countFor('baru') ?? 0) > 0 ? 'warning' : 'neutral'}
+        />
+        <AdminStatCard
+          icon={Clock}
+          label="Sedang disiapkan"
+          value={countFor('siapkan') ?? 0}
+          hint="Dalam proses pengemasan"
+          tone="primary"
+        />
+        <AdminStatCard
+          icon={PackageCheck}
+          label="Siap diambil"
+          value={countFor('siap') ?? 0}
+          hint="Menunggu pembeli datang"
+          tone={(countFor('siap') ?? 0) > 0 ? 'success' : 'neutral'}
+          href={canHandOver(store) ? pickupHref() : undefined}
+          actionLabel={canHandOver(store) ? 'Serahkan' : undefined}
+        />
+        <AdminStatCard
+          icon={CheckCircle2}
+          label="Total aktif"
+          value={active.data?.length ?? 0}
+          hint="Seluruh pesanan berjalan"
+          tone="success"
+        />
       </div>
-      {shown && !!source.error && (
-        <div className="mb-3"><FormError message={`Daftar belum diperbarui. ${errorMessage(source.error)}`} /></div>
+
+      <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
+      {filtered && !!source.error && (
+        <FormError message={`Daftar belum diperbarui. ${errorMessage(source.error)}`} />
       )}
-      {body}
+
+      {/* Unified E-Commerce Orders Card */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        <div className="space-y-4 border-b bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold">Daftar Pesanan Lapak</h2>
+              <p className="text-xs text-muted-foreground">Kelola pesanan dari link toko maupun kasir dalam satu tempat</p>
+            </div>
+            <AdminTabs
+              ariaLabel="Status pesanan"
+              value={tab}
+              onChange={(next) => {
+                setTab(next);
+                paged.setPage(1);
+              }}
+              items={BOARD_TABS.map((t) => ({
+                id: t.id,
+                label: t.label,
+                badge: countFor(t.id),
+              }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <div className="lg:max-w-md">
+              <TextField
+                subtle
+                label="Cari pesanan"
+                placeholder="Nama pembeli atau nama barang..."
+                type="search"
+                autoComplete="off"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  paged.setPage(1);
+                }}
+              />
+            </div>
+
+            {tab === 'selesai' && (
+              <div className="flex items-end gap-2 sm:w-auto">
+                <TextField
+                  subtle
+                  label="Bulan & tahun"
+                  type="month"
+                  value={monthFilter}
+                  onChange={(e) => {
+                    setMonthFilter(e.target.value);
+                    paged.setPage(1);
+                  }}
+                />
+                {monthFilter && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setMonthFilter('');
+                      paged.setPage(1);
+                    }}
+                    className="border border-border bg-card text-xs text-foreground hover:bg-surface sm:text-sm"
+                  >
+                    Semua
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {!filtered ? (
+          <div className="p-4">
+            {source.error ? (
+              <ErrorBlock error={source.error} onRetry={source.reload} retrying={source.loading} />
+            ) : (
+              <StatusBlock kind="loading" title="Memuat pesanan…" />
+            )}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="p-4">
+            <StatusBlock
+              kind="empty"
+              title={search.trim() ? 'Tidak ada pesanan yang cocok dengan pencarian.' : current.empty}
+            />
+          </div>
+        ) : wide ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <caption className="sr-only">Daftar pesanan lapak</caption>
+              <thead className="border-b bg-surface">
+                <tr>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Pembeli</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Sumber &amp; Waktu</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Total</th>
+                  <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {paged.pageItems.map((order) => (
+                  <OrderRow
+                    key={order.id}
+                    order={order}
+                    onChanged={changed}
+                    onPreview={(item) => {
+                      setDrawerError('');
+                      setPreviewOrderId(item.id);
+                    }}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {paged.pageItems.map((order) => (
+              <OrderCard
+                key={order.id}
+                order={order}
+                onChanged={changed}
+                onPreview={(item) => {
+                  setDrawerError('');
+                  setPreviewOrderId(item.id);
+                }}
+              />
+            ))}
+          </ul>
+        )}
+
+        <TablePagination
+          embedded
+          page={paged.page}
+          pageSize={paged.pageSize}
+          totalPages={paged.totalPages}
+          totalItems={paged.totalItems}
+          startIndex={paged.startIndex}
+          endIndex={paged.endIndex}
+          onPageChange={paged.setPage}
+          onPageSizeChange={paged.setPageSize}
+        />
+      </div>
+
+      {/* Order Preview Drawer */}
+      <PreviewDrawer
+        open={previewOrder !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewOrderId(null);
+        }}
+        title={previewOrder?.buyerName ?? ''}
+        subtitle={previewOrder ? `${sourceLabel(previewOrder.source)} · ${new Date(previewOrder.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : undefined}
+        footer={
+          previewOrder ? (
+            <>
+              <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+                <Link href={`/pedagang/pesanan/${previewOrder.id}`}>
+                  <ExternalLink aria-hidden className="size-4" />
+                  Buka halaman penuh
+                </Link>
+              </Button>
+              <OrderActionButton
+                order={previewOrder}
+                onChanged={(res, msg) => {
+                  setPreviewOrderId(null);
+                  changed(res, msg);
+                }}
+                onError={setDrawerError}
+              />
+            </>
+          ) : undefined
+        }
+      >
+        {previewOrder && (
+          <div className="space-y-4">
+            <FormError message={drawerError} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge tone={orderChip(previewOrder).tone}>{orderChip(previewOrder).label}</Badge>
+              <span className="text-lg font-extrabold tabular-nums text-primary-strong">
+                {formatRupiah(previewOrder.finalTotal ?? previewOrder.estimatedTotal)}
+              </span>
+            </div>
+
+            <section className="rounded-2xl border bg-surface p-4">
+              <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Daftar Barang ({previewOrder.items.length})
+              </h3>
+              <ul className="divide-y">
+                {previewOrder.items.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="font-bold">{item.productName}</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit)}
+                      </p>
+                    </div>
+                    <span className="text-sm font-extrabold tabular-nums">
+                      {formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+      </PreviewDrawer>
     </main>
   );
 }

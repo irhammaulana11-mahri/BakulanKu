@@ -7,17 +7,14 @@ import {
   CheckCircle2,
   ChevronRight,
   Crown,
-  Link2,
+  ExternalLink,
+  Eye,
   Lock,
-  MapPin,
-  Package,
   Phone,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  ShoppingBag,
   Store as StoreIcon,
-  User as UserIcon,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,8 +24,10 @@ import { AdminStatCard } from './stat-card';
 import { SubscriptionPanel } from './subscription-panel';
 import { SupportAccessPanel } from './support-access';
 import { TablePagination, useClientPagination } from './table-pagination';
+import { AdminTabs } from './tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
@@ -131,6 +130,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
     onAccessLost,
   );
   const paged = useClientPagination(list.items, 10);
+  const [previewStoreId, setPreviewStoreId] = useState<string | null>(null);
   const activeCount = list.items.filter((s) => s.status === 'aktif').length;
   const paidCount = list.items.filter((s) => s.plan !== 'pemula').length;
 
@@ -168,12 +168,17 @@ export function StoreDirectory({ onAccessLost }: Props) {
                 {['Toko', 'Pemilik', 'Pasar', 'Paket', 'Status', 'Daftar'].map((name) => (
                   <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
                 ))}
+                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
               </tr></thead>
               <tbody className="divide-y">
                 {paged.pageItems.map((store) => (
                   <tr key={store.id} className="transition-colors hover:bg-surface/80">
                     <td className="px-4 py-2.5">
-                      <Link href={`/admin/toko/${store.id}`} className="flex min-h-12 items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewStoreId(store.id)}
+                        className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                      >
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
                           {initials(store.name)}
                         </span>
@@ -181,13 +186,26 @@ export function StoreDirectory({ onAccessLost }: Props) {
                           <span className="block">{store.name}</span>
                           <span className="block text-xs font-normal text-muted-foreground">/{store.slug}</span>
                         </span>
-                      </Link>
+                      </button>
                     </td>
                     <td className="px-4 py-2.5 text-sm">{store.owner ? <>{store.owner.name}<span className="block text-xs text-muted-foreground">{store.owner.phone}</span></> : '-'}</td>
                     <td className="px-4 py-2.5 text-sm">{store.marketName ?? '-'}</td>
                     <td className="px-4 py-2.5"><Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge></td>
                     <td className="px-4 py-2.5"><Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge></td>
                     <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(store.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Pratinjau ${store.name}`}
+                        title="Pratinjau detail"
+                        onClick={() => setPreviewStoreId(store.id)}
+                        className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
+                      >
+                        <Eye aria-hidden className="size-4" />
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -197,14 +215,18 @@ export function StoreDirectory({ onAccessLost }: Props) {
           <ul className="divide-y">
             {paged.pageItems.map((store) => (
               <li key={store.id}>
-                <Link href={`/admin/toko/${store.id}`} className="block min-h-14 p-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                <button
+                  type="button"
+                  onClick={() => setPreviewStoreId(store.id)}
+                  className="block min-h-14 w-full cursor-pointer p-4 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                >
                   <span className="block truncate font-bold">{store.name}</span>
                   <span className="block truncate text-sm text-muted-foreground">{store.owner?.name ?? '-'} · {store.marketName ?? '-'}</span>
                   <span className="mt-1.5 flex gap-2">
                     <Badge tone={PLAN_TONE[store.plan]}>{PLAN_LABELS[store.plan]}</Badge>
                     <Badge tone={store.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[store.status]}</Badge>
                   </span>
-                </Link>
+                </button>
               </li>
             ))}
           </ul>
@@ -229,6 +251,12 @@ export function StoreDirectory({ onAccessLost }: Props) {
           onLoadMoreServer={list.more}
         />
       </div>
+
+      <StorePreviewDrawer
+        storeId={previewStoreId}
+        onClose={() => setPreviewStoreId(null)}
+        onAccessLost={onAccessLost}
+      />
     </div>
   );
 }
@@ -242,6 +270,7 @@ export function UserDirectory({ onAccessLost }: Props) {
     onAccessLost,
   );
   const paged = useClientPagination(list.items, 10);
+  const [previewUserId, setPreviewUserId] = useState<string | null>(null);
   const adminCount = list.items.filter((u) => u.isPlatformAdmin).length;
   const withStoreCount = list.items.filter((u) => u.storeCount > 0).length;
 
@@ -270,25 +299,46 @@ export function UserDirectory({ onAccessLost }: Props) {
             <table className="w-full text-left">
               <caption className="sr-only">Daftar pengguna</caption>
               <thead className="border-b bg-surface"><tr>
-                {['Nama', 'Nomor HP', 'Toko', 'Peran', 'Daftar'].map((name) => (
-                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
+                {['Nama', 'Nomor HP', 'Toko', 'Peran', 'Daftar', 'Aksi'].map((name) => (
+                  <th
+                    key={name}
+                    scope="col"
+                    className={`px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground ${name === 'Aksi' ? 'text-right' : ''}`}
+                  >
+                    {name}
+                  </th>
                 ))}
               </tr></thead>
               <tbody className="divide-y">
                 {paged.pageItems.map((user) => (
                   <tr key={user.id} className="transition-colors hover:bg-surface/80">
                     <td className="px-4 py-2.5">
-                      <Link href={`/admin/pengguna/${user.id}`} className="flex min-h-12 items-center gap-3 rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewUserId(user.id)}
+                        className="flex min-h-12 items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                      >
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
                           {initials(user.name)}
                         </span>
                         <span>{user.name}</span>
-                      </Link>
+                      </button>
                     </td>
                     <td className="px-4 py-2.5 text-sm tabular-nums">{user.phone}</td>
                     <td className="px-4 py-2.5 text-sm tabular-nums">{user.storeCount}</td>
                     <td className="px-4 py-2.5">{user.isPlatformAdmin ? <Badge tone="warning">Admin</Badge> : '-'}</td>
                     <td className="px-4 py-2.5 text-sm tabular-nums text-muted-foreground">{formatTime(user.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Lihat pratinjau ${user.name}`}
+                        onClick={() => setPreviewUserId(user.id)}
+                      >
+                        <Eye aria-hidden className="size-4" />
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -298,11 +348,15 @@ export function UserDirectory({ onAccessLost }: Props) {
           <ul className="divide-y">
             {paged.pageItems.map((user) => (
               <li key={user.id}>
-                <Link href={`/admin/pengguna/${user.id}`} className="block min-h-14 p-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                <button
+                  type="button"
+                  onClick={() => setPreviewUserId(user.id)}
+                  className="block w-full min-h-14 p-4 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                >
                   <span className="block truncate font-bold">{user.name}</span>
                   <span className="block text-sm text-muted-foreground">{user.phone} · {user.storeCount} toko</span>
                   {user.isPlatformAdmin && <Badge tone="warning" className="mt-1">Admin</Badge>}
-                </Link>
+                </button>
               </li>
             ))}
           </ul>
@@ -327,6 +381,12 @@ export function UserDirectory({ onAccessLost }: Props) {
           onLoadMoreServer={list.more}
         />
       </div>
+
+      <UserPreviewDrawer
+        userId={previewUserId}
+        onClose={() => setPreviewUserId(null)}
+        onAccessLost={onAccessLost}
+      />
     </div>
   );
 }
@@ -350,11 +410,12 @@ function initials(name: string): string {
 export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string }) {
   const { data, error, loading, reload, lost, setData } = useDetail(
     () => api.request('getAdminStore', { params: { targetStoreId: storeId } }), `store-${storeId}`, onAccessLost);
+  const [tab, setTab] = useState<'info' | 'billing' | 'support'>('info');
 
   if (data) {
     const activePlan = data.effectivePlan ?? data.plan;
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Top Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
@@ -366,20 +427,14 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
           <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
             <Link href={`/admin/audit?storeId=${data.id}`}>
               <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
-              Lihat catatan audit toko ini
+              Catatan audit toko
             </Link>
           </Button>
         </div>
 
-        {/* Store Profile Header Card */}
-        <section aria-label="Profil toko" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          <div className="flex items-center gap-4">
-            <span
-              aria-hidden
-              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg font-extrabold text-primary-strong"
-            >
-              {initials(data.name)}
-            </span>
+        {/* Store Header + Compact Metrics */}
+        <section aria-label="Profil toko" className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">{data.name}</h2>
@@ -390,87 +445,89 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                 /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
               </p>
             </div>
+
+            <div className="grid w-full grid-cols-3 divide-x rounded-xl border bg-surface/60 text-center sm:w-auto">
+              <div className="px-4 py-2.5">
+                <p className="text-xs text-muted-foreground">Anggota</p>
+                <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.memberCount} org</p>
+              </div>
+              <div className="px-4 py-2.5">
+                <p className="text-xs text-muted-foreground">Produk</p>
+                <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.productCount}</p>
+              </div>
+              <div className="px-4 py-2.5">
+                <p className="text-xs text-muted-foreground">Pesanan</p>
+                <p className="mt-0.5 text-sm font-extrabold">{data.acceptsOnlineOrders ? 'Aktif' : 'Nonaktif'}</p>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* 3 Stat Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <AdminStatCard icon={Users} label="Anggota lapak" value={`${data.memberCount} orang`} hint="Pemilik & karyawan" tone="primary" />
-          <AdminStatCard icon={Package} label="Produk di katalog" value={`${data.productCount} produk`} hint={data.acceptsOnlineOrders ? 'Pesanan online aktif' : 'Pesanan online nonaktif'} tone="success" />
-          <AdminStatCard icon={Crown} label="Paket berlaku" value={PLAN_LABELS[activePlan]} hint={planLine(data, formatTime)} tone="warning" />
+        <div className="overflow-x-auto pb-1">
+          <AdminTabs
+            ariaLabel="Detail dan pengelolaan toko"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: 'info', label: 'Informasi Toko', icon: StoreIcon },
+              { id: 'billing', label: 'Paket & Tagihan', icon: Crown },
+              { id: 'support', label: 'Akses Support', icon: Lock },
+            ]}
+          />
         </div>
 
-        {/* 2-Column Layout */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left: Store Info */}
-          <section aria-labelledby="store-info-heading" className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-card lg:col-span-5">
-            <div>
-              <h3 id="store-info-heading" className="text-base font-extrabold">Informasi Toko</h3>
-              <dl className="mt-4 divide-y">
-                <div className="flex items-center justify-between gap-3 py-3 first:pt-0">
-                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                    <Link2 aria-hidden className="size-4 shrink-0 text-primary-strong" />
-                    Link toko
-                  </dt>
-                  <dd className="font-bold break-all">/{data.slug}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                    <MapPin aria-hidden className="size-4 shrink-0 text-primary-strong" />
-                    Pasar &amp; Lapak
-                  </dt>
-                  <dd className="text-right font-semibold">{data.marketName ?? '-'}{data.stall ? ` (${data.stall})` : ''}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                    <UserIcon aria-hidden className="size-4 shrink-0 text-primary-strong" />
-                    Pemilik
-                  </dt>
-                  <dd className="text-right font-semibold">
-                    {data.owner ? (
-                      <Link href={`/admin/pengguna/${data.owner.id}`} className="inline-flex min-h-12 items-center text-primary-strong underline-offset-4 hover:underline">
-                        {data.owner.name} ({data.owner.phone})
-                      </Link>
-                    ) : '-'}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                    <ShoppingBag aria-hidden className="size-4 shrink-0 text-primary-strong" />
-                    Pesanan online
-                  </dt>
-                  <dd className="font-semibold">{data.acceptsOnlineOrders ? 'Diterima' : 'Tidak diterima'}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3 last:pb-0">
-                  <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                    <Calendar aria-hidden className="size-4 shrink-0 text-primary-strong" />
-                    Terdaftar
-                  </dt>
-                  <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
-              <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
-              <span>Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.</span>
-            </div>
+        {tab === 'info' && (
+          <section aria-labelledby="store-info-heading" className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+            <h3 id="store-info-heading" className="border-b pb-3 text-base font-extrabold">Informasi Toko</h3>
+            <dl className="mt-2 divide-y">
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-sm text-muted-foreground">Link toko</dt>
+                <dd className="font-bold break-all">/{data.slug}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-sm text-muted-foreground">Pasar &amp; Lapak</dt>
+                <dd className="text-right font-semibold">{data.marketName ?? '-'}{data.stall ? ` (${data.stall})` : ''}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-sm text-muted-foreground">Pemilik</dt>
+                <dd className="text-right font-semibold">
+                  {data.owner ? (
+                    <Link href={`/admin/pengguna/${data.owner.id}`} className="text-primary-strong underline-offset-4 hover:underline">
+                      {data.owner.name} ({data.owner.phone})
+                    </Link>
+                  ) : '-'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-sm text-muted-foreground">Paket aktif</dt>
+                <dd className="text-right font-semibold">{planLine(data, formatTime)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-sm text-muted-foreground">Terdaftar</dt>
+                <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
+              </div>
+            </dl>
+            <p className="mt-4 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+              Data keuangan toko tidak ditampilkan di sini. Membuka halaman ini tercatat di catatan audit.
+            </p>
           </section>
+        )}
 
-          {/* Right: Subscription & Support Access Panels */}
-          <div className="space-y-6 lg:col-span-7">
-            <div className="rounded-2xl border bg-card p-5 shadow-card">
-              <SubscriptionPanel
-                storeId={data.id}
-                onAccessLost={onAccessLost}
-                onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
-              />
-            </div>
-            <div className="rounded-2xl border bg-card p-5 shadow-card">
-              <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
-            </div>
+        {tab === 'billing' && (
+          <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+            <SubscriptionPanel
+              storeId={data.id}
+              onAccessLost={onAccessLost}
+              onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
+            />
           </div>
-        </div>
+        )}
+
+        {tab === 'support' && (
+          <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+            <SupportAccessPanel storeId={data.id} onAccessLost={onAccessLost} />
+          </div>
+        )}
       </div>
     );
   }
@@ -594,6 +651,256 @@ export function UserDetail({ userId, onAccessLost }: Props & { userId: string })
               </ul>
             )}
           </section>
+        </div>
+      </div>
+    );
+  }
+  if (error && !lost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
+  return <StatusBlock kind="loading" title="Memuat pengguna…" />;
+}
+
+function StorePreviewDrawer({
+  storeId,
+  onClose,
+  onAccessLost,
+}: {
+  storeId: string | null;
+  onClose: () => void;
+  onAccessLost: (error: unknown) => void;
+}) {
+  return (
+    <PreviewDrawer
+      open={storeId !== null}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title="Pratinjau Toko"
+      subtitle="Ringkasan informasi lapak, langganan, dan akses dukungan."
+      footer={
+        storeId ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+              <Link href={`/admin/audit?storeId=${storeId}`}>
+                <ShieldAlert aria-hidden className="size-4 text-primary-strong" />
+                Catatan audit
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+              <Link href={`/admin/toko/${storeId}`}>
+                <ExternalLink aria-hidden className="size-4" />
+                Buka halaman penuh
+              </Link>
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
+      {storeId && <StorePreviewBody storeId={storeId} onAccessLost={onAccessLost} />}
+    </PreviewDrawer>
+  );
+}
+
+function StorePreviewBody({
+  storeId,
+  onAccessLost,
+}: {
+  storeId: string;
+  onAccessLost: (error: unknown) => void;
+}) {
+  const { data, error, loading, reload, lost } = useDetail(
+    () => api.request('getAdminStore', { params: { targetStoreId: storeId } }),
+    `store-${storeId}`,
+    onAccessLost,
+  );
+
+  if (data) {
+    const activePlan = data.effectivePlan ?? data.plan;
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-2xl border bg-surface/60 p-4">
+          <span
+            aria-hidden
+            className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-base font-extrabold text-primary-strong"
+          >
+            {initials(data.name)}
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-extrabold tracking-tight">{data.name}</h3>
+              <Badge tone={data.status === 'aktif' ? 'success' : 'outline'}>{STATUS_LABEL[data.status]}</Badge>
+              <Badge tone={PLAN_TONE[activePlan]}>{PLAN_LABELS[activePlan]}</Badge>
+            </div>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border bg-card p-3">
+            <p className="text-xs text-muted-foreground">Anggota lapak</p>
+            <p className="mt-1 text-base font-extrabold">{data.memberCount} orang</p>
+          </div>
+          <div className="rounded-xl border bg-card p-3">
+            <p className="text-xs text-muted-foreground">Produk di katalog</p>
+            <p className="mt-1 text-base font-extrabold">{data.productCount} produk</p>
+          </div>
+        </div>
+
+        <dl className="divide-y rounded-2xl border bg-card px-4">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Link toko</dt>
+            <dd className="font-bold break-all">/{data.slug}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Pemilik</dt>
+            <dd className="text-right font-semibold">
+              {data.owner ? `${data.owner.name} (${data.owner.phone})` : '-'}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Pesanan online</dt>
+            <dd className="font-semibold">{data.acceptsOnlineOrders ? 'Diterima' : 'Tidak diterima'}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Paket aktif</dt>
+            <dd className="text-right text-sm font-semibold">{planLine(data, formatTime)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Terdaftar</dt>
+            <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
+          </div>
+        </dl>
+
+        <div className="flex items-start gap-2.5 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+          <span>
+            Pratinjau bersifat baca-saja dan tercatat di audit. Untuk mengubah langganan atau membuka akses support, klik <strong>Buka halaman penuh</strong> di bawah.
+          </span>
+        </div>
+      </div>
+    );
+  }
+  if (error && !lost) return <ErrorBlock error={error} onRetry={reload} retrying={loading} />;
+  return <StatusBlock kind="loading" title="Memuat toko…" />;
+}
+
+function UserPreviewDrawer({
+  userId,
+  onClose,
+  onAccessLost,
+}: {
+  userId: string | null;
+  onClose: () => void;
+  onAccessLost: (error: unknown) => void;
+}) {
+  return (
+    <PreviewDrawer
+      open={userId !== null}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title="Pratinjau Pengguna"
+      subtitle="Informasi akun dan daftar toko terhubung."
+      footer={
+        userId ? (
+          <div className="flex justify-end">
+            <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+              <Link href={`/admin/pengguna/${userId}`}>
+                <ExternalLink aria-hidden className="size-4" />
+                Buka halaman penuh
+              </Link>
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
+      {userId && <UserPreviewBody userId={userId} onAccessLost={onAccessLost} />}
+    </PreviewDrawer>
+  );
+}
+
+function UserPreviewBody({
+  userId,
+  onAccessLost,
+}: {
+  userId: string;
+  onAccessLost: (error: unknown) => void;
+}) {
+  const { data, error, loading, reload, lost } = useDetail(
+    () => api.request('getAdminUser', { params: { userId } }),
+    `user-${userId}`,
+    onAccessLost,
+  );
+
+  if (data) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-2xl border bg-surface/60 p-4">
+          <span
+            aria-hidden
+            className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-base font-extrabold text-primary-strong"
+          >
+            {initials(data.name)}
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-extrabold tracking-tight">{data.name}</h3>
+              <Badge tone={data.isPlatformAdmin ? 'warning' : 'neutral'}>
+                {data.isPlatformAdmin ? 'Admin BakulanKu' : 'Pengguna'}
+              </Badge>
+            </div>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Terdaftar {formatTime(data.createdAt)} · {data.memberships.length} toko terhubung
+            </p>
+          </div>
+        </div>
+
+        <dl className="divide-y rounded-2xl border bg-card px-4">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Nomor HP</dt>
+            <dd className="font-bold tabular-nums">{data.phone}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Admin BakulanKu</dt>
+            <dd className="font-bold">{data.isPlatformAdmin ? 'Ya' : 'Bukan'}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Terdaftar</dt>
+            <dd className="text-right text-sm font-semibold tabular-nums">{formatTime(data.createdAt)}</dd>
+          </div>
+        </dl>
+
+        <div className="rounded-2xl border bg-card p-4">
+          <div className="flex items-center justify-between gap-2 border-b pb-3">
+            <span className="text-sm font-extrabold">Toko Terhubung</span>
+            <span className="rounded-full bg-chip px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-foreground">
+              {data.memberships.length}
+            </span>
+          </div>
+          {data.memberships.length === 0 ? (
+            <div className="mt-3">
+              <StatusBlock kind="empty" title="Belum terhubung ke toko mana pun." />
+            </div>
+          ) : (
+            <ul className="mt-2 divide-y">
+              {data.memberships.map((m) => (
+                <li key={`${m.storeId}-${m.role}`}>
+                  <Link
+                    href={`/admin/toko/${m.storeId}`}
+                    className="flex min-h-12 items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <span className="truncate font-bold">{m.storeName}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <Badge tone={m.role === 'pemilik' ? 'success' : 'neutral'}>{ROLE_LABEL[m.role]}</Badge>
+                      <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+          <span>Nomor HP disamarkan demi privasi. Membuka pratinjau ini tercatat di catatan audit.</span>
         </div>
       </div>
     );
