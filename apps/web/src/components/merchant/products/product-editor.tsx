@@ -2,6 +2,7 @@
 
 import { formatRupiah, type ProductKind } from '@bakulanku/shared';
 import { Package, Plus, Scale, Trash2, Carrot } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -11,6 +12,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
+import { photoBody, photoUrl } from '@/lib/products/photo';
 import {
   baseUnitChoices, emptyForm, extraUnitChoices, formFromProduct, newUnit, suggestUnitPrice, toCreateBody, toPatchBody,
   validateProductForm, type FormContext, type FormErrors, type ProductForm, type UnitDraft, type WholesaleDraft,
@@ -21,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { useMerchantStore } from '../merchant-store';
 import { UpgradeHint } from '../upgrade-hint';
+import { noPhotoChange, PhotoField, type PhotoDraft } from './photo-field';
 
 const KINDS: { value: ProductKind; title: string; text: string; icon: typeof Scale }[] = [
   { value: 'timbang', title: 'Timbang', text: 'Dijual per kg, harganya bisa berubah tiap hari. Misal cabai, daging, beras curah.', icon: Scale },
@@ -221,6 +224,8 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
   const [saving, setSaving] = useState<'simpan' | 'lagi' | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [savedName, setSavedName] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<PhotoDraft>(noPhotoChange);
+  const [photoFailed, setPhotoFailed] = useState<{ id: string; name: string } | null>(null);
 
   const category = categories.find((c) => c.id === form.categoryId);
   const tobacco = Boolean(category?.isTobacco || product?.isTobacco);
@@ -238,25 +243,44 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
     const found = validateProductForm(form, ctx);
     setErrors(found);
     setSaveError(null);
+    setPhotoFailed(null);
     if (Object.keys(found).length > 0) return;
     setSaving(mode);
+    // The photo is its own request after the product is saved: a photo that fails never loses the product.
+    const sendPhoto = async (productId: string) => {
+      const params = { storeId: store.storeId, productId };
+      if (photo.blob) await api.request('putProductPhoto', { params, body: await photoBody(photo.blob) });
+      else if (photo.remove) await api.request('deleteProductPhoto', { params });
+    };
+    let saved: { id: string; name: string } | null = null;
     try {
       if (product) {
         const patch = toPatchBody(form, product, ctx);
         if (patch) await api.request('updateProduct', { params: { storeId: store.storeId, productId: product.id }, body: patch });
+        saved = { id: product.id, name: form.name };
+        await sendPhoto(product.id);
         router.push(`/pedagang/produk/${product.id}`);
         return;
       }
       const created = await api.request('createProduct', { params: { storeId: store.storeId }, body: toCreateBody(form, ctx) });
+      saved = { id: created.id, name: created.name };
+      await sendPhoto(created.id);
       if (mode === 'lagi') {
         // Keep the kind, category and unit: the next product is usually alike.
         setFormState({ ...emptyForm(form.kind), categoryId: form.categoryId, unit: form.unit });
+        setPhoto(noPhotoChange);
         setSavedName(created.name);
         window.scrollTo({ top: 0 });
       } else {
         router.push('/pedagang/produk');
       }
     } catch (error) {
+      // Saved, but the photo did not go: say so and keep the person here with the product's link, instead of a failure that hides the save.
+      if (saved && (photo.blob || photo.remove)) {
+        setPhotoFailed(saved);
+        setSaveError(error);
+        return;
+      }
       setSaveError(error);
     } finally {
       setSaving(null);
@@ -269,6 +293,18 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
     ...categories.map((c) => ({ value: c.id, label: c.isTobacco ? `${c.name} (hanya kasir)` : c.name })),
   ];
   const [nextMode, setNextMode] = useState<'simpan' | 'lagi'>('simpan');
+
+  if (photoFailed) {
+    return (
+      <section role="alert" className="flex flex-col gap-3 rounded-lg border-2 border-primary-strong bg-primary-soft p-4">
+        <p className="text-lg font-extrabold">{photoFailed.name} sudah tersimpan, tetapi fotonya belum terunggah</p>
+        <p>{errorMessage(saveError)}</p>
+        <p className="text-sm text-muted-foreground">Barangnya tidak hilang. Foto bisa dipasang lagi dari halaman ubah barang.</p>
+        <Button asChild size="lg"><Link href={`/pedagang/produk/${photoFailed.id}/ubah`}>Pasang foto lagi</Link></Button>
+        <Button asChild variant="outline"><Link href="/pedagang/produk">Ke daftar barang</Link></Button>
+      </section>
+    );
+  }
 
   return (
     <form noValidate onSubmit={(event) => void submit(event, nextMode)} className="flex flex-col gap-5">
@@ -364,6 +400,13 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               )}
             </section>
           )}
+
+          <PhotoField
+            currentUrl={product?.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null}
+            draft={photo}
+            onChange={setPhoto}
+            disabled={saving !== null}
+          />
 
           <div className="flex flex-col gap-2">
             {hasErrors && <FieldError>Periksa lagi isian yang ditandai.</FieldError>}

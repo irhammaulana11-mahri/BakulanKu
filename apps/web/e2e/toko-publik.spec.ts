@@ -346,3 +346,16 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await checkScreen(page);
   });
 });
+
+test('shows the photo of a product in the catalogue, at a fixed size, and nothing for a product without one', async ({ page }) => {
+  const withPhoto = { ...CATALOG, items: CATALOG.items.map((item) => (item.id === ID.cabai ? { ...item, photoId: uuid(900) } : item)) };
+  await mockApi(page, storeRoutes({ [`GET /v1/stores/${SLUG}/products`]: () => ok(apiSchema.publicProductList, withPhoto) }));
+  await page.route('**/api/v1/stores/**/photo/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  await page.goto(`/${SLUG}`);
+  const photo = page.getByRole('img', { name: 'Cabai Rawit Merah' });
+  await expect(photo).toHaveAttribute('src', `/api/v1/stores/${SLUG}/products/${ID.cabai}/photo/${uuid(900)}`);
+  await expect(photo).toHaveAttribute('loading', 'lazy');
+  await expect(page.getByRole('img')).toHaveCount(1);
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await checkScreen(page);
+});
