@@ -33,3 +33,16 @@ Penguji: agen (BK-ORCH), pada permintaan PO. **Ini bukan uji HP nyata**: dasar F
 2. **Emulator mati sendiri** setelah uji offline: memori swap mesin penuh (4061 dari 4095 MB). Pemulihan (3.3) belum dicoba ulang. Server web sempat dinyalakan lagi dan menjawab 200.
 3. **Dialog "Translate page?"** pada tangkapan layar berasal dari Chrome emulator yang berbahasa Inggris, bukan dari aplikasi.
 4. Layar masuk dan alur per paket perlu basis data berisi akun uji dan OTP. Itu bagian Fase 2 di HP nyata atau staging.
+
+## Uji ulang (11 Des 2026, sesudah emulator dinyalakan kembali)
+
+Lingkungan sama (AVD `Medium_Phone`, RAM 2 GB), build produksi `main` di `2d5eab2`, `adb reverse` port 3000 dan 4000. Kali ini swap mesin kosong dan emulator tidak mati.
+
+| # | Butir | Hasil | Bukti |
+|---|---|---|---|
+| 1.1, 1.4 | Dialog pasang | **Lulus**: menu menawarkan "Install" lengkap dengan nama, deskripsi, tangkapan layar | `6-ulang-dialog-install.png` |
+| 3.1 | Tanpa sinyal | **Lulus**: server web dimatikan, muat ulang menampilkan "Tidak ada sinyal" dengan gaya utuh | `7-ulang-tanpa-sinyal.png` |
+| 3.3 | Sinyal kembali | **Lulus**: server dinyalakan lagi, muat ulang langsung memuat `/masuk` normal | `8-ulang-pulih.png` |
+| 1.5 | Shortcut | **Masih belum teruji**: "Install" tetap menghasilkan pintasan Chrome, tanpa paket WebAPK (tidak ada paket `webapk` di `pm list packages`) | |
+
+Catatan: 3.1 dan 3.3 diuji di tab Chrome, bukan di jendela PWA mandiri (butuh WebAPK). A-20 (kinerja HP murah) dan A-22 (alur per paket) tetap menunggu HP nyata atau staging.
