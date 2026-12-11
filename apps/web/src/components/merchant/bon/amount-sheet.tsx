@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { RupiahField } from '@/components/ui/form-controls';
-import { Sheet } from '@/components/ui/sheet';
+import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextField } from '@/components/ui/text-field';
 import { errorMessage, newIdempotencyKey } from '@/lib/api';
 import { checkAmount } from '@/lib/merchant/bon';
@@ -39,7 +39,13 @@ export function AmountSheet({ open, onOpenChange, title, description, submitLabe
   const initialRef = useRef(initialAmount);
   initialRef.current = initialAmount;
   useEffect(() => {
-    if (open) { keyRef.current = null; setAmount(initialRef.current); setNote(''); setError(undefined); setSubmitError(null); }
+    if (open) {
+      keyRef.current = null;
+      setAmount(initialRef.current);
+      setNote('');
+      setError(undefined);
+      setSubmitError(null);
+    }
   }, [open]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,14 +68,55 @@ export function AmountSheet({ open, onOpenChange, title, description, submitLabe
   }
 
   return (
-    <Sheet open={open} onOpenChange={(next) => !submitting && onOpenChange(next)} title={title} description={description}
-      footer={<Button type="submit" form={formId} size="lg" className="w-full" loading={submitting}>{submitLabel}</Button>}>
+    <PreviewDrawer
+      open={open}
+      onOpenChange={(next) => !submitting && onOpenChange(next)}
+      title={title}
+      footer={(
+        <div className="grid w-full grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => !submitting && onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" form={formId} loading={submitting}>
+            {submitLabel}
+          </Button>
+        </div>
+      )}
+    >
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <RupiahField label="Jumlah" value={amount} onChange={(value) => { keyRef.current = null; setAmount(value); setSubmitError(null); }}
-          hint={max !== null ? `Paling banyak ${formatRupiah(max)}.` : undefined} error={error} />
-        <TextField label="Catatan" optional placeholder="Contoh: Belanja sayur hari ini" value={note} maxLength={500} onChange={(event) => { keyRef.current = null; setNote(event.target.value); }} />
+        <div className="rounded-xl border border-border/70 bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </div>
+        <RupiahField
+          label="Jumlah"
+          value={amount}
+          onChange={(value) => {
+            keyRef.current = null;
+            setAmount(value);
+            setSubmitError(null);
+          }}
+          hint={max !== null ? `Maksimal ${formatRupiah(max)}.` : undefined}
+          error={error}
+        />
+        <TextField
+          subtle
+          label="Catatan"
+          optional
+          placeholder="Contoh: Belanja sayur hari ini"
+          value={note}
+          maxLength={500}
+          onChange={(event) => {
+            keyRef.current = null;
+            setNote(event.target.value);
+          }}
+        />
         {submitError ? <FormError message={errorMessage(submitError)} /> : null}
       </form>
-    </Sheet>
+    </PreviewDrawer>
   );
 }

@@ -106,9 +106,9 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
       return fail(reply, 409, 'lapak_tidur', 'Lapak ini sedang tidur karena paket Juragan tidak aktif. Data tetap bisa dilihat. Aktifkan lagi paket Juragan untuk memakainya.');
     }
     if (route.feature && !canUse(route.feature, access, now())) return planRefusal(reply, route.feature);
-    // Last, after the plan (an owner is not asked for a code for something the plan refuses anyway). Asking is not a refusal
-    // worth an audit row: the action itself is recorded once it goes through.
-    if (route.permission && isSensitive(route.permission) && !reauthIsFresh(session.reauthAt, now())) {
+    // Last, after the plan (an owner is not asked for a code for something the plan refuses anyway). Read-only GETs
+    // (such as opening the stock-take list or previewing a past opname) never ask for OTP on page load.
+    if (route.method !== 'GET' && route.permission && isSensitive(route.permission) && !reauthIsFresh(session.reauthAt, now())) {
       return fail(reply, 403, 'reauth_required', 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.');
     }
   };

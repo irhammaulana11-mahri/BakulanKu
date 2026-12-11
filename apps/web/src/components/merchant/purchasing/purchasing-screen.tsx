@@ -2,9 +2,11 @@
 
 import { canUse, formatRupiah } from '@bakulanku/shared';
 import { ChevronRight, Eye, PackagePlus, Plus, Receipt, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
@@ -23,7 +25,6 @@ import { fetchAllProducts } from '@/lib/products/fetch';
 import { formatCashDate } from '@/lib/merchant/cash';
 import { purchasable, type PurchaseSummary } from '@/lib/merchant/purchase';
 import { useLoad } from '@/lib/use-load';
-import { PurchaseSheet } from './purchase-sheet';
 
 function Detail({ id, onClose, onVoid, canVoid }: { id: string; onClose: () => void; onVoid: () => void; canVoid: boolean }) {
   const { store } = useMerchantStore();
@@ -35,20 +36,18 @@ function Detail({ id, onClose, onVoid, canVoid }: { id: string; onClose: () => v
       onOpenChange={(open) => !open && onClose()}
       title="Rincian kulakan"
       subtitle={data ? `${formatCashDate(data.date)}${data.supplier ? ` · ${data.supplier.name}` : ''}` : 'Memuat…'}
-      footer={
-        data && !data.voidedAt && canVoid ? (
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onVoid}
-              className="w-full border border-border bg-card text-destructive hover:bg-surface sm:w-auto"
-            >
+      footer={(
+        <div className={data && !data.voidedAt && canVoid ? 'grid w-full grid-cols-2 gap-2.5' : 'flex w-full justify-end'}>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Tutup
+          </Button>
+          {data && !data.voidedAt && canVoid ? (
+            <Button type="button" variant="destructive" onClick={onVoid}>
               Batalkan kulakan
             </Button>
-          </div>
-        ) : undefined
-      }
+          ) : null}
+        </div>
+      )}
     >
       {detail.error ? <ErrorBlock error={detail.error} onRetry={detail.reload} retrying={detail.loading} /> : null}
       {detail.loading && !data ? <StatusBlock kind="loading" title="Memuat rincian kulakan…" /> : null}
@@ -83,11 +82,21 @@ export function PurchasingScreen() {
   const allowed = store.permissions.includes('kulakan.catat');
   const canVoid = store.permissions.includes('kulakan.batalkan');
   const inPlan = canUse('purchasing', storePlan(store));
-  const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'semua' | 'aktif' | 'batal'>('semua');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('saved') === '1') {
+      setNotice('Kulakan berhasil dicatat.');
+      params.delete('saved');
+      const qs = params.toString();
+      window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    }
+  }, []);
 
   const enabled = allowed && inPlan;
   const list = useLoad((signal) => api.request('listPurchases', { params: { storeId: store.storeId }, query: { limit: 50 }, signal }), enabled ? store.storeId : null);
@@ -98,16 +107,20 @@ export function PurchasingScreen() {
   const filtered = useMemo(() => {
     const items = rawItems ?? [];
     const needle = search.trim().toLowerCase();
-    if (!needle) return items;
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (statusFilter === 'aktif' && item.voidedAt) return false;
+      if (statusFilter === 'batal' && !item.voidedAt) return false;
+      if (!needle) return true;
+      return (
         (item.supplierName ?? '').toLowerCase().includes(needle)
-        || formatCashDate(item.date).toLowerCase().includes(needle),
-    );
-  }, [rawItems, search]);
+        || formatCashDate(item.date).toLowerCase().includes(needle)
+      );
+    });
+  }, [rawItems, search, statusFilter]);
 
   const paged = useClientPagination(filtered, 10);
-  const activeItems = filtered.filter((item) => !item.voidedAt);
+  const allItems = rawItems ?? [];
+  const activeItems = allItems.filter((item) => !item.voidedAt);
   const activeTotal = activeItems.reduce((sum, item) => sum + item.total, 0);
 
   return (
@@ -117,17 +130,20 @@ export function PurchasingScreen() {
       <PageHeader
         title="Kulakan"
         subtitle={`Catat belanja stok barang dan hitung harga modal otomatis untuk ${store.name}.`}
-        backHref="/pedagang/lainnya"
         action={enabled ? (
-          <Button
-            type="button"
-            onClick={() => setAdding(true)}
-            disabled={!products.data || purchasable(products.data).length === 0}
-            className="gap-1.5"
-          >
-            <Plus aria-hidden className="size-4" />
-            Catat kulakan
-          </Button>
+          !products.data || purchasable(products.data).length === 0 ? (
+            <Button type="button" disabled className="gap-1.5">
+              <Plus aria-hidden className="size-4" />
+              Catat kulakan
+            </Button>
+          ) : (
+            <Button asChild className="gap-1.5">
+              <Link href="/pedagang/kulakan/baru">
+                <Plus aria-hidden className="size-4" />
+                Catat kulakan
+              </Link>
+            </Button>
+          )
         ) : undefined}
       />
 
@@ -162,6 +178,19 @@ export function PurchasingScreen() {
                   }}
                 />
               </div>
+              <AdminTabs<'semua' | 'aktif' | 'batal'>
+                ariaLabel="Filter status kulakan"
+                value={statusFilter}
+                onChange={(next) => {
+                  setStatusFilter(next);
+                  paged.setPage(1);
+                }}
+                items={[
+                  { id: 'semua', label: 'Semua', badge: allItems.length },
+                  { id: 'aktif', label: 'Tercatat', badge: activeItems.length },
+                  { id: 'batal', label: 'Dibatalkan', badge: allItems.length - activeItems.length },
+                ]}
+              />
             </div>
 
             {list.error ? (
@@ -263,21 +292,6 @@ export function PurchasingScreen() {
               />
             )}
           </div>
-
-          <PurchaseSheet
-            open={adding}
-            onOpenChange={setAdding}
-            storeId={store.storeId}
-            products={purchasable(products.data ?? [])}
-            suppliers={suppliers.data?.items ?? []}
-            onSaved={() => {
-              setNotice('Kulakan berhasil dicatat.');
-              list.reload();
-              products.reload();
-              suppliers.reload();
-            }}
-            onSuppliersChanged={suppliers.reload}
-          />
 
           {viewing ? (
             <Detail
