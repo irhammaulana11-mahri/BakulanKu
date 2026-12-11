@@ -39,7 +39,7 @@ describe('GET', () => {
   it('says nothing is set for a store that has not set a session', async () => {
     const res = await get();
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ configured: false, sessionId: null, status: null, testedAt: null });
+    expect(res.json()).toEqual({ configured: false, provider: null, sessionId: null, baseUrl: null, timeoutMs: null, status: null, testedAt: null });
   });
 
   it('is refused to an employee and to the owner of another store', async () => {
@@ -53,7 +53,7 @@ describe('PUT', () => {
   it('stores the key sealed, answers without it, and the store starts untested', async () => {
     const res = await put(body);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ configured: true, sessionId: 'lapak_bu-sri', status: 'belum_diuji', testedAt: null });
+    expect(res.json()).toEqual({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'belum_diuji', testedAt: null });
     expect(res.body).not.toContain(KEY);
     const stored = (await row())!;
     expect(stored.sealedKey.includes(Buffer.from(KEY))).toBe(false);
@@ -88,7 +88,7 @@ describe('PUT', () => {
     ['a session id that is too long', { ...body, sessionId: 'x'.repeat(65) }],
     ['a key with a space', { ...body, apiKey: 'kunci dengan spasi' }],
     ['a key that is too short', { ...body, apiKey: 'pendek' }],
-    ['a server address', { ...body, baseUrl: 'https://evil.example' }],
+    ['an address on the machine itself', { ...body, baseUrl: 'https://localhost/x' }],
     ['no key', { sessionId: 'abc' }],
   ])('refuses %s and changes nothing', async (_name, payload) => {
     const C = await h.store(`wa-bad-${++n}`);
@@ -115,7 +115,7 @@ describe('a change is a sensitive action (rule 4)', () => {
     await put({ sessionId: 'rahasia-sesi-xyz', apiKey: KEY }, C, C);
     const entry = (await audits(C)).find((a) => a.action === 'wa.dipasang')!;
     expect(entry).toMatchObject({ category: 'pengaturan', result: 'berhasil', objectType: 'wa_toko', actorUserId: C.owner.id, actorRole: 'pemilik' });
-    expect(entry.detail).toEqual({ firstTime: true, keyVersion: 1 });
+    expect(entry.detail).toEqual({ firstTime: true, keyVersion: 1, provider: 'wazap', ownAddress: false });
     expect(JSON.stringify(entry)).not.toContain(KEY);
     expect(JSON.stringify(entry)).not.toContain('rahasia-sesi-xyz');
   });
@@ -169,7 +169,7 @@ describe('DELETE', () => {
     await put(body, C, C);
     const res = await del(C, C);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ configured: false, sessionId: null, status: null, testedAt: null });
+    expect(res.json()).toEqual({ configured: false, provider: null, sessionId: null, baseUrl: null, timeoutMs: null, status: null, testedAt: null });
     expect(await row(C)).toBeUndefined();
     expect((await audits(C)).find((a) => a.action === 'wa.dilepas')).toMatchObject({ result: 'berhasil', category: 'pengaturan' });
   });
@@ -245,5 +245,65 @@ describe('POST test', () => {
     } finally {
       await bare2.close();
     }
+  });
+});
+
+describe('a session on StarSender, or on an address of the owner\'s own', () => {
+  const star = { provider: 'starsender', apiKey: KEY };
+
+  it('keeps a StarSender session without a session id, with the key sealed and nothing secret in the settings', async () => {
+    const C = await h.store('wa-star');
+    const res = await put({ ...star, baseUrl: 'https://api.starsender.online/api', timeoutMs: 20000 }, C, C);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ configured: true, provider: 'starsender', sessionId: null, baseUrl: 'https://api.starsender.online/api', timeoutMs: 20000, status: 'belum_diuji', testedAt: null });
+    expect(res.body).not.toContain(KEY);
+    const stored = (await row(C))!;
+    expect(stored).toMatchObject({ provider: 'starsender', sessionId: null, config: { baseUrl: 'https://api.starsender.online/api', timeoutMs: 20000 } });
+    expect(JSON.stringify(stored.config)).not.toContain(KEY);
+    expect(openSecret(stored.sealedKey, keys.privateKey, { storeId: C.storeId, version: 1 })).toBe(KEY);
+  });
+
+  it('answers with no address when none was given', async () => {
+    const C = await h.store('wa-star2');
+    expect((await put(star, C, C)).json()).toMatchObject({ provider: 'starsender', baseUrl: null, timeoutMs: null });
+    expect((await row(C))!.config).toEqual({});
+  });
+
+  it('starts over at untested when the gateway or the address changes, even if it had been tested', async () => {
+    const C = await h.store('wa-star3');
+    await put(star, C, C);
+    await h.t.worker.pool.query("select wa_toko_tandai($1, 'terhubung', $2)", [C.storeId, (await row(C))!.updatedAt]);
+    expect((await get(C, C)).json().status).toBe('terhubung');
+    expect((await put({ ...star, baseUrl: 'https://api.contoh.id/api' }, C, C)).json()).toMatchObject({ status: 'belum_diuji', baseUrl: 'https://api.contoh.id/api' });
+    await h.t.worker.pool.query("select wa_toko_tandai($1, 'terhubung', $2)", [C.storeId, (await row(C))!.updatedAt]);
+    expect((await put({ ...body, provider: 'wazap' }, C, C)).json()).toMatchObject({ provider: 'wazap', sessionId: 'lapak_bu-sri', status: 'belum_diuji' });
+    expect((await row(C))!.config).toEqual({});
+  });
+
+  it.each([
+    ['a plain http address', { ...star, baseUrl: 'http://api.contoh.id/api' }],
+    ['the machine itself', { ...star, baseUrl: 'https://localhost/api' }],
+    ['a private address', { ...star, baseUrl: 'https://10.0.0.5/api' }],
+    ['the metadata address', { ...star, baseUrl: 'https://169.254.169.254/latest' }],
+    ['an address with credentials', { ...star, baseUrl: 'https://u:p@api.contoh.id/api' }],
+    ['a session id on StarSender', { ...star, sessionId: 'sesi-1' }],
+    ['Wazap without a session id', { provider: 'wazap', apiKey: KEY }],
+    ['a gateway that is not on the list', { ...star, provider: 'telegram' }],
+    ['a gateway that is the platform\'s only', { ...star, provider: 'outbox' }],
+    ['a time limit that is too long', { ...star, timeoutMs: 600000 }],
+    ['a field the request does not have', { ...star, config: { apiKey: KEY } }],
+  ])('refuses %s and stores nothing', async (_name, payload) => {
+    const C = await h.store(`wa-bad-${++n}`);
+    expect((await put(payload, C, C)).statusCode).toBe(400);
+    expect(await row(C)).toBeUndefined();
+  });
+
+  it('audits the gateway and whether an own address was given, never the address or the key', async () => {
+    const C = await h.store('wa-star4');
+    await put({ ...star, baseUrl: 'https://api.rahasia-host.example/api' }, C, C);
+    const entry = (await audits(C)).find((a) => a.action === 'wa.dipasang')!;
+    expect(entry.detail).toEqual({ firstTime: true, keyVersion: 1, provider: 'starsender', ownAddress: true });
+    expect(JSON.stringify(entry)).not.toContain(KEY);
+    expect(JSON.stringify(entry)).not.toContain('rahasia-host');
   });
 });

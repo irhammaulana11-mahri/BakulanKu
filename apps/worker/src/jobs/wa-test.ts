@@ -5,7 +5,7 @@
  * not open) is thrown and leaves the status alone: it says nothing about the owner's key.
  */
 import { phoneSchema, WA_TEST_QUEUE } from '@bakulanku/shared';
-import { WazapError } from '@bakulanku/wa';
+import { isGatewayError } from '@bakulanku/wa';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
@@ -34,7 +34,7 @@ export async function handleWaTest(data: unknown, stores: StoreSenders, gateways
     try {
       await opened.sender.sendText({ to: parsed.data.to, text: WA_GATEWAY_TEST_TEXT });
     } catch (error) {
-      if (error instanceof WazapError) {
+      if (isGatewayError(error)) {
         await gateways.record(parsed.data.gateway, 'gagal', opened.stamp);
         return 'gagal';
       }
@@ -50,7 +50,7 @@ export async function handleWaTest(data: unknown, stores: StoreSenders, gateways
     await session.sender.sendText({ to: parsed.data.to, text: WA_TEST_TEXT });
   } catch (error) {
     // Anything WAZAP answers or does not answer counts against the session; the owner can test again.
-    if (error instanceof WazapError) {
+    if (isGatewayError(error)) {
       await session.markFailed();
       return 'gagal';
     }

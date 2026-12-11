@@ -20,6 +20,7 @@ import { PRODUCT_KINDS } from './product';
 import { quantitySchema } from './quantity';
 import { slugSchema } from './slug';
 import { stockBalanceSchema, stockQuantitySchema, unitNameSchema } from './units';
+import { isSafeGatewayUrl, WA_PROVIDER_IDS } from './wa-gateway-config';
 
 const id = z.uuid();
 const date = z.iso.date();
@@ -660,13 +661,29 @@ export const storeQrisBody = z.strictObject({ payload: z.string().trim().min(1).
  */
 export const waSettings = z.object({
   configured: z.boolean(),
+  /** Which gateway the session is on; `null` until a session is set. */
+  provider: z.enum(WA_PROVIDER_IDS).nullable(),
+  /** Wazap only. */
   sessionId: z.string().nullable(),
+  /** `null`: the one the server uses (a Wazap session set before addresses could be chosen, or StarSender's own). */
+  baseUrl: z.string().nullable(),
+  timeoutMs: z.number().int().nullable(),
   status: z.enum(WA_SESSION_STATUSES).nullable(),
   testedAt: dateTime.nullable(),
 });
+/**
+ * The gateway is Wazap when none is named. The address must be a public https host name (see `isSafeGatewayUrl`); the server checks it
+ * again where it connects. `sessionId` belongs to Wazap only. The key is the only secret and goes nowhere but the sealed column.
+ */
 export const waSettingsBody = z.strictObject({
-  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
+  provider: z.enum(WA_PROVIDER_IDS).default('wazap'),
+  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung').optional(),
+  baseUrl: z.string().refine(isSafeGatewayUrl, 'Alamat harus https dengan nama situs yang bisa diakses umum.').optional(),
+  timeoutMs: z.number().int().min(1_000).max(60_000).optional(),
   apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi'),
+}).superRefine((value, context) => {
+  if (value.provider === 'wazap' && value.sessionId === undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'ID sesi wajib diisi.' });
+  if (value.provider !== 'wazap' && value.sessionId !== undefined) context.addIssue({ code: 'custom', path: ['sessionId'], message: 'Gateway ini tidak memakai ID sesi.' });
 });
 /** The test runs in the worker; the answer only says it was queued. Read `waSettings.status` afterwards. */
 export const waTestQueued = z.object({ queued: z.literal(true) });

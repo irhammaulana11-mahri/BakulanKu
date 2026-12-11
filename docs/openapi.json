@@ -31249,10 +31249,42 @@
                     "configured": {
                       "type": "boolean"
                     },
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "wazap",
+                            "starsender"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "sessionId": {
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "baseUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "timeoutMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "status": {
@@ -31285,7 +31317,10 @@
                   },
                   "required": [
                     "configured",
+                    "provider",
                     "sessionId",
+                    "baseUrl",
+                    "timeoutMs",
                     "status",
                     "testedAt"
                   ],
@@ -31565,9 +31600,25 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "provider": {
+                    "default": "wazap",
+                    "type": "string",
+                    "enum": [
+                      "wazap",
+                      "starsender"
+                    ]
+                  },
                   "sessionId": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "baseUrl": {
+                    "type": "string"
+                  },
+                  "timeoutMs": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 60000
                   },
                   "apiKey": {
                     "type": "string",
@@ -31577,7 +31628,6 @@
                   }
                 },
                 "required": [
-                  "sessionId",
                   "apiKey"
                 ],
                 "additionalProperties": false
@@ -31613,10 +31663,42 @@
                     "configured": {
                       "type": "boolean"
                     },
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "wazap",
+                            "starsender"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "sessionId": {
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "baseUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "timeoutMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "status": {
@@ -31649,7 +31731,10 @@
                   },
                   "required": [
                     "configured",
+                    "provider",
                     "sessionId",
+                    "baseUrl",
+                    "timeoutMs",
                     "status",
                     "testedAt"
                   ],
@@ -31950,10 +32035,42 @@
                     "configured": {
                       "type": "boolean"
                     },
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "wazap",
+                            "starsender"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "sessionId": {
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "baseUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "timeoutMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "status": {
@@ -31986,7 +32103,10 @@
                   },
                   "required": [
                     "configured",
+                    "provider",
                     "sessionId",
+                    "baseUrl",
+                    "timeoutMs",
                     "status",
                     "testedAt"
                   ],

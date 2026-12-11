@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { testFinished, waBody, waFormOf, WA_STATUS_EXPLANATION, WA_STATUS_LABEL, type WaSettings } from '@/lib/store/wa-settings';
 
 const form = { sessionId: 'lapak_bu-sri', apiKey: 'kunci-rahasia-123' };
-const settings = (extra: Partial<WaSettings> = {}): WaSettings => ({ configured: true, sessionId: 's1', status: 'belum_diuji', testedAt: null, ...extra });
+const settings = (extra: Partial<WaSettings> = {}): WaSettings => ({ configured: true, provider: 'wazap', sessionId: 's1', baseUrl: null, timeoutMs: null, status: 'belum_diuji', testedAt: null, ...extra });
 
 describe('waBody', () => {
   it('trims and accepts a good session', () => {
-    expect(waBody({ sessionId: '  lapak_bu-sri ', apiKey: ' kunci-rahasia-123 ' })).toEqual({ body: form });
+    // The gateway is Wazap until the form can choose another.
+    expect(waBody({ sessionId: '  lapak_bu-sri ', apiKey: ' kunci-rahasia-123 ' })).toEqual({ body: { ...form, provider: 'wazap' } });
   });
 
   it.each([
@@ -47,7 +48,7 @@ describe('testFinished', () => {
     expect(testFinished(before, settings())).toBe(false);
   });
   it('is not a finished test when the session was released meanwhile', () => {
-    expect(testFinished(before, { configured: false, sessionId: null, status: null, testedAt: null })).toBe(false);
+    expect(testFinished(before, settings({ configured: false, provider: null, sessionId: null, status: null, testedAt: null }))).toBe(false);
   });
   it('is done when the status moved to connected or failed', () => {
     expect(testFinished(before, settings({ status: 'terhubung', testedAt: '2026-12-10T05:00:00.000Z' }))).toBe(true);

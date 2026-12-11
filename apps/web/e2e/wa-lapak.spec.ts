@@ -5,10 +5,10 @@ import {
   checkA11y, fail, me, merchantRoutes, mockApi, SCREENSHOTS, scrollWidth, smallTargets, staff, storePath, type Routes,
 } from './support/merchant';
 
-const NONE = apiSchema.waSettings.parse({ configured: false, sessionId: null, status: null, testedAt: null });
-const UNTESTED = apiSchema.waSettings.parse({ configured: true, sessionId: 'lapak_bu-sri', status: 'belum_diuji', testedAt: null });
-const CONNECTED = apiSchema.waSettings.parse({ configured: true, sessionId: 'lapak_bu-sri', status: 'terhubung', testedAt: '2026-12-10T05:00:00.000Z' });
-const FAILED = apiSchema.waSettings.parse({ configured: true, sessionId: 'lapak_bu-sri', status: 'gagal', testedAt: '2026-12-10T05:00:00.000Z' });
+const NONE = apiSchema.waSettings.parse({ configured: false, provider: null, sessionId: null, baseUrl: null, timeoutMs: null, status: null, testedAt: null });
+const UNTESTED = apiSchema.waSettings.parse({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'belum_diuji', testedAt: null });
+const CONNECTED = apiSchema.waSettings.parse({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'terhubung', testedAt: '2026-12-10T05:00:00.000Z' });
+const FAILED = apiSchema.waSettings.parse({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'gagal', testedAt: '2026-12-10T05:00:00.000Z' });
 const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, openingHours: null });
 const NEEDS_CODE = () => fail(403, 'reauth_required', 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.');
 const OTP = { resendAfterSeconds: 45, expiresInSeconds: 300 };
@@ -49,7 +49,7 @@ test('a store with no session sees where its messages go, sets one, and the key 
   await expect(page.getByRole('status').filter({ hasText: 'Uji kirim dulu' })).toBeVisible();
   await expect(section(page).getByText('Belum diuji')).toBeVisible();
   await expect(section(page).getByText('masih lewat WhatsApp BakulanKu sampai sesi ini lolos uji kirim')).toBeVisible();
-  expect(writes(calls, 'PUT').map((c) => c.body)).toEqual([{ sessionId: 'lapak_bu-sri', apiKey: 'kunci-rahasia-123' }]);
+  expect(writes(calls, 'PUT').map((c) => c.body)).toEqual([{ provider: 'wazap', sessionId: 'lapak_bu-sri', apiKey: 'kunci-rahasia-123' }]);
   await expect(page.getByText('kunci-rahasia-123')).toHaveCount(0);
 });
 
