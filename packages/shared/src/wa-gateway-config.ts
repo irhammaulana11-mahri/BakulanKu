@@ -14,10 +14,14 @@ const STARSENDER_URL = 'https://api.starsender.online/api';
 /**
  * A gateway address the server will call, so it must not be a way into our own network. Plain https on the standard port, a real
  * public host name (never an IP address in any notation, never a single label or an internal suffix), no credentials, query or
- * fragment. This checks the text only; the worker resolves the name again when it connects.
+ * fragment. The text must already be in the form the database check accepts (lower case ASCII host of at most 150 characters, no
+ * port, a path of at most 150), so a value that passes here is stored as it is and never turns into a database error: a host in
+ * capitals, an IDN host or `:443` is refused instead of being rewritten. This checks the text only; the worker resolves the name
+ * again when it connects.
  */
 export function isSafeGatewayUrl(value: string): boolean {
   if (value.length === 0 || value.length > 200 || /\s/.test(value) || [...value].some((char) => char.charCodeAt(0) < 32)) return false;
+  if (!/^https:\/\/[a-z0-9.-]{1,150}(\/\S{0,150})?$/.test(value)) return false;
   let url: URL;
   try {
     url = new URL(value);
@@ -36,7 +40,7 @@ export function isSafeGatewayUrl(value: string): boolean {
   return /^[a-z0-9.-]+$/.test(host);
 }
 
-const address = z.string().refine(isSafeGatewayUrl, 'Alamat harus https dengan nama situs yang bisa diakses umum.');
+const address = z.string().refine(isSafeGatewayUrl, 'Alamat harus diawali https:// dan berupa nama situs huruf kecil, tanpa kata sandi atau nomor port');
 const timeoutMs = z.number().int().min(1_000).max(60_000);
 const sessionId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 

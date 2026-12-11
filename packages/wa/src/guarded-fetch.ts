@@ -56,6 +56,8 @@ function parseV6(text: string): number[] | undefined {
 
 /** True only for an address that belongs to the public internet. Anything it cannot read counts as not public. */
 export function isPublicAddress(address: string): boolean {
+  // A zone id ("fe80::1%eth0") only has a meaning on this machine's own links: never public.
+  if (address.includes('%')) return false;
   const v4 = parseV4(address);
   if (v4) return ipv4Public(v4);
   const g = parseV6(address);
@@ -90,9 +92,13 @@ export interface GuardedFetchOptions {
 }
 
 export class GuardedFetchError extends Error {
-  constructor(message: string) {
+  /** True when the address itself was refused (not public, not https, an IP number, an answer too large): sending again cannot help. */
+  readonly blocked: boolean;
+
+  constructor(message: string, { blocked = true }: { blocked?: boolean } = {}) {
     super(message);
     this.name = 'GuardedFetchError';
+    this.blocked = blocked;
   }
 }
 
@@ -122,7 +128,7 @@ export function createGuardedFetch(options: GuardedFetchOptions = {}): typeof fe
     const host = url.hostname.replace(/^\[|\]$/g, '');
     // Node does not look up an IP number, so the lookup below would never see it.
     if (isIP(host) !== 0 || parseV4(host) || parseV6(host)) return reject(new GuardedFetchError('An IP address is not allowed'));
-    if (init.signal?.aborted) return reject(new GuardedFetchError('Aborted'));
+    if (init.signal?.aborted) return reject(new GuardedFetchError('Aborted', { blocked: false }));
 
     const headers: Record<string, string> = {};
     new Headers(init.headers).forEach((value, key) => { headers[key] = value; });
@@ -143,7 +149,7 @@ export function createGuardedFetch(options: GuardedFetchOptions = {}): typeof fe
         }
         chunks.push(chunk);
       });
-      incoming.on('error', () => reject(new GuardedFetchError('The answer was cut off')));
+      incoming.on('error', () => reject(new GuardedFetchError('The answer was cut off', { blocked: false })));
       incoming.on('end', () => {
         const answer = new Headers();
         for (const [key, value] of Object.entries(incoming.headers)) {
@@ -156,7 +162,7 @@ export function createGuardedFetch(options: GuardedFetchOptions = {}): typeof fe
       });
     });
     // No `cause`: the error of a request can carry the address and the headers.
-    outgoing.on('error', (error) => reject(error instanceof GuardedFetchError ? error : new GuardedFetchError('The gateway could not be reached')));
+    outgoing.on('error', (error) => reject(error instanceof GuardedFetchError ? error : new GuardedFetchError('The gateway could not be reached', { blocked: false })));
     if (body !== undefined) outgoing.write(body);
     outgoing.end();
   })) as typeof fetch;

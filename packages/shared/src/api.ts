@@ -678,7 +678,7 @@ export const waSettings = z.object({
 export const waSettingsBody = z.strictObject({
   provider: z.enum(WA_PROVIDER_IDS).default('wazap'),
   sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung').optional(),
-  baseUrl: z.string().refine(isSafeGatewayUrl, 'Alamat harus https dengan nama situs yang bisa diakses umum.').optional(),
+  baseUrl: z.string().refine(isSafeGatewayUrl, 'Alamat harus diawali https:// dan berupa nama situs huruf kecil, tanpa kata sandi atau nomor port').optional(),
   timeoutMs: z.number().int().min(1_000).max(60_000).optional(),
   apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi'),
 }).superRefine((value, context) => {
@@ -708,16 +708,8 @@ export const waGateway = z.object({
   active: z.boolean(),
 });
 export const waGatewayList = z.object({ activeId: z.enum(WA_GATEWAY_IDS).nullable(), gateways: z.array(waGateway) });
-/** https only, no credentials in the address, and no bare IP or local name: the server calls this address. */
-const gatewayUrl = z.string().trim().max(190).superRefine((value, ctx) => {
-  let url: URL;
-  try { url = new URL(value); } catch { ctx.addIssue({ code: 'custom', message: 'Alamat tidak valid' }); return; }
-  const host = url.hostname;
-  const bareIp = /^[\d.]+$/.test(host) || host.includes(':');
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || bareIp || host === 'localhost' || !host.includes('.')) {
-    ctx.addIssue({ code: 'custom', message: 'Alamat harus diawali https:// dan berupa nama situs, tanpa kata sandi' });
-  }
-});
+/** The same check as a store's own address (`isSafeGatewayUrl`): the server calls this address. */
+const gatewayUrl = z.string().trim().max(190).refine(isSafeGatewayUrl, 'Alamat harus diawali https:// dan berupa nama situs huruf kecil, tanpa kata sandi atau nomor port');
 /**
  * What each gateway needs is in `waProviderConfig` (shared): Wazap an address and a session id, StarSender only a key (its own
  * address when none is given). The path says which gateway, so the rest is checked in the handler.

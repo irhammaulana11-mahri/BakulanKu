@@ -31,6 +31,7 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
   pemasok_nama_unik: { status: 409, code: 'pemasok_sudah_ada', message: 'Sudah ada pemasok dengan nama itu.' },
   kulakan_tanggal_wajar: { status: 400, code: 'tanggal_lama', message: 'Tanggal kulakan terlalu lama.' },
   kategori_nama_unik: { status: 409, code: 'kategori_sudah_ada', message: 'Kategori dengan nama itu sudah ada.' },
+  pengaturan_wa_toko_konfigurasi: { status: 400, code: 'data_tidak_valid', message: 'Alamat atau batas waktu WhatsApp lapak belum benar. Periksa lagi.' },
   kemasan_lacak_stok: { status: 400, code: 'kemasan_lacak_stok', message: 'Stok barang kemasan wajib dicatat.' },
 };
 

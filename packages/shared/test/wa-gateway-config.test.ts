@@ -8,6 +8,8 @@ describe('gateway address safety', () => {
     'https://api-wazap.bolinggo.org/api/v1',
     'https://api.starsender.online/api',
     'https://gateway.contoh.co.id/v2/',
+    'https://api.contoh.id/Api/V1',
+    'https://api.contoh.id',
   ])('accepts %s', (url) => expect(isSafeGatewayUrl(url)).toBe(true));
 
   it.each([
@@ -32,6 +34,11 @@ describe('gateway address safety', () => {
     ['file scheme', 'file:///etc/passwd'],
     ['spaces', 'https://api.contoh.id/a b'],
     ['too long', `https://api.contoh.id/${'a'.repeat(200)}`],
+    ['a host in capitals, which the database would refuse', 'https://API.StarSender.online/api'],
+    ['the standard port written out', 'https://api.starsender.online:443/api'],
+    ['an IDN host', 'https://tökö.example/api'],
+    ['a host that is too long for the database', `https://${'a'.repeat(140)}.${'b'.repeat(20)}.id/api`],
+    ['a path that is too long for the database', `https://api.contoh.id/${'a'.repeat(151)}`],
     ['not a url', 'bukan alamat'],
     ['empty', ''],
   ])('refuses %s', (_name, url) => expect(isSafeGatewayUrl(url)).toBe(false));

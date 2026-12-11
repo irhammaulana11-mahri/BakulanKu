@@ -234,6 +234,8 @@ describe('StarSender', () => {
     ['plain http', { ...STAR, baseUrl: 'http://api.starsender.online/api' }],
     ['a bare IP address', { ...STAR, baseUrl: 'https://10.0.0.5/api' }],
     ['the metadata address', { ...STAR, baseUrl: 'https://169.254.169.254/latest' }],
+    ['a host in capitals', { ...STAR, baseUrl: 'https://API.StarSender.online/api' }],
+    ['the standard port written out', { ...STAR, baseUrl: 'https://api.starsender.online:443/api' }],
     ['a name that is internal', { ...STAR, baseUrl: 'https://redis.internal/api' }],
     ['another port', { ...STAR, baseUrl: 'https://api.contoh.id:8443/api' }],
     ['a short key', { apiKey: 'pendek' }],

@@ -115,3 +115,40 @@ describe('createGuardedFetch', () => {
     }
   });
 });
+
+describe('what a refusal looks like to the adapter', () => {
+  const lookupTo = (address: string) => ((_host: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) => {
+    const list = [{ address, family: address.includes(':') ? 6 : 4 }];
+    if (options.all) callback(null, list); else callback(null, list[0]!.address, list[0]!.family);
+  }) as never;
+
+  it('says "blocked" for a private address and for an IP number, and "not blocked" for a server that does not answer', async () => {
+    const blocked = await createGuardedFetch({ lookup: lookupTo('10.0.0.8') })('https://gateway.contoh.id/x', { method: 'POST', body: 'x' }).catch((e: unknown) => e);
+    expect(blocked).toMatchObject({ name: 'GuardedFetchError', blocked: true });
+    const literal = await createGuardedFetch()('https://127.0.0.1/x', { method: 'POST', body: 'x' }).catch((e: unknown) => e);
+    expect(literal).toMatchObject({ blocked: true });
+    // A public address that nobody listens on: a plain failure, worth another try.
+    const down = await createGuardedFetch({ lookup: lookupTo('127.0.0.1'), isPublic: () => true })('https://gateway.contoh.id:9/x', { method: 'POST', body: 'x' }).catch((e: unknown) => e);
+    expect(down).toMatchObject({ name: 'GuardedFetchError', blocked: false });
+  });
+
+  it('refuses an address with a zone id, even a global one', () => {
+    expect(isPublicAddress('2606:4700::1%eth0')).toBe(false);
+    expect(isPublicAddress('fe80::1%eth0')).toBe(false);
+  });
+});
+
+describe('an adapter given a refused address', () => {
+  it('fails once with BLOCKED, not retryable, and says nothing of the address', async () => {
+    const { StarSenderAdapter, WazapAdapter } = await import('../src');
+    const guarded = createGuardedFetch({ lookup: ((_h: string, o: { all?: boolean }, cb: (...a: unknown[]) => void) => (o.all ? cb(null, [{ address: '10.0.0.8', family: 4 }]) : cb(null, '10.0.0.8', 4))) as never });
+    for (const adapter of [
+      new StarSenderAdapter({ baseUrl: 'https://geheim-host.contoh.id/api', apiKey: 'kunci-12345678', fetch: guarded }),
+      new WazapAdapter({ baseUrl: 'https://geheim-host.contoh.id/api', apiKey: 'kunci-12345678', sessionId: 's', fetch: guarded }),
+    ]) {
+      const error = await adapter.sendText({ to: '+6281234562210', text: 'halo' }).catch((e: unknown) => e) as Error & { code: string; retryable: boolean };
+      expect(error).toMatchObject({ code: 'BLOCKED', retryable: false });
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toMatch(/geheim-host|10\.0\.0\.8|6281234562210/);
+    }
+  });
+});

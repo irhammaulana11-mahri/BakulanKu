@@ -119,4 +119,6 @@ export type StoreSenders = ReturnType<typeof createStoreSenders>;
  * True when the gateway refused the store's credentials or session for good (401, 403). Other refusals, such as a 400 or 422 for one
  * buyer's number, say nothing about the key and must not switch a whole store's sender off.
  */
-export const isFinalRefusal = (error: unknown): boolean => isGatewayError(error) && (error.status === 401 || error.status === 403);
+export const isFinalRefusal = (error: unknown): boolean =>
+  // A refused address (the name now resolves to a private address) counts too: the owner has to look at the session.
+  isGatewayError(error) && (error.status === 401 || error.status === 403 || error.code === 'BLOCKED');

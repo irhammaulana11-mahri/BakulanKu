@@ -229,6 +229,13 @@ describe('a session on another gateway or on an address of the store\'s own', ()
     expect(await statusOf(b.storeId)).toBe('terhubung');
   });
 
+  it('marks the session failed when its address is refused (the name now points at a private address), and stops retrying', async () => {
+    const a = await store('terhubung', { gateway: STAR });
+    const blocked = own(async () => { throw new StarSenderError('StarSender address was refused', { code: 'BLOCKED', retryable: false }); });
+    await expect(handleNotification(message(a.storeId), platform(), 'kunci-1', senders(blocked))).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(await statusOf(a.storeId)).toBe('gagal');
+  });
+
   it('needs no platform Wazap address for StarSender, but does for a Wazap session that has none of its own', async () => {
     const star = await store('terhubung', { gateway: STAR });
     const stub = own();

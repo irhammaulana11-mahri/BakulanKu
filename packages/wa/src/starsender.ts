@@ -6,6 +6,7 @@
  * and 5xx are retried). StarSender has no idempotency header, so a retry after a timeout can send the text twice.
  */
 import { createHash } from 'node:crypto';
+import { GuardedFetchError } from './guarded-fetch';
 import type { TextMessage, WhatsAppSender } from './types';
 
 export const STARSENDER_DEFAULT_URL = 'https://api.starsender.online/api';
@@ -27,12 +28,12 @@ export class StarSenderError extends Error {
   /** False when sending again cannot help (bad key, rejected request); the worker then stops retrying. */
   readonly retryable: boolean;
 
-  constructor(message: string, { status, code }: { status?: number; code: string }) {
+  constructor(message: string, { status, code, retryable }: { status?: number; code: string; retryable?: boolean }) {
     super(`${message} (${status ?? 'no response'} ${code})`);
     this.name = 'StarSenderError';
     this.status = status;
     this.code = code;
-    this.retryable = status === undefined || status === 408 || status === 429 || status >= 500;
+    this.retryable = retryable ?? (status === undefined || status === 408 || status === 429 || status >= 500);
   }
 }
 
@@ -77,6 +78,8 @@ export class StarSenderAdapter implements WhatsAppSender {
       });
     } catch (error) {
       // No `cause`: fetch errors can carry the request.
+      // The address itself was refused (not public, an IP number, not https): another try cannot help.
+      if (error instanceof GuardedFetchError && error.blocked) throw new StarSenderError('StarSender address was refused', { code: 'BLOCKED', retryable: false });
       const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       throw new StarSenderError(timedOut ? 'StarSender did not answer in time' : 'StarSender could not be reached', {
         code: timedOut ? 'TIMEOUT' : 'NETWORK',
