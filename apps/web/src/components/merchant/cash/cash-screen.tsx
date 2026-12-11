@@ -137,7 +137,7 @@ export function CashScreen() {
   if (!canSeeCash && !canRecordExpense) {
     return (
       <main className="w-full pb-24 lg:pb-4">
-        <PageHeader title="Kas" subtitle={store.name} />
+        <PageHeader title="Kas & Pengeluaran" subtitle={`Catatan uang masuk, keluar, dan pengeluaran harian ${store.name}.`} />
         <StatusBlock
           kind="empty"
           title="Akses kas dibatasi"

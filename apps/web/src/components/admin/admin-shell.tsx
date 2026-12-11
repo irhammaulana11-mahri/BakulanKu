@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
+  Menu,
   MessageCircle,
   Settings,
   ShieldAlert,
@@ -15,6 +16,7 @@ import {
   User,
   UserCheck,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -84,6 +86,7 @@ export function AdminShell({
 }: Props) {
   const wide = useWide();
   const sidebar = wide && showMenu;
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<'notif' | 'profile' | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
@@ -165,13 +168,56 @@ export function AdminShell({
         </aside>
       )}
 
+      {/* Mobile & Tablet Slide-Over Drawer */}
+      {showMenu && drawerOpen && (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div
+            aria-hidden
+            onClick={() => setDrawerOpen(false)}
+            className="fixed inset-0 bg-foreground/50 backdrop-blur-xs"
+          />
+          <aside
+            aria-label="Menu navigasi admin"
+            className="relative z-50 flex h-full w-72 max-w-[85vw] flex-col bg-foreground shadow-2xl"
+          >
+            <div className="flex items-center justify-end p-2 pb-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Tutup menu"
+                onClick={() => setDrawerOpen(false)}
+                className="text-background/80 hover:bg-background/10 hover:text-background"
+              >
+                <X aria-hidden className="size-5" />
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {sidebarContent(() => setDrawerOpen(false))}
+            </div>
+          </aside>
+        </div>
+      )}
+
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Navbar */}
         <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
-          <div className="flex w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
+              {showMenu && !sidebar && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Buka menu admin"
+                  onClick={() => setDrawerOpen(true)}
+                  className="text-foreground hover:bg-surface lg:hidden"
+                >
+                  <Menu aria-hidden className="size-5" />
+                </Button>
+              )}
               {!sidebar && (
-                <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                <Link href="/admin/ringkasan" className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
                   <BrandLogo />
                 </Link>
               )}
@@ -209,7 +255,7 @@ export function AdminShell({
                     <div
                       role="region"
                       aria-label="Daftar notifikasi admin"
-                      className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border bg-card p-4 shadow-lg sm:w-80"
+                      className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border bg-card p-4 shadow-lg"
                     >
                       <div className="mb-2 flex items-center justify-between border-b pb-2">
                         <p className="text-sm font-extrabold">Pusat Notifikasi</p>
@@ -353,87 +399,61 @@ export function AdminShell({
               )}
             </div>
           </div>
-          {showMenu && !sidebar && (
-            <nav aria-label="Menu admin" className="flex flex-wrap gap-1.5 border-t px-4 py-2 sm:px-6">
-              {Object.entries(sections).map(([key, { href, menu }]) => {
-                const active = key === current;
-                return (
-                  <Link
-                    key={key}
-                    href={href}
-                    aria-current={active ? 'page' : undefined}
-                    className={`inline-flex min-h-12 items-center rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                      active
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'bg-surface text-foreground hover:bg-primary-soft/60'
-                    }`}
-                  >
-                    {menu}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
         </header>
 
         {/* Fluid Main Content */}
-        <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1600px] space-y-6">
-            {/* Breadcrumb & Page Title Header */}
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-2">
-                {showMenu && (
-                  <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center gap-1 hover:text-foreground">
-                      <Home aria-hidden className="size-3.5" />
-                      <span>Admin</span>
-                    </Link>
-                    <ChevronRight aria-hidden className="size-3.5" />
-                    {breadcrumbDetail && currentSection ? (
-                      <>
-                        <Link href={currentSection.href} className="inline-flex min-h-12 items-center hover:text-foreground">
-                          {headingTitle}
-                        </Link>
-                        <ChevronRight aria-hidden className="size-3.5" />
-                        <span className="text-foreground">{breadcrumbDetail}</span>
-                      </>
-                    ) : (
-                      <span className="text-foreground">{headingTitle}</span>
-                    )}
-                  </nav>
-                )}
-                <div className="flex items-start gap-3.5">
-                  <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
-                    <PageIcon aria-hidden className="size-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">{headingTitle}</h1>
-                    {headingDescription && (
-                      <p className="mt-0.5 text-sm text-muted-foreground">{headingDescription}</p>
-                    )}
-                  </div>
+        <main className="w-full flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+          <div className="mx-auto w-full max-w-[1600px] space-y-4 rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
+            {/* Breadcrumb & Unified Card Page Header */}
+            <div className="space-y-3">
+              {showMenu && (
+                <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Link href="/admin/ringkasan" className="inline-flex min-h-9 items-center gap-1 hover:text-foreground">
+                    <Home aria-hidden className="size-3.5" />
+                    <span>Admin</span>
+                  </Link>
+                  <ChevronRight aria-hidden className="size-3.5" />
+                  {breadcrumbDetail && currentSection ? (
+                    <>
+                      <Link href={currentSection.href} className="inline-flex min-h-9 items-center hover:text-foreground">
+                        {headingTitle}
+                      </Link>
+                      <ChevronRight aria-hidden className="size-3.5" />
+                      <span className="text-foreground">{breadcrumbDetail}</span>
+                    </>
+                  ) : (
+                    <span className="text-foreground">{headingTitle}</span>
+                  )}
+                </nav>
+              )}
+              <div className="flex items-start gap-3.5 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
+                <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                  <PageIcon aria-hidden className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-xl font-extrabold tracking-tight break-words sm:text-2xl">{headingTitle}</h1>
+                  {headingDescription && (
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">{headingDescription}</p>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Consistent Outer Page Wrapper */}
-            <div className="rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
-              {children}
-            </div>
+            {children}
             {!sidebar && logoutError && <div className="mt-4"><FormError message={logoutError} /></div>}
           </div>
         </main>
 
-        {/* Admin Footer */}
-        <footer className="border-t bg-card px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+        {/* Admin Footer (Desktop only, matching MerchantShell) */}
+        <footer className="hidden border-t bg-card px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:block lg:px-8">
+          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
             <p>© {new Date().getFullYear()} BakulanKu · Panel Pengelola Platform</p>
             {showMenu && (
-              <nav aria-label="Tautan cepat admin" className="flex flex-wrap items-center gap-2">
-                <Link href="/admin" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Dashboard</Link>
-                <Link href="/admin/verifikasi" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Verifikasi</Link>
-                <Link href="/admin/toko" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Toko</Link>
-                <Link href="/admin/audit" className="inline-flex min-h-12 min-w-12 items-center justify-center px-2 hover:text-foreground hover:underline">Audit</Link>
+              <nav aria-label="Tautan cepat admin" className="flex items-center gap-4">
+                <Link href="/admin" className="hover:text-foreground hover:underline">Dashboard</Link>
+                <Link href="/admin/verifikasi" className="hover:text-foreground hover:underline">Verifikasi</Link>
+                <Link href="/admin/toko" className="hover:text-foreground hover:underline">Toko</Link>
+                <Link href="/admin/audit" className="hover:text-foreground hover:underline">Audit</Link>
               </nav>
             )}
           </div>

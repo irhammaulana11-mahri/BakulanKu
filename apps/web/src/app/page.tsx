@@ -131,7 +131,12 @@ export default function LandingPage() {
                       <ArrowRight aria-hidden className="size-4" />
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="lg"
+                    className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+                  >
                     <Link href="/masuk" prefetch={false}>Sudah punya toko? Masuk</Link>
                   </Button>
                 </div>
@@ -145,18 +150,16 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <ul className="mt-10 grid gap-3 sm:grid-cols-3 lg:mt-14 lg:gap-5">
+            <ul className="mt-10 grid grid-cols-1 divide-y rounded-2xl border bg-card shadow-card sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:mt-14">
               {HIGHLIGHTS.map(([Icon, title, text]) => (
-                <li key={title}>
-                  <Card className="flex h-full items-start gap-3 rounded-xl bg-card p-4 transition-colors duration-150 hover:border-primary/40 lg:p-5">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-strong">
-                      <Icon aria-hidden className="size-5" />
-                    </span>
-                    <div>
-                      <p className="font-bold">{title}</p>
-                      <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{text}</p>
-                    </div>
-                  </Card>
+                <li key={title} className="flex items-start gap-3.5 p-4 lg:p-5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                    <Icon aria-hidden className="size-5" />
+                  </span>
+                  <div>
+                    <p className="font-bold text-foreground">{title}</p>
+                    <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{text}</p>
+                  </div>
                 </li>
               ))}
             </ul>

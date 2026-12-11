@@ -325,8 +325,7 @@ export function DailyPricesScreen() {
 
       <PageHeader
         title="Harga hari ini"
-        subtitle={list ? dayLabel(list.date) : undefined}
-        backHref="/pedagang/produk"
+        subtitle={list ? `Perbarui harga jual harian barang timbang dan satuan · ${dayLabel(list.date)}.` : 'Perbarui harga jual harian barang timbang dan satuan.'}
       />
       {body}
 

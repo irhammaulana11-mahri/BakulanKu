@@ -392,7 +392,10 @@ export function PickupScreen({ orderId }: { orderId?: string }) {
   const allowed = canHandOver(store);
   return (
     <main className="w-full pb-24 lg:pb-6">
-      <PageHeader title="Kode ambil" subtitle={store.name} backHref={BACK} />
+      <PageHeader
+        title="Kode ambil"
+        subtitle={`Masukkan kode ambil 4 angka dari pembeli dan catat pembayaran di ${store.name}.`}
+      />
       {allowed
         ? <PickupForm orderId={orderId} />
         : <StatusBlock kind="empty" title="Anda tidak punya izin" description="Minta pemilik lapak mengizinkan Anda memproses pesanan." />}

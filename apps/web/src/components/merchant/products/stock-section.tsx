@@ -164,19 +164,32 @@ function AdjustStockForm({ storeId, product, purchasing, onCancel, onSaved }: {
           hint={after === null ? undefined : `Stok jadi ${formatStockAmount(after, product.unit)}`}
         />
         <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alasan cepat</span>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Alasan cepat">
-            {REASON_CHIPS[draft.kind].map((reason) => (
-              <Button key={reason} type="button" variant="outline" aria-pressed={draft.reason === reason}
-                onClick={() => setDraft({ ...draft, reason })}>
-                {reason}
-              </Button>
-            ))}
+            {REASON_CHIPS[draft.kind].map((reason) => {
+              const active = draft.reason === reason;
+              return (
+                <button
+                  key={reason}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setDraft({ ...draft, reason })}
+                  className={
+                    active
+                      ? 'rounded-full border border-primary bg-primary-soft px-3.5 py-1.5 text-xs font-bold text-primary-strong transition-colors'
+                      : 'rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-card'
+                  }
+                >
+                  {reason}
+                </button>
+              );
+            })}
           </div>
           <TextField subtle label="Alasan" value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} error={errors.reason} />
         </div>
         {saveError !== null && <FieldError>{errorMessage(saveError)}</FieldError>}
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={saving} className="border border-border bg-card text-foreground hover:bg-surface">
+        <div className="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:justify-end">
+          <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
             Batal
           </Button>
           <Button type="submit" loading={saving}>Simpan perubahan stok</Button>
@@ -232,22 +245,26 @@ export function StockSection({ storeId, product, access, onStock }: {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-            <p className="text-sm font-semibold text-muted-foreground">Stok sekarang</p>
-            <p className="flex flex-wrap items-center gap-2">
-              <span className="text-3xl font-extrabold tabular-nums">{formatStockAmount(product.stock, product.unit)}</span>
-              {level === 'habis' && <Badge tone="warning">Stok habis</Badge>}
-              {level === 'menipis' && <Badge tone="warning">Stok menipis</Badge>}
-            </p>
-            {product.minStock !== null && access.lowStockAlert && (
-              <p className="text-sm text-muted-foreground">Minimum {formatStockAmount(product.minStock, product.unit)}</p>
-            )}
-            {negative && (
-              <p className="text-sm text-primary-strong">Catatan stok minus: barang keluar lebih banyak dari yang tercatat. Hitung ulang agar cocok dengan rak.</p>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-surface/70 p-4">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stok sekarang</p>
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="text-3xl font-extrabold tabular-nums">{formatStockAmount(product.stock, product.unit)}</span>
+                {level === 'habis' && <Badge tone="warning">Stok habis</Badge>}
+                {level === 'menipis' && <Badge tone="warning">Stok menipis</Badge>}
+                {level === 'aman' && <Badge tone="success">Stok aman</Badge>}
+              </p>
+              {product.minStock !== null && access.lowStockAlert && (
+                <p className="text-xs text-muted-foreground">Batas minimum: {formatStockAmount(product.minStock, product.unit)}</p>
+              )}
+              {negative && (
+                <p className="text-xs text-primary-strong">Catatan stok minus: barang keluar lebih banyak dari yang tercatat. Hitung ulang agar cocok dengan rak.</p>
+              )}
+            </div>
             {access.canAdjustStock && (
-              <Button onClick={() => { setNotice(null); setEditing(true); }}>
-                <PackagePlus aria-hidden />Ubah stok
+              <Button onClick={() => { setNotice(null); setEditing(true); }} className="w-full gap-1.5 sm:w-auto">
+                <PackagePlus aria-hidden className="size-4" />
+                Ubah stok
               </Button>
             )}
           </div>

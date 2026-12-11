@@ -10,18 +10,20 @@ import {
   LayoutGrid,
   MessageSquare,
   PackagePlus,
+  Printer,
   Receipt,
   Store,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { BankAccountSection } from './bank-account';
 import { BillingSection } from './billing';
+import { PrinterSettingsSection } from './printer-settings';
 import { QrisSection } from './qris';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
@@ -29,7 +31,7 @@ import { StaffSection } from './staff';
 import { StallsSection } from './stalls';
 import { WaSettingsSection } from './wa-settings';
 
-type MoreTab = 'toko' | 'pembayaran' | 'whatsapp' | 'karyawan' | 'langganan' | 'fitur';
+type MoreTab = 'toko' | 'pembayaran' | 'whatsapp' | 'printer' | 'karyawan' | 'langganan' | 'fitur';
 
 interface FeatureShortcut {
   href: string;
@@ -54,12 +56,17 @@ export function MoreScreen() {
     { id: 'toko', label: 'Toko & Jam Buka', icon: Store },
     ...(canSettings ? [{ id: 'pembayaran' as const, label: 'Pembayaran', icon: CreditCard }] : []),
     ...(canSettings ? [{ id: 'whatsapp' as const, label: 'WhatsApp', icon: MessageSquare }] : []),
+    { id: 'printer' as const, label: 'Printer', icon: Printer },
     ...(canStaff ? [{ id: 'karyawan' as const, label: 'Karyawan', icon: Users }] : []),
     ...(canBilling ? [{ id: 'langganan' as const, label: 'Langganan', icon: Crown }] : []),
     { id: 'fitur', label: 'Fitur & Panduan', icon: LayoutGrid },
   ];
 
   const [preferredTab, setPreferredTab] = useState<MoreTab>('toko');
+  useEffect(() => {
+    const tabParam = new URLSearchParams(window.location.search).get('tab') as MoreTab | null;
+    if (tabParam) setPreferredTab(tabParam);
+  }, []);
   const activeTab = tabs.some((t) => t.id === preferredTab) ? preferredTab : 'toko';
 
   const shortcuts: FeatureShortcut[] = [
@@ -135,6 +142,13 @@ export function MoreScreen() {
           <section aria-labelledby="wa-lapak" className="flex flex-col gap-2">
             <h2 id="wa-lapak" className="text-base font-extrabold">WhatsApp lapak</h2>
             <WaSettingsSection />
+          </section>
+        )}
+
+        {activeTab === 'printer' && (
+          <section aria-labelledby="printer-struk" className="flex flex-col gap-2">
+            <h2 id="printer-struk" className="text-base font-extrabold">Printer Struk</h2>
+            <PrinterSettingsSection />
           </section>
         )}
 

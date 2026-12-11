@@ -40,7 +40,6 @@ import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { useMerchantStore } from '../merchant-store';
-import { StockSection } from './stock-section';
 
 const STOCK_BADGES = {
   habis: { label: 'Stok habis', tone: 'warning' },
@@ -156,7 +155,7 @@ export function ProductListScreen() {
     <main className="w-full space-y-6 pb-24 lg:pb-4">
       <PageHeader
         title="Produk"
-        subtitle={store.name}
+        subtitle={`Kelola daftar barang, harga jual, dan stok lapak ${store.name}.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {hasDailyPrices && (
@@ -374,28 +373,40 @@ export function ProductListScreen() {
         title={previewProduct?.name ?? ''}
         subtitle={previewProduct ? `${KIND_LABELS[previewProduct.kind]} · ${previewProduct.categoryId ? (categoryMap.get(previewProduct.categoryId)?.name ?? 'Tanpa kategori') : 'Tanpa kategori'}` : undefined}
         footer={
-          previewProduct && access.canEditProducts ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setConfirmToggle(true)}
-                className={
-                  previewProduct.isActive
-                    ? 'gap-2 border border-border bg-card text-destructive hover:bg-primary-soft/40'
-                    : 'gap-2 border border-border bg-card text-success-strong hover:bg-success-soft/50'
-                }
-              >
-                {previewProduct.isActive ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
-                {previewProduct.isActive ? 'Nonaktifkan' : 'Aktifkan kembali'}
-              </Button>
-              <Button asChild className="gap-2">
-                <Link href={`/pedagang/produk/${previewProduct.id}/ubah`}>
-                  <Pencil aria-hidden className="size-4" />
-                  Ubah barang
-                </Link>
-              </Button>
-            </>
+          previewProduct ? (
+            <div className="flex w-full flex-col gap-2">
+              <div className={access.canEditProducts ? 'grid grid-cols-2 gap-2.5' : 'flex justify-end'}>
+                <Button asChild variant="outline" className="gap-1.5">
+                  <Link href={`/pedagang/produk/${previewProduct.id}`}>
+                    <Package aria-hidden className="size-4" />
+                    Detail &amp; stok
+                  </Link>
+                </Button>
+                {access.canEditProducts && (
+                  <Button asChild className="gap-1.5">
+                    <Link href={`/pedagang/produk/${previewProduct.id}/ubah`}>
+                      <Pencil aria-hidden className="size-4" />
+                      Ubah barang
+                    </Link>
+                  </Button>
+                )}
+              </div>
+              {access.canEditProducts && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setConfirmToggle(true)}
+                  className={
+                    previewProduct.isActive
+                      ? 'w-full gap-2 text-destructive hover:bg-primary-soft/40'
+                      : 'w-full gap-2 text-success-strong hover:bg-success-soft/50'
+                  }
+                >
+                  {previewProduct.isActive ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
+                  {previewProduct.isActive ? 'Nonaktifkan barang' : 'Aktifkan kembali'}
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       >
@@ -436,13 +447,44 @@ export function ProductListScreen() {
               </dl>
             </section>
 
-            <section className="rounded-2xl border bg-card p-4">
-              <StockSection
-                storeId={store.storeId}
-                product={previewProduct}
-                access={access}
-                onStock={() => catalog.reload()}
-              />
+            <section aria-labelledby="preview-stok" className="rounded-2xl border bg-card p-4">
+              <div className="mb-3 flex items-center justify-between gap-2 border-b pb-2.5">
+                <h3 id="preview-stok" className="text-sm font-extrabold">Status Stok</h3>
+                {previewProduct.tracksStock ? (() => {
+                  const level = stockLevel(previewProduct, access);
+                  const badge = level && level !== 'aman' ? STOCK_BADGES[level] : null;
+                  return (
+                    <Badge tone={badge ? badge.tone : 'success'}>
+                      {badge ? badge.label : 'Stok aman'}
+                    </Badge>
+                  );
+                })() : (
+                  <Badge tone={previewProduct.inStock ? 'success' : 'warning'}>
+                    {previewProduct.inStock ? 'Tersedia' : 'Kosong'}
+                  </Badge>
+                )}
+              </div>
+              <dl className="divide-y text-sm">
+                <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                  <dt className="text-muted-foreground">Pencatatan stok</dt>
+                  <dd className="font-bold tabular-nums">
+                    {previewProduct.tracksStock
+                      ? formatStockAmount(previewProduct.stock ?? '0', previewProduct.unit)
+                      : 'Tidak dicatat (manual)'}
+                  </dd>
+                </div>
+                {previewProduct.tracksStock && previewProduct.minStock !== null && (
+                  <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
+                    <dt className="text-muted-foreground">Batas stok menipis</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {formatStockAmount(previewProduct.minStock, previewProduct.unit)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-xs text-muted-foreground">
+                Untuk mencatat barang masuk, rusak, atau hitung ulang, buka halaman <strong>Detail &amp; stok</strong>.
+              </p>
             </section>
           </div>
         )}

@@ -86,8 +86,8 @@ export function PreviewDrawer({
     >
       <div className="flex items-start justify-between gap-3 border-b bg-card px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="truncate text-lg font-extrabold sm:text-xl">{title}</h2>
-          {subtitle && <p id={subtitleId} className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">{subtitle}</p>}
+          <h2 id={titleId} className="text-lg font-extrabold leading-snug break-words sm:text-xl">{title}</h2>
+          {subtitle && <p id={subtitleId} className="mt-0.5 text-xs leading-relaxed text-muted-foreground break-words sm:text-sm">{subtitle}</p>}
         </div>
         <button
           type="button"

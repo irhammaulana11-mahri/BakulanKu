@@ -1,0 +1,320 @@
+import { formatQuantity, formatRupiah } from '@bakulanku/shared';
+import type { Order } from '@/lib/orders/board';
+
+export type PaperWidth = '58mm' | '80mm';
+
+export interface PrinterSettings {
+  deviceId: string | null;
+  deviceName: string | null;
+  paperWidth: PaperWidth;
+  footerNote: string;
+}
+
+const DEFAULT_SETTINGS: PrinterSettings = {
+  deviceId: null,
+  deviceName: null,
+  paperWidth: '58mm',
+  footerNote: 'Terima kasih sudah berbelanja!',
+};
+
+const storageKey = (storeId: string) => `bakulanku:printer:${storeId}`;
+
+export function loadPrinterSettings(storeId: string): PrinterSettings {
+  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(storageKey(storeId));
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<PrinterSettings>;
+    return {
+      deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : null,
+      deviceName: typeof parsed.deviceName === 'string' ? parsed.deviceName : null,
+      paperWidth: parsed.paperWidth === '80mm' ? '80mm' : '58mm',
+      footerNote: typeof parsed.footerNote === 'string' ? parsed.footerNote : DEFAULT_SETTINGS.footerNote,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function savePrinterSettings(storeId: string, settings: PrinterSettings): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(storageKey(storeId), JSON.stringify(settings));
+}
+
+interface BluetoothNavigator extends Navigator {
+  bluetooth?: {
+    requestDevice: (options: {
+      acceptAllDevices?: boolean;
+      optionalServices?: string[];
+    }) => Promise<BluetoothDeviceLike>;
+    getDevices?: () => Promise<BluetoothDeviceLike[]>;
+  };
+}
+
+interface BluetoothDeviceLike {
+  id: string;
+  name?: string;
+  gatt?: {
+    connected: boolean;
+    connect: () => Promise<BluetoothGattServerLike>;
+    disconnect: () => void;
+  };
+}
+
+interface BluetoothGattServerLike {
+  getPrimaryServices: () => Promise<BluetoothGattServiceLike[]>;
+}
+
+interface BluetoothGattServiceLike {
+  getCharacteristics: () => Promise<BluetoothGattCharacteristicLike[]>;
+}
+
+interface BluetoothGattCharacteristicLike {
+  properties: { write?: boolean; writeWithoutResponse?: boolean };
+  writeValue: (value: BufferSource) => Promise<void>;
+}
+
+const THERMAL_SERVICE_UUIDS = [
+  '000018f0-0000-1000-8000-00805f9b34fb',
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+  '0000ff00-0000-1000-8000-00805f9b34fb',
+];
+
+export function isBluetoothSupported(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return Boolean((navigator as BluetoothNavigator).bluetooth);
+}
+
+export async function pairBluetoothPrinter(): Promise<{ id: string; name: string }> {
+  const nav = navigator as BluetoothNavigator;
+  if (!nav.bluetooth) {
+    throw new Error('Browser ini belum mendukung koneksi printer Bluetooth langsung. Gunakan cetak lewat browser.');
+  }
+  const device = await nav.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: THERMAL_SERVICE_UUIDS,
+  });
+  return {
+    id: device.id,
+    name: device.name?.trim() || 'Printer Thermal',
+  };
+}
+
+function buildPlainTextReceipt(order: Order, storeName: string, settings: PrinterSettings): string {
+  const width = settings.paperWidth === '80mm' ? 42 : 32;
+  const line = '-'.repeat(width);
+  const rows: string[] = [
+    storeName.toUpperCase(),
+    `Struk Pesanan #${order.number}`,
+    `Pembeli: ${order.buyerName}`,
+    line,
+  ];
+
+  for (const item of order.items) {
+    if (item.status !== 'tersedia') continue;
+    const qty = formatQuantity(item.finalQuantity || item.requestedQuantity, item.unit);
+    const subtotal = formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal);
+    rows.push(item.productName);
+    rows.push(`  ${qty} x ${formatRupiah(item.unitPrice)} = ${subtotal}`);
+  }
+
+  rows.push(line);
+  const total = formatRupiah(order.finalTotal ?? order.estimatedTotal);
+  rows.push(`TOTAL: ${total}`);
+  if (order.note) {
+    rows.push(`Catatan: ${order.note}`);
+  }
+  if (settings.footerNote.trim()) {
+    rows.push(line);
+    rows.push(settings.footerNote.trim());
+  }
+  return `${rows.join('\n')}\n\n\n`;
+}
+
+export async function printReceiptBluetooth(
+  order: Order,
+  storeName: string,
+  settings: PrinterSettings,
+): Promise<void> {
+  const nav = navigator as BluetoothNavigator;
+  if (!nav.bluetooth) {
+    throw new Error('Browser ini belum mendukung printer Bluetooth langsung.');
+  }
+
+  let target: BluetoothDeviceLike | undefined;
+  if (settings.deviceId && nav.bluetooth.getDevices) {
+    const known = await nav.bluetooth.getDevices();
+    target = known.find((d) => d.id === settings.deviceId);
+  }
+  if (!target) {
+    target = await nav.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: THERMAL_SERVICE_UUIDS,
+    });
+  }
+  if (!target.gatt) {
+    throw new Error('Perangkat tidak mendukung koneksi cetak GATT.');
+  }
+
+  const server = await target.gatt.connect();
+  const services = await server.getPrimaryServices();
+  let writable: BluetoothGattCharacteristicLike | null = null;
+  for (const service of services) {
+    const chars = await service.getCharacteristics();
+    writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse) ?? null;
+    if (writable) break;
+  }
+  if (!writable) {
+    throw new Error('Printer terhubung tetapi saluran cetak ESC/POS tidak ditemukan. Gunakan Cetak via Browser.');
+  }
+
+  const text = buildPlainTextReceipt(order, storeName, settings);
+  const encoded = new TextEncoder().encode(`\x1B\x40${text}`);
+  const chunkSize = 100;
+  for (let offset = 0; offset < encoded.length; offset += chunkSize) {
+    await writable.writeValue(encoded.slice(offset, offset + chunkSize));
+  }
+}
+
+export async function printTestBluetooth(storeName: string, settings: PrinterSettings): Promise<void> {
+  const sampleOrder = {
+    number: 'TEST',
+    buyerName: 'Uji Cetak Printer',
+    finalTotal: 15000,
+    estimatedTotal: 15000,
+    note: null,
+    items: [
+      {
+        id: '1',
+        productName: 'Contoh Barang',
+        status: 'tersedia',
+        requestedQuantity: '1',
+        finalQuantity: '1',
+        unit: 'pcs',
+        unitPrice: 15000,
+        estimatedSubtotal: 15000,
+        finalSubtotal: 15000,
+      },
+    ],
+  } as unknown as Order;
+  await printReceiptBluetooth(sampleOrder, storeName, settings);
+}
+
+export function buildReceiptWhatsAppText(order: Order, storeName: string, footerNote: string): string {
+  const lines: string[] = [
+    `*${storeName}*`,
+    `Struk Pesanan *#${order.number}*`,
+    `Pembeli: ${order.buyerName}`,
+    '',
+    '*Rincian Barang:*',
+  ];
+
+  for (const item of order.items) {
+    if (item.status !== 'tersedia') continue;
+    const qty = formatQuantity(item.finalQuantity || item.requestedQuantity, item.unit);
+    const subtotal = formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal);
+    lines.push(`• ${item.productName} (${qty}) — ${subtotal}`);
+  }
+
+  lines.push('');
+  lines.push(`*Total: ${formatRupiah(order.finalTotal ?? order.estimatedTotal)}*`);
+  if (order.note) {
+    lines.push(`Catatan: ${order.note}`);
+  }
+  if (footerNote.trim()) {
+    lines.push('');
+    lines.push(footerNote.trim());
+  }
+  return lines.join('\n');
+}
+
+export function buildWhatsAppReceiptUrl(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, '');
+  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+/** Prints a clean 58mm/80mm thermal receipt using an isolated hidden iframe. */
+export function printReceiptBrowser(order: Order, storeName: string, settings: PrinterSettings): void {
+  if (typeof document === 'undefined') return;
+  const widthCss = settings.paperWidth === '80mm' ? '80mm' : '58mm';
+  const itemsHtml = order.items
+    .filter((item) => item.status === 'tersedia')
+    .map((item) => {
+      const qty = formatQuantity(item.finalQuantity || item.requestedQuantity, item.unit);
+      const subtotal = formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal);
+      return `
+        <div class="item">
+          <div class="name">${escapeHtml(item.productName)}</div>
+          <div class="row">
+            <span>${escapeHtml(qty)} x ${escapeHtml(formatRupiah(item.unitPrice))}</span>
+            <span>${escapeHtml(subtotal)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Struk #${escapeHtml(String(order.number))}</title>
+  <style>
+    @page { size: ${widthCss} auto; margin: 4mm; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #111; margin: 0; padding: 8px; width: ${widthCss}; box-sizing: border-box; }
+    .center { text-align: center; }
+    .bold { font-weight: 700; }
+    .divider { border-top: 1px dashed #444; margin: 8px 0; }
+    .item { margin-bottom: 6px; }
+    .name { font-weight: 700; }
+    .row { display: flex; justify-content: space-between; gap: 8px; }
+    .total { font-size: 14px; font-weight: 800; }
+    .note { margin-top: 6px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="center bold">${escapeHtml(storeName)}</div>
+  <div class="center">Struk Pesanan #${escapeHtml(String(order.number))}</div>
+  <div class="center">Pembeli: ${escapeHtml(order.buyerName)}</div>
+  <div class="divider"></div>
+  ${itemsHtml}
+  <div class="divider"></div>
+  <div class="row total">
+    <span>TOTAL</span>
+    <span>${escapeHtml(formatRupiah(order.finalTotal ?? order.estimatedTotal))}</span>
+  </div>
+  ${order.note ? `<div class="note">Catatan: ${escapeHtml(order.note)}</div>` : ''}
+  ${settings.footerNote.trim() ? `<div class="divider"></div><div class="center">${escapeHtml(settings.footerNote.trim())}</div>` : ''}
+</body>
+</html>`;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    iframe.remove();
+    return;
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  iframe.contentWindow.focus();
+  iframe.contentWindow.print();
+  setTimeout(() => iframe.remove(), 1500);
+}

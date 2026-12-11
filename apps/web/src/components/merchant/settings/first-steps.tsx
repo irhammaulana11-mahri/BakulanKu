@@ -104,7 +104,10 @@ export function FirstSteps() {
 
   return (
     <main className="w-full space-y-6 pb-24 lg:pb-4">
-      <PageHeader title="Panduan mulai" subtitle={store.name} backHref="/pedagang/pesanan" />
+      <PageHeader
+        title="Panduan mulai"
+        subtitle={`Langkah awal menyiapkan profil, barang, dan link toko ${store.name}.`}
+      />
 
       {/* Setup Progress Card */}
       <section aria-label="Progres persiapan lapak" className="rounded-2xl border bg-card p-5 shadow-card">

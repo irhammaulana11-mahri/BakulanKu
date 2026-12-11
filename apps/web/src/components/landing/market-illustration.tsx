@@ -93,28 +93,44 @@ export function MarketIllustration() {
         className="pointer-events-none absolute -inset-3 -z-10 rounded-3xl bg-primary-soft/45 blur-2xl"
       />
 
-      <div className="overflow-hidden rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
-        {/* Step selector pills */}
-        <div role="group" aria-label="Simulasi alur BakulanKu" className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface p-1.5">
-          {STEPS.map((item, idx) => {
-            const selected = idx === active;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setActive(idx)}
-                className={`min-h-12 cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-all duration-200 sm:text-sm ${
-                  selected
-                    ? 'bg-card text-primary-strong shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {item.tab}
-              </button>
-            );
-          })}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        {/* Mini App Header Bar */}
+        <div className="flex items-center justify-between gap-2 border-b bg-surface/70 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="size-2 shrink-0 rounded-full bg-success-strong" aria-hidden />
+            <span className="truncate font-bold text-foreground">Lapak Pak Budi</span>
+            <span className="hidden truncate text-muted-foreground sm:inline">· bakulanku.id/lapak-pak-budi</span>
+          </div>
+          <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success-strong">
+            Buka
+          </span>
         </div>
+
+        <div className="p-4 sm:p-6">
+          {/* Step selector pills */}
+          <div role="group" aria-label="Simulasi alur BakulanKu" className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface p-1.5">
+            {STEPS.map((item, idx) => {
+              const selected = idx === active;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setActive(idx)}
+                  className={`relative min-h-11 cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-all duration-200 sm:min-h-12 sm:text-sm ${
+                    selected
+                      ? 'bg-card text-primary-strong shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {item.tab}
+                  {selected && (
+                    <span aria-hidden className="absolute inset-x-4 bottom-1 h-0.5 rounded-full bg-primary" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
         {/* Simulated live product card */}
         <div className="mt-4 rounded-2xl border bg-surface p-4 transition-all duration-300 sm:p-5">
@@ -194,6 +210,7 @@ export function MarketIllustration() {
             <Wallet aria-hidden className="size-4" />
             Bayar saat ambil
           </span>
+        </div>
         </div>
       </div>
     </div>

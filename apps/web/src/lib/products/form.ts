@@ -31,6 +31,7 @@ export interface UnitDraft {
 export interface ProductForm {
   kind: ProductKind | null;
   name: string;
+  barcode: string;
   /** '' means no category. */
   categoryId: string;
   unit: string;
@@ -56,6 +57,8 @@ export type FormErrors = Record<string, string>;
 export const MESSAGES = {
   kind: 'Pilih jenis barang dulu',
   name: 'Nama barang minimal 2 huruf',
+  barcodeMin: 'Kode barcode/QR minimal 4 karakter',
+  barcodeMax: 'Kode barcode/QR maksimal 64 karakter',
   unit: 'Pilih satuan',
   tobaccoUnit: 'Rokok hanya boleh dijual per bungkus, slop, atau dus',
   price: 'Isi harga jual',
@@ -98,7 +101,7 @@ export function newUnit(): UnitDraft {
 
 export function emptyForm(kind: ProductKind | null): ProductForm {
   return {
-    kind, name: '', categoryId: '', unit: kind ? BASE_UNITS[kind][0]! : '', price: null, wholesale: null,
+    kind, name: '', barcode: '', categoryId: '', unit: kind ? BASE_UNITS[kind][0]! : '', price: null, wholesale: null,
     tracksStock: kind === 'kemasan', initialStock: '', minStock: '', units: [], isActive: true, inStock: true,
   };
 }
@@ -108,7 +111,7 @@ const toAmountText = (value: string | null | undefined) => (value ? value.replac
 export function formFromProduct(product: Product): ProductForm {
   const base = product.units.find((u) => u.isBase);
   return {
-    kind: product.kind, name: product.name, categoryId: product.categoryId ?? '', unit: product.unit, price: product.price,
+    kind: product.kind, name: product.name, barcode: product.barcode ?? '', categoryId: product.categoryId ?? '', unit: product.unit, price: product.price,
     wholesale: base?.wholesale ? { price: base.wholesale.price, minQuantity: toAmountText(base.wholesale.minQuantity) } : null,
     tracksStock: product.tracksStock, initialStock: '', minStock: toAmountText(product.minStock),
     // Switched-off units stay hidden; adding one with the same name switches it back on.
@@ -152,6 +155,9 @@ export function validateProductForm(form: ProductForm, { access, tobacco }: Form
   if (!form.kind) return { kind: MESSAGES.kind };
   const tobaccoUnits: readonly string[] = TOBACCO_UNITS;
   if (form.name.trim().length < 2) errors.name = MESSAGES.name;
+  const trimmedBarcode = form.barcode.trim();
+  if (trimmedBarcode.length > 0 && trimmedBarcode.length < 4) errors.barcode = MESSAGES.barcodeMin;
+  else if (trimmedBarcode.length > 64) errors.barcode = MESSAGES.barcodeMax;
   const unit = normalUnitName(form.unit);
   if (!unit) errors.unit = MESSAGES.unit;
   else if (tobacco && !tobaccoUnits.includes(unit)) errors.unit = MESSAGES.tobaccoUnit;
@@ -207,6 +213,7 @@ export function toCreateBody(form: ProductForm, { access }: FormContext): Produc
   const body: ProductBody = {
     name: form.name.trim(), kind, unit: normalUnitName(form.unit), price: form.price ?? 0,
     ...(form.categoryId && { categoryId: form.categoryId }),
+    ...(form.barcode.trim() && { barcode: form.barcode.trim() }),
   };
   const wholesale = access.wholesale ? wholesaleBody(form.wholesale, fractions) : null;
   if (wholesale) body.wholesale = wholesale;
@@ -238,6 +245,7 @@ export function toPatchBody(form: ProductForm, product: Product, { access }: For
   const fractions = allowsFractions(form);
   const patch: ProductPatch = {};
   if (form.name.trim() !== product.name) patch.name = form.name.trim();
+  if ((form.barcode.trim() || null) !== (product.barcode ?? null)) patch.barcode = form.barcode.trim() || null;
   if ((form.categoryId || null) !== product.categoryId) patch.categoryId = form.categoryId || null;
   if (kind !== product.kind) patch.kind = kind;
   if (form.price !== null && (form.price !== product.price || patch.kind)) patch.price = form.price;

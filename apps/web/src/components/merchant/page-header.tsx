@@ -1,30 +1,85 @@
-import { ArrowLeft } from 'lucide-react';
+import {
+  ArrowLeft,
+  BarChart3,
+  BookOpen,
+  ClipboardCheck,
+  Hash,
+  LayoutDashboard,
+  Package,
+  PackagePlus,
+  Receipt,
+  Settings,
+  ShoppingBag,
+  Store,
+  Tags,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-/** Screen title with an optional back link and action on the right. */
-export function PageHeader({ title, subtitle, backHref, action }: {
+function inferPageIcon(title: string): LucideIcon {
+  const lower = title.toLowerCase();
+  if (lower.includes('dashboard')) return LayoutDashboard;
+  if (lower.includes('pesanan')) return ShoppingBag;
+  if (lower.includes('kode ambil')) return Hash;
+  if (lower.includes('harga')) return Tags;
+  if (lower.includes('produk') || lower.includes('barang')) return Package;
+  if (lower.includes('laporan kas')) return BarChart3;
+  if (lower.includes('untung rugi')) return TrendingUp;
+  if (lower.includes('kas')) return Wallet;
+  if (lower.includes('bon')) return Receipt;
+  if (lower.includes('kulakan')) return PackagePlus;
+  if (lower.includes('opname')) return ClipboardCheck;
+  if (lower.includes('pengaturan') || lower.includes('lainnya')) return Settings;
+  if (lower.includes('panduan')) return BookOpen;
+  return Store;
+}
+
+/** Marketplace-style unified card page header with icon, title, subtitle, optional back link, and actions. */
+export function PageHeader({ title, subtitle, backHref, action, icon }: {
   title: string;
   subtitle?: ReactNode;
   backHref?: string;
   action?: ReactNode;
+  icon?: LucideIcon;
 }) {
+  const Icon = icon ?? inferPageIcon(title);
   return (
-    <header className="flex items-center gap-3 border-b border-border/70 pt-4 pb-3.5 mb-4">
-      {backHref && (
-        <Link
-          href={backHref}
-          aria-label="Kembali"
-          className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
+      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        {backHref && (
+          <Link
+            href={backHref}
+            aria-label="Kembali"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ArrowLeft aria-hidden className="size-5" />
+          </Link>
+        )}
+        <span
+          aria-hidden
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"
         >
-          <ArrowLeft aria-hidden className="size-5" />
-        </Link>
-      )}
-      <div className="min-w-0 flex-1">
-        {subtitle && <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{subtitle}</p>}
-        <h1 className="text-2xl leading-tight font-extrabold tracking-tight break-words">{title}</h1>
+          <Icon className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-2xl">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {subtitle}
+            </p>
+          )}
+        </div>
       </div>
-      {action}
+      {action && (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {action}
+        </div>
+      )}
     </header>
   );
 }

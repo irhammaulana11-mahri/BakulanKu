@@ -1,8 +1,8 @@
 'use client';
 
 import { Camera, ImageIcon, Trash2 } from 'lucide-react';
-import { useEffect, useId, useMemo, useState, type ChangeEvent } from 'react';
-import { buttonVariants } from '@/components/ui/button';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/form-controls';
 import { PhotoError, shrinkPhoto } from '@/lib/products/photo';
@@ -23,6 +23,7 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
   disabled?: boolean;
 }) {
   const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const preview = useMemo(() => (draft.blob ? URL.createObjectURL(draft.blob) : null), [draft.blob]);
@@ -47,36 +48,79 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
-      <h3 id={`${id}-title`} className="text-base font-semibold">Foto barang <span className="font-normal text-muted-foreground">(boleh dikosongkan)</span></h3>
-      <div className="flex items-center gap-3">
-        <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-border bg-surface">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id={`${id}-title`} className="text-sm font-semibold text-foreground">
+          Foto barang <span className="font-normal text-muted-foreground">(opsional)</span>
+        </h3>
+        {draft.blob && <Badge tone="success">Siap diunggah</Badge>}
+      </div>
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border/80 bg-surface/50 p-3.5">
+        <button
+          type="button"
+          disabled={disabled || working}
+          onClick={() => inputRef.current?.click()}
+          aria-label={shown ? 'Ganti foto barang' : 'Pilih foto barang'}
+          className={cn(
+            'group flex size-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-card transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
+            shown ? 'border border-border' : 'border border-dashed border-border hover:border-primary/60 hover:bg-surface',
+          )}
+        >
           {shown ? (
             // eslint-disable-next-line @next/next/no-img-element -- the picture comes from our own API (or a local preview), at a fixed small size
             <img src={shown} alt="Foto barang" width={96} height={96} className="size-full object-cover" />
           ) : (
-            <ImageIcon aria-hidden className="size-8 text-muted-foreground" />
+            <div className="flex flex-col items-center gap-1 text-muted-foreground group-hover:text-primary-strong">
+              <ImageIcon aria-hidden className="size-7" />
+              <span className="text-[11px] font-medium">Ketuk pilih</span>
+            </div>
           )}
-        </div>
+        </button>
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          disabled={disabled || working}
+          onChange={(event) => void choose(event)}
+        />
+
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label
-            className={cn(
-              buttonVariants({ variant: 'outline' }), 'relative cursor-pointer',
-              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
-              (disabled || working) && 'pointer-events-none opacity-50',
+          <div className="flex flex-wrap items-center gap-2">
+            {shown ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || working}
+                onClick={() => {
+                  setError(null);
+                  onChange({ blob: null, remove: Boolean(currentUrl) });
+                }}
+                className="gap-1.5 border border-border bg-card text-destructive hover:bg-primary-soft/40"
+              >
+                <Trash2 aria-hidden className="size-4" />
+                {working ? 'Memproses foto…' : 'Hapus foto'}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || working}
+                onClick={() => inputRef.current?.click()}
+                className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
+              >
+                <Camera aria-hidden className="size-4" />
+                {working ? 'Memproses foto…' : 'Pilih foto'}
+              </Button>
             )}
-          >
-            <Camera aria-hidden />
-            {working ? 'Mengecilkan foto...' : shown ? 'Ganti foto' : 'Pilih foto'}
-            <input type="file" accept="image/*" className="absolute -inset-0.5 cursor-pointer opacity-0" disabled={disabled || working} onChange={(event) => void choose(event)} />
-          </label>
-          {shown && (
-            <Button type="button" variant="ghost" disabled={disabled || working} onClick={() => { setError(null); onChange({ blob: null, remove: Boolean(currentUrl) }); }}>
-              <Trash2 aria-hidden />Hapus foto
-            </Button>
-          )}
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {shown
+              ? 'Ketuk gambar di sebelah kiri bila ingin mengganti foto.'
+              : 'Dari kamera atau galeri. Foto dikecilkan otomatis di perangkat Anda supaya hemat kuota.'}
+          </p>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">Dari kamera atau galeri. Foto dikecilkan dulu di HP Anda supaya hemat kuota.</p>
       <FieldError>{error ?? undefined}</FieldError>
     </section>
   );

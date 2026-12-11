@@ -131,12 +131,31 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
-            <ProductPhoto url={product.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null} name={product.name} className="size-40 self-center" />
+            {/* Hero Summary Card */}
+            <section className="rounded-2xl border bg-card p-5 shadow-card">
+              <div className="flex items-start gap-4">
+                <ProductPhoto
+                  url={product.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null}
+                  name={product.name}
+                  className="size-24 shrink-0 rounded-2xl border sm:size-28"
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge tone="outline">{KIND_LABELS[product.kind]}</Badge>
+                    {product.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
+                    {product.isTobacco && <Badge tone="warning">Hanya kasir</Badge>}
+                  </div>
+                  <h2 className="text-lg font-extrabold leading-snug text-foreground break-words">{product.name}</h2>
+                  <p className="text-xl font-extrabold tabular-nums text-primary-strong">{priceLabel(product)}</p>
+                </div>
+              </div>
+            </section>
+
             <Facts product={product} category={categories.find((c) => c.id === product.categoryId)} />
 
             {access.canEditProducts && (
-              <div className="flex flex-col gap-2.5 rounded-2xl border bg-card p-4 shadow-card">
-                <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
+              <div className="grid grid-cols-1 gap-2.5 rounded-2xl border bg-card p-4 shadow-card sm:grid-cols-2">
+                <Button asChild className="gap-2">
                   <Link href={`/pedagang/produk/${product.id}/ubah`}>
                     <Pencil aria-hidden className="size-4" />
                     Ubah barang
@@ -144,16 +163,16 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => setConfirmToggle(true)}
                   className={
                     product.isActive
-                      ? 'gap-2 border border-border bg-card text-destructive hover:bg-primary-soft/40'
-                      : 'gap-2 border border-border bg-card text-success-strong hover:bg-success-soft/50'
+                      ? 'gap-2 border-border text-destructive hover:bg-primary-soft/40'
+                      : 'gap-2 border-border text-success-strong hover:bg-success-soft/50'
                   }
                 >
                   {product.isActive ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
-                  {product.isActive ? 'Nonaktifkan dari katalog' : 'Aktifkan kembali'}
+                  {product.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                 </Button>
               </div>
             )}
@@ -190,7 +209,11 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
 
   return (
     <main className="w-full pb-24 lg:pb-4">
-      <PageHeader title={product?.name ?? 'Barang'} subtitle={store.name} backHref="/pedagang/produk" />
+      <PageHeader
+        title={product?.name ?? 'Barang'}
+        subtitle={`Rincian harga, satuan, dan keluar masuk stok di ${store.name}.`}
+        backHref="/pedagang/produk"
+      />
       {body}
     </main>
   );

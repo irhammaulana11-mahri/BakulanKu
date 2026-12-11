@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
-import { SelectField } from '@/components/ui/select-field';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
@@ -92,14 +92,28 @@ export function AuditLog({ storeId, onAccessLost }: { storeId?: string; onAccess
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
         <div className="border-b bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <SelectField subtle label="Kategori" value={category} onChange={(event) => { setCategory(event.target.value); paged.setPage(1); }}>
-              <option value="">Semua</option>
-              {AUDIT_CATEGORIES.map((value) => <option key={value} value={value}>{CATEGORY_LABEL[value]}</option>)}
-            </SelectField>
-            <SelectField subtle label="Hasil" value={result} onChange={(event) => { setResult(event.target.value); paged.setPage(1); }}>
-              <option value="">Semua</option>
-              {AUDIT_RESULTS.map((value) => <option key={value} value={value}>{RESULT_LABEL[value]}</option>)}
-            </SelectField>
+            <SearchDropdown
+              label="Kategori"
+              value={category}
+              onChange={(val) => { setCategory(val); paged.setPage(1); }}
+              placeholder="Semua"
+              searchPlaceholder="Cari kategori…"
+              options={[
+                { value: '', label: 'Semua' },
+                ...AUDIT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABEL[value] })),
+              ]}
+            />
+            <SearchDropdown
+              label="Hasil"
+              value={result}
+              onChange={(val) => { setResult(val); paged.setPage(1); }}
+              placeholder="Semua"
+              searchPlaceholder="Cari hasil…"
+              options={[
+                { value: '', label: 'Semua' },
+                ...AUDIT_RESULTS.map((value) => ({ value, label: RESULT_LABEL[value] })),
+              ]}
+            />
             <TextField subtle label="Dari tanggal" type="date" value={from} onChange={(event) => { setFrom(event.target.value); paged.setPage(1); }} />
             <TextField subtle label="Sampai tanggal" type="date" value={to} error={rangeError} onChange={(event) => { setTo(event.target.value); paged.setPage(1); }} />
           </div>

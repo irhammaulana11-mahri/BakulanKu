@@ -177,7 +177,7 @@ export function MerchantDashboard() {
     <main className="w-full pb-24 lg:pb-8">
       <PageHeader
         title="Dashboard Lapak"
-        subtitle={`${store.name} · Paket ${PLAN_LABELS[store.plan]}`}
+        subtitle={`Ringkasan pesanan, kas harian, dan performa ${store.name} · Paket ${PLAN_LABELS[store.plan]}.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {stalls.length > 1 && (

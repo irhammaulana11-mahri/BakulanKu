@@ -103,7 +103,7 @@ export function ConfirmForm({ order, products, sending, onSend }: {
         <ConfirmLine key={line.id} line={line} choice={choices[line.id]!} products={products}
           onChange={(choice) => set(line.id, choice)} onReplace={() => setReplacing(line)} />
       ))}
-      <div className="sticky bottom-16 -mx-4 flex flex-col gap-2 border-t bg-card px-4 py-3">
+      <div className="sticky bottom-16 -mx-4 flex flex-col gap-2 border-t bg-card px-4 py-3 lg:bottom-0">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-muted-foreground">
             Total final <span className="text-xs">(perkiraan {formatRupiah(order.estimatedTotal)})</span>

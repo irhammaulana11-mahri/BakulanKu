@@ -277,7 +277,7 @@ export function OrderBoard() {
     <main className="w-full space-y-6 pb-24 lg:pb-4">
       <PageHeader
         title="Pesanan"
-        subtitle={`${today} · ${store.name}`}
+        subtitle={`Pantau pesanan masuk, konfirmasi harga, dan proses pengambilan di ${store.name} · ${today}.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {canHandOver(store) && (

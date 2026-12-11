@@ -228,7 +228,7 @@ export function MerchantShell({ children }: { children: ReactNode }) {
                 <div
                   role="menu"
                   aria-label="Menu akun pedagang"
-                  className="absolute top-full right-0 z-30 mt-2 w-56 rounded-2xl border bg-card p-2 shadow-lg"
+                  className="absolute top-full right-0 z-30 mt-2 w-[min(14rem,calc(100vw-2rem))] rounded-2xl border bg-card p-2 shadow-lg"
                 >
                   <div className="mb-1 border-b px-3 py-2">
                     <p className="text-sm font-extrabold">Akun Pedagang</p>

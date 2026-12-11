@@ -1,7 +1,7 @@
 'use client';
 
 import { formatRupiah, type ProductKind } from '@bakulanku/shared';
-import { Carrot, Eye, Package, Plus, Scale, Tag, Trash2 } from 'lucide-react';
+import { Carrot, Check, Eye, Package, Plus, QrCode, Scale, Tag, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -10,14 +10,15 @@ import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { AmountField, ChoiceChips, FieldError, RupiahField, SelectField, SwitchField } from '@/components/ui/form-controls';
+import { AmountField, FieldError, RupiahField, SwitchField } from '@/components/ui/form-controls';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { photoBody, photoUrl } from '@/lib/products/photo';
 import {
-  baseUnitChoices, emptyForm, extraUnitChoices, formFromProduct, newUnit, suggestUnitPrice, toCreateBody, toPatchBody,
+  baseUnitChoices, emptyForm, formFromProduct, newUnit, suggestUnitPrice, toCreateBody, toPatchBody,
   validateProductForm, type FormContext, type FormErrors, type ProductForm, type UnitDraft, type WholesaleDraft,
 } from '@/lib/products/form';
 import type { Category, Product } from '@/lib/products/list';
@@ -25,6 +26,7 @@ import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { noPhotoChange, PhotoField, type PhotoDraft } from './photo-field';
+import { QrScanDrawer } from './qr-scan-drawer';
 import { useMerchantStore } from '../merchant-store';
 import { UpgradeHint } from '../upgrade-hint';
 
@@ -75,22 +77,50 @@ function UnitPicker({ form, tobacco, onUnit, error }: { form: ProductForm; tobac
   const choices = baseUnitChoices(form.kind!, tobacco);
   const [other, setOther] = useState(!choices.includes(form.unit) && form.unit !== '');
   const options = [...choices.map((u) => ({ value: u, label: u })), ...(tobacco ? [] : [{ value: OTHER, label: 'Lainnya' }])];
+  const selected = other ? OTHER : choices.includes(form.unit) ? form.unit : '';
+
   return (
-    <div className="flex flex-col gap-2">
-      <ChoiceChips
-        legend="Dijual per"
-        name="satuan"
-        options={options}
-        value={other ? OTHER : choices.includes(form.unit) ? form.unit : ''}
-        onChange={(choice) => {
-          setOther(choice === OTHER);
-          onUnit(choice === OTHER ? '' : choice);
-        }}
-        hint="Satuan terkecil yang dijual. Stok dihitung dalam satuan ini."
-        error={other ? undefined : error}
-      />
-      {other && <TextField label="Nama satuan" value={form.unit} onChange={(e) => onUnit(e.target.value)} error={error} placeholder="Misal: ekor" />}
-    </div>
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-semibold text-foreground">Dijual per</legend>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dijual per">
+        {options.map((opt) => {
+          const active = selected === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => {
+                setOther(opt.value === OTHER);
+                onUnit(opt.value === OTHER ? '' : opt.value);
+              }}
+              className={cn(
+                'inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm transition-colors',
+                active
+                  ? 'border-primary bg-primary-soft font-bold text-primary-strong'
+                  : 'border-border bg-card font-medium text-foreground hover:bg-surface',
+              )}
+            >
+              {active && <Check aria-hidden className="size-3.5 shrink-0" />}
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">Satuan terkecil yang dijual. Stok dihitung dalam satuan ini.</p>
+      {!other && <FieldError>{error}</FieldError>}
+      {other && (
+        <TextField
+          subtle
+          label="Nama satuan"
+          value={form.unit}
+          onChange={(e) => onUnit(e.target.value)}
+          error={error}
+          placeholder="Misal: ekor"
+        />
+      )}
+    </fieldset>
   );
 }
 
@@ -111,7 +141,7 @@ function WholesaleFields({ prefix, value, onChange, unit, fractions, errors }: {
         onChange={(on) => onChange(on ? { price: null, minQuantity: '' } : null)}
       />
       {value && (
-        <div className="grid grid-cols-1 gap-3">
+        <div className="grid grid-cols-1 gap-4 rounded-xl border bg-surface/60 p-4 sm:grid-cols-2">
           <RupiahField label="Harga grosir" value={value.price} onChange={(price) => onChange({ ...value, price })} error={errors[`${prefix}.price`]} />
           <AmountField
             label="Berlaku mulai beli"
@@ -139,22 +169,37 @@ function UnitCard({ unit, index, form, ctx, errors, onChange, onRemove }: {
   const suggestion = suggestUnitPrice(form.price, unit.content);
   const name = unit.name || 'satuan ini';
   return (
-    <li className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <div className="flex items-center gap-2">
-        <h3 className="flex-1 font-bold">Satuan {index + 1}</h3>
-        <Button type="button" variant="ghost" size="icon" aria-label={`Hapus satuan ${unit.name || index + 1}`} onClick={onRemove}>
-          <Trash2 aria-hidden />
+    <li className="flex flex-col gap-3 rounded-2xl border bg-surface/60 p-4">
+      <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">Satuan {index + 1}</h3>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Hapus satuan ${unit.name || index + 1}`}
+          onClick={onRemove}
+          className="size-9 text-muted-foreground hover:text-destructive"
+        >
+          <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
-      <TextField label="Nama satuan" value={unit.name} onChange={(e) => onChange({ ...unit, name: e.target.value })} error={errors[`units.${index}.name`]} />
-      <AmountField
-        label={`Isi 1 ${name}`}
-        unit={form.unit}
-        fractions={form.kind === 'timbang'}
-        value={unit.content}
-        onChange={(content) => onChange({ ...unit, content })}
-        error={errors[`units.${index}.content`]}
-      />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <TextField
+          subtle
+          label="Nama satuan"
+          value={unit.name}
+          onChange={(e) => onChange({ ...unit, name: e.target.value })}
+          error={errors[`units.${index}.name`]}
+        />
+        <AmountField
+          label={`Isi 1 ${name}`}
+          unit={form.unit}
+          fractions={form.kind === 'timbang'}
+          value={unit.content}
+          onChange={(content) => onChange({ ...unit, content })}
+          error={errors[`units.${index}.content`]}
+        />
+      </div>
       <RupiahField label={`Harga per ${name}`} value={unit.price} onChange={(price) => onChange({ ...unit, price })} error={errors[`units.${index}.price`]} />
       {suggestion !== null && suggestion !== unit.price && (
         <Button type="button" variant="outline" onClick={() => onChange({ ...unit, price: suggestion })}>
@@ -181,42 +226,42 @@ function ExtraUnits({ form, ctx, errors, setForm }: {
   errors: FormErrors;
   setForm: (update: (form: ProductForm) => ProductForm) => void;
 }) {
-  const used = new Set([form.unit, ...form.units.map((u) => u.name.trim().toLowerCase())]);
-  const add = (name: string, content = '') => setForm((f) => ({
-    ...f, units: [...f.units, { ...newUnit(), name, content, price: content ? suggestUnitPrice(f.price, content) : null }],
-  }));
+  const enabled = form.units.length > 0;
   return (
-    <section aria-labelledby="satuan-lain" className="flex flex-col gap-3">
-      <div>
-        <h2 id="satuan-lain" className="text-lg font-extrabold">Satuan lain</h2>
-        <p className="text-sm text-muted-foreground">Misal 1 renceng isi 10 sachet, atau 1 dus isi 40 pcs. Stok tetap dihitung per {form.unit || 'satuan dasar'}.</p>
-      </div>
-      {form.units.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {form.units.map((unit, index) => (
-            <UnitCard
-              key={unit.key}
-              unit={unit}
-              index={index}
-              form={form}
-              ctx={ctx}
-              errors={errors}
-              onChange={(next) => setForm((f) => ({ ...f, units: f.units.map((u) => (u.key === unit.key ? next : u)) }))}
-              onRemove={() => setForm((f) => ({ ...f, units: f.units.filter((u) => u.key !== unit.key) }))}
-            />
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Tambah satuan">
-        {extraUnitChoices(ctx.tobacco).filter((u) => !used.has(u.name)).map((u) => (
-          <Button key={u.name} type="button" variant="outline" onClick={() => add(u.name, u.content)}>
-            <Plus aria-hidden />{u.name}
+    <section aria-label="Satuan lain" className="flex flex-col gap-3">
+      <SwitchField
+        label={`Jual dalam satuan lain (selain ${form.unit || 'satuan dasar'})`}
+        description={`Misal 1 renceng isi 10 ${form.unit || 'satuan'}, atau 1 dus isi 40 ${form.unit || 'satuan'}. Stok tetap dihitung per ${form.unit || 'satuan dasar'}.`}
+        checked={enabled}
+        onChange={(on) => setForm((f) => ({ ...f, units: on ? (f.units.length > 0 ? f.units : [newUnit()]) : [] }))}
+      />
+      {enabled && (
+        <div className="space-y-3">
+          <ul className="flex flex-col gap-3">
+            {form.units.map((unit, index) => (
+              <UnitCard
+                key={unit.key}
+                unit={unit}
+                index={index}
+                form={form}
+                ctx={ctx}
+                errors={errors}
+                onChange={(next) => setForm((f) => ({ ...f, units: f.units.map((u) => (u.key === unit.key ? next : u)) }))}
+                onRemove={() => setForm((f) => ({ ...f, units: f.units.filter((u) => u.key !== unit.key) }))}
+              />
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setForm((f) => ({ ...f, units: [...f.units, newUnit()] }))}
+            className="w-full gap-1.5 sm:w-auto"
+          >
+            <Plus aria-hidden className="size-4" />
+            Tambah satuan lain
           </Button>
-        ))}
-        {!ctx.tobacco && (
-          <Button type="button" variant="outline" onClick={() => add('')}><Plus aria-hidden />Satuan lain</Button>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -243,6 +288,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
   const tracked = form.kind === 'kemasan' || form.tracksStock;
   const fractions = form.kind === 'timbang';
   const [confirmSave, setConfirmSave] = useState(false);
+  const [scanningQr, setScanningQr] = useState(false);
 
   async function executeSubmit(mode: 'simpan' | 'lagi') {
     setSaving(mode);
@@ -346,12 +392,38 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
             {form.kind && (
               <>
                 <TextField
+                  subtle
                   label="Nama barang"
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   error={errors.name}
                   placeholder="Misal: Sabun Lifebuoy 85 g"
                 />
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <TextField
+                        subtle
+                        label="Kode Barcode / QR"
+                        optional
+                        value={form.barcode}
+                        onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))}
+                        error={errors.barcode}
+                        placeholder="Ketik atau pindai kode kemasan"
+                        maxLength={64}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setScanningQr(true)}
+                      className="shrink-0 gap-1.5"
+                    >
+                      <QrCode aria-hidden className="size-4" />
+                      Scan QR
+                    </Button>
+                  </div>
+                </div>
                 <PhotoField
                   currentUrl={product?.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null}
                   draft={photo}
@@ -389,30 +461,34 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                   onChange={(tracksStock) => setForm((f) => ({ ...f, tracksStock }))}
                 />
               )}
-              {tracked && !editing && (
-                <AmountField
-                  label="Stok awal"
-                  unit={form.unit}
-                  fractions={fractions}
-                  value={form.initialStock}
-                  onChange={(initialStock) => setForm((f) => ({ ...f, initialStock }))}
-                  error={errors.initialStock}
-                  hint="Jumlah barang yang ada sekarang. Boleh dikosongkan."
-                />
-              )}
               {tracked && editing && (
                 <p className="text-sm text-muted-foreground">Barang masuk, rusak, atau hitung ulang dicatat dari halaman barang.</p>
               )}
-              {tracked && access.lowStockAlert && (
-                <AmountField
-                  label="Stok minimum"
-                  unit={form.unit}
-                  fractions={fractions}
-                  value={form.minStock}
-                  onChange={(minStock) => setForm((f) => ({ ...f, minStock }))}
-                  error={errors.minStock}
-                  hint="Barang ditandai “Stok menipis” bila stoknya sampai di angka ini."
-                />
+              {tracked && (!editing || access.lowStockAlert) && (
+                <div className={!editing && access.lowStockAlert ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : ''}>
+                  {!editing && (
+                    <AmountField
+                      label="Stok awal"
+                      unit={form.unit}
+                      fractions={fractions}
+                      value={form.initialStock}
+                      onChange={(initialStock) => setForm((f) => ({ ...f, initialStock }))}
+                      error={errors.initialStock}
+                      hint="Boleh dikosongkan."
+                    />
+                  )}
+                  {access.lowStockAlert && (
+                    <AmountField
+                      label="Stok minimum"
+                      unit={form.unit}
+                      fractions={fractions}
+                      value={form.minStock}
+                      onChange={(minStock) => setForm((f) => ({ ...f, minStock }))}
+                      error={errors.minStock}
+                      hint="Tanda “Stok menipis”."
+                    />
+                  )}
+                </div>
               )}
 
               {access.wholesale && (
@@ -486,10 +562,12 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                 <Tag aria-hidden className="size-4 text-primary-strong" />
                 <h2 className="text-base font-extrabold">Kategori &amp; Status</h2>
               </div>
-              <SelectField
+              <SearchDropdown
                 label="Kategori"
                 value={form.categoryId}
                 options={categoryOptions}
+                placeholder="Tanpa kategori"
+                searchPlaceholder="Cari kategori…"
                 onChange={(categoryId) => setForm((f) => {
                   const next = categories.find((c) => c.id === categoryId);
                   const nextTobacco = Boolean(next?.isTobacco || product?.isTobacco);
@@ -545,29 +623,35 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               </div>
             </section>
 
-            {/* Save Actions */}
-            <section className="flex flex-col gap-2.5 rounded-2xl border bg-card p-5 shadow-card">
+            {/* Save Actions (Desktop/Tablet; mobile uses sticky bottom bar) */}
+            <section className="hidden flex-col gap-3 rounded-2xl border bg-card p-5 shadow-card lg:flex">
               {hasErrors && <FieldError>Periksa lagi isian yang ditandai.</FieldError>}
               {saveError !== null && <FieldError>{errorMessage(saveError)}</FieldError>}
-              <Button type="submit" size="lg" loading={saving === 'simpan'} disabled={saving !== null} onClick={() => setNextMode('simpan')}>
-                Simpan barang
-              </Button>
-              {!editing && (
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  className="border border-border bg-card text-foreground hover:bg-surface"
-                  loading={saving === 'lagi'}
-                  disabled={saving !== null}
-                  onClick={() => setNextMode('lagi')}
-                >
-                  Simpan lalu tambah lagi
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button type="button" variant="outline" asChild disabled={saving !== null}>
+                  <Link href="/pedagang/produk">Batal</Link>
                 </Button>
-              )}
+                <Button type="submit" loading={saving === 'simpan'} disabled={saving !== null} onClick={() => setNextMode('simpan')}>
+                  Simpan barang
+                </Button>
+              </div>
             </section>
           </aside>
         )}
       </div>
+
+      {form.kind && (
+        <div className="fixed inset-x-0 bottom-16 z-30 border-t bg-card/95 px-4 py-3 shadow-card backdrop-blur lg:hidden">
+          <div className={editing ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 gap-2.5'}>
+            <Button type="button" variant="outline" asChild disabled={saving !== null}>
+              <Link href="/pedagang/produk">Batal</Link>
+            </Button>
+            <Button type="submit" loading={saving === 'simpan'} disabled={saving !== null} onClick={() => setNextMode('simpan')}>
+              Simpan barang
+            </Button>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmSave}
@@ -578,6 +662,12 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
         loading={saving !== null}
         onCancel={() => setConfirmSave(false)}
         onConfirm={() => void executeSubmit('simpan')}
+      />
+
+      <QrScanDrawer
+        open={scanningQr}
+        onOpenChange={setScanningQr}
+        onDetected={(code) => setForm((f) => ({ ...f, barcode: code }))}
       />
     </form>
   );
@@ -598,7 +688,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   return (
     <main className="w-full pb-28 lg:pb-4">
-      <PageHeader title={productId ? 'Ubah barang' : 'Tambah barang'} subtitle={product?.name} backHref={back} />
+      <PageHeader
+        title={productId ? 'Ubah barang' : 'Tambah barang'}
+        subtitle={productId ? `Perbarui informasi, harga, dan satuan ${product?.name ?? 'barang'}.` : 'Tambahkan barang baru ke katalog lapak Anda.'}
+        backHref={back}
+      />
       {body}
     </main>
   );

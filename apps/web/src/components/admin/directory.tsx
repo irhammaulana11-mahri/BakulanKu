@@ -28,7 +28,7 @@ import { AdminTabs } from './tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { SelectField } from '@/components/ui/select-field';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
@@ -146,14 +146,28 @@ export function StoreDirectory({ onAccessLost }: Props) {
         <div className="grid items-end gap-3 border-b bg-card p-4 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
           <TextField subtle label="Cari toko" placeholder="Nama, link toko, atau nomor HP pemilik" type="search" autoComplete="off"
             value={search.text} onChange={(event) => { search.setText(event.target.value); paged.setPage(1); }} />
-          <SelectField subtle label="Status" value={status} onChange={(event) => { setStatus(event.target.value); paged.setPage(1); }}>
-            <option value="">Semua</option>
-            {STORE_STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
-          </SelectField>
-          <SelectField subtle label="Paket" value={plan} onChange={(event) => { setPlan(event.target.value); paged.setPage(1); }}>
-            <option value="">Semua</option>
-            {(Object.keys(PLAN_LABELS) as Plan[]).map((value) => <option key={value} value={value}>{PLAN_LABELS[value]}</option>)}
-          </SelectField>
+          <SearchDropdown
+            label="Status"
+            value={status}
+            onChange={(val) => { setStatus(val); paged.setPage(1); }}
+            placeholder="Semua"
+            searchPlaceholder="Cari status…"
+            options={[
+              { value: '', label: 'Semua' },
+              ...STORE_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] })),
+            ]}
+          />
+          <SearchDropdown
+            label="Paket"
+            value={plan}
+            onChange={(val) => { setPlan(val); paged.setPage(1); }}
+            placeholder="Semua"
+            searchPlaceholder="Cari paket…"
+            options={[
+              { value: '', label: 'Semua' },
+              ...(Object.keys(PLAN_LABELS) as Plan[]).map((value) => ({ value, label: PLAN_LABELS[value] })),
+            ]}
+          />
           <Button type="button" variant="ghost" loading={list.loading} onClick={list.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
             <RefreshCw aria-hidden className="size-4" />
             Segarkan
