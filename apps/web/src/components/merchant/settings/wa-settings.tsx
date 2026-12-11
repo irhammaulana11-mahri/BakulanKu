@@ -1,15 +1,17 @@
 'use client';
 
+import { waProviderDefinition, type WaProviderId } from '@bakulanku/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldShell, inputClass } from '@/components/ui/form-controls';
+import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage } from '@/lib/api';
 import {
-  emptyWaForm, testFinished, waBody, waFormOf, WA_STATUS_EXPLANATION, WA_STATUS_LABEL, type WaForm, type WaSettings,
+  emptyWaForm, testFinished, waBody, waFormOf, WA_PROVIDER_OPTIONS, WA_STATUS_EXPLANATION, WA_STATUS_LABEL, type WaForm, type WaSettings,
 } from '@/lib/store/wa-settings';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
@@ -18,6 +20,10 @@ const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeSty
 const POLL_MS = 2_000;
 const POLL_TRIES = 15;
 
+const providerName = (id: WaProviderId | null) => waProviderDefinition(id ?? 'wazap').label;
+/** The host of an address the store typed, for the summary: the path and the rest are not needed to see where messages go. */
+const hostOf = (address: string) => { try { return new URL(address).host; } catch { return address; } };
+
 function Editor({ settings, onSaved, onCancel }: { settings: WaSettings; onSaved: (next: WaSettings) => void; onCancel: () => void }) {
   const { store } = useMerchantStore();
   const [form, setForm] = useState<WaForm>(() => (settings.configured ? waFormOf(settings) : emptyWaForm));
@@ -25,7 +31,7 @@ function Editor({ settings, onSaved, onCancel }: { settings: WaSettings; onSaved
   const [error, setError] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
   // The button that opened the form is gone: keyboard and screen reader users land on the first field.
-  useEffect(() => { formRef.current?.querySelector('input')?.focus(); }, []);
+  useEffect(() => { formRef.current?.querySelector<HTMLElement>('select, input')?.focus(); }, []);
   const change = (values: Partial<WaForm>) => { setForm((now) => ({ ...now, ...values })); setError(''); };
 
   async function save(event: FormEvent) {
@@ -45,18 +51,45 @@ function Editor({ settings, onSaved, onCancel }: { settings: WaSettings; onSaved
     if (next) onSaved(next);
   }
 
+  const definition = waProviderDefinition(form.provider);
+  const addressField = definition.fields.find((field) => field.key === 'baseUrl');
+  const needsSession = definition.fields.some((field) => field.key === 'sessionId');
+  // Changing the gateway keeps what was typed for the others, but only what this gateway uses is sent.
+  const switchProvider = (value: string) => change({ provider: value as WaProviderId });
+
   return (
     <form ref={formRef} onSubmit={save} noValidate className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-      <FieldShell label="ID sesi WAZAP" hint="Ada di dashboard WAZAP, di sesi WhatsApp lapak Anda.">
-        {({ id, describedBy }) => (
-          <input id={id} type="text" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false}
-            value={form.sessionId} onChange={(event) => change({ sessionId: event.target.value })} className={inputClass} />
-        )}
-      </FieldShell>
-      <FieldShell label="Kunci API WAZAP" hint={settings.configured ? 'Ketik ulang kunci API. Kunci lama tidak bisa ditampilkan lagi.' : 'Kunci disimpan terenkripsi dan tidak bisa dilihat lagi, termasuk oleh Anda.'}>
+      <SelectField label="Layanan WhatsApp" value={form.provider} onChange={(event) => switchProvider(event.target.value)}>
+        {WA_PROVIDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </SelectField>
+      {needsSession && (
+        <FieldShell label={`ID sesi ${definition.label}`} hint={`Ada di dashboard ${definition.label}, di sesi WhatsApp lapak Anda.`}>
+          {({ id, describedBy }) => (
+            <input id={id} type="text" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false}
+              value={form.sessionId} onChange={(event) => change({ sessionId: event.target.value })} className={inputClass} />
+          )}
+        </FieldShell>
+      )}
+      <FieldShell label={`${definition.secretLabel} ${definition.label}`}
+        hint={settings.configured ? `Ketik ulang kunci API. Kunci lama tidak bisa ditampilkan lagi. ${definition.secretHint}` : `${definition.secretHint} Kunci disimpan terenkripsi dan tidak bisa dilihat lagi, termasuk oleh Anda.`}>
         {({ id, describedBy }) => (
           <input id={id} type="password" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false}
             value={form.apiKey} onChange={(event) => change({ apiKey: event.target.value })} className={inputClass} />
+        )}
+      </FieldShell>
+      {addressField && (
+        <FieldShell label="Alamat API (boleh dikosongkan)"
+          hint={form.provider === 'wazap' ? 'Kosongkan untuk memakai server Wazap bawaan BakulanKu. Kalau diisi: diawali https:// dan berupa nama situs.' : `Diawali https://. ${addressField.hint}`}>
+          {({ id, describedBy }) => (
+            <input id={id} type="url" inputMode="url" aria-describedby={describedBy} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={190}
+              placeholder={addressField.placeholder} value={form.baseUrl} onChange={(event) => change({ baseUrl: event.target.value })} className={inputClass} />
+          )}
+        </FieldShell>
+      )}
+      <FieldShell label="Batas waktu menunggu, dalam detik (boleh dikosongkan)" hint="Berapa lama menunggu jawaban sebelum dianggap gagal. Kosong berarti 15 detik.">
+        {({ id, describedBy }) => (
+          <input id={id} type="text" inputMode="numeric" aria-describedby={describedBy} autoComplete="off"
+            value={form.seconds} onChange={(event) => change({ seconds: event.target.value })} className={inputClass} />
         )}
       </FieldShell>
       <p className="text-sm text-muted-foreground">
@@ -157,7 +190,9 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
       {data.configured && status ? (
         <div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1">
-            <dt className="text-sm font-semibold text-muted-foreground">ID sesi</dt><dd className="break-all font-semibold">{data.sessionId}</dd>
+            <dt className="text-sm font-semibold text-muted-foreground">Layanan</dt><dd className="font-semibold">{providerName(data.provider)}</dd>
+            {data.sessionId && (<><dt className="text-sm font-semibold text-muted-foreground">ID sesi</dt><dd className="break-all font-semibold">{data.sessionId}</dd></>)}
+            {data.baseUrl && (<><dt className="text-sm font-semibold text-muted-foreground">Alamat</dt><dd className="break-all font-semibold">{hostOf(data.baseUrl)}</dd></>)}
             <dt className="text-sm font-semibold text-muted-foreground">Status</dt>
             <dd><Badge tone={status === 'terhubung' ? 'success' : status === 'gagal' ? 'warning' : 'neutral'}>{WA_STATUS_LABEL[status]}</Badge></dd>
             {data.testedAt && (<><dt className="text-sm font-semibold text-muted-foreground">Diuji</dt><dd className="font-semibold">{dateTime.format(new Date(data.testedAt))}</dd></>)}
@@ -166,7 +201,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
         </div>
       ) : (
         <p className="rounded-lg border bg-card p-3">
-          Pesan ke pembeli dikirim lewat WhatsApp BakulanKu. Anda bisa memakai sesi WhatsApp lapak sendiri lewat WAZAP.
+          Pesan ke pembeli dikirim lewat WhatsApp BakulanKu. Anda bisa memakai sesi WhatsApp lapak sendiri lewat Wazap atau StarSender.
         </p>
       )}
       {notice && <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">{notice}</p>}
@@ -174,7 +209,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
       {test.kind === 'done' && data.status === 'terhubung' && (
         <p role="status" className="rounded-lg bg-success-soft p-3 font-semibold text-success-strong">Uji berhasil. Pesan uji masuk ke WhatsApp Anda.</p>
       )}
-      {test.kind === 'done' && data.status === 'gagal' && <FormError message="Uji gagal. WAZAP menolak sesi atau kunci ini. Periksa ID sesi dan kunci API di WAZAP." />}
+      {test.kind === 'done' && data.status === 'gagal' && <FormError message={`Uji gagal. ${providerName(data.provider)} menolak sesi atau kunci ini. Periksa pengaturan dan kunci API di ${providerName(data.provider)}.`} />}
       {test.kind === 'slow' && <p role="status" className="rounded-lg border bg-card p-3">Hasil uji belum masuk. Tunggu sebentar, lalu muat ulang halaman ini.</p>}
       {test.kind === 'error' && <FormError message={test.message} />}
       <FormError message={actionError} />
