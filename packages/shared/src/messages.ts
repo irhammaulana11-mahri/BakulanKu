@@ -4,6 +4,7 @@
  */
 import { PICKUP_CODE_LENGTH } from './constants';
 import { formatRupiah, type Rupiah } from './money';
+import { formatQuantity } from './quantity';
 import { TRIAL_DAYS } from './plans';
 
 const MAX_NAME_LENGTH = 80;
@@ -40,9 +41,36 @@ export const staffInvitedMessage = ({ storeName, loginUrl }: { storeName: string
   `Anda ditambahkan sebagai karyawan di ${inline(storeName)} lewat BakulanKu.\n\n` +
   `Masuk dengan nomor WhatsApp ini di ${loginUrl}. Kode masuk akan dikirim ke nomor ini.`;
 
-export const orderReceivedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
-  `Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.\n\n` +
-  'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.';
+/** Lines of the order shown in the message; the rest is counted, so a long order does not become a wall of text. */
+const MAX_LISTED_ITEMS = 20;
+
+export interface OrderedItem {
+  name: string;
+  quantity: string;
+  unit: string;
+}
+
+/**
+ * Sent to the buyer right after the order is placed: what was ordered, the total and the link to follow it.
+ * `accepted` is true when the store took the order at once, so the price is already settled.
+ */
+export function orderReceivedMessage({
+  storeName, orderNumber, items, total, accepted, orderUrl,
+}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; orderUrl?: string }) {
+  const listed = (items ?? []).slice(0, MAX_LISTED_ITEMS)
+    .map((item) => `• ${inline(item.name)} ${formatQuantity(item.quantity, inline(item.unit, 20))}`);
+  const more = (items?.length ?? 0) - listed.length;
+  const lines = [`Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.`];
+  if (listed.length > 0) {
+    lines.push('', `Isi pesanan:\n${listed.join('\n')}${more > 0 ? `\ndan ${more} barang lainnya` : ''}`);
+  }
+  if (total !== undefined) lines.push('', `${accepted ? 'Total' : 'Perkiraan total'}: ${formatRupiah(total)}`);
+  lines.push('', accepted
+    ? 'Pesanan Anda sedang disiapkan. Bayar saat ambil.'
+    : 'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.');
+  if (orderUrl) lines.push('', `Pantau pesanan Anda di sini:\n${orderUrl}`);
+  return lines.join('\n');
+}
 
 export const totalConfirmedMessage = ({
   storeName, orderNumber, total, orderUrl,

@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Calculator,
   ChevronRight,
   ClipboardCheck,
   CreditCard,
@@ -70,6 +71,9 @@ export function MoreScreen() {
   const activeTab = tabs.some((t) => t.id === preferredTab) ? preferredTab : 'toko';
 
   const shortcuts: FeatureShortcut[] = [
+    ...(store.permissions.includes('kasir.transaksi')
+      ? [{ href: '/pedagang/kasir', label: 'Kasir', description: 'Jual langsung ke pembeli yang datang ke lapak.', icon: Calculator }]
+      : []),
     ...(store.permissions.includes('bon.lihat')
       ? [{ href: '/pedagang/bon', label: 'Bon pelanggan', description: 'Catat dan tagih bon pelanggan.', icon: Receipt }]
       : []),

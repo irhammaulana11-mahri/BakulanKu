@@ -211,6 +211,13 @@
       "when": 1796999803972,
       "tag": "0029_produk_foto",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797086203972,
+      "tag": "0030_kuota_transaksi_kasir",
+      "breakpoints": true
     }
   ]
 }

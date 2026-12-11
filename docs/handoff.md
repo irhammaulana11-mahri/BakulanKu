@@ -394,3 +394,40 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Server: `PHOTO_DIR` di `app.env` (setup.sh menuliskannya; tanpa itu produksi memakai `/srv/data/bakulanku/foto`). `backup.sh` menyalin foto yang belum ada ke `backup/foto`, `restore.sh` mengembalikan yang hilang.
 - **Untuk BK-FE:** perombakan UI di folder utama menyentuh `product-editor.tsx`, `product-list-screen.tsx` dan `store-front.tsx`/`product-card.tsx`. Pertahankan `PhotoField` (kolom foto di formulir, boleh kosong), `ProductPhoto` (gambar kecil ukuran tetap di daftar, detail, dan kartu katalog), serta alur simpan: barang disimpan dulu, foto dikirim sesudahnya, dan bila foto gagal barangnya tetap tersimpan.
 - Belum ada: foto untuk produk tembakau tidak tampil publik (disengaja); pembersihan berkas yatim bila proses mati di tengah unggah (berkas tanpa baris di `produk_foto`) belum ada tugas terjadwal.
+
+## Kasir: API penjualan di lapak (12 Des 2026), PR 1 dari 3
+- Branch `feature/pos-sales`. `POST /v1/merchant/stores/:storeId/pos-sales` (izin `kasir.transaksi`, bawaan karyawan, header `Idempotency-Key`). Satu transaksi database: pesanan `kasir` langsung `selesai`, pembayaran lunas (`tunai` atau `qris_di_lapak`), uang masuk di kas, stok keluar dan HPP.
+- Tanpa perubahan skema. Harga dibaca server (harga hari ini, satuan, grosir). Rokok boleh di sini saja. Stok dikunci berurutan; stok tidak cukup = 409 `stok_kurang`. Stok dihitung dari yang ada di rak, **tanpa memotong cadangan pesanan online** (barang sudah di tangan pembeli).
+- Kirim ulang dengan kunci sama = penjualan yang sama (200); kunci sama untuk barang lain = 409 `kunci_dipakai`.
+- **Belum ada:** layar Kasir (PR 2, setelah Antigravity selesai dengan tampilan barunya), scan barcode dan pembatalan transaksi kasir (PR 3), bon dari Kasir. Tidak ada transaksi tanpa internet.
+- **Untuk BK-FE (PR 2):** endpoint web `createPosSale` sudah ada di `endpoints.ts` (idempoten).
+
+## Kasir: layar `/pedagang/kasir` (12 Des 2026), PR 2 dari 3
+- Di branch `feature/pos-sales`, di atas API PR 1. File: `apps/web/src/components/merchant/pos/` (`pos-screen`, `pos-picker`, `pos-checkout`), logika di `src/lib/pos/sale.ts` (dites di `test/pos-sale.test.ts`), tes e2e `e2e/kasir.spec.ts`. Menu: "Kasir" di submenu samping dan di Lainnya > Fitur & Panduan.
+- Alur: ketuk barang (satu satuan dan bukan timbang = langsung 1; selain itu pilih satuan/berat) → bar "N jenis barang · Rp…" → laci Penjualan (stepper, tunai/QRIS, uang diterima dan kembalian, pengingat umur bila ada rokok) → "Selesai" → struk dari jawaban server. Satu `Idempotency-Key` per isi penjualan: menekan Selesai lagi setelah koneksi putus = penjualan yang sama.
+- Harga di layar hanya perkiraan; yang dicatat adalah hitungan server. Tidak ada mode offline.
+- `PreviewDrawer`: tombol tutup dinaikkan ke 48px (aturan tombol ≥ 48px).
+- **Untuk BK-FE:** pertahankan alur, idempotensi, dan teks "Anda"; tampilan boleh dipoles. Tautan WA di detail pesanan web perlu disembunyikan untuk `source === 'kasir'` (nomor pembeli `-`): belum dikerjakan.
+- **Belum ada:** scan barcode, pembatalan transaksi kasir, bon dari Kasir, struk cetak/bagikan.
+
+## Kasir: barcode dan pembatalan (12 Des 2026), PR 3 dari 3
+- **Barcode:** ketik atau scan (pemindai USB/Bluetooth mengetik kode lalu Enter) di kolom cari: kode angka ≥ 4 digit yang sama persis dengan barcode barang langsung memasukkannya. Tombol "Scan barcode" memakai kamera lewat `BarcodeDetector` dan hanya tampil bila browser mendukung (Chrome Android); tanpa itu tidak ada tombol, pemindai/keyboard tetap jalan. Belum diuji di perangkat nyata.
+- **Pembatalan:** `POST /v1/merchant/stores/:storeId/pos-sales/:orderId/void` (izin `pesanan.batalkan`: hanya pemilik, minta kode WA, audit `kasir.dibatalkan` termasuk percobaan yang ditolak). Satu transaksi: stok kembali dengan modal saat keluar (`stok_mutasi` penyesuaian), uang dibalik di kas (`koreksi`, bertanggal sama dengan aslinya), pesanan jadi `dibatalkan`. Dua kali = 409 `sudah_dibatalkan`.
+- Koreksi buku kas untuk baris `kasir` kini ditolak (409 `batalkan_lewat_kasir`), supaya uang dan stok tidak berpisah (sama dengan bon dan pengeluaran).
+- Tombol "Batalkan penjualan ini" ada di struk Kasir (hanya pemilik). **Belum ada** daftar penjualan Kasir hari ini untuk membatalkan penjualan lama: harus lewat layar baru dari Antigravity bila PO mau.
+- Tautan WA di detail pesanan web untuk penjualan kasir masih perlu disembunyikan (nomor `-`).
+
+## Kasir: bon, riwayat, struk, dan pesan WA pesanan (12 Des 2026), sebelum merge
+- **Pesan WA ke pembeli setelah pesan lewat link toko:** isi pesanan (nama dan jumlah, maks 20 baris lalu "dan N barang lainnya"), total, tautan pantau pesanan. Dikirim sekali per pesanan baru (ulangan kunci yang sama tidak mengirim lagi), lewat sesi WA toko. Bila pesanan langsung diterima otomatis, teksnya "Total … Bayar saat ambil"; bila belum, "pedagang akan menimbang dulu, belum perlu bayar". Antrean WA yang mati hanya dicatat di log, pesanan tetap jadi. File: `packages/shared/src/messages.ts` (`orderReceivedMessage`), `apps/api/src/routes/buyer-orders.ts`.
+- **Bon dari Kasir:** `paymentChannel: 'bon'` + `customerId` di `POST /pos-sales`. Tidak ada perubahan skema: catatan `piutang` (utang) terhubung ke pesanan lewat `pesanan_id`, tanpa baris kas dan tanpa `payments`. Butuh izin `bon.kelola` dan paket dengan `customer_credit`; menghormati batas bon pelanggan. Pembatalan penjualan bon mengurangi bon (catatan pembalik) dan menolak bila bon sudah sebagian dibayar (`saldo_negatif`). Pembatalan catatan bon yang berasal dari Kasir lewat daftar bon ditolak (`batalkan_lewat_kasir`) supaya stok ikut kembali.
+- **Riwayat:** `GET /pos-sales?date=` (hari toko, terbaru dulu, total yang tidak dibatalkan) dan layar `/pedagang/kasir/riwayat` dengan tombol Batalkan untuk pemilik.
+- **Struk:** `/pedagang/kasir/struk/[orderId]`, dicetak dengan `window.print()`, CSS cetak menyembunyikan menu.
+- Tautan "Chat WhatsApp" disembunyikan di detail pesanan bila sumbernya `kasir`.
+- **Perlu keputusan PO:** CLAUDE.md aturan 16 masih menyebut "bon dari Kasir" belum ada; sekarang sudah ada, jadi kalimatnya perlu diubah (bon dari pesanan tetap belum ada).
+
+## Paket: Pemula disamakan dengan Pedagang (12 Des 2026), menunggu persetujuan PO untuk migrasi 0030
+- Keputusan PO: Pemula punya semua fitur Pedagang; yang beda hanya jumlah transaksi (100 per bulan, pesanan online dan penjualan Kasir dihitung bersama) dan batas 100 produk. Akun karyawan Pemula jadi 1 (sama dengan Pedagang). Juragan tetap: Excel, 3 lapak, 5 karyawan, bantuan prioritas.
+- Kode: `packages/shared/src/plans.ts` (Pemula memakai daftar fitur Pedagang), kuota di `POST /pos-sales` (`409 transaksi_penuh`), teks paket di landing, bantuan, syarat, dan tagihan.
+- **Migrasi `0030_kuota_transaksi_kasir.sql` (skema): hanya menghapus pengecualian `sumber <> 'kasir'` pada fungsi `toko_bisa_terima_pesanan`. Belum dijalankan di DB dev `bakulanku`; hanya dipakai DB tes. Perlu persetujuan PO sebelum merge dan sebelum dijalankan di mana pun.**
+- Efek samping: "Barang masuk" manual di Stok ditolak untuk semua paket (`pakai_kulakan`), karena kulakan kini ada di semua paket; stok naik lewat Kulakan atau hitung ulang. Masa uji coba 30 hari kini hanya mengangkat batas 100 produk dan 100 transaksi.
+- Tes: 5 spec e2e (bon, kulakan, opname, produk, untung-rugi) disesuaikan karena petunjuk "naik paket" untuk Pemula tidak muncul lagi. 35 spec e2e lain sudah gagal sebelum perubahan ini (usang terhadap redesign Antigravity), tidak disentuh.

@@ -129,10 +129,10 @@ describe('a stock count', () => {
 });
 
 describe('who may', () => {
-  it('Pemula gets 403 fitur_paket', async () => {
+  it('Pemula may do it too', async () => {
     const { store } = await setup('pemula');
     const res = await start(store);
-    expect([res.statusCode, res.json().error.code]).toEqual([403, 'fitur_paket']);
+    expect(res.statusCode).toBe(201);
   });
 
   it('an employee never gets in, whatever was granted, and the refusal is audited', async () => {

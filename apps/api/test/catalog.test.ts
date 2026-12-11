@@ -70,15 +70,12 @@ describe('adding products', () => {
     expect(moves).toMatchObject([{ kind: 'masuk', quantity: '80.000', reason: 'Stok awal', recordedBy: A.owner.id }]);
   });
 
-  it('extra units and wholesale prices need the Pedagang plan', async () => {
+  it('extra units and wholesale prices are open to Pemula too', async () => {
     await setPlan(A.storeId, 'pemula');
     const withBox = { ...noodles, name: 'Mi kari', units: [{ name: 'dus', content: '40', price: 120000 }] };
     const withWholesale = { ...noodles, name: 'Mi soto', wholesale: { price: 3200, minQuantity: '10' } };
-    for (const body of [withBox, withWholesale]) {
-      const refused = await create(body);
-      expect(refused.statusCode).toBe(403);
-      expect(refused.json().error).toMatchObject({ code: 'fitur_paket' });
-    }
+    expect((await create({ ...withBox, name: 'Mi kari pemula' })).statusCode).toBe(201);
+    expect((await create({ ...withWholesale, name: 'Mi soto pemula' })).statusCode).toBe(201);
     await setPlan(A.storeId, 'pedagang');
     const box = await create(withBox);
     expect(box.statusCode).toBe(201);
@@ -153,9 +150,8 @@ describe('the Pemula limit of 100 active products', () => {
     const withBox = { ...noodles, name: 'Dus lagi', units: [{ name: 'dus', content: '40', price: 120000 }] };
     expect((await create(withBox, C)).statusCode).toBe(201);
     await lapse(days(11));
-    const box = await create({ ...withBox, name: 'Dus terlambat' }, C);
-    expect(box.statusCode).toBe(403);
-    expect(box.json().error.code).toBe('fitur_paket');
+    // Units are no longer a paid feature: a lapsed store only meets the product limit.
+    expect((await create({ ...withBox, name: 'Dus terlambat' }, C)).json().error.code).toBe('batas_paket');
     await lapse(null); // a plan given by hand has no end
     expect((await create({ ...noodles, name: 'Tanpa batas' }, C)).statusCode).toBe(201);
   });
@@ -179,7 +175,7 @@ describe('changing products', () => {
     expect(prices).toMatchObject([{ date: '2026-12-07', price: 22000 }]);
   });
 
-  it('adds, edits and switches off units; switching off is allowed on any plan', async () => {
+  it('adds, edits and switches off units; adding and switching off work on any plan', async () => {
     await setPlan(A.storeId, 'pedagang');
     const product = (await create({ ...noodles, name: 'Sabun', units: [{ name: 'lusin', content: '12', price: 40000 }] })).json();
     const dozen = product.units.find((u: { name: string }) => u.name === 'lusin');
@@ -188,7 +184,7 @@ describe('changing products', () => {
 
     await setPlan(A.storeId, 'pemula');
     const growing = await patch(product.id, { units: [{ name: 'karton', content: '96', price: 290000 }] });
-    expect(growing.json().error.code).toBe('fitur_paket');
+    expect(growing.statusCode).toBe(200);
     const off = await patch(product.id, { units: [{ id: dozen.id, name: 'lusin', content: '12', price: 39000, isActive: false }] });
     expect(off.statusCode).toBe(200);
     expect(off.json().units.find((u: { name: string }) => u.name === 'lusin').isActive).toBe(false);

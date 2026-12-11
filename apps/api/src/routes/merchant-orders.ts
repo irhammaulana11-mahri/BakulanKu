@@ -69,7 +69,7 @@ async function productsById(tx: Transaction, ids: string[]) {
   return new Map(rows.map((p) => [p.id, p]));
 }
 
-async function views(tx: Transaction, store: StoreAccess, orders: Order[]) {
+export async function views(tx: Transaction, store: StoreAccess, orders: Order[]) {
   if (orders.length === 0) return [];
   const ids = orders.map((o) => o.id);
   const [storeRow] = await tx.select({ name: s.stores.name }).from(s.stores).where(eq(s.stores.id, store.storeId));

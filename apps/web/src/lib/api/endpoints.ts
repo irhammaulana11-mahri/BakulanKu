@@ -152,6 +152,13 @@ export const endpoints = {
     method: 'POST', path: `${M}/orders/:orderId/cancel`, params: s.params.storeOrder, body: s.reasonBody,
     response: s.merchantOrder,
   },
+  createPosSale: {
+    method: 'POST', path: `${M}/pos-sales`, params: s.params.storeId, body: s.posSaleBody, response: s.merchantOrder, idempotent: true,
+  },
+  listPosSales: { method: 'GET', path: `${M}/pos-sales`, params: s.params.storeId, query: s.posSalesQuery, response: s.posSaleList },
+  voidPosSale: {
+    method: 'POST', path: `${M}/pos-sales/:orderId/void`, params: s.params.storeOrder, body: s.reasonBody, response: s.merchantOrder,
+  },
   completePickup: { method: 'POST', path: `${M}/pickups`, params: s.params.storeId, body: s.pickupBody, response: s.merchantOrder },
 
   /* categories, products, stock and daily prices */

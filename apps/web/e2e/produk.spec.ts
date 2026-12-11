@@ -148,15 +148,13 @@ test.describe('add product', () => {
     });
   });
 
-  test('on Pemula, extra units and wholesale become a friendly upgrade hint', async ({ page }) => {
+  test('on Pemula, extra units and wholesale are offered like on Pedagang', async ({ page }) => {
     await mockApi(page, merchantRoutes({ 'GET /v1/me': () => me({ plan: 'pemula' }) }));
     await page.goto('/pedagang/produk/baru');
     await page.getByRole('radio', { name: /Kemasan/ }).check();
-    await expect(page.getByText('Jual per renceng atau dus, dan harga grosir')).toBeVisible();
-    await expect(page.getByText(/Fitur ini ada di paket Pedagang/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'renceng' })).toHaveCount(0);
-    await expect(page.getByText(/harga grosir per/)).toHaveCount(0);
-    await expect(page.getByLabel('Stok minimum')).toHaveCount(0);
+    await expect(page.getByText(/Fitur ini ada di paket Pedagang/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'renceng' })).toBeVisible();
+    await expect(page.getByLabel('Stok minimum')).toBeVisible();
   });
 
   test('tobacco only offers bungkus, slop and dus', async ({ page }) => {

@@ -150,11 +150,11 @@ describe('recording a purchase', () => {
 });
 
 describe('who may', () => {
-  it('Pemula gets 403 fitur_paket for everything here', async () => {
+  it('Pemula may use it too', async () => {
     const P = await paid('pemula');
     for (const [method, tail] of [['GET', '/suppliers'], ['GET', '/purchases']] as const) {
       const res = await h.request(method, U(P, tail), P.cookie);
-      expect([res.statusCode, res.json().error.code]).toEqual([403, 'fitur_paket']);
+      expect(res.statusCode).toBe(200);
     }
   });
 

@@ -15,7 +15,7 @@ import { createTestRedis } from './redis';
 const WEB = 'https://bakulanku.test';
 const REPORT: RouteContract = {
   method: 'GET', url: '/v1/merchant/stores/:storeId/tes-laporan', tag: 'Tes', summary: 'Rute tes yang butuh paket Pedagang',
-  auth: 'session', permission: 'kas.lihat_laporan', feature: 'profit_report', success: { status: 200 },
+  auth: 'session', permission: 'kas.lihat_laporan', feature: 'excel_export', success: { status: 200 },
 };
 const DAY = 86_400_000;
 // A fixed clock, injected into the app: nothing here depends on the real time.
@@ -54,7 +54,7 @@ afterAll(async () => {
 
 // The test route has no handler: past the guard it answers 501, refused by the plan it answers 403 fitur_paket.
 describe('the guard', () => {
-  it.each(['pedagang', 'juragan'] as const)('keeps %s through the grace, and refuses a paid feature once the grace is over', async (plan) => {
+  it.each(['juragan'] as const)('keeps %s through the grace, and refuses a paid feature once the grace is over', async (plan) => {
     await set({ plan, trialEndsAt: null, currentPeriodEndsAt: daysAgo(5) });
     expect((await report()).statusCode).toBe(501);
     await set({ currentPeriodEndsAt: daysAgo(9.9) });
@@ -66,13 +66,13 @@ describe('the guard', () => {
   });
 
   it('never lowers a plan that has no end date', async () => {
-    await set({ plan: 'pedagang', trialEndsAt: null, currentPeriodEndsAt: null });
+    await set({ plan: 'juragan', trialEndsAt: null, currentPeriodEndsAt: null });
     expect((await report()).statusCode).toBe(501);
   });
 
-  it('lets a trial that is still running lift a store that has lapsed', async () => {
-    await set({ plan: 'pedagang', currentPeriodEndsAt: daysAgo(30), trialEndsAt: new Date(NOW.getTime() + 5 * DAY) });
-    expect((await report()).statusCode).toBe(501);
+  it('does not let a running trial lift a store that has lapsed to Juragan: the trial is Pedagang', async () => {
+    await set({ plan: 'juragan', currentPeriodEndsAt: daysAgo(30), trialEndsAt: new Date(NOW.getTime() + 5 * DAY) });
+    expect((await report()).statusCode).toBe(403);
   });
 });
 

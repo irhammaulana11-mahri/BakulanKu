@@ -118,6 +118,36 @@ describe('placing an order', () => {
     expect(made).toMatchObject({ status: 'bayar_saat_ambil', finalTotal: 3500 });
   });
 
+  it('tells the buyer, on WhatsApp, what was ordered, once, with the link to follow it', async () => {
+    h.sent.length = 0;
+    const payload = body([{ ...unit(noodles, 'pcs'), quantity: '2' }, { ...unit(rice, 'kg'), quantity: '0.5' }]);
+    const key = crypto.randomUUID();
+    const first = await order(payload, { 'idempotency-key': key });
+    expect(first.statusCode).toBe(201);
+    const { order: made, trackingToken } = first.json();
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toMatchObject({ to: payload.buyerPhone, storeId: A.storeId });
+    const text = h.sent[0]!.text;
+    expect(text).toContain(`#${made.number}`);
+    expect(text).toContain('• Mi goreng 2 pcs');
+    expect(text).toContain('• Beras curah 0,5 kg');
+    expect(text).toContain('Perkiraan total: Rp13.500');
+    expect(text).toContain(`/pesanan/${made.id}#t=${trackingToken}`);
+    // The same request again is the same order: no second message.
+    expect((await order(payload, { 'idempotency-key': key })).statusCode).toBe(201);
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it('says the price is settled when the store accepted the order at once', async () => {
+    await storeSet({ autoAccept: true });
+    h.sent.length = 0;
+    const { order: made } = await placed([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    await storeSet({ autoAccept: false });
+    expect(made.status).toBe('bayar_saat_ambil');
+    expect(h.sent[0]!.text).toContain('Total: Rp3.500');
+    expect(h.sent[0]!.text).not.toMatch(/menimbang dulu/);
+  });
+
   it('limits how many orders one phone number can send', async () => {
     const buyerPhone = nextPhone();
     const send = () => order(body([{ ...unit(noodles, 'pcs'), quantity: '1' }], { buyerPhone }));

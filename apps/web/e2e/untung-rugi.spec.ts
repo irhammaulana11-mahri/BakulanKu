@@ -33,11 +33,11 @@ test('a complete report has no warning, and a loss is shown', async ({ page }) =
   await expect(page.getByText(/Laporan belum lengkap/)).toHaveCount(0);
 });
 
-test('Pemula is offered the upgrade, and an employee without the permission sees no access', async ({ page }) => {
+test('Pemula sees the report too, and an employee without the permission sees no access', async ({ page }) => {
   const calls = await mockApi(page, merchantRoutes({ 'GET /v1/me': () => me({ plan: 'pemula' }) }));
   await page.goto('/pedagang/kas/untung-rugi');
-  await expect(page.getByText('Fitur ini ada di paket Pedagang')).toBeVisible();
-  expect(calls.filter((c) => c.path.endsWith('/profit/report'))).toHaveLength(0);
+  await expect.poll(() => calls.filter((c) => c.path.endsWith('/profit/report')).length).toBeGreaterThan(0);
+  await expect(page.getByText('Fitur ini ada di paket Pedagang')).toHaveCount(0);
   const other = await page.context().newPage();
   await mockApi(other, merchantRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat']) }));
   await other.goto('/pedagang/kas/untung-rugi');

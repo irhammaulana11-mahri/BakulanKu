@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Calculator,
   ClipboardCheck,
   ClipboardList,
   LayoutDashboard,
@@ -36,6 +37,7 @@ const PRIMARY_ITEMS: NavItem[] = [
 ];
 
 const QUICK_LINKS = [
+  { href: '/pedagang/kasir', label: 'Kasir', icon: Calculator },
   { href: '/pedagang/produk/harga', label: 'Harga hari ini', icon: Scale },
   { href: '/pedagang/pesanan/ambil', label: 'Ambil pesanan', icon: ShoppingBag },
   { href: '/pedagang/bon', label: 'Bon pelanggan', icon: ReceiptText },

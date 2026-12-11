@@ -289,7 +289,7 @@ function View({ data }: { data: Billing }) {
               <div className="space-y-1">
                 {isLapsed ? (
                   <p>
-                    Masa aktif dan masa tenggang {PLAN_GRACE_DAYS} hari telah lewat tanpa perpanjangan. Paket lapak Anda diturunkan otomatis ke <strong>Pemula</strong> (batas 100 produk dan lapak tambahan masuk mode baca) hingga perpanjangan dilunasi.
+                    Masa aktif dan masa tenggang {PLAN_GRACE_DAYS} hari telah lewat tanpa perpanjangan. Paket lapak Anda diturunkan otomatis ke <strong>Pemula</strong> (batas 100 transaksi per bulan, batas 100 produk, dan lapak tambahan masuk mode baca) hingga perpanjangan dilunasi.
                   </p>
                 ) : isInGrace ? (
                   <p>
@@ -297,7 +297,7 @@ function View({ data }: { data: Billing }) {
                   </p>
                 ) : (
                   <p>
-                    Sesuai ketentuan, paket berbayar yang melewati tanggal berlaku mendapat <strong>masa tenggang {PLAN_GRACE_DAYS} hari</strong> sebelum otomatis diturunkan ke <strong>Pemula</strong> (batas 100 produk; lapak tambahan Juragan menjadi mode baca).
+                    Sesuai ketentuan, paket berbayar yang melewati tanggal berlaku mendapat <strong>masa tenggang {PLAN_GRACE_DAYS} hari</strong> sebelum otomatis diturunkan ke <strong>Pemula</strong> (batas 100 transaksi per bulan dan 100 produk; lapak tambahan Juragan menjadi mode baca).
                   </p>
                 )}
               </div>

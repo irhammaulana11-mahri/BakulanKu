@@ -87,3 +87,9 @@
     color: var(--color-foreground);
   }
 }
+
+/* Printing a receipt: only the receipt, not the menus around it. */
+@media print {
+  header, nav, aside, footer, [data-no-print] { display: none !important; }
+  body { background: white !important; }
+}
