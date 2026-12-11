@@ -125,3 +125,12 @@ describe('StarSenderAdapter', () => {
     expect(sender.provider).toBe('starsender');
   });
 });
+
+describe('an injected fetch', () => {
+  it('is the one used to reach StarSender', async () => {
+    const calls: string[] = [];
+    const fake = (async (input: unknown) => { calls.push(String(input)); return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 }); }) as typeof fetch;
+    await new StarSenderAdapter({ baseUrl: 'https://api.contoh.id/api', apiKey: KEY, fetch: fake }).sendText({ to: PHONE, text: TEXT });
+    expect(calls).toEqual(['https://api.contoh.id/api/send']);
+  });
+});

@@ -14,6 +14,8 @@ export interface WazapOptions {
   /** The connected WhatsApp session (one linked number). */
   sessionId: string;
   timeoutMs?: number;
+  /** For an address someone else typed: a `fetch` that refuses private addresses (see guarded-fetch). Default: the global one. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -74,7 +76,7 @@ export class WazapAdapter implements WhatsAppSender {
 
     let response: Response;
     try {
-      response = await fetch(this.endpoint, {
+      response = await (this.options.fetch ?? fetch)(this.endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({ session_id: this.options.sessionId, to: to.replace(/^\+/, ''), type: 'text', message: text }),

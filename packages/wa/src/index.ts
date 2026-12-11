@@ -2,10 +2,11 @@ import { BaileysAdapter, type BaileysSocket } from './baileys';
 import { CloudApiAdapter } from './cloud-api';
 import { OutboxSender } from './outbox';
 import type { WhatsAppSender } from './types';
-import { StarSenderAdapter, type StarSenderOptions } from './starsender';
-import { WazapAdapter, type WazapOptions } from './wazap';
+import { StarSenderAdapter, StarSenderError, type StarSenderOptions } from './starsender';
+import { WazapAdapter, WazapError, type WazapOptions } from './wazap';
 
 export * from './baileys';
+export * from './guarded-fetch';
 export * from './cloud-api';
 export * from './outbox';
 export * from './starsender';
@@ -34,3 +35,7 @@ export function createWhatsAppSender(config: SenderConfig): WhatsAppSender {
       return new BaileysAdapter(config.socket, { nodeEnv: config.nodeEnv, allowPilot: config.allowPilot });
   }
 }
+
+/** A refusal or failure of one of the keyed gateways (its message holds no number, text or key). */
+export const isGatewayError = (error: unknown): error is WazapError | StarSenderError =>
+  error instanceof WazapError || error instanceof StarSenderError;

@@ -118,3 +118,12 @@ describe('WazapAdapter', () => {
     expect(sender.provider).toBe('wazap');
   });
 });
+
+describe('an injected fetch', () => {
+  it('is the one used to reach WAZAP', async () => {
+    const calls: string[] = [];
+    const fake = (async (input: unknown) => { calls.push(String(input)); return new Response(JSON.stringify({ success: true, data: { job_id: 'j1' } }), { status: 202 }); }) as typeof fetch;
+    await new WazapAdapter({ baseUrl: 'https://api.contoh.id/api/v1', apiKey: TOKEN, sessionId: 's', fetch: fake }).sendText({ to: PHONE, text: TEXT });
+    expect(calls).toEqual(['https://api.contoh.id/api/v1/messages/send']);
+  });
+});

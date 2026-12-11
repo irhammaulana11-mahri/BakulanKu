@@ -16,6 +16,8 @@ export interface StarSenderOptions {
   /** The key of one connected device (WhatsApp number). */
   apiKey: string;
   timeoutMs?: number;
+  /** For an address someone else typed: a `fetch` that refuses private addresses (see guarded-fetch). Default: the global one. */
+  fetch?: typeof fetch;
 }
 
 /** The message holds only the HTTP status and a code of ours, never the recipient, the text or StarSender's own wording. */
@@ -67,7 +69,7 @@ export class StarSenderAdapter implements WhatsAppSender {
   async sendText({ to, text, idempotencyKey }: TextMessage): Promise<{ messageId: string }> {
     let response: Response;
     try {
-      response = await fetch(this.endpoint, {
+      response = await (this.options.fetch ?? fetch)(this.endpoint, {
         method: 'POST',
         headers: { authorization: this.options.apiKey, 'content-type': 'application/json' },
         body: JSON.stringify({ messageType: 'text', to: to.replace(/^\+/, ''), body: text }),
