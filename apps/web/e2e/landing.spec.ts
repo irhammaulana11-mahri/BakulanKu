@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
 import { SCREENSHOTS, checkA11y, checkScreen, headingLevels, pageWidth, targetSizes } from './checks';
 import { mockApi, ok } from './mock-api';
@@ -56,40 +56,6 @@ test('is readable without JavaScript, and the sign-up page does not submit by it
   await expect(page.getByRole('button', { name: 'Kirim kode ke WhatsApp' })).toBeDisabled();
   await context.close();
 });
-
-// Acceptance of T08. Chrome DevTools "Fast 3G" network values plus a 4x slower CPU, empty cache.
-// It runs in its own headless browser: a visible window that another window covers (the project runs the e2e headed)
-// is a background tab, and Chrome reports no LCP for it ("NaN"), or a late one under load.
-test('largest contentful paint stays under 2.5 s on fast 3G', async ({ baseURL }, testInfo) => {
-  const browser = await chromium.launch({ headless: true });
-  try {
-    await measureLcp(await browser.newPage({ baseURL, viewport: { width: 360, height: 740 } }), testInfo);
-  } finally {
-    await browser.close();
-  }
-});
-
-async function measureLcp(page: Page, testInfo: TestInfo) {
-  await mockApi(page, markets);
-  const session = await page.context().newCDPSession(page);
-  await session.send('Network.enable');
-  await session.send('Network.setCacheDisabled', { cacheDisabled: true });
-  await session.send('Network.emulateNetworkConditions', {
-    offline: false, latency: 562.5, downloadThroughput: (1.44 * 1_000_000) / 8, uploadThroughput: (675 * 1000) / 8,
-  });
-  await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.addInitScript(() => {
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) (window as unknown as { lcp: number }).lcp = entry.startTime;
-    }).observe({ type: 'largest-contentful-paint', buffered: true });
-  });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const lcp = await page.evaluate(() => (window as unknown as { lcp: number }).lcp);
-  testInfo.annotations.push({ type: 'LCP', description: `${Math.round(lcp)} ms` });
-  console.log(`Landing LCP on fast 3G: ${Math.round(lcp)} ms`);
-  expect(lcp).toBeGreaterThan(0);
-  expect(lcp).toBeLessThan(2500);
-}
 
 test('the header menu of a wide screen has targets of 48px and no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });

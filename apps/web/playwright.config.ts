@@ -24,6 +24,11 @@ export default defineConfig({
     channel,
     trace: 'retain-on-failure',
   },
+  // `lcp` is a timing test with a 4x CPU slowdown, so it runs alone, after everything else (see e2e/landing-lcp.spec.ts).
+  projects: [
+    { name: 'main', testIgnore: /landing-lcp\.spec\.ts/ },
+    { name: 'lcp', testMatch: /landing-lcp\.spec\.ts/, dependencies: ['main'] },
+  ],
   // Runs the production build; run `pnpm build` first.
   webServer: {
     command: `pnpm exec next start -p ${port}`,
