@@ -20,9 +20,17 @@ lalu ketuk "Izinkan" pada dialog di layar HP. Cek ulang dengan `adb devices` (ha
 ```bash
 PGPORT_DEV=5434 scripts/dev-postgres.sh start && redis-server --daemonize yes
 pnpm db:migrate && pnpm db:seed
-pnpm build && (pnpm --filter @bakulanku/api start &) && (pnpm --filter @bakulanku/web start &)   # web :3000, api :4000
+pnpm build
+(cd apps/api && node --env-file=../../.env dist/server.js &)      # api :4000
+(cd apps/worker && node --env-file=../../.env dist/main.js &)     # worker (OTP ke .outbox/wa.log)
+(pnpm --filter @bakulanku/web start &)                            # web :3000
 adb reverse tcp:3000 tcp:3000     # HP membuka http://localhost:3000 (dianggap aman, jadi PWA bisa dipasang)
 ```
+
+**Jangan** memakai `pnpm --filter @bakulanku/api start` atau `@bakulanku/worker start`: skrip itu tidak membaca `.env`, jadi
+API dan worker langsung mati dengan galat konfigurasi (`TOTP_ENCRYPTION_KEY` dan lainnya "undefined"). Jalankan dengan
+`node --env-file=../../.env` dari folder `apps/api` dan `apps/worker`, dan berkasnya `dist/server.js` dan `dist/main.js`.
+Redis harus sudah hidup (`redis-cli ping` → `PONG`). Periksa: `ss -ltn | grep -E ':3000|:4000'` harus menunjukkan keduanya.
 
 Web meneruskan API dari sisi server, jadi hanya port 3000 yang perlu diteruskan. OTP login tidak dikirim lewat WhatsApp
 saat pengembangan: lihat kodenya di `.outbox/wa.log` (`tail -f .outbox/wa.log`).
