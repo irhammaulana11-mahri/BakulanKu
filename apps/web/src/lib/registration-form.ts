@@ -1,10 +1,23 @@
 import { apiSchema } from '@bakulanku/shared';
 import type { z } from 'zod';
 
-export const EMPTY_FORM = { name: '', phone: '', storeName: '', marketId: '', goodsCategory: '', referralCode: '' };
+/** Sentinel value in the market dropdown when the merchant's market is not yet listed. */
+export const OTHER_MARKET = '__other__';
+
+export const EMPTY_FORM = {
+  name: '',
+  phone: '',
+  storeName: '',
+  marketId: '',
+  customMarketName: '',
+  customMarketCity: '',
+  goodsCategory: '',
+  referralCode: '',
+};
 
 export type FormValues = typeof EMPTY_FORM;
 export type FormErrors = Partial<Record<keyof FormValues, string>>;
+
 export type RegistrationBody = z.output<typeof apiSchema.registrationBody>;
 
 const MESSAGES: Record<keyof FormValues, string> = {
@@ -12,14 +25,19 @@ const MESSAGES: Record<keyof FormValues, string> = {
   phone: 'Isi nomor WhatsApp yang benar, contoh 0812 3456 7890.',
   storeName: 'Isi nama toko, minimal 2 huruf.',
   marketId: 'Pilih pasar tempat Anda berjualan.',
+  customMarketName: 'Isi nama pasar, minimal 2 huruf.',
+  customMarketCity: 'Isi nama kota atau kabupaten, minimal 2 huruf.',
   goodsCategory: 'Pilih jenis dagangan.',
   referralCode: 'Kode referral paling panjang 20 huruf.',
 };
 
-/** The contract decides what is valid; this only puts its refusals into words, per field. */
+/** The contract decides what is valid; this picks the part of it that matches the choice and puts its refusals into words, per field. */
 export function checkRegistration(values: FormValues): { body: RegistrationBody; errors?: never } | { errors: FormErrors; body?: never } {
-  const { referralCode, ...rest } = values;
-  const parsed = apiSchema.registrationBody.safeParse(referralCode.trim() ? { ...rest, referralCode } : rest);
+  const { referralCode, customMarketName, customMarketCity, marketId, ...rest } = values;
+  const common = { ...rest, ...(referralCode.trim() ? { referralCode } : {}) };
+  const parsed = marketId === OTHER_MARKET
+    ? apiSchema.registrationByCustomMarket.safeParse({ ...common, customMarketName, customMarketCity })
+    : apiSchema.registrationByMarketId.safeParse({ ...common, marketId });
   if (parsed.success) return { body: parsed.data };
   return {
     errors: Object.fromEntries(parsed.error.issues.map((issue) => {

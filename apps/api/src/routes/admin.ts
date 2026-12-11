@@ -68,14 +68,18 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
       if (query.cursor) {
         conditions.push(sql`(${r.createdAt}, ${r.id}) > (select dibuat_pada, id from pendaftaran_pedagang where id = ${query.cursor})`);
       }
+      // A market the applicant typed has no row in `pasar` yet, so this is a left join: the proposal stands in for it.
       const rows = await tx.select({
         id: r.id, name: r.name, phone: r.phone, storeName: r.storeName, marketName: s.markets.name,
+        proposedMarketName: r.proposedMarketName, proposedMarketCity: r.proposedMarketCity,
         goodsCategory: r.goodsCategory, referralCode: r.referralCode, status: r.status,
         otpVerifiedAt: r.otpVerifiedAt, createdAt: r.createdAt,
-      }).from(r).innerJoin(s.markets, eq(s.markets.id, r.marketId)).where(and(...conditions))
+      }).from(r).leftJoin(s.markets, eq(s.markets.id, r.marketId)).where(and(...conditions))
         .orderBy(asc(r.createdAt), asc(r.id)).limit(query.limit + 1);
-      const items = rows.slice(0, query.limit).map((row) => ({
-        ...row, otpVerifiedAt: row.otpVerifiedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(),
+      const items = rows.slice(0, query.limit).map(({ marketName, proposedMarketName, proposedMarketCity, ...row }) => ({
+        ...row, marketName: marketName ?? proposedMarketName ?? '', customMarketCity: proposedMarketCity,
+        isNewMarket: marketName === null,
+        otpVerifiedAt: row.otpVerifiedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(),
       }));
       return { items, nextCursor: rows.length > query.limit ? items.at(-1)!.id : null };
     }),

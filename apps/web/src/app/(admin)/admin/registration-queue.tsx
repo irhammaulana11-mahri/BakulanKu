@@ -270,6 +270,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                             <Badge tone={item.status === 'disetujui' ? 'success' : item.status === 'menunggu_verifikasi' ? 'warning' : 'neutral'}>
                               {STATUS_LABELS[item.status]}
                             </Badge>
+                            {item.isNewMarket && <Badge tone="outline">Pasar baru</Badge>}
                           </span>
                           <span className="block truncate text-sm text-muted-foreground">{item.name} · {item.marketName}</span>
                           <span className="block text-xs text-muted-foreground">Daftar {formatTime(item.createdAt)}</span>

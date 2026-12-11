@@ -146,3 +146,34 @@ test('lets the visitor retry when the list of markets cannot be loaded', async (
   await page.getByRole('button', { name: 'Coba lagi' }).click();
   await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
 });
+
+test('lets the visitor enter a market name and city manually when not listed', async ({ page }) => {
+  const calls = await mockApi(page, routes);
+  await page.goto('/daftar');
+  await page.getByLabel('Nama Anda').fill('Sri Wahyuni');
+  await page.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
+  await page.getByLabel('Nama toko').fill('Sayur Bu Sri');
+  await page.getByLabel('Pasar').selectOption({ label: 'Pasar belum terdaftar (isi manual)' });
+  await expect(page.getByLabel('Nama pasar')).toBeVisible();
+  await expect(page.getByLabel('Kota / kabupaten')).toBeVisible();
+  await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
+
+  await send(page);
+  await expect(page.getByText('Isi nama pasar, minimal 2 huruf.')).toBeVisible();
+  await expect(page.getByText('Isi nama kota atau kabupaten, minimal 2 huruf.')).toBeVisible();
+  expect(calls.some((c) => c.key === `POST ${R}`)).toBe(false);
+
+  await page.getByLabel('Nama pasar').fill('Pasar Wage');
+  await page.getByLabel('Kota / kabupaten').fill('Banyumas');
+  await checkScreen(page);
+  await send(page);
+  await expect(page.getByText('Langkah 2 dari 3')).toBeVisible();
+  expect(calls.find((c) => c.key === `POST ${R}`)?.body).toEqual({
+    name: 'Sri Wahyuni',
+    phone: '+6281234567890',
+    storeName: 'Sayur Bu Sri',
+    customMarketName: 'Pasar Wage',
+    customMarketCity: 'Banyumas',
+    goodsCategory: 'sayur_buah',
+  });
+});

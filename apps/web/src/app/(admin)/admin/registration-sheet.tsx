@@ -77,7 +77,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     ['Status', STATUS_LABELS[status]],
     ['Nama', registration.name],
     ['Nomor WhatsApp', registration.phone],
-    ['Pasar', registration.marketName],
+    ['Pasar', registration.isNewMarket ? `${registration.marketName}, ${registration.customMarketCity} (belum terdaftar)` : registration.marketName],
     ['Jenis dagangan', GOODS_LABELS[registration.goodsCategory]],
     ['Kode referral', registration.referralCode ?? 'Tidak ada'],
     ['Daftar', formatTime(registration.createdAt)],
