@@ -1,0 +1,34 @@
+{
+  "packageId": "dev.zuhd.bakulanku",
+  "host": "bakulanku.zuhd.dev",
+  "name": "BakulanKu",
+  "launcherName": "BakulanKu",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#B5562E",
+  "themeColorDark": "#B5562E",
+  "navigationColor": "#F6F1E7",
+  "navigationColorDark": "#F6F1E7",
+  "backgroundColor": "#F6F1E7",
+  "startUrl": "/",
+  "iconUrl": "https://bakulanku.zuhd.dev/icons/icon-512.png",
+  "maskableIconUrl": "https://bakulanku.zuhd.dev/icons/icon-maskable-512.png",
+  "webManifestUrl": "https://bakulanku.zuhd.dev/manifest.webmanifest",
+  "appVersionName": "1.0.0",
+  "appVersion": "1",
+  "enableNotifications": false,
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fallbackType": "customtabs",
+  "minSdkVersion": 23,
+  "signingKey": {
+    "path": "../../../bakulanku-keystore/bakulanku.keystore",
+    "alias": "bakulanku"
+  },
+  "shortcuts": [
+    { "name": "Pesanan", "short_name": "Pesanan", "url": "https://bakulanku.zuhd.dev/pedagang/pesanan" },
+    { "name": "Kasir", "short_name": "Kasir", "url": "https://bakulanku.zuhd.dev/pedagang/kasir" },
+    { "name": "Kas", "short_name": "Kas", "url": "https://bakulanku.zuhd.dev/pedagang/kas" }
+  ]
+}
