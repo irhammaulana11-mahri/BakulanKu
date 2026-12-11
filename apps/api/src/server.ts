@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { createDiskPhotoStorage } from './photo-storage';
 import { assertRestrictedRole, createDb } from '@bakulanku/db';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
@@ -16,12 +18,15 @@ const notifications = createNotificationQueue(redis);
 const waTest = createWaTestService(redis);
 const otp = createOtpService({ redis, secret: config.OTP_SECRET, deliver: notifications.send });
 
+const photoDir = config.PHOTO_DIR || (config.NODE_ENV === 'production' ? '/srv/data/bakulanku/foto' : resolve('.data/foto'));
+
 const app = await buildApp({
   trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis,
   services: {
     db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
     orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
-    webUrl: config.PUBLIC_WEB_URL, waTest, production: config.NODE_ENV === 'production',
+    webUrl: config.PUBLIC_WEB_URL, waTest,
+    photos: photoDir ? createDiskPhotoStorage(photoDir) : undefined, production: config.NODE_ENV === 'production',
     waSeal: config.WA_SEAL_PUBLIC_KEY ? { publicKey: config.WA_SEAL_PUBLIC_KEY, version: config.WA_SEAL_KEY_VERSION } : undefined,
   },
   allowedOrigins: [new URL(config.PUBLIC_WEB_URL).origin],

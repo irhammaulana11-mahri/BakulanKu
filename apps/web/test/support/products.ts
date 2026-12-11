@@ -9,7 +9,7 @@ export function product(overrides: Partial<Product> = {}): Product {
   const id = overrides.id ?? uuid();
   return {
     id, name: 'Cabai rawit', categoryId: null, kind: 'timbang', unit: 'kg', barcode: null,
-    isActive: true, inStock: true, isTobacco: false, tracksStock: false, stock: null, minStock: null, price: 60000,
+    isActive: true, inStock: true, isTobacco: false, photoId: null, tracksStock: false, stock: null, minStock: null, price: 60000,
     units: [{ id: uuid(), name: overrides.unit ?? 'kg', content: '1', isBase: true, wholesale: null, price: null, isActive: true }],
     ...overrides,
   };

@@ -100,6 +100,7 @@
 |---|---|---|
 | `GET /v1/stores/{slug}` | Profil toko | publik |
 | `GET /v1/stores/{slug}/products` | Katalog dengan harga terbaru | publik |
+| `GET /v1/stores/{slug}/products/{productId}/photo/{photoId}` | Foto produk di katalog (hanya produk yang tampil di katalog) | publik |
 
 ## Pesanan pembeli
 
@@ -138,6 +139,9 @@
 | `GET /v1/merchant/stores/{storeId}/products` | Daftar produk, bisa dicari atau lewat barcode | `produk.lihat` |
 | `POST /v1/merchant/stores/{storeId}/products` | Tambah produk (paket Pemula maksimal 100) | `produk.ubah` |
 | `PATCH /v1/merchant/stores/{storeId}/products/{productId}` | Ubah produk dan satuannya | `produk.ubah` |
+| `PUT /v1/merchant/stores/{storeId}/products/{productId}/photo` | Pasang atau ganti foto produk (JPEG atau WebP, maksimal 400 KB, boleh tidak ada) | `produk.ubah` |
+| `DELETE /v1/merchant/stores/{storeId}/products/{productId}/photo` | Hapus foto produk | `produk.ubah` |
+| `GET /v1/merchant/stores/{storeId}/products/{productId}/photo/{photoId}` | Foto produk (alamatnya berubah bila fotonya diganti) | `produk.lihat` |
 
 ## Stok
 

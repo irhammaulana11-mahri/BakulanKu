@@ -3,6 +3,8 @@
 import { formatRupiah } from '@bakulanku/shared';
 import { Pencil } from 'lucide-react';
 import Link from 'next/link';
+import { ProductPhoto } from '@/components/product-photo';
+import { photoUrl } from '@/lib/products/photo';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -68,6 +70,7 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
     const { categories } = loaded.data;
     body = (
       <div className="flex flex-col gap-4">
+        <ProductPhoto url={product.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null} name={product.name} className="size-40 self-center" />
         <Facts product={product} category={loaded.data.categories.find((c) => c.id === product.categoryId)} />
         {access.canEditProducts && (
           <Button asChild variant="outline">

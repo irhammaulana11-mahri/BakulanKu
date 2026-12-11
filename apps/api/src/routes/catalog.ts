@@ -67,13 +67,14 @@ async function loadProducts(tx: Transaction, store: StoreAccess, today: string, 
   if (products.length === 0) return [];
 
   const ids = products.map((p) => p.id);
-  const [units, stock, prices] = await Promise.all([
+  const [units, stock, prices, photos] = await Promise.all([
     tx.select().from(s.productUnits).where(inArray(s.productUnits.productId, ids))
       .orderBy(desc(s.productUnits.isBase), asc(s.productUnits.content), asc(s.productUnits.name)),
     tx.select().from(s.productStock).where(inArray(s.productStock.productId, ids)),
     tx.selectDistinctOn([s.dailyPrices.productId], { productId: s.dailyPrices.productId, price: s.dailyPrices.price })
       .from(s.dailyPrices).where(and(inArray(s.dailyPrices.productId, ids), lte(s.dailyPrices.date, today)))
       .orderBy(s.dailyPrices.productId, desc(s.dailyPrices.date)),
+    tx.select({ productId: s.productPhotos.productId, id: s.productPhotos.id }).from(s.productPhotos).where(inArray(s.productPhotos.productId, ids)),
   ]);
   const showStock = hasPermission(store, 'stok.lihat');
 
@@ -85,6 +86,7 @@ async function loadProducts(tx: Transaction, store: StoreAccess, today: string, 
     return {
       id: p.id, name: p.name, categoryId: p.categoryId, kind: p.kind, unit: p.unit, barcode: p.barcode,
       isActive: p.isActive, inStock: p.inStock, isTobacco: p.tobacco, tracksStock: p.tracksStock,
+      photoId: photos.find((f) => f.productId === p.id)?.id ?? null,
       stock: showStock && p.tracksStock && balance ? trimDecimal(balance.onHand) : null,
       minStock: balance?.minimum ? trimDecimal(balance.minimum) : null,
       price: p.kind === 'kemasan' ? base?.price ?? null : dailyPrice,

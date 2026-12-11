@@ -10,11 +10,13 @@ import {
 } from '@bakulanku/shared';
 import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { cartLineKey, type CartItem, type PublicProduct } from '@/lib/buyer/cart';
 import { formatUnitContent, WEIGHED_QUICK_AMOUNTS } from '@/lib/buyer/catalog';
+import { publicPhotoUrl } from '@/lib/products/photo';
 import { stepQuantity } from '@/lib/quantity-step';
 import { cn } from '@/lib/utils';
 
@@ -22,13 +24,15 @@ interface ProductCardProps {
   product: PublicProduct;
   cartByLine: ReadonlyMap<string, CartItem>;
   acceptingOrders: boolean;
+  /** The store's link name: the photo's address in the public catalogue. */
+  slug: string;
   onSetQuantity: (product: PublicProduct, unitId: string, quantity: Quantity) => void;
 }
 
 const stepButtonClass =
   'inline-flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground hover:bg-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40';
 
-export function ProductCard({ product, cartByLine, acceptingOrders, onSetQuantity }: ProductCardProps) {
+export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQuantity }: ProductCardProps) {
   const defaultUnit = product.units.find((u) => u.available) ?? product.units[0]!;
   const [selectedUnitId, setSelectedUnitId] = useState(defaultUnit.id);
   const selectedUnit = product.units.find((u) => u.id === selectedUnitId) ?? defaultUnit;
@@ -57,6 +61,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, onSetQuantit
     <Card className={cn(!anyAvailable ? 'bg-surface' : currentQty ? 'border-primary/50 ring-1 ring-primary/20' : '')}>
       <article className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
+          <ProductPhoto url={product.photoId ? publicPhotoUrl(slug, product.id, product.photoId) : null} name={product.name} className="size-20" />
           <div className="min-w-0 flex-1">
             <CardTitle className="break-words">{product.name}</CardTitle>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">

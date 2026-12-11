@@ -114,6 +114,8 @@ export const endpoints = {
   listStoreProducts: {
     method: 'GET', path: '/v1/stores/:slug/products', params: s.params.slug, query: s.catalogQuery, response: s.publicProductList,
   },
+  /** Same: the picture of a product in the public catalogue. */
+  getPublicProductPhoto: { method: 'GET', path: '/v1/stores/:slug/products/:productId/photo/:photoId', params: s.params.publicProductPhoto },
   createOrder: {
     method: 'POST', path: '/v1/stores/:slug/orders', params: s.params.slug, body: s.createOrderBody,
     response: s.orderCreated, idempotent: true,
@@ -164,6 +166,12 @@ export const endpoints = {
   updateProduct: {
     method: 'PATCH', path: `${M}/products/:productId`, params: s.params.storeProduct, body: s.productPatchBody, response: s.product,
   },
+  putProductPhoto: {
+    method: 'PUT', path: `${M}/products/:productId/photo`, params: s.params.storeProduct, body: s.productPhotoBody, response: s.productPhotoSaved,
+  },
+  deleteProductPhoto: { method: 'DELETE', path: `${M}/products/:productId/photo`, params: s.params.storeProduct },
+  /** The answer is the picture itself: it goes into an `<img src>` (see `photoUrl`), not through the api client; listed so the contract and this list stay one-to-one. */
+  getProductPhoto: { method: 'GET', path: `${M}/products/:productId/photo/:photoId`, params: s.params.storeProductPhoto },
   listStockMovements: {
     method: 'GET', path: `${M}/products/:productId/stock-movements`, params: s.params.storeProduct, query: s.stockMovementQuery,
     response: s.stockMovementList,

@@ -1,3 +1,4 @@
+import type { PhotoStorage } from '../photo-storage';
 import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
@@ -34,6 +35,8 @@ export interface Services {
   production?: boolean;
   /** Queue and limit for the test message of a store's own WhatsApp session; without it the test route answers 503. */
   waTest?: WaTestService;
+  /** Where product photos are kept; without it the photo routes answer 503. */
+  photos?: PhotoStorage;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 

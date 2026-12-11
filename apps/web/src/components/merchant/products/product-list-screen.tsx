@@ -4,12 +4,14 @@ import { ChevronRight, Plus, Tags } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChoiceChips } from '@/components/ui/form-controls';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { fetchCatalog } from '@/lib/products/fetch';
+import { photoUrl } from '@/lib/products/photo';
 import {
   KIND_LABELS, filterProducts, formatStockAmount, groupByCategory, priceLabel, stockLevel, type CategoryFilter, type Product,
 } from '@/lib/products/list';
@@ -23,7 +25,7 @@ const STOCK_BADGES = {
   menipis: { label: 'Stok menipis', tone: 'warning' },
 } as const;
 
-function ProductRow({ product, lowStockAlert }: { product: Product; lowStockAlert: boolean }) {
+function ProductRow({ product, lowStockAlert, storeId }: { product: Product; lowStockAlert: boolean; storeId: string }) {
   const level = stockLevel(product, { lowStockAlert });
   return (
     <li>
@@ -35,6 +37,7 @@ function ProductRow({ product, lowStockAlert }: { product: Product; lowStockAler
           product.isActive ? 'bg-card' : 'border-dashed bg-muted text-muted-foreground',
         )}
       >
+        <ProductPhoto url={product.photoId ? photoUrl(storeId, product.id, product.photoId) : null} name={product.name} className="size-14" />
         <div className="min-w-0 flex-1">
           <p className="font-bold break-words">{product.name}</p>
           <p className="text-sm text-muted-foreground">
@@ -117,7 +120,7 @@ export function ProductListScreen() {
           <section key={group.key} aria-labelledby={`grup-${group.key}`} className="flex flex-col gap-2">
             <h2 id={`grup-${group.key}`} className="text-lg font-extrabold">{group.title}</h2>
             <ul className="flex flex-col gap-2">
-              {group.items.map((p) => <ProductRow key={p.id} product={p} lowStockAlert={access.lowStockAlert} />)}
+              {group.items.map((p) => <ProductRow key={p.id} product={p} lowStockAlert={access.lowStockAlert} storeId={store.storeId} />)}
             </ul>
           </section>
         ))}

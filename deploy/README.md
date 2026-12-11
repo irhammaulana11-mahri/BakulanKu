@@ -14,8 +14,8 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 | `/opt/bakulanku/releases` | hasil build tiap rilis (tiga terbaru disimpan), milik root |
 | `/opt/bakulanku/app` | penunjuk ke rilis yang sedang berjalan |
 | `/etc/bakulanku` | `app.env`, `worker.env` (login database worker, hanya dibaca layanan worker) dan `migrate.env` (secret, dibuat otomatis) |
-| `/srv/data/bakulanku/foto` | foto (disiapkan; fitur unggah foto belum ada) |
-| `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari |
+| `/srv/data/bakulanku/foto` | foto produk (`<toko>/<id>.jpg` atau `.webp`), ditulis API; `PHOTO_DIR` di `app.env` |
+| `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari; `backup/foto` menyalin foto yang belum ada (foto tidak pernah berubah, jadi salinan itu lengkap) |
 
 ## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
 Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /opt/bakulanku/src/deploy/add-worker-role.sh`.

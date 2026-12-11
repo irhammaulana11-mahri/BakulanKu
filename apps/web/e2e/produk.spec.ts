@@ -10,7 +10,7 @@ const created = (body: unknown) => {
     status: 201,
     body: apiSchema.product.parse({
       id: '00000000-0000-4000-8000-000000000999', name: parsed.name, categoryId: parsed.categoryId ?? null, kind: parsed.kind,
-      unit: parsed.unit, barcode: null, isActive: true, inStock: true, isTobacco: false, tracksStock: parsed.kind === 'kemasan',
+      unit: parsed.unit, barcode: null, isActive: true, inStock: true, isTobacco: false, photoId: null, tracksStock: parsed.kind === 'kemasan',
       stock: parsed.initialStock ?? '0', minStock: parsed.minStock ?? null, price: parsed.price,
       units: [{ id: '00000000-0000-4000-8000-000000000998', name: parsed.unit, content: '1', isBase: true, wholesale: null, price: parsed.price, isActive: true }],
     }),

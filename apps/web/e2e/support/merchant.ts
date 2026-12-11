@@ -43,7 +43,7 @@ let unitSeed = 500;
 function product(n: number, fields: Partial<Product> & Pick<Product, 'name' | 'kind' | 'unit'>): Product {
   return {
     id: id(100 + n), categoryId: null, barcode: null, isActive: true, inStock: true, isTobacco: false,
-    tracksStock: fields.kind === 'kemasan', stock: null, minStock: null, price: 10000,
+    photoId: null, tracksStock: fields.kind === 'kemasan', stock: null, minStock: null, price: 10000,
     units: [{ id: id(unitSeed++), name: fields.unit, content: '1', isBase: true, wholesale: null, price: null, isActive: true }],
     ...fields,
   };

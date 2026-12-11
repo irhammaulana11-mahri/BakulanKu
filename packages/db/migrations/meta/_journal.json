@@ -204,6 +204,13 @@
       "when": 1796991882942,
       "tag": "0028_gateway_wa_fonnte_watzap",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796999803972,
+      "tag": "0029_produk_foto",
+      "breakpoints": true
     }
   ]
 }
