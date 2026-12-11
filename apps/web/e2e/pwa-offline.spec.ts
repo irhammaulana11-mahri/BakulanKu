@@ -16,10 +16,17 @@ test('shows the offline page, styled, when a page is opened without a connection
   await page.goto('/masuk').catch(() => undefined);
   await expect(page.getByText('Halaman ini butuh internet. Periksa sinyal Anda, lalu buka lagi.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tidak ada sinyal' })).toHaveCount(1);
+  // "Coba lagi" works without JavaScript: it is a link to the address already open, so it reloads the page the user wanted.
+  await expect(page.getByRole('link', { name: 'Coba lagi' })).toHaveAttribute('href', '');
+  expect((await page.getByRole('link', { name: 'Coba lagi' }).boundingBox())!.height).toBeGreaterThanOrEqual(48);
   // Styled: the stylesheet of that page came from the cache too (max-w-md = 28rem).
   const width = await page.locator('main').evaluate((el) => getComputedStyle(el).maxWidth);
   expect(width).toBe('448px');
+  // Back online, one tap on "Coba lagi" brings the real page back.
   await context.setOffline(false);
+  await page.getByRole('link', { name: 'Coba lagi' }).click();
+  await expect(page).toHaveURL(/\/masuk$/);
+  await expect(page.getByText('Halaman ini butuh internet')).toHaveCount(0);
 });
 
 test('keeps only the offline page and its stylesheets, never a page of the app or an API answer', async ({ page }) => {
