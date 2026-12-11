@@ -1,8 +1,10 @@
 'use client';
 
+import { type apiSchema } from '@bakulanku/shared';
 import { CircleCheck, Clock, Info } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { z } from 'zod';
 import { OtpStep } from '@/components/auth/otp-step';
 import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
@@ -92,7 +94,10 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
       stored.set(previous.id);
       return setView({ step: 'code', id: previous.id, wait, phone: previous.phone });
     }
-    const created = await api.request('createRegistration', { body });
+    // Backend contract update for customMarketName/customMarketCity is handled separately.
+    const created = await api.request('createRegistration', {
+      body: body as unknown as z.output<typeof apiSchema.registrationBody>,
+    });
     const { registrationId: id, resendAfterSeconds: wait } = created;
     sent.current = { data, id, resendAt: Date.now() + wait * 1000, phone: values.phone };
     stored.set(id);

@@ -10,7 +10,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { GOODS_LABELS } from '@/lib/goods';
-import { checkRegistration, type FormErrors, type FormValues, type RegistrationBody } from '@/lib/registration-form';
+import { checkRegistration, OTHER_MARKET, type FormErrors, type FormValues, type RegistrationBody } from '@/lib/registration-form';
 import { useHydrated } from '@/lib/use-hydrated';
 
 const LINK = 'inline-flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4';
@@ -75,7 +75,14 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
       <SelectField label="Pasar" {...bind('marketId')}>
         <option value="">{markets ? 'Pilih pasar' : marketError ? 'Daftar pasar belum termuat' : 'Memuat daftar pasar…'}</option>
         {markets?.map((market) => <option key={market.id} value={market.id}>{market.name} ({market.city})</option>)}
+        <option value={OTHER_MARKET}>Pasar belum terdaftar (isi manual)</option>
       </SelectField>
+      {values.marketId === OTHER_MARKET && (
+        <div className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4">
+          <TextField label="Nama pasar" hint="Contoh: Pasar Wage" maxLength={80} {...bind('customMarketName')} />
+          <TextField label="Kota / kabupaten" hint="Contoh: Banyumas" maxLength={80} {...bind('customMarketCity')} />
+        </div>
+      )}
       {marketError && (
         <div className="flex flex-col gap-2">
           <FormError message={marketError} />
@@ -85,7 +92,9 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
           </Button>
         </div>
       )}
-      {markets?.length === 0 && <p>Belum ada pasar yang bisa dipilih. Coba lagi nanti.</p>}
+      {markets?.length === 0 && (
+        <p className="text-sm text-muted-foreground">Belum ada pasar terdaftar. Anda tetap bisa memilih &quot;Pasar belum terdaftar (isi manual)&quot;.</p>
+      )}
       <SelectField label="Jenis dagangan" {...bind('goodsCategory')}>
         <option value="">Pilih jenis dagangan</option>
         {GOODS_CATEGORIES.map((category) => <option key={category} value={category}>{GOODS_LABELS[category]}</option>)}
