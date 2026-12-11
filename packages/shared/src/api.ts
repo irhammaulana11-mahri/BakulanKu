@@ -718,9 +718,13 @@ const gatewayUrl = z.string().trim().max(190).superRefine((value, ctx) => {
     ctx.addIssue({ code: 'custom', message: 'Alamat harus diawali https:// dan berupa nama situs, tanpa kata sandi' });
   }
 });
+/**
+ * What each gateway needs is in `waProviderConfig` (shared): Wazap an address and a session id, StarSender only a key (its own
+ * address when none is given). The path says which gateway, so the rest is checked in the handler.
+ */
 export const waGatewayBody = z.strictObject({
-  baseUrl: gatewayUrl,
-  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung'),
+  baseUrl: gatewayUrl.optional(),
+  sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'ID sesi 1 sampai 64 karakter: huruf, angka, garis bawah, atau tanda hubung').optional(),
   // Left out means the key stays as it is; the first setup needs one.
   apiKey: z.string().min(8).max(256).regex(/^[\x21-\x7E]+$/, 'Kunci API hanya boleh berisi karakter ASCII tanpa spasi').optional(),
   timeoutMs: z.number().int().min(1000).max(60000).default(15000),

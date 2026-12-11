@@ -4,7 +4,7 @@
  * gateway untested and off, lets only a tested one be switched on, and audits each change without the key.
  */
 import { schema as s, sealSecret } from '@bakulanku/db';
-import { WA_GATEWAYS, type apiSchema } from '@bakulanku/shared';
+import { WA_GATEWAYS, WA_PROVIDER_IDS, waProviderConfig, type apiSchema, type WaProviderId } from '@bakulanku/shared';
 import { eq, ne } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
@@ -52,6 +52,8 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
   const entryOf = (id: Id) => WA_GATEWAYS.find((x) => x.id === id)!;
   /** What can be set up and used on this server. */
   const usable = (id: Id) => entryOf(id).available && !(entryOf(id).devOnly && deps.production);
+  /** The gateways that are set up with an address and a key (the rest have nothing to fill in). */
+  const keyed = (id: Id): id is Id & WaProviderId => (WA_PROVIDER_IDS as readonly string[]).includes(id);
 
   return {
     [`GET ${URL_PATH}`]: async (request, reply) => asAdmin(deps, request, reply, (tx) => listOf(tx, deps.production)),
@@ -59,7 +61,16 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
     [`PUT ${URL_PATH}/:gatewayId`]: async (request, reply) => {
       const id = gatewayOf(request);
       const body = request.body as z.infer<typeof apiSchema.waGatewayBody>;
-      if (id !== 'wazap') return fail(reply, 409, 'gateway_tanpa_pengaturan', 'Gateway ini tidak memakai alamat dan kunci. Tidak ada yang perlu diisi.');
+      if (!keyed(id)) return fail(reply, 409, 'gateway_tanpa_pengaturan', 'Gateway ini tidak memakai alamat dan kunci. Tidak ada yang perlu diisi.');
+      // What this gateway needs, and nothing else: StarSender takes no session id, and without an address it uses its own.
+      const config = waProviderConfig(id).safeParse({
+        ...(body.baseUrl !== undefined && { baseUrl: body.baseUrl }),
+        ...(id === 'wazap' && { sessionId: body.sessionId }),
+        timeoutMs: body.timeoutMs,
+      });
+      if (!config.success || (id !== 'wazap' && body.sessionId !== undefined)) {
+        return fail(reply, 400, 'data_tidak_valid', id === 'wazap' ? 'Isi alamat API dan ID sesi dengan benar.' : 'Pengaturan gateway ini belum benar. Periksa alamat dan batas waktunya.');
+      }
       if (body.apiKey && !deps.seal) {
         return fail(reply, 503, 'wa_lapak_belum_aktif', 'Kunci gateway belum bisa disimpan di server ini (kunci penyegel belum dipasang). Hubungi pengelola server.');
       }
@@ -68,7 +79,7 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
         if (!before && !body.apiKey) throw new Refused(400, 'kunci_wajib', 'Isi kunci API untuk pengaturan pertama.');
         const now = deps.now();
         const values = {
-          baseUrl: body.baseUrl, sessionId: body.sessionId, timeoutMs: body.timeoutMs, updatedAt: now, updatedBy: adminId,
+          baseUrl: config.data.baseUrl, sessionId: id === 'wazap' ? body.sessionId : null, timeoutMs: config.data.timeoutMs, updatedAt: now, updatedBy: adminId,
           ...(body.apiKey && deps.seal && { sealedKey: sealSecret(body.apiKey, deps.seal.publicKey, { storeId: `gateway:${id}`, version: deps.seal.version }), keyVersion: deps.seal.version }),
         };
         await tx.insert(g).values({ provider: id, ...values }).onConflictDoUpdate({ target: g.provider, set: values });
@@ -80,10 +91,10 @@ export function waGatewayHandlers(deps: WaGatewayDeps): Record<string, Handler> 
       const id = gatewayOf(request);
       const test = deps.test;
       if (!test) return fail(reply, 503, 'wa_lapak_belum_aktif', 'Uji gateway belum bisa dijalankan di server ini. Hubungi pengelola server.');
-      if (id !== 'wazap') return fail(reply, 409, 'gateway_tanpa_pengaturan', 'Gateway ini tidak perlu diuji.');
+      if (!keyed(id)) return fail(reply, 409, 'gateway_tanpa_pengaturan', 'Gateway ini tidak perlu diuji.');
       const list = await asAdmin(deps, request, reply, (tx) => listOf(tx, deps.production));
       if (reply.sent) return reply;
-      if (!(list as List).gateways.find((x) => x.id === id)?.keySet) return fail(reply, 409, 'gateway_belum_diisi', 'Isi alamat, ID sesi, dan kunci gateway dulu, baru diuji.');
+      if (!(list as List).gateways.find((x) => x.id === id)?.keySet) return fail(reply, 409, 'gateway_belum_diisi', 'Isi pengaturan dan kunci gateway dulu, baru diuji.');
       if (!(await test.allowGateway(id))) return fail(reply, 429, 'terlalu_sering', 'Uji baru saja dijalankan. Tunggu semenit lalu coba lagi.');
       // The message goes to the signed-in admin's own number, never to a number the request names.
       await test.enqueueGateway({ gateway: id, to: request.session!.user.phone });

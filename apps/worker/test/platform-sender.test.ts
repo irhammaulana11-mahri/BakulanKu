@@ -1,7 +1,7 @@
 /** The platform sender follows the gateway chosen on the admin page; `.env`'s sender is the fallback. Real database, stub WAZAP. */
 import { generateKeyPairSync } from 'node:crypto';
 import { sealSecret } from '@bakulanku/db';
-import { WazapError, type WhatsAppSender } from '@bakulanku/wa';
+import { StarSenderError, WazapError, type WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
 import { UnrecoverableError } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,9 @@ const fake = (provider: string, behaviour: () => Promise<unknown> = async () => 
 };
 const built: { baseUrl: string; apiKey: string; sessionId: string; timeoutMs: number }[] = [];
 let wazapSend = fake('wazap');
+let starSend = fake('starsender');
+const builtStar: { baseUrl: string; apiKey: string; timeoutMs: number; fetch: typeof fetch }[] = [];
+const GUARDED = (async () => new Response('{}')) as unknown as typeof fetch;
 const make = (options: { privateKeys?: Record<number, string>; outbox?: boolean; log?: (line: string) => void; clock?: () => number } = {}) => {
   const fallback = fake('env');
   const outbox = fake('outbox');
@@ -32,6 +35,7 @@ const make = (options: { privateKeys?: Record<number, string>; outbox?: boolean;
     db: t.worker.db, privateKeys: options.privateKeys ?? { 1: keys.privateKey }, fallback, cacheMs: 5000, now: options.clock,
     outbox: options.outbox === false ? undefined : () => outbox, log: options.log ?? (() => {}),
     buildWazap: (o) => { built.push(o); return wazapSend; },
+    buildStarSender: (o) => { builtStar.push(o); return starSend; }, guardedFetch: GUARDED,
   });
   return { platform, fallback, outbox };
 };
@@ -174,5 +178,65 @@ describe('testing a gateway from the admin page', () => {
     await t.owner.db.delete(s.waGateways);
     expect(await handleWaTest(job, undefined as never, make().platform)).toBe('tidak_ada');
     await expect(handleWaTest({ gateway: 'telegram', to: job.to }, undefined as never, make().platform)).rejects.toThrow(UnrecoverableError);
+  });
+});
+
+describe('StarSender as the platform gateway', () => {
+  const saveStar = async (values: Partial<typeof s.waGateways.$inferInsert> = {}) => {
+    await t.owner.db.delete(s.waGateways);
+    await t.owner.db.insert(s.waGateways).values({
+      provider: 'starsender', baseUrl: 'https://api.starsender.online/api', timeoutMs: 9000, keyVersion: 1,
+      sealedKey: sealSecret(KEY, keys.publicKey, gatewayKeyContext('starsender', 1)), ...values,
+    });
+  };
+
+  it('is opened with the sealed key, its address and time limit, and goes through the guarded fetch', async () => {
+    await saveStar();
+    await pass();
+    starSend = fake('starsender');
+    builtStar.length = 0;
+    const { platform, fallback } = make();
+    await platform.sender.sendText(message);
+    expect(builtStar).toEqual([{ baseUrl: 'https://api.starsender.online/api', apiKey: KEY, timeoutMs: 9000, fetch: GUARDED }]);
+    expect(starSend.sendText).toHaveBeenCalledWith(message);
+    expect(fallback.sendText).not.toHaveBeenCalled();
+  });
+
+  it('gives stores no WAZAP address, so their own Wazap sessions fall back to .env\'s', async () => {
+    await saveStar();
+    await pass();
+    expect(await make().platform.wazap({ baseUrl: 'https://env.example', timeoutMs: 1 })).toEqual({ baseUrl: 'https://env.example', timeoutMs: 1 });
+  });
+
+  it('falls back when its sealed value belongs to another gateway, and says so once without the key', async () => {
+    await saveStar({ sealedKey: sealSecret(KEY, keys.publicKey, gatewayKeyContext('wazap', 1)) });
+    await pass();
+    const lines: string[] = [];
+    const { platform, fallback } = make({ log: (line) => lines.push(line) });
+    await platform.sender.sendText(message);
+    await platform.sender.sendText(message);
+    expect(fallback.sendText).toHaveBeenCalledTimes(2);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain(KEY);
+  });
+
+  it('is tested by one message to the admin\'s number: connected when taken, failed (and off) when the key is refused', async () => {
+    const job = { gateway: 'starsender', to: '+6281977700001' };
+    await saveStar();
+    starSend = fake('starsender');
+    expect(await handleWaTest(job, undefined as never, make().platform)).toBe('terhubung');
+    expect(starSend.sendText).toHaveBeenCalledWith({ to: job.to, text: WA_GATEWAY_TEST_TEXT });
+    expect(await status()).toMatchObject({ status: 'terhubung', active: false });
+
+    await pass();
+    starSend = fake('starsender', async () => { throw new StarSenderError('StarSender refused the message', { status: 401, code: 'HTTP_401' }); });
+    expect(await handleWaTest(job, undefined as never, make().platform)).toBe('gagal');
+    expect(await status()).toMatchObject({ status: 'gagal', active: false });
+  });
+
+  it('leaves the status alone when the fault is ours (no private key)', async () => {
+    await saveStar();
+    await expect(handleWaTest({ gateway: 'starsender', to: '+6281977700001' }, undefined as never, make({ privateKeys: {} }).platform)).rejects.toThrow(/No private key/);
+    expect(await status()).toMatchObject({ status: 'belum_diuji' });
   });
 });

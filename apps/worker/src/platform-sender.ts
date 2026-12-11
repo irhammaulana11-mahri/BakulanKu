@@ -6,13 +6,13 @@
  * used for one gateway, and never logged.
  */
 import { openSecret, SealError, type Database } from '@bakulanku/db';
-import { createWhatsAppSender, type TextMessage, type WhatsAppSender } from '@bakulanku/wa';
+import { createGuardedFetch, createWhatsAppSender, type TextMessage, type WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
 
 export const gatewayKeyContext = (provider: string, version: number) => ({ storeId: `gateway:${provider}`, version });
 
 interface GatewayRow {
-  penyedia: 'wazap' | 'cloud_api' | 'outbox';
+  penyedia: 'wazap' | 'starsender' | 'cloud_api' | 'outbox';
   alamat: string | null; session_id: string | null; batas_waktu_ms: number;
   kunci_tersegel: Buffer | null; versi_kunci: number | null; status: string; diubah_pada: Date | string;
 }
@@ -31,6 +31,9 @@ export interface PlatformSenderDeps {
   log?: (line: string) => void;
   /** Replaced in tests. */
   buildWazap?: (options: { baseUrl: string; apiKey: string; sessionId: string; timeoutMs: number }) => WhatsAppSender;
+  buildStarSender?: (options: { baseUrl: string; apiKey: string; timeoutMs: number; fetch: typeof fetch }) => WhatsAppSender;
+  /** The `fetch` StarSender goes through: it refuses private addresses, so an address typed on the admin page cannot reach our own network. */
+  guardedFetch?: typeof fetch;
 }
 
 export interface Opened {
@@ -51,6 +54,8 @@ export class GatewayConfigurationError extends Error {
 export function createPlatformSender(deps: PlatformSenderDeps) {
   const { cacheMs = 10_000, now = Date.now, log = console.error } = deps;
   const buildWazap = deps.buildWazap ?? ((options) => createWhatsAppSender({ provider: 'wazap', ...options }));
+  const buildStarSender = deps.buildStarSender ?? ((options) => createWhatsAppSender({ provider: 'starsender', ...options }));
+  const guarded = deps.guardedFetch ?? createGuardedFetch();
   let cached: { at: number; opened: Opened | undefined } | undefined;
   let lastFault = '';
 
@@ -66,20 +71,25 @@ export function createPlatformSender(deps: PlatformSenderDeps) {
       if (!deps.outbox) throw new GatewayConfigurationError('The outbox gateway is development only');
       return { sender: deps.outbox(), stamp: row.diubah_pada };
     }
-    if (row.penyedia !== 'wazap' || !row.alamat || !row.session_id || !row.kunci_tersegel || !row.versi_kunci) {
+    const { alamat: baseUrl, kunci_tersegel: sealed, versi_kunci: version, session_id: sessionId } = row;
+    // StarSender has no session id; Wazap needs one.
+    if ((row.penyedia !== 'wazap' && row.penyedia !== 'starsender') || !baseUrl || !sealed || !version || (row.penyedia === 'wazap' && !sessionId)) {
       throw new GatewayConfigurationError(`The ${row.penyedia} gateway is not complete`);
     }
-    const privateKey = deps.privateKeys[row.versi_kunci];
-    if (!privateKey) throw new GatewayConfigurationError(`No private key for sealing version ${row.versi_kunci}`);
+    const privateKey = deps.privateKeys[version];
+    if (!privateKey) throw new GatewayConfigurationError(`No private key for sealing version ${version}`);
     let apiKey: string;
     try {
-      apiKey = openSecret(row.kunci_tersegel, privateKey, gatewayKeyContext(row.penyedia, row.versi_kunci));
+      apiKey = openSecret(sealed, privateKey, gatewayKeyContext(row.penyedia, version));
     } catch (error) {
       if (error instanceof SealError) throw new GatewayConfigurationError('A sealed gateway key could not be opened');
       throw error;
     }
-    const wazap = { baseUrl: row.alamat, timeoutMs: row.batas_waktu_ms };
-    return { sender: buildWazap({ ...wazap, apiKey, sessionId: row.session_id, timeoutMs: row.batas_waktu_ms }), stamp: row.diubah_pada, wazap };
+    if (row.penyedia === 'starsender') {
+      return { sender: buildStarSender({ baseUrl, apiKey, timeoutMs: row.batas_waktu_ms, fetch: guarded }), stamp: row.diubah_pada };
+    }
+    const wazap = { baseUrl, timeoutMs: row.batas_waktu_ms };
+    return { sender: buildWazap({ ...wazap, apiKey, sessionId: sessionId!, timeoutMs: row.batas_waktu_ms }), stamp: row.diubah_pada, wazap };
   }
 
   /** The active gateway, or undefined for the server's own setting. */

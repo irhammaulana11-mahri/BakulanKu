@@ -75,7 +75,7 @@ const DEFINITIONS: Record<WaProviderId, WaProviderDefinition> = {
       { key: 'sessionId', label: 'ID sesi', hint: 'Ada di dashboard Wazap, di sesi WhatsApp yang dipakai.', required: true },
     ],
     secretLabel: 'Kunci API',
-    secretHint: 'Kunci API Wazap dengan izin mengirim pesan.',
+    secretHint: 'Dari akun Wazap Anda, dengan izin pesan keluar (messages:send).',
   },
   starsender: {
     id: 'starsender',

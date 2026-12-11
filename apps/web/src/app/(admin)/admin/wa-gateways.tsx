@@ -1,6 +1,6 @@
 'use client';
 
-import { apiSchema } from '@bakulanku/shared';
+import { apiSchema, WA_PROVIDER_IDS, waProviderDefinition, type WaProviderId } from '@bakulanku/shared';
 import { CheckCircle2, MessageCircle, Radio } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
@@ -19,14 +19,21 @@ import { isAccessLost } from './access';
 type List = ResponseOf<'getWaGateways'>;
 type Gateway = List['gateways'][number];
 
-const DEFAULT_ADDRESS = 'https://api-wazap.bolinggo.org/api/v1';
 const POLL_EVERY_MS = 2000;
 const POLL_TIMES = 15;
 
-const ABOUT: Record<Gateway['id'], { name: string; text: string }> = {
-  wazap: { name: 'Wazap', text: 'Gateway di wazap.bolinggo.org. Isi alamat API, ID sesi, dan kunci API dari akun Wazap Anda.' },
+/** The gateways that are set up with an address and a key; their texts come from the shared definition. */
+const isKeyed = (id: Gateway['id']): id is WaProviderId => (WA_PROVIDER_IDS as readonly string[]).includes(id);
+
+const FIXED_ABOUT = {
   cloud_api: { name: 'WhatsApp Cloud API (resmi)', text: 'Jalur resmi dari Meta. Belum dibangun, jadi belum bisa dipilih.' },
   outbox: { name: 'Berkas uji (outbox)', text: 'Pesan hanya ditulis ke berkas di server dan tidak terkirim ke siapa pun. Untuk pengembangan, bukan untuk server produksi.' },
+} as const;
+
+const aboutOf = (id: Gateway['id']): { name: string; text: string } => {
+  if (!isKeyed(id)) return FIXED_ABOUT[id];
+  const definition = waProviderDefinition(id);
+  return { name: definition.label, text: definition.description };
 };
 
 function statusBadge(gateway: Gateway) {
@@ -57,8 +64,8 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
   const availableCount = data.gateways.filter((g) => g.available).length;
   const testedOkCount = data.gateways.filter((g) => g.status === 'terhubung').length;
 
-  const primaryGateway = data.gateways.find((g) => g.id === 'wazap');
-  const secondaryGateways = data.gateways.filter((g) => g.id !== 'wazap');
+  const keyedGateways = data.gateways.filter((g) => isKeyed(g.id));
+  const otherGateways = data.gateways.filter((g) => !isKeyed(g.id));
 
   return (
     <div className="space-y-6">
@@ -66,7 +73,7 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
         <AdminStatCard
           icon={MessageCircle}
           label="Gateway aktif"
-          value={active ? ABOUT[active.id].name : 'Bawaan server'}
+          value={active ? aboutOf(active.id).name : 'Bawaan server'}
           hint="Dipakai untuk OTP & kabar pesanan"
           tone={active ? 'success' : 'neutral'}
         />
@@ -87,7 +94,7 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
       </div>
 
       <Card className="flex flex-col gap-1 rounded-2xl p-5 shadow-card" role="status">
-        <p className="font-bold">{active ? `Sekarang memakai: ${ABOUT[active.id].name}` : 'Sekarang memakai pengaturan bawaan server'}</p>
+        <p className="font-bold">{active ? `Sekarang memakai: ${aboutOf(active.id).name}` : 'Sekarang memakai pengaturan bawaan server'}</p>
         <p className="text-sm text-muted-foreground">
           {active
             ? 'Kalau gateway ini gagal diuji lagi atau pengaturannya diubah, otomatis kembali ke pengaturan bawaan server supaya kode masuk tetap terkirim.'
@@ -96,13 +103,13 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
       </Card>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {primaryGateway && (
-          <div className="lg:col-span-7">
-            <GatewayCard gateway={primaryGateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
-          </div>
-        )}
+        <div className="flex flex-col gap-5 lg:col-span-7">
+          {keyedGateways.map((gateway) => (
+            <GatewayCard key={gateway.id} gateway={gateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
+          ))}
+        </div>
         <div className="flex flex-col gap-5 lg:col-span-5">
-          {secondaryGateways.map((gateway) => (
+          {otherGateways.map((gateway) => (
             <GatewayCard key={gateway.id} gateway={gateway} onList={setData} reload={reload} onAccessLost={onAccessLost} />
           ))}
         </div>
@@ -114,7 +121,7 @@ export function WaGateways({ onAccessLost }: { onAccessLost: (error: unknown) =>
 function GatewayCard({ gateway, onList, reload, onAccessLost }: {
   gateway: Gateway; onList: (list: List) => void; reload: () => void; onAccessLost: (error: unknown) => void;
 }) {
-  const about = ABOUT[gateway.id];
+  const about = aboutOf(gateway.id);
   const [busy, setBusy] = useState<'save' | 'test' | 'switch'>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -153,7 +160,7 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
           onList(list);
           setNotice(now.status === 'terhubung'
             ? 'Lolos uji. Cek WhatsApp Anda: pesan uji sudah masuk. Gateway ini sekarang bisa dipakai.'
-            : 'Gagal diuji. Periksa alamat, ID sesi, dan kunci API, lalu simpan dan uji lagi.');
+            : 'Gagal diuji. Periksa pengaturan dan kunci API, lalu simpan dan uji lagi.');
           return;
         }
       }
@@ -172,9 +179,9 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
       </div>
       <CardDescription>{about.text}</CardDescription>
 
-      {gateway.id === 'wazap' && <WazapForm gateway={gateway} busy={busy} setBusy={guarded} onList={onList} />}
+      {isKeyed(gateway.id) && <KeyedForm gateway={gateway} provider={gateway.id} busy={busy} setBusy={guarded} onList={onList} />}
 
-      {gateway.available && gateway.id !== 'wazap' && !gateway.active && (
+      {gateway.available && !isKeyed(gateway.id) && !gateway.active && (
         <Button
           variant="ghost"
           className="border border-border bg-card text-foreground hover:bg-surface"
@@ -185,7 +192,7 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
         </Button>
       )}
 
-      {gateway.id === 'wazap' && gateway.configured && (
+      {isKeyed(gateway.id) && gateway.configured && (
         <div className="flex flex-col gap-2 border-t pt-3">
           <p className="text-sm text-muted-foreground">
             Uji mengirim satu pesan ke nomor WhatsApp Anda sendiri dengan pengaturan yang tersimpan di atas.
@@ -259,11 +266,17 @@ function GatewayCard({ gateway, onList, reload, onAccessLost }: {
 
 type FieldErrors = Partial<Record<'baseUrl' | 'sessionId' | 'apiKey' | 'timeoutMs', string>>;
 
-function WazapForm({ gateway, busy, setBusy, onList }: {
-  gateway: Gateway; busy: 'save' | 'test' | 'switch' | undefined;
+/** The address Wazap is offered with. StarSender's own address is filled in by the server when the field is left empty. */
+const WAZAP_ADDRESS = 'https://api-wazap.bolinggo.org/api/v1';
+
+function KeyedForm({ gateway, provider, busy, setBusy, onList }: {
+  gateway: Gateway; provider: WaProviderId; busy: 'save' | 'test' | 'switch' | undefined;
   setBusy: (kind: 'save', work: () => Promise<void>) => Promise<void>; onList: (list: List) => void;
 }) {
-  const [baseUrl, setBaseUrl] = useState(gateway.baseUrl ?? DEFAULT_ADDRESS);
+  const definition = waProviderDefinition(provider);
+  const addressField = definition.fields.find((field) => field.key === 'baseUrl');
+  const needsSession = definition.fields.some((field) => field.key === 'sessionId');
+  const [baseUrl, setBaseUrl] = useState(gateway.baseUrl ?? (provider === 'wazap' ? WAZAP_ADDRESS : ''));
   const [sessionId, setSessionId] = useState(gateway.sessionId ?? '');
   const [apiKey, setApiKey] = useState('');
   const [seconds, setSeconds] = useState(String((gateway.timeoutMs ?? 15000) / 1000));
@@ -275,8 +288,11 @@ function WazapForm({ gateway, busy, setBusy, onList }: {
     event.preventDefault();
     setSaved(false);
     const timeoutMs = Math.round(Number(seconds) * 1000);
+    const address = baseUrl.trim();
     const parsed = apiSchema.waGatewayBody.safeParse({
-      baseUrl: baseUrl.trim(), sessionId: sessionId.trim(), timeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : 0,
+      ...(address && { baseUrl: address }),
+      ...(needsSession && { sessionId: sessionId.trim() }),
+      timeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : 0,
       ...(apiKey.trim() && { apiKey: apiKey.trim() }),
     });
     const next: FieldErrors = {};
@@ -286,11 +302,13 @@ function WazapForm({ gateway, busy, setBusy, onList }: {
         next[field] ??= field === 'timeoutMs' ? 'Batas waktu 1 sampai 60 detik' : issue.message;
       }
     }
+    if (addressField?.required && !address) next.baseUrl ??= 'Isi alamat API';
+    if (needsSession && !sessionId.trim()) next.sessionId ??= 'Isi ID sesi';
     if (!gateway.keySet && !apiKey.trim()) next.apiKey ??= 'Isi kunci API untuk pengaturan pertama';
     setErrors(next);
     if (!parsed.success || Object.keys(next).length > 0) return;
     void setBusy('save', async () => {
-      onList(await api.request('saveWaGateway', { params: { gatewayId: 'wazap' }, body: parsed.data }));
+      onList(await api.request('saveWaGateway', { params: { gatewayId: provider }, body: parsed.data }));
       setApiKey('');
       setSaved(true);
     });
@@ -299,29 +317,33 @@ function WazapForm({ gateway, busy, setBusy, onList }: {
   const saving = busy === 'save';
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {addressField && (
+        <TextField
+          subtle
+          label={addressField.label}
+          hint={`Diawali https://, tanpa kata sandi di dalamnya. ${addressField.hint}`}
+          inputMode="url" autoComplete="off" maxLength={190} placeholder={addressField.placeholder}
+          value={baseUrl} error={errors.baseUrl} disabled={saving}
+          onChange={(event) => edited(setBaseUrl)(event.target.value)}
+        />
+      )}
+      {needsSession && (
+        <TextField
+          subtle
+          label="ID sesi"
+          hint="Sesi WhatsApp yang sudah tersambung di Wazap. Huruf, angka, garis bawah, atau tanda hubung."
+          autoComplete="off" maxLength={64}
+          value={sessionId} error={errors.sessionId} disabled={saving}
+          onChange={(event) => edited(setSessionId)(event.target.value)}
+        />
+      )}
       <TextField
         subtle
-        label="Alamat API"
-        hint="Diawali https://, tanpa kata sandi di dalamnya. Contoh: https://api-wazap.bolinggo.org/api/v1"
-        inputMode="url" autoComplete="off" maxLength={190}
-        value={baseUrl} error={errors.baseUrl} disabled={saving}
-        onChange={(event) => edited(setBaseUrl)(event.target.value)}
-      />
-      <TextField
-        subtle
-        label="ID sesi"
-        hint="Sesi WhatsApp yang sudah tersambung di Wazap. Huruf, angka, garis bawah, atau tanda hubung."
-        autoComplete="off" maxLength={64}
-        value={sessionId} error={errors.sessionId} disabled={saving}
-        onChange={(event) => edited(setSessionId)(event.target.value)}
-      />
-      <TextField
-        subtle
-        label="Kunci API"
+        label={definition.secretLabel}
         type="password" autoComplete="new-password" maxLength={256}
         hint={gateway.keySet
-          ? 'Sudah tersimpan dan tidak bisa ditampilkan lagi. Kosongkan kalau tidak ingin menggantinya. Perlu izin pesan keluar (messages:send).'
-          : 'Dari akun Wazap Anda, dengan izin pesan keluar (messages:send). Disimpan tersegel dan tidak bisa dibaca lagi.'}
+          ? `Sudah tersimpan dan tidak bisa ditampilkan lagi. Kosongkan kalau tidak ingin menggantinya. ${definition.secretHint}`
+          : `${definition.secretHint} Disimpan tersegel dan tidak bisa dibaca lagi.`}
         value={apiKey} error={errors.apiKey} disabled={saving}
         onChange={(event) => edited(setApiKey)(event.target.value)}
       />

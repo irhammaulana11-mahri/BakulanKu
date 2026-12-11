@@ -14537,6 +14537,7 @@
                           "type": "string",
                           "enum": [
                             "wazap",
+                            "starsender",
                             "cloud_api",
                             "outbox"
                           ]
@@ -14555,6 +14556,7 @@
                             "type": "string",
                             "enum": [
                               "wazap",
+                              "starsender",
                               "cloud_api",
                               "outbox"
                             ]
@@ -14946,10 +14948,6 @@
                     "maximum": 60000
                   }
                 },
-                "required": [
-                  "baseUrl",
-                  "sessionId"
-                ],
                 "additionalProperties": false
               }
             }
@@ -14961,6 +14959,7 @@
               "type": "string",
               "enum": [
                 "wazap",
+                "starsender",
                 "cloud_api",
                 "outbox"
               ]
@@ -14989,6 +14988,7 @@
                           "type": "string",
                           "enum": [
                             "wazap",
+                            "starsender",
                             "cloud_api",
                             "outbox"
                           ]
@@ -15007,6 +15007,7 @@
                             "type": "string",
                             "enum": [
                               "wazap",
+                              "starsender",
                               "cloud_api",
                               "outbox"
                             ]
@@ -15376,6 +15377,7 @@
               "type": "string",
               "enum": [
                 "wazap",
+                "starsender",
                 "cloud_api",
                 "outbox"
               ]
@@ -15685,6 +15687,7 @@
               "type": "string",
               "enum": [
                 "wazap",
+                "starsender",
                 "cloud_api",
                 "outbox"
               ]
@@ -15713,6 +15716,7 @@
                           "type": "string",
                           "enum": [
                             "wazap",
+                            "starsender",
                             "cloud_api",
                             "outbox"
                           ]
@@ -15731,6 +15735,7 @@
                             "type": "string",
                             "enum": [
                               "wazap",
+                              "starsender",
                               "cloud_api",
                               "outbox"
                             ]
@@ -16113,6 +16118,7 @@
                           "type": "string",
                           "enum": [
                             "wazap",
+                            "starsender",
                             "cloud_api",
                             "outbox"
                           ]
@@ -16131,6 +16137,7 @@
                             "type": "string",
                             "enum": [
                               "wazap",
+                              "starsender",
                               "cloud_api",
                               "outbox"
                             ]

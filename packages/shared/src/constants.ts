@@ -29,10 +29,11 @@ export const WA_SESSION_STATUSES = ['belum_diuji', 'terhubung', 'gagal'] as cons
  */
 export const WA_GATEWAYS = [
   { id: 'wazap', available: true, devOnly: false },
+  { id: 'starsender', available: true, devOnly: false },
   { id: 'cloud_api', available: false, devOnly: false },
   { id: 'outbox', available: true, devOnly: true },
 ] as const;
-export const WA_GATEWAY_IDS = ['wazap', 'cloud_api', 'outbox'] as const;
+export const WA_GATEWAY_IDS = ['wazap', 'starsender', 'cloud_api', 'outbox'] as const;
 /** Plans that are paid for: an invoice or a price exists only for these (Pemula is free). */
 export const PAID_PLANS = ['pedagang', 'juragan'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;

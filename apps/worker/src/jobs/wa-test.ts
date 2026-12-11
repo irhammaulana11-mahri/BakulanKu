@@ -4,7 +4,7 @@
  * `terhubung` when WAZAP took it, `gagal` when WAZAP refused it. A fault on our side (no private key, a sealed value that does
  * not open) is thrown and leaves the status alone: it says nothing about the owner's key.
  */
-import { phoneSchema, WA_TEST_QUEUE } from '@bakulanku/shared';
+import { phoneSchema, WA_PROVIDER_IDS, WA_TEST_QUEUE } from '@bakulanku/shared';
 import { isGatewayError } from '@bakulanku/wa';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
@@ -16,7 +16,7 @@ export { WA_TEST_QUEUE };
 
 const storeJob = z.object({ storeId: z.uuid(), to: phoneSchema });
 /** A platform gateway, tested from the admin page: one message to the admin's own number. */
-const gatewayJob = z.object({ gateway: z.literal('wazap'), to: phoneSchema });
+const gatewayJob = z.object({ gateway: z.enum(WA_PROVIDER_IDS), to: phoneSchema });
 export const waTestJobSchema = z.union([storeJob, gatewayJob]);
 
 export const WA_GATEWAY_TEST_TEXT = 'Uji WhatsApp dari BakulanKu: gateway ini tersambung dan siap dipakai untuk semua pesan.';
