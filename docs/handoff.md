@@ -401,3 +401,11 @@ Catatan kerja: e2e web dijalankan dengan browser terlihat (`--headed`) kecuali t
 - Kirim ulang dengan kunci sama = penjualan yang sama (200); kunci sama untuk barang lain = 409 `kunci_dipakai`.
 - **Belum ada:** layar Kasir (PR 2, setelah Antigravity selesai dengan tampilan barunya), scan barcode dan pembatalan transaksi kasir (PR 3), bon dari Kasir. Tidak ada transaksi tanpa internet.
 - **Untuk BK-FE (PR 2):** endpoint web `createPosSale` sudah ada di `endpoints.ts` (idempoten).
+
+## Kasir: layar `/pedagang/kasir` (12 Des 2026), PR 2 dari 3
+- Di branch `feature/pos-sales`, di atas API PR 1. File: `apps/web/src/components/merchant/pos/` (`pos-screen`, `pos-picker`, `pos-checkout`), logika di `src/lib/pos/sale.ts` (dites di `test/pos-sale.test.ts`), tes e2e `e2e/kasir.spec.ts`. Menu: "Kasir" di submenu samping dan di Lainnya > Fitur & Panduan.
+- Alur: ketuk barang (satu satuan dan bukan timbang = langsung 1; selain itu pilih satuan/berat) → bar "N jenis barang · Rp…" → laci Penjualan (stepper, tunai/QRIS, uang diterima dan kembalian, pengingat umur bila ada rokok) → "Selesai" → struk dari jawaban server. Satu `Idempotency-Key` per isi penjualan: menekan Selesai lagi setelah koneksi putus = penjualan yang sama.
+- Harga di layar hanya perkiraan; yang dicatat adalah hitungan server. Tidak ada mode offline.
+- `PreviewDrawer`: tombol tutup dinaikkan ke 48px (aturan tombol ≥ 48px).
+- **Untuk BK-FE:** pertahankan alur, idempotensi, dan teks "Anda"; tampilan boleh dipoles. Tautan WA di detail pesanan web perlu disembunyikan untuk `source === 'kasir'` (nomor pembeli `-`): belum dikerjakan.
+- **Belum ada:** scan barcode, pembatalan transaksi kasir, bon dari Kasir, struk cetak/bagikan.

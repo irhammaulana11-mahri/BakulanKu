@@ -93,7 +93,7 @@ export function PreviewDrawer({
           type="button"
           onClick={() => onOpenChange(false)}
           aria-label="Tutup pratinjau"
-          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <X aria-hidden className="size-5" />
         </button>
