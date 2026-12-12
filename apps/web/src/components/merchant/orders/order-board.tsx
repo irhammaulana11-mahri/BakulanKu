@@ -245,8 +245,7 @@ export function OrderBoard() {
   const [previewOrderId, setPreviewOrderId] = useState<string | null>(null);
   const [drawerError, setDrawerError] = useState('');
   const active = useLoad((signal) => fetchOrders(store.storeId, ACTIVE, signal), store.storeId);
-  const finished = useLoad((signal) => fetchOrders(store.storeId, FINISHED, signal),
-    tab === 'selesai' ? store.storeId : null);
+  const finished = useLoad((signal) => fetchOrders(store.storeId, FINISHED, signal), store.storeId);
   useRefresh(active.reload);
 
   /** Shows the new state at once, so a slow reload never leaves the old button to be tapped again. */
@@ -254,7 +253,7 @@ export function OrderBoard() {
     if (message) setNotice(message);
     if (result && active.data) active.setData(active.data.map((o) => (o.id === result.id ? result : o)));
     active.reload();
-    if (tab === 'selesai') finished.reload();
+    finished.reload();
   }
 
   const source = tab === 'selesai' ? finished : active;
@@ -280,12 +279,23 @@ export function OrderBoard() {
     [source.data, previewOrderId],
   );
   const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
+  const currentMonthKey = monthKeyOf(new Date().toISOString());
+  const finishedThisMonthCount = useMemo(() => {
+    if (!finished.data) return undefined;
+    return finished.data.filter((o) => o.status === 'selesai' && monthKeyOf(o.createdAt) === currentMonthKey).length;
+  }, [finished.data, currentMonthKey]);
 
   const countFor = (id: TabId) => {
-    if (!active.data || id === 'selesai') return undefined;
+    if (id === 'selesai') return finishedThisMonthCount;
+    if (!active.data) return undefined;
     const target = BOARD_TABS.find((t) => t.id === id);
     return target ? inTab(active.data, target.statuses).length : undefined;
   };
+
+  function selectTab(next: TabId) {
+    setTab(next);
+    paged.setPage(1);
+  }
 
   return (
     <main className="w-full space-y-6 pb-24 lg:pb-4">
@@ -302,7 +312,16 @@ export function OrderBoard() {
                 </Link>
               </Button>
             )}
-            <Button type="button" variant="default" loading={source.loading} onClick={source.reload} className="gap-2 text-sm">
+            <Button
+              type="button"
+              variant="default"
+              loading={active.loading || finished.loading}
+              onClick={() => {
+                active.reload();
+                finished.reload();
+              }}
+              className="gap-2 text-sm"
+            >
               <RefreshCw aria-hidden className="size-4" />
               Segarkan
             </Button>
@@ -313,36 +332,44 @@ export function OrderBoard() {
       <FirstStepsBanner />
 
       {/* 4 KPI Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <AdminStatCard
           icon={ClipboardList}
           label="Pesanan baru"
           value={countFor('baru') ?? 0}
-          hint="Perlu ditimbang / konfirmasi"
+          hint="Perlu konfirmasi"
           tone={(countFor('baru') ?? 0) > 0 ? 'warning' : 'neutral'}
+          active={tab === 'baru'}
+          onClick={() => selectTab('baru')}
         />
         <AdminStatCard
           icon={Clock}
-          label="Sedang disiapkan"
+          label="Disiapkan"
           value={countFor('siapkan') ?? 0}
-          hint="Dalam proses pengemasan"
+          hint="Sedang dikemas"
           tone="primary"
+          active={tab === 'siapkan'}
+          onClick={() => selectTab('siapkan')}
         />
         <AdminStatCard
           icon={PackageCheck}
           label="Siap diambil"
           value={countFor('siap') ?? 0}
-          hint="Menunggu pembeli datang"
+          hint="Menunggu pembeli"
           tone={(countFor('siap') ?? 0) > 0 ? 'success' : 'neutral'}
           href={canHandOver(store) ? pickupHref() : undefined}
           actionLabel={canHandOver(store) ? 'Serahkan' : undefined}
+          active={tab === 'siap'}
+          onClick={() => selectTab('siap')}
         />
         <AdminStatCard
           icon={CheckCircle2}
-          label="Total aktif"
-          value={active.data?.length ?? 0}
-          hint="Seluruh pesanan berjalan"
+          label="Selesai bulan ini"
+          value={finishedThisMonthCount ?? 0}
+          hint="Transaksi bulan berjalan"
           tone="success"
+          active={tab === 'selesai'}
+          onClick={() => selectTab('selesai')}
         />
       </div>
 
@@ -359,19 +386,18 @@ export function OrderBoard() {
               <h2 className="text-lg font-extrabold">Daftar Pesanan Lapak</h2>
               <p className="text-xs text-muted-foreground">Kelola pesanan dari link toko maupun kasir dalam satu tempat</p>
             </div>
-            <AdminTabs
-              ariaLabel="Status pesanan"
-              value={tab}
-              onChange={(next) => {
-                setTab(next);
-                paged.setPage(1);
-              }}
-              items={BOARD_TABS.map((t) => ({
-                id: t.id,
-                label: t.label,
-                badge: countFor(t.id),
-              }))}
-            />
+            <div className="overflow-x-auto pb-1">
+              <AdminTabs
+                ariaLabel="Status pesanan"
+                value={tab}
+                onChange={selectTab}
+                items={BOARD_TABS.map((t) => ({
+                  id: t.id,
+                  label: t.label,
+                  badge: countFor(t.id),
+                }))}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:items-end">

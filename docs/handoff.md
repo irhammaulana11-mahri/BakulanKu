@@ -517,3 +517,5 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - **Detail Pesanan Pedagang & Panel Bukti Bayar (`/pedagang/pesanan/[orderId]`, 12 Des 2026)**:
   - `order-detail.tsx`: menambahkan tombol `Segarkan` di sebelah `Chat WhatsApp` pada header pesanan.
   - `payment-proof-panel.tsx`: merapikan kartu `Pembayaran di Muka`, menghapus tombol `Chat pembeli` ganda, mengganti pilihan `Transfer | QRIS` menjadi segmented control, menyejajarkan tombol `Belum masuk` dan `Pembayaran masuk` (`grid-cols-2`), menambahkan chip alasan cepat penolakan, serta pratinjau bukti bayar lewat `PreviewDrawer`.
+- **Papan Pesanan Pedagang (`/pedagang/pesanan`, 12 Des 2026)**:
+  - `stat-card.tsx` & `order-board.tsx`: menambahkan dukungan klik (`onClick` & `active`) pada 4 kartu KPI (`Pesanan baru`, `Disiapkan`, `Siap diambil`, `Selesai bulan ini`), memuat data `finished` langsung agar badge tab `Selesai` menghitung jumlah transaksi selesai pada bulan berjalan, serta menyesuaikan ukuran angka & ikon (`grid-cols-2` di mobile/tablet, `text-xl sm:text-2xl xl:text-3xl`).

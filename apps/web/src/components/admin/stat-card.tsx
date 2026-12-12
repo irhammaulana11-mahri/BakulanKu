@@ -1,5 +1,6 @@
 import { ArrowRight, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 export type StatTone = 'primary' | 'success' | 'warning' | 'neutral';
 
@@ -11,6 +12,8 @@ export interface AdminStatCardProps {
   tone?: StatTone;
   href?: string;
   actionLabel?: string;
+  onClick?: () => void;
+  active?: boolean;
 }
 
 const ICON_TONE: Record<StatTone, string> = {
@@ -21,7 +24,7 @@ const ICON_TONE: Record<StatTone, string> = {
 };
 
 /**
- * Reusable Volt-style statistic widget card for all admin pages.
+ * Reusable Volt-style statistic widget card for all admin and merchant pages.
  */
 export function AdminStatCard({
   icon: Icon,
@@ -31,24 +34,46 @@ export function AdminStatCard({
   tone = 'primary',
   href,
   actionLabel,
+  onClick,
+  active = false,
 }: AdminStatCardProps) {
   const formatted = typeof value === 'number' ? value.toLocaleString('id-ID') : value;
 
-  return (
-    <div className="flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-card transition-shadow duration-150 hover:shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-          <p className="mt-1.5 text-2xl font-extrabold tabular-nums tracking-tight sm:text-3xl">{formatted}</p>
-        </div>
-        <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${ICON_TONE[tone]}`}>
-          <Icon aria-hidden className="size-5" />
-        </span>
+  const topContent = (
+    <div className="flex items-start justify-between gap-2 sm:gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">{label}</p>
+        <p className="mt-1 text-xl font-extrabold tabular-nums tracking-tight sm:mt-1.5 sm:text-2xl xl:text-3xl">{formatted}</p>
       </div>
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-11 ${ICON_TONE[tone]}`}>
+        <Icon aria-hidden className="size-4 sm:size-5" />
+      </span>
+    </div>
+  );
+
+  return (
+    <div
+      className={cn(
+        'flex flex-col justify-between rounded-2xl border bg-card p-3.5 shadow-card transition-all duration-150 hover:shadow-sm sm:p-5',
+        active && 'border-primary/50 ring-1 ring-primary/25',
+      )}
+    >
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-pressed={active}
+          className="w-full cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {topContent}
+        </button>
+      ) : (
+        topContent
+      )}
 
       {(hint || (href && actionLabel)) && (
-        <div className="mt-3.5 flex items-center justify-between gap-2 border-t pt-2.5">
-          <span className="truncate text-xs text-muted-foreground">{hint ?? ''}</span>
+        <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5 sm:mt-3.5">
+          <span className="truncate text-[11px] text-muted-foreground sm:text-xs">{hint ?? ''}</span>
           {href && actionLabel && (
             <Link
               href={href}
