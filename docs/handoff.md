@@ -514,3 +514,6 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 
 ## Kategori bawaan toko baru (12 Des 2026)
 - Migrasi 0037 (belum dijalankan): `buat_kategori_bawaan` memakai daftar kelontong eceran+grosir dari PO (struktur hibrid), ditambah dua kategori pasar segar: Sayur & buah, Daging, ayam & ikan, Sembako & curah, Mie instan & makanan kering, Bumbu dapur & bahan masakan, Minuman & sachet, Minuman dingin, Jajanan & snack, **Rokok & tembakau** (ditandai tembakau, aturan 15), Kebersihan diri, Kebersihan rumah, Perlengkapan bayi, Plastik & perlengkapan warung, Obat-obatan & gas, Lainnya (15). Hanya untuk toko baru; toko yang ada tidak diubah (pemilik bisa menambah sendiri). Sub-kategori belum ada di skema (kategori datar).
+- **Detail Pesanan Pedagang & Panel Bukti Bayar (`/pedagang/pesanan/[orderId]`, 12 Des 2026)**:
+  - `order-detail.tsx`: menambahkan tombol `Segarkan` di sebelah `Chat WhatsApp` pada header pesanan.
+  - `payment-proof-panel.tsx`: merapikan kartu `Pembayaran di Muka`, menghapus tombol `Chat pembeli` ganda, mengganti pilihan `Transfer | QRIS` menjadi segmented control, menyejajarkan tombol `Belum masuk` dan `Pembayaran masuk` (`grid-cols-2`), menambahkan chip alasan cepat penolakan, serta pratinjau bukti bayar lewat `PreviewDrawer`.

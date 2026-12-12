@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Package,
   Printer,
+  RefreshCw,
   Settings2,
   ShoppingBag,
   Store,
@@ -356,18 +357,31 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         title={order.buyerName}
         backHref={BACK}
         subtitle={`Pesanan #${order.number} · kode ${order.code} · via ${sourceLabel(order.source)} · ${pickupText(order)}`}
-        // A sale at the stall has no buyer number ('-'): there is nobody to chat with.
-        action={order.source === 'kasir' ? undefined : (
-          <Button
-            asChild
-            variant="ghost"
-            className="gap-2 border border-border bg-card text-foreground hover:bg-surface whitespace-nowrap"
-          >
-            <a href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
-              <MessageCircle aria-hidden className="size-4 text-primary-strong" />
-              Chat WhatsApp
-            </a>
-          </Button>
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              loading={loaded.loading}
+              onClick={() => loaded.reload()}
+              className="gap-2 border border-border bg-card text-foreground hover:bg-surface whitespace-nowrap"
+            >
+              {!loaded.loading && <RefreshCw aria-hidden className="size-4 text-primary-strong" />}
+              Segarkan
+            </Button>
+            {order.source !== 'kasir' && (
+              <Button
+                asChild
+                variant="ghost"
+                className="gap-2 border border-border bg-card text-foreground hover:bg-surface whitespace-nowrap"
+              >
+                <a href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+                  <MessageCircle aria-hidden className="size-4 text-success-strong" />
+                  Chat WhatsApp
+                </a>
+              </Button>
+            )}
+          </div>
         )}
       />
 
