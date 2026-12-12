@@ -4,7 +4,6 @@ import type { REGISTRATION_STATUSES } from '@bakulanku/shared';
 import {
   CheckCircle2,
   ChevronRight,
-  Clock,
   KeyRound,
   RefreshCw,
   UserCheck,
@@ -20,9 +19,11 @@ import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
+import { GOODS_LABELS } from '@/lib/goods';
 import { isAccessLost } from './access';
 import { STATUS_LABELS, formatTime } from './labels';
 import { RegistrationSheet } from './registration-sheet';
@@ -42,6 +43,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
   const [error, setError] = useState<unknown>();
   const [selected, setSelected] = useState<Registration>();
   const [search, setSearch] = useState('');
+  const [goodsFilter, setGoodsFilter] = useState<string>('semua');
   const [notice, setNotice] = useState('');
   const wide = useWide();
   // Only the answer to the latest request may change the list (the filter can be tapped quickly).
@@ -97,14 +99,16 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
   const stats = summary?.registrations;
   const filteredItems = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    if (!needle) return items;
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (goodsFilter !== 'semua' && item.goodsCategory !== goodsFilter) return false;
+      if (!needle) return true;
+      return (
         item.storeName.toLowerCase().includes(needle)
         || item.name.toLowerCase().includes(needle)
-        || item.marketName.toLowerCase().includes(needle),
-    );
-  }, [items, search]);
+        || item.marketName.toLowerCase().includes(needle)
+      );
+    });
+  }, [items, search, goodsFilter]);
   const paged = useClientPagination(filteredItems, 10);
 
   const filterBadge = (filter: Status): number | undefined => {
@@ -116,33 +120,6 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
 
   return (
     <div className="space-y-6">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
-        <p className="inline-flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
-          <Clock aria-hidden className="size-4 shrink-0 text-primary-strong" />
-          <span>
-            {summary
-              ? `Pembaruan terakhir ${formatTime(summary.generatedAt)}`
-              : 'Memuat antrean verifikasi…'}
-          </span>
-        </p>
-        <div className="flex w-full justify-end sm:w-auto">
-          <Button
-            type="button"
-            variant="default"
-            loading={loading}
-            onClick={() => {
-              void load(status);
-              loadSummary();
-            }}
-            className="w-full gap-2 text-sm sm:w-auto"
-          >
-            <RefreshCw aria-hidden className="size-4" />
-            Segarkan
-          </Button>
-        </div>
-      </div>
-
       {/* 4 KPI Metric Widgets */}
       {stats && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -187,36 +164,74 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 id="queue-heading" className="text-lg font-extrabold">Daftar Pendaftaran Pedagang</h2>
-                  <p className="text-xs text-muted-foreground">Pilih baris atau toko untuk memeriksa data dan mengambil keputusan</p>
+                  <p className="text-xs text-muted-foreground">
+                    {summary
+                      ? `Diperbarui ${formatTime(summary.generatedAt)} · Pilih toko untuk memeriksa data`
+                      : 'Pilih baris atau toko untuk memeriksa data dan mengambil keputusan'}
+                  </p>
                 </div>
 
-                <AdminTabs
-                  ariaLabel="Saring menurut status"
-                  value={status}
-                  onChange={(next) => {
-                    setNotice('');
-                    setStatus(next);
-                    paged.setPage(1);
-                  }}
-                  items={FILTERS.map((filter) => ({
-                    id: filter,
-                    label: STATUS_LABELS[filter],
-                    badge: filterBadge(filter),
-                  }))}
-                />
+                <div className="overflow-x-auto pb-1">
+                  <AdminTabs
+                    ariaLabel="Saring menurut status"
+                    value={status}
+                    onChange={(next) => {
+                      setNotice('');
+                      setStatus(next);
+                      paged.setPage(1);
+                    }}
+                    items={FILTERS.map((filter) => ({
+                      id: filter,
+                      label: STATUS_LABELS[filter],
+                      badge: filterBadge(filter),
+                    }))}
+                  />
+                </div>
               </div>
-              <div className="w-full sm:max-w-xs">
-                <TextField
-                  subtle
-                  label="Cari pendaftaran"
-                  type="search"
-                  placeholder="Nama toko, pendaftar, atau pasar…"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    paged.setPage(1);
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-7 md:col-span-8">
+                    <TextField
+                      subtle
+                      label="Cari pendaftaran"
+                      type="search"
+                      placeholder="Nama toko, pendaftar, atau pasar…"
+                      value={search}
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        paged.setPage(1);
+                      }}
+                    />
+                  </div>
+                  <div className="sm:col-span-5 md:col-span-4">
+                    <SearchDropdown
+                      label="Kategori dagangan"
+                      value={goodsFilter}
+                      onChange={(val) => {
+                        setGoodsFilter(val);
+                        paged.setPage(1);
+                      }}
+                      searchPlaceholder="Cari kategori…"
+                      options={[
+                        { value: 'semua', label: 'Semua dagangan' },
+                        ...Object.entries(GOODS_LABELS).map(([value, label]) => ({ value, label })),
+                      ]}
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={loading}
+                  onClick={() => {
+                    void load(status);
+                    loadSummary();
                   }}
-                />
+                  className="w-full shrink-0 gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface sm:w-auto"
+                >
+                  <RefreshCw aria-hidden className="size-4" />
+                  Segarkan
+                </Button>
               </div>
             </div>
           );

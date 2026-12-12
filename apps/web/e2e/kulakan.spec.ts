@@ -39,12 +39,15 @@ test('recording a purchase sends the lines with the total cost and a key, and re
     },
   }));
   await page.goto('/pedagang/kulakan');
-  await page.getByRole('button', { name: 'Catat kulakan' }).click();
-  await page.getByLabel('Barang', { exact: true }).selectOption({ label: 'Sabun Lifebuoy' });
-  await page.getByLabel('Dibeli per').selectOption({ label: 'lusin' });
+  await page.getByRole('link', { name: 'Catat kulakan' }).click();
+  await page.getByLabel('Barang', { exact: true }).click();
+  await page.getByRole('option', { name: /Sabun Lifebuoy/ }).click();
+  await page.getByLabel('Dibeli per').click();
+  await page.getByRole('option', { name: /lusin/ }).click();
   await page.getByLabel(/Jumlah dibeli/).fill('2');
   await page.getByLabel('Total harga beli').fill('150000');
-  await page.getByLabel('Pemasok (boleh dikosongkan)').selectOption({ label: 'Pak Haji' });
+  await page.getByLabel('Pemasok (opsional)').click();
+  await page.getByRole('option', { name: /Pak Haji/ }).click();
   await page.getByRole('button', { name: /Simpan kulakan/ }).click();
   await expect.poll(() => sent).not.toBeNull();
   expect(sent!.body).toMatchObject({ supplierId: id(800), items: [{ productId: id(103), unitId: id(602), quantity: '2', totalCost: 150_000 }] });
@@ -55,7 +58,7 @@ test('recording a purchase sends the lines with the total cost and a key, and re
 test('a form with mistakes says what to fix and sends nothing', async ({ page }) => {
   const calls = await mockApi(page, ownerRoutes());
   await page.goto('/pedagang/kulakan');
-  await page.getByRole('button', { name: 'Catat kulakan' }).click();
+  await page.getByRole('link', { name: 'Catat kulakan' }).click();
   await page.getByRole('button', { name: /Simpan kulakan/ }).click();
   await expect(page.getByText('Pilih barang.')).toBeVisible();
   await expect(page.getByText('Isi total harga beli.')).toBeVisible();

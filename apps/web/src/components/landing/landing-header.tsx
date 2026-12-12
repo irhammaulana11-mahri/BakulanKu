@@ -14,7 +14,7 @@ export function LandingHeader({ activePath }: { activePath?: string }) {
         >
           <BrandLogo />
         </Link>
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-5 text-sm font-semibold text-muted-foreground md:flex">
+        <nav aria-label="Navigasi utama" className="hidden items-center gap-5 text-sm font-semibold text-muted-foreground lg:flex">
           <Link href="/#cara-kerja" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">
             Cara kerja
           </Link>

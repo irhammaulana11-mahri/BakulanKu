@@ -22,16 +22,16 @@ test('the cash screen links to the report, which shows totals, days, channels an
   await page.goto('/pedagang/kas');
   await page.getByRole('link', { name: 'Laporan bulanan' }).click();
   await expect(page.getByRole('heading', { name: 'Laporan kas' })).toBeVisible();
-  await expect(page.getByText('Selisih (uang masuk dikurangi uang keluar)')).toBeVisible();
+  await expect(page.getByText('Selisih bersih')).toBeVisible();
   await expect(page.getByText(/Masuk Rp\s?400\.000/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Uang masuk menurut cara bayar' })).toBeVisible();
   await expect(page.getByText('Transport')).toBeVisible();
-  await expect(page.getByText('Ini laporan uang masuk dan keluar, bukan untung rugi')).toBeVisible();
+  await expect(page.getByText('Ini laporan uang masuk dan keluar, bukan laporan untung rugi.')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
   await page.screenshot({ path: `${SCREENSHOTS}/laporan-kas-360.png`, fullPage: true });
-  await page.getByRole('radio', { name: 'Bulan lalu' }).check();
+  await page.getByRole('tab', { name: 'Bulan lalu' }).click();
   await expect.poll(() => calls.filter((c) => c.path.endsWith('/cash/report')).length).toBe(2);
   const query = new URL(calls.filter((c) => c.path.endsWith('/cash/report')).at(-1)!.path.split(' ')[1]!, 'http://x');
   expect(query.pathname).toContain('/cash/report');
@@ -87,5 +87,5 @@ test('a refused download shows the reason and keeps the report', async ({ page }
   await page.goto('/pedagang/kas/laporan');
   await page.getByRole('button', { name: 'Unduh Excel' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'terlalu banyak' })).toBeVisible();
-  await expect(page.getByText('Selisih (uang masuk dikurangi uang keluar)')).toBeVisible();
+  await expect(page.getByText('Selisih bersih')).toBeVisible();
 });

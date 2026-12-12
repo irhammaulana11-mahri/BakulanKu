@@ -38,7 +38,7 @@ export function AdminTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(id)}
-            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-12 sm:text-sm ${
+            className={`inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
               active
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:bg-surface hover:text-foreground'

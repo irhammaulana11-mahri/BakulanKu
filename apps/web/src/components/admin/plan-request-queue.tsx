@@ -1,7 +1,7 @@
 'use client';
 
 import { PLAN_LABELS, formatRupiah } from '@bakulanku/shared';
-import { CheckCircle2, ChevronRight, Clock, ExternalLink, Eye, FileText, RefreshCw, Wallet, XCircle } from 'lucide-react';
+import { Banknote, CheckCircle2, ChevronRight, Clock, Crown, ExternalLink, Eye, FileText, RefreshCw, Wallet, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { formatTime } from '@/app/(admin)/admin/labels';
 import { AdminStatCard } from '@/components/admin/stat-card';
@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { TextField } from '@/components/ui/text-field';
@@ -52,15 +53,15 @@ function statusTone(status: Item['status']): 'warning' | 'success' | 'neutral' {
 export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const [filter, setFilter] = useState<Filter>('menunggu_review');
   const [q, setQ] = useState('');
+  const [planFilter, setPlanFilter] = useState<string>('semua');
   const [items, setItems] = useState<Item[]>();
   const [pending, setPending] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
   const [notice, setNotice] = useState('');
-  const [preview, setPreview] = useState<{ item: Item; proofIndex: number }>();
+  const [preview, setPreview] = useState<{ item: Item; proofIndex: number; rejecting?: boolean }>();
   const [approving, setApproving] = useState<Item>();
-  const [refusing, setRefusing] = useState<Item>();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -86,12 +87,17 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
   const filteredItems = useMemo(() => {
     if (!items) return [];
     const query = q.trim().toLowerCase();
-    if (!query) return items;
-    return items.filter((item) => (
-      item.storeName.toLowerCase().includes(query)
-      || PLAN_LABELS[item.plan].toLowerCase().includes(query)
-    ));
-  }, [items, q]);
+    return items.filter((item) => {
+      if (planFilter !== 'semua' && item.plan !== planFilter) return false;
+      if (!query) return true;
+      return item.storeName.toLowerCase().includes(query) || PLAN_LABELS[item.plan].toLowerCase().includes(query);
+    });
+  }, [items, q, planFilter]);
+
+  const totalDisplayedAmount = useMemo(
+    () => filteredItems.reduce((sum, item) => sum + item.amount, 0),
+    [filteredItems],
+  );
 
   const paged = useClientPagination(filteredItems, 10);
 
@@ -102,7 +108,6 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
       await work();
       setPreview(undefined);
       setApproving(undefined);
-      setRefusing(undefined);
       setReason('');
       setNotice(done);
       await load();
@@ -115,9 +120,9 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
 
   function handleRefuseSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!refusing || reason.trim().length < 5 || busy) return;
+    if (!preview || reason.trim().length < 5 || busy) return;
     void decide(
-      () => api.request('adminRefusePlanRequest', { params: { requestId: refusing.id }, body: { reason: reason.trim() } }),
+      () => api.request('adminRefusePlanRequest', { params: { requestId: preview.item.id }, body: { reason: reason.trim() } }),
       'Permohonan ditolak. Pedagang diberi kabar lewat WhatsApp.',
     );
   }
@@ -136,7 +141,11 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="plan-queue-heading" className="text-lg font-extrabold">Daftar Permohonan Paket</h2>
-          <p className="text-xs text-muted-foreground">Pilih permohonan untuk memeriksa bukti transfer dan mengambil keputusan</p>
+          <p className="text-xs text-muted-foreground">
+            {lastUpdated
+              ? `Diperbarui ${formatTime(lastUpdated)} · Pilih permohonan untuk memeriksa bukti transfer`
+              : 'Pilih permohonan untuk memeriksa bukti transfer dan mengambil keputusan'}
+          </p>
         </div>
         <div className="overflow-x-auto pb-1">
           <AdminTabs
@@ -151,18 +160,49 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
           />
         </div>
       </div>
-      <div className="w-full sm:max-w-xs">
-        <TextField
-          subtle
-          label="Cari permohonan"
-          type="search"
-          placeholder="Nama toko atau nama paket…"
-          value={q}
-          onChange={(event) => {
-            setQ(event.target.value);
-            paged.setPage(1);
-          }}
-        />
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="sm:col-span-7 md:col-span-8">
+            <TextField
+              subtle
+              label="Cari permohonan"
+              type="search"
+              placeholder="Nama toko atau nama paket…"
+              value={q}
+              onChange={(event) => {
+                setQ(event.target.value);
+                paged.setPage(1);
+              }}
+            />
+          </div>
+          <div className="sm:col-span-5 md:col-span-4">
+            <SearchDropdown
+              label="Paket"
+              value={planFilter}
+              onChange={(val) => {
+                setPlanFilter(val);
+                paged.setPage(1);
+              }}
+              searchPlaceholder="Cari paket…"
+              options={[
+                { value: 'semua', label: 'Semua paket' },
+                { value: 'pedagang', label: PLAN_LABELS.pedagang },
+                { value: 'juragan', label: PLAN_LABELS.juragan },
+              ]}
+            />
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          loading={loading}
+          onClick={() => void load()}
+          className="w-full shrink-0 gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface sm:w-auto"
+        >
+          <RefreshCw aria-hidden className="size-4" />
+          Segarkan
+        </Button>
       </div>
     </div>
   );
@@ -196,45 +236,35 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
 
   return (
     <div className="space-y-6">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
-        <p className="inline-flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
-          <Clock aria-hidden className="size-4 shrink-0 text-primary-strong" />
-          <span>
-            {lastUpdated
-              ? `Pembaruan terakhir ${formatTime(lastUpdated)}`
-              : 'Memuat antrean permohonan…'}
-          </span>
-        </p>
-        <div className="flex w-full justify-end sm:w-auto">
-          <Button
-            type="button"
-            variant="default"
-            loading={loading}
-            onClick={() => void load()}
-            className="w-full gap-2 text-sm sm:w-auto"
-          >
-            <RefreshCw aria-hidden className="size-4" />
-            Segarkan
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Metric Widgets */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* 4 KPI Metric Widgets */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
           icon={Clock}
           label="Perlu diperiksa"
           value={pending}
-          hint="Menunggu pemeriksaan bukti transfer"
+          hint="Menunggu pemeriksaan bukti"
           tone={pending > 0 ? 'warning' : 'success'}
         />
         <AdminStatCard
           icon={Wallet}
-          label="Ditampilkan pada tab ini"
+          label="Ditampilkan"
           value={items ? filteredItems.length : '—'}
           hint={filter === 'menunggu_review' ? 'Permohonan aktif' : filter === 'disetujui' ? 'Sudah disetujui' : 'Sudah ditolak'}
           tone="primary"
+        />
+        <AdminStatCard
+          icon={Banknote}
+          label="Total nominal"
+          value={items ? formatRupiah(totalDisplayedAmount) : '—'}
+          hint="Akumulasi pada tab ini"
+          tone="success"
+        />
+        <AdminStatCard
+          icon={Crown}
+          label="Status antrean"
+          value={pending > 0 ? 'Ada antrean' : 'Bersih'}
+          hint={lastUpdated ? `Update ${time.format(new Date(lastUpdated))}` : 'Memuat data…'}
+          tone="neutral"
         />
       </div>
 
@@ -291,17 +321,19 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {item.proofs.length > 0 && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setPreview({ item, proofIndex: 0 })}
-                                className="gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface"
-                              >
-                                <Eye className="size-3.5 text-primary-strong" aria-hidden="true" />
-                                Periksa
-                              </Button>
-                            )}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                setActionError('');
+                                setReason('');
+                                setPreview({ item, proofIndex: 0, rejecting: false });
+                              }}
+                              className="gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface"
+                            >
+                              <Eye className="size-3.5 text-primary-strong" aria-hidden="true" />
+                              Periksa
+                            </Button>
                             {item.status === 'menunggu_review' && (
                               <Button
                                 type="button"
@@ -348,18 +380,20 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
                       </p>
                     )}
                     <div className="flex flex-wrap gap-2">
-                      {item.proofs.length > 0 && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setPreview({ item, proofIndex: 0 })}
-                          className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface"
-                        >
-                          <Eye className="size-3.5 text-primary-strong" aria-hidden="true" />
-                          Periksa bukti
-                          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                        </Button>
-                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setActionError('');
+                          setReason('');
+                          setPreview({ item, proofIndex: 0, rejecting: false });
+                        }}
+                        className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface"
+                      >
+                        <Eye className="size-3.5 text-primary-strong" aria-hidden="true" />
+                        Periksa bukti
+                        <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      </Button>
                       {item.status === 'menunggu_review' && (
                         <Button
                           type="button"
@@ -383,42 +417,102 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
 
       <PreviewDrawer
         open={preview !== undefined}
-        onOpenChange={(open) => !open && setPreview(undefined)}
-        title={preview ? `Bukti Transfer · ${preview.item.storeName}` : 'Bukti Transfer'}
-        subtitle={preview ? `Paket ${PLAN_LABELS[preview.item.plan]} (${CYCLE[preview.item.cycle]}) · ${formatRupiah(preview.item.amount)}` : undefined}
+        onOpenChange={(open) => !open && !busy && setPreview(undefined)}
+        title={preview
+          ? preview.rejecting
+            ? `Tolak permohonan ${preview.item.storeName}`
+            : `Bukti Transfer · ${preview.item.storeName}`
+          : 'Bukti Transfer'}
+        subtitle={preview
+          ? preview.rejecting
+            ? 'Alasan penolakan akan dikirimkan kepada pedagang melalui WhatsApp.'
+            : `Paket ${PLAN_LABELS[preview.item.plan]} (${CYCLE[preview.item.cycle]}) · ${formatRupiah(preview.item.amount)}`
+          : undefined}
         footer={preview && preview.item.status === 'menunggu_review' ? (
-          <div className="grid w-full grid-cols-2 gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const target = preview.item;
-                setPreview(undefined);
-                setActionError('');
-                setReason('');
-                setRefusing(target);
-              }}
-              className="border border-border bg-card text-destructive hover:bg-surface"
-            >
-              <XCircle aria-hidden className="size-4" />
-              Tolak
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                const target = preview.item;
-                setPreview(undefined);
-                setActionError('');
-                setApproving(target);
-              }}
-            >
-              <CheckCircle2 aria-hidden className="size-4" />
-              Setujui
-            </Button>
-          </div>
+          preview.rejecting ? (
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setActionError('');
+                  setPreview({ ...preview, rejecting: false });
+                }}
+                className="border border-border bg-card text-foreground hover:bg-surface"
+              >
+                Kembali
+              </Button>
+              <Button
+                type="submit"
+                form="refuse-plan-request-form"
+                variant="destructive"
+                loading={busy}
+                disabled={reason.trim().length < 5}
+              >
+                Tolak permohonan
+              </Button>
+            </div>
+          ) : (
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setActionError('');
+                  setReason('');
+                  setPreview({ ...preview, rejecting: true });
+                }}
+                className="border border-border bg-card text-destructive hover:bg-surface"
+              >
+                <XCircle aria-hidden className="size-4" />
+                Tolak
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  const target = preview.item;
+                  setPreview(undefined);
+                  setActionError('');
+                  setApproving(target);
+                }}
+              >
+                <CheckCircle2 aria-hidden className="size-4" />
+                Setujui
+              </Button>
+            </div>
+          )
         ) : undefined}
       >
-        {preview && activeProof && (
+        {preview && preview.rejecting ? (
+          <form id="refuse-plan-request-form" onSubmit={handleRefuseSubmit} noValidate className="flex flex-col gap-4">
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-muted-foreground">Pilih alasan cepat (opsional)</p>
+              <div className="flex flex-wrap gap-2">
+                {REFUSAL_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setReason(preset)}
+                    className="min-h-10 cursor-pointer rounded-xl border border-border bg-surface/60 px-3 py-1.5 text-left text-xs font-semibold text-foreground transition-colors hover:bg-surface"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <TextAreaField
+              label="Alasan penolakan"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={300}
+              hint="Minimal 5 huruf. Contoh: Nominal transfer kurang dari harga paket."
+            />
+
+            <FormError message={actionError || undefined} />
+          </form>
+        ) : preview && activeProof ? (
           <div className="space-y-4">
             {preview.item.proofs.length > 1 && (
               <div className="flex flex-wrap gap-2">
@@ -468,6 +562,8 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
               </Button>
             </div>
           </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Belum ada bukti transfer yang diunggah.</p>
         )}
       </PreviewDrawer>
 
@@ -480,63 +576,6 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
         onConfirm={() => approving && void decide(() => api.request('adminApprovePlanRequest', { params: { requestId: approving.id } }), 'Permohonan disetujui. Pedagang diberi kabar lewat WhatsApp.')}
         onCancel={() => setApproving(undefined)}
       />
-
-      <PreviewDrawer
-        open={refusing !== undefined}
-        onOpenChange={(open) => !open && !busy && setRefusing(undefined)}
-        title={refusing ? `Tolak permohonan ${refusing.storeName}` : 'Tolak permohonan'}
-        subtitle="Alasan penolakan akan dikirimkan kepada pedagang melalui WhatsApp."
-        footer={(
-          <div className="grid w-full grid-cols-2 gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setRefusing(undefined)}
-              className="border border-border bg-card text-foreground hover:bg-surface"
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              form="refuse-plan-request-form"
-              variant="destructive"
-              loading={busy}
-              disabled={reason.trim().length < 5}
-            >
-              Tolak permohonan
-            </Button>
-          </div>
-        )}
-      >
-        <form id="refuse-plan-request-form" onSubmit={handleRefuseSubmit} noValidate className="flex flex-col gap-4">
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-muted-foreground">Pilih alasan cepat (opsional)</p>
-            <div className="flex flex-wrap gap-2">
-              {REFUSAL_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setReason(preset)}
-                  className="min-h-10 cursor-pointer rounded-xl border border-border bg-surface/60 px-3 py-1.5 text-left text-xs font-semibold text-foreground transition-colors hover:bg-surface"
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <TextAreaField
-            label="Alasan penolakan"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={300}
-            hint="Minimal 5 huruf. Contoh: Nominal transfer kurang dari harga paket."
-          />
-
-          <FormError message={actionError || undefined} />
-        </form>
-      </PreviewDrawer>
     </div>
   );
 }

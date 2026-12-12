@@ -206,8 +206,8 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
                     }}
                     className={
                       reason === preset
-                        ? 'rounded-full border border-primary bg-primary-soft px-3 py-1 text-xs font-bold text-primary-strong'
-                        : 'rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground hover:bg-surface'
+                        ? 'min-h-12 cursor-pointer rounded-full border border-primary bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-strong'
+                        : 'min-h-12 cursor-pointer rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-surface'
                     }
                   >
                     {preset}

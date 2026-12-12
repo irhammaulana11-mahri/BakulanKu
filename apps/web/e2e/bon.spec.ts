@@ -22,7 +22,7 @@ test('the list shows who still owes, and a tap opens the balance and history', a
   await expect(page.getByRole('heading', { name: 'Bon pelanggan' })).toBeVisible();
   await page.getByRole('button', { name: /Bu Rina/ }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/Batas bon Rp\s?100\.000/)).toBeVisible();
+  await expect(dialog.getByText(/Batas bon: Rp\s?100\.000/)).toBeVisible();
   await expect(dialog.getByText('Belanja sayur')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   await checkA11y(page);
@@ -37,7 +37,7 @@ test('adding a customer sends the number in +62 form; a bad number sends nothing
   }));
   await page.goto('/pedagang/bon');
   await page.getByRole('button', { name: 'Tambah pelanggan' }).click();
-  await page.getByLabel('Nama', { exact: true }).fill('Bu Rina');
+  await page.getByLabel('Nama pelanggan', { exact: true }).fill('Bu Rina');
   await page.getByLabel(/Nomor WhatsApp/).fill('12345');
   await page.getByRole('button', { name: 'Simpan pelanggan' }).click();
   await expect(page.getByText(/Nomor WhatsApp tidak valid/)).toBeVisible();
@@ -108,7 +108,7 @@ test('the owner can switch the reminder off for a customer, and the screen says 
   }));
   await page.goto('/pedagang/bon');
   await page.getByRole('button', { name: /Bu Rina/ }).click();
-  await expect(page.getByText(/paling banyak 3 kali, jarak 3 hari/)).toBeVisible();
+  await expect(page.getByText(/maksimal 3x tiap 3 hari/)).toBeVisible();
   await page.getByRole('button', { name: 'Matikan pengingat WhatsApp' }).click();
   await expect.poll(() => sent).toEqual({ remindersOn: false });
 });

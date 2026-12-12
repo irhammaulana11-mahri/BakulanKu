@@ -74,7 +74,7 @@ export function NoticeBadge({
           type="button"
           aria-label="Tutup notifikasi"
           onClick={dismiss}
-          className="ml-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring"
+          className="-my-2 -mr-2 ml-1 inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <X aria-hidden className="size-3.5" />
         </button>

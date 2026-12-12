@@ -470,3 +470,25 @@ mengunggah bukti lewat link pesanan, pedagang mengecek lalu menekan "Pembayaran 
 - Pedagang: `payment-proof-panel.tsx` di detail pesanan (lihat bukti, "Pembayaran masuk" dengan pilihan Transfer/QRIS, "Belum masuk" dengan catatan, chat WA). Fungsional; **Antigravity menata ulang tampilannya**.
 - Klaim: aturan 16 di CLAUDE.md/AGENTS.md, syarat, bantuan, perbandingan paket diubah (bayar di muka ke pedagang, tanpa biaya admin). Butir Xendit dihapus dari kebijakan privasi (tidak dipakai). "Dalam Pengembangan" sekarang: bon dari pesanan online, laporan gabungan antar lapak.
 - e2e baru `bayar-di-muka.spec.ts` (3). Spec lama yang gagal karena redesain (kode-ambil, pesanan, qris, toko-publik, alur-pembeli, pesanan-status) bukan dari perubahan ini; tugas Antigravity.
+
+## Perbaikan UI/UX Admin, Kasir, Langganan, OTP, dan Halaman Publik (Antigravity, 12 Des 2026)
+
+- **Admin Pengaturan (`/admin/pengaturan`)**:
+  - `settings-form.tsx`: seksi Identitas Platform & Kontak Publik (`sm:grid-cols-2`), penghitung karakter deskripsi, pratinjau footer realistis (`lg:sticky`), serta tombol `Simpan pengaturan` & `Batalkan perubahan` di kiri footer form.
+  - `billing-settings.tsx`: tab Harga Paket dikelompokkan per paket dengan pratinjau Rupiah langsung & badge hemat tahunan; tab Rekening Penerima memakai `SearchDropdown` bank, seksi verifikasi keamanan terpisah, kartu `Rekening Aktif` berheader, dan tombol simpan di kiri.
+  - `wa-gateways.tsx`: tata letak master–detail 2 panel (`lg:grid-cols-12`) dengan daftar jalur di kiri, indikator alur 3 langkah, form 2 kolom, dan blok `Uji & Aktivasi Jalur` di kanan.
+- **Admin Verifikasi & Permohonan (`/admin/verifikasi`, `/admin/permohonan`)**:
+  - `registration-queue.tsx` & `plan-request-queue.tsx`: menghapus toolbar atas terpisah dan tombol `Buka Dashboard`; menyatukan input cari, `SearchDropdown` kategori dagangan/paket, dan `Segarkan` dalam 1 bar; menyeragamkan 4 KPI `AdminStatCard`, `AdminTabs`, tabel desktop (`useWide()`), kartu mobile/tablet, serta `TablePagination`.
+  - `plan-request-queue.tsx`: `PreviewDrawer` bukti transfer terintegrasi dengan mode penolakan (`Kembali` ↔ `Tolak permohonan`) dan chip alasan cepat.
+- **Admin Detail Toko (`/admin/toko/[storeId]`)**:
+  - `directory.tsx` & `subscription-panel.tsx`: merapikan header stat & tombol aksi responsif, `AdminTabs` scrollable, serta tata letak 2 kolom (`Paket Langganan` & `Tagihan`) tanpa tombol melebar penuh dan `PreviewDrawer` dengan `footer`.
+- **Kasir (`/pedagang/kasir`)**:
+  - `merchant-shell.tsx`: memindahkan menu `Kasir` ke `Menu Utama`.
+  - `pos-screen.tsx`, `pos-picker.tsx`, `pos-checkout.tsx`, `pos-history.tsx`: tata letak *full-screen* split-screen, nama toko & jam otomatis di header, tab `Kasir` & `Histori Transaksi` (dengan pencarian, filter status, jumlah data, pagination, dan label `Batalkan transaksi`), mode `Grid` / `Daftar`, filter jumlah data & pagination katalog, kontrol `- / qty / +` & toast pada kartu, serta cetak struk langsung di halaman yang sama via `printReceiptBrowser` dan `PreviewDrawer`.
+- **Langganan Pedagang (`/pedagang/lainnya?tab=langganan`)**:
+  - `billing.tsx` & `plan-requests.tsx`: memberi jarak antar bagian, kartu pilihan paket 2 kolom (`sm:grid-cols-2`), `PreviewDrawer` bukti transfer, dan `ConfirmDialog` pembatalan permohonan.
+- **OTP, Pesanan & Halaman Publik**:
+  - `otp-step.tsx` & `reauth-provider.tsx`: input OTP 6 kotak individual di atas `<input>` aksesibel tunggal dan perapian pill status modal.
+  - `order-detail.tsx`: tombol `Cetak struk` dan `Kirim struk WA` hanya aktif saat status `siap_diambil` atau `selesai`.
+  - `landing-header.tsx`, `lacak/page.tsx`, `lacak/track-form.tsx`, `info-page.tsx`, `site-footer.tsx`, `footer-profile.tsx`: menyamakan header landing page untuk `/lacak` & `/bantuan`, menata ulang form `/lacak` dengan hasil inline di bawahnya, merapikan sidebar daftar isi `/bantuan`, serta menyeimbangkan footer 2 sub-kolom `Menu cepat`.
+- **Verifikasi**: seluruh file yang diubah lulus `eslint --max-warnings 0`, `pnpm --filter @bakulanku/web typecheck`, dan `pnpm --filter @bakulanku/web build` (`next build`, 47/47 halaman).

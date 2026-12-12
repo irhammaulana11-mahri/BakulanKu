@@ -20,13 +20,13 @@ const stockRoutes = (overrides = {}) => merchantRoutes({
   ...overrides,
 });
 
-test('shows stock and history, and the owner records goods in with a ready reason', async ({ page }) => {
+test('shows stock and history, and the owner records damaged goods with a ready reason', async ({ page }) => {
   const calls = await mockApi(page, stockRoutes({
     [`POST ${storePath('/stock-adjustments')}`]: () => ({
       status: 201,
       body: {
-        stock: '13',
-        movement: { id: id(303), kind: 'masuk', quantity: '10', reason: 'Kulakan', orderNumber: null, recordedByName: 'Bu Sri', createdAt: '2026-12-07T03:00:00.000Z' },
+        stock: '2',
+        movement: { id: id(303), kind: 'rusak', quantity: '-1', reason: 'Kedaluwarsa', orderNumber: null, recordedByName: 'Bu Sri', createdAt: '2026-12-07T03:00:00.000Z' },
       },
     }),
   }));
@@ -41,21 +41,21 @@ test('shows stock and history, and the owner records goods in with a ready reaso
   await page.screenshot({ path: `${SCREENSHOTS}/stok-barang-360.png`, fullPage: true });
 
   await page.getByRole('button', { name: 'Ubah stok' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Ubah stok Sabun Lifebuoy' });
-  await expect(sheet.getByRole('radio', { name: 'Barang masuk' })).toBeChecked();
-  for (let i = 0; i < 10; i += 1) await sheet.getByRole('button', { name: 'Tambah 1 pcs' }).click();
-  await expect(sheet.getByText('Stok jadi 13 pcs')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Kulakan' }).click();
-  expect(await smallTargets(page, 'dialog')).toEqual([]);
+  const sheet = page.locator('#ubah-stok').locator('..');
+  await expect(sheet.getByRole('radio', { name: 'Rusak' })).toBeChecked();
+  await sheet.getByRole('button', { name: 'Tambah 1 pcs' }).click();
+  await expect(sheet.getByText('Stok jadi 2 pcs')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Kedaluwarsa' }).click();
+  expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
   await page.screenshot({ path: `${SCREENSHOTS}/stok-ubah-360.png` });
   await sheet.getByRole('button', { name: 'Simpan perubahan stok' }).click();
 
-  await expect(sheet).toBeHidden();
-  await expect(page.getByText('Tersimpan. Stok sekarang 13 pcs.')).toBeVisible();
-  await expect(page.getByText('+10 pcs')).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('Tersimpan. Stok sekarang 2 pcs.')).toBeVisible();
+  await expect(page.getByText('−1 pcs')).toBeVisible();
   const post = calls.find((c) => c.method === 'POST');
-  expect(post?.body).toEqual({ productId: PRODUCT.sabun, kind: 'masuk', quantity: '10', reason: 'Kulakan' });
+  expect(post?.body).toEqual({ productId: PRODUCT.sabun, kind: 'rusak', quantity: '1', reason: 'Kedaluwarsa' });
   expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
 });
 
@@ -71,7 +71,7 @@ test('a retry after a dropped connection reuses the same key', async ({ page }) 
   }));
   await page.goto(`/pedagang/produk/${PRODUCT.sabun}`);
   await page.getByRole('button', { name: 'Ubah stok' }).click();
-  const sheet = page.getByRole('dialog');
+  const sheet = page.locator('#ubah-stok').locator('..');
   await sheet.getByRole('radio', { name: 'Hitung ulang' }).check();
   await sheet.getByLabel('Jumlah di rak sekarang').fill('3');
   await sheet.getByRole('textbox', { name: 'Alasan' }).fill('Hitung rak');
@@ -99,22 +99,22 @@ test('fractions only for weighed goods', async ({ page }) => {
   await page.goto(`/pedagang/produk/${PRODUCT.cabai}`);
   await expect(page.getByText('2,5 kg', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Ubah stok' }).click();
-  const sheet = page.getByRole('dialog');
+  const sheet = page.locator('#ubah-stok').locator('..');
   await sheet.getByRole('radio', { name: 'Rusak' }).check();
   await sheet.getByLabel('Jumlah rusak atau hilang').fill('1,25');
   await expect(sheet.getByText('Stok jadi 1,25 kg')).toBeVisible();
   await sheet.getByRole('button', { name: 'Kedaluwarsa' }).click();
   await sheet.getByRole('button', { name: 'Simpan perubahan stok' }).click();
-  await expect(sheet).toBeHidden();
+  await expect(sheet).toHaveCount(0);
   expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ kind: 'rusak', quantity: '1.25' });
 
   // Packaged goods refuse a fraction before anything is sent.
   await page.goto(`/pedagang/produk/${PRODUCT.sabun}`);
   await page.getByRole('button', { name: 'Ubah stok' }).click();
-  await page.getByRole('dialog').getByLabel('Jumlah masuk').fill('1,5');
-  await page.getByRole('dialog').getByRole('button', { name: 'Kulakan' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Simpan perubahan stok' }).click();
-  await expect(page.getByRole('dialog').getByText('Jumlah harus angka bulat')).toBeVisible();
+  await page.locator('#ubah-stok').getByLabel('Jumlah rusak atau hilang').fill('1,5');
+  await page.locator('#ubah-stok').getByRole('button', { name: 'Kedaluwarsa' }).click();
+  await page.locator('#ubah-stok').getByRole('button', { name: 'Simpan perubahan stok' }).click();
+  await expect(page.locator('#ubah-stok').getByText('Jumlah harus angka bulat')).toBeVisible();
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
 });
 
@@ -139,7 +139,7 @@ test('where purchasing exists, goods in is not offered and the sheet points to K
   await page.goto(`/pedagang/produk/${PRODUCT.sabun}`);
   await expect(page.getByText('Stok menipis')).toBeVisible();
   await page.getByRole('button', { name: 'Ubah stok' }).click();
-  const sheet = page.getByRole('dialog');
+  const sheet = page.locator('#ubah-stok').locator('..');
   await expect(sheet.getByRole('radio', { name: 'Barang masuk' })).toHaveCount(0);
   await expect(sheet.getByRole('radio', { name: 'Rusak' })).toBeChecked();
   await expect(sheet.getByRole('link', { name: 'Kulakan' })).toHaveAttribute('href', '/pedagang/kulakan');

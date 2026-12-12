@@ -425,14 +425,14 @@ export function AdminShell({
             <div className="space-y-3">
               {showMenu && (
                 <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                  <Link href="/admin/ringkasan" className="inline-flex min-h-9 items-center gap-1 hover:text-foreground">
+                  <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center gap-1 hover:text-foreground">
                     <Home aria-hidden className="size-3.5" />
                     <span>Admin</span>
                   </Link>
                   <ChevronRight aria-hidden className="size-3.5" />
                   {breadcrumbDetail && currentSection ? (
                     <>
-                      <Link href={currentSection.href} className="inline-flex min-h-9 items-center hover:text-foreground">
+                      <Link href={currentSection.href} className="inline-flex min-h-12 items-center hover:text-foreground">
                         {headingTitle}
                       </Link>
                       <ChevronRight aria-hidden className="size-3.5" />

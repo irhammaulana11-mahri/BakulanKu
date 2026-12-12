@@ -38,7 +38,7 @@ test('the quick links reach the landing sections and the sign-up page', async ({
   await mockApi(page, withPhone(null));
   await page.goto('/bantuan');
   const quick = page.getByRole('contentinfo').getByRole('navigation', { name: 'Menu cepat' });
-  await expect(quick.getByRole('link')).toHaveText(['Beranda', 'Cara kerja', 'Fitur', 'Harga', 'Tanya jawab', 'Daftar', 'Masuk']);
+  await expect(quick.getByRole('link')).toHaveText(['Beranda', 'Cara kerja', 'Fitur', 'Harga', 'Tanya jawab', 'Lacak pesanan', 'Daftar', 'Masuk']);
   await quick.getByRole('link', { name: 'Harga' }).click();
   await expect(page).toHaveURL(/\/#harga$/);
   await page.getByRole('contentinfo').getByRole('link', { name: 'Daftar', exact: true }).click();

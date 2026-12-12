@@ -43,13 +43,13 @@ test('counting saves only what was typed, and finishing asks first and then show
     [`POST ${storePath(`/stock-takes/${id(700)}/finish`)}`]: () => { finished = true; return { body: take({ status: 'selesai', finishedAt: '2026-12-10T08:00:00.000Z', countedCount: 1, lines: [line(103, 'Sabun Lifebuoy', 'pcs', '3', '2', '-1', '-1'), line(104, 'Kopi sachet', 'sachet', '40')] }) }; },
   }));
   await page.goto('/pedagang/opname');
-  await page.getByLabel('Jumlah Sabun Lifebuoy dihitung (pcs)').fill('2');
-  await page.getByRole('button', { name: 'Selesaikan opname' }).click();
-  await expect(page.getByText('Selesaikan opname?')).toBeVisible();
+  await page.getByRole('listitem').filter({ hasText: 'Sabun Lifebuoy' }).getByLabel('Hasil hitung (pcs)').fill('2');
+  await page.getByRole('button', { name: 'Selesaikan opname' }).first().click();
+  await expect(page.getByText('Selesaikan stok opname?')).toBeVisible();
   expect(counts).toEqual({ counts: [{ productId: id(103), counted: '2' }] });
   await page.getByRole('button', { name: 'Ya, selesaikan' }).click();
-  await expect(page.getByText('Selesai. Stok sudah disesuaikan dengan hasil hitung.')).toBeVisible();
-  await expect(page.getByText('Catatan 3 → hitung 2 pcs')).toBeVisible();
+  await expect(page.getByText('Stok opname selesai dan stok telah disesuaikan.')).toBeVisible();
+  await expect(page.getByText('Catatan 3 → Hitung 2 pcs')).toBeVisible();
   await expect(page.getByText('-1', { exact: true })).toBeVisible();
 });
 
@@ -59,8 +59,8 @@ test('a fraction of a pack is refused on the screen before anything is sent', as
     [`GET ${storePath(`/stock-takes/${id(700)}`)}`]: () => ({ body: take() }),
   }));
   await page.goto('/pedagang/opname');
-  await page.getByLabel('Jumlah Sabun Lifebuoy dihitung (pcs)').fill('1,5');
-  await page.getByRole('button', { name: 'Simpan hitungan' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Sabun Lifebuoy' }).getByLabel('Hasil hitung (pcs)').fill('1,5');
+  await page.getByRole('button', { name: 'Simpan hitungan' }).first().click();
   await expect(page.getByText(/bulat|tidak boleh/i).first()).toBeVisible();
   expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(0);
 });

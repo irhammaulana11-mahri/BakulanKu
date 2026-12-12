@@ -124,13 +124,13 @@ test.describe('Kasir', () => {
     await page.getByRole('button', { name: /Kopi sachet/ }).click();
     await page.getByRole('button', { name: /1 jenis barang/ }).click();
     await page.getByRole('button', { name: /Selesai/ }).click();
-    await page.getByRole('button', { name: 'Batalkan penjualan ini' }).click();
+    await page.getByRole('button', { name: 'Batalkan penjualan' }).click();
     await page.getByLabel('Alasan pembatalan').fill('Pembeli batal');
     await page.getByRole('button', { name: 'Ya, batalkan' }).click();
     await expect(page.getByRole('heading', { name: 'Penjualan #57 dibatalkan' })).toBeVisible();
     expect(voidBody).toEqual({ reason: 'Pembeli batal' });
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2);
-    await expect(page.getByRole('button', { name: 'Batalkan penjualan ini' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Batalkan penjualan' })).toHaveCount(0);
   });
 
   test('puts a sale on a customer’s bon, names the customer in the body, and refuses over the limit before asking the server', async ({ page }) => {
@@ -143,7 +143,8 @@ test.describe('Kasir', () => {
     await page.getByRole('button', { name: /1 jenis barang/ }).click();
     await page.getByRole('radio', { name: 'Bon' }).check();
     await expect(page.getByRole('button', { name: /Selesai/ })).toBeDisabled();
-    await page.getByLabel('Bon atas nama').selectOption({ label: 'Bu Ani · utang Rp2.000' });
+    await page.getByLabel('Bon atas nama').click();
+    await page.getByRole('option', { name: 'Bu Ani · utang Rp2.000' }).click();
     await expect(page.getByText('Batas bon Rp5.000.')).toBeVisible();
     expect(await smallTargets(page)).toEqual([]);
     await checkA11y(page);
@@ -159,7 +160,8 @@ test.describe('Kasir', () => {
     await page.getByRole('button', { name: 'Tambah ke penjualan' }).click();
     await page.getByRole('button', { name: /1 jenis barang/ }).click();
     await page.getByRole('radio', { name: 'Bon' }).check();
-    await page.getByLabel('Bon atas nama').selectOption({ label: 'Bu Ani · utang Rp2.000' });
+    await page.getByLabel('Bon atas nama').click();
+    await page.getByRole('option', { name: 'Bu Ani · utang Rp2.000' }).click();
     await expect(page.getByText('Bon ini melewati batas bon pelanggan.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Selesai/ })).toBeDisabled();
   });
@@ -179,15 +181,15 @@ test.describe('Kasir', () => {
     await page.goto('/pedagang/kasir/riwayat');
     await expect(page.getByRole('heading', { level: 1, name: 'Penjualan kasir' })).toBeVisible();
     await expect(page.getByText('#57')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Struk' })).toHaveAttribute('href', `/pedagang/kasir/struk/${SALE_ID}`);
+    await expect(page.getByRole('button', { name: 'Cetak struk' })).toBeVisible();
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
     await checkA11y(page);
-    await page.getByRole('button', { name: 'Batalkan' }).click();
+    await page.getByRole('button', { name: 'Batalkan transaksi' }).click();
     await page.getByLabel('Alasan pembatalan').fill('Salah catat');
     await page.getByRole('button', { name: 'Ya, batalkan' }).click();
     await expect(page.getByText('Penjualan #57 dibatalkan.')).toBeVisible();
-    await expect(page.getByText('Dibatalkan', { exact: true })).toBeVisible();
+    await expect(page.getByRole('list').getByText('Dibatalkan', { exact: true })).toBeVisible();
     expect(voidBody).toEqual({ reason: 'Salah catat' });
   });
 

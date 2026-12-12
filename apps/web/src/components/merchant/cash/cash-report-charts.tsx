@@ -95,7 +95,7 @@ export function DailyCashFlowChart({ days }: { days: DailyCashPoint[] }) {
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto pb-1">
+      <div tabIndex={0} className="mt-4 overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-ring">
         <svg
           viewBox={`0 0 ${svgWidth} 205`}
           preserveAspectRatio="xMidYMid meet"

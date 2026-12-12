@@ -36,7 +36,7 @@ test.describe('pemilik', () => {
     await expect(page.getByRole('heading', { name: 'Ganti atau perpanjang paket' })).toBeVisible();
     const ask = page.getByRole('button', { name: 'Ajukan paket' });
     await expect(ask).toBeDisabled();
-    await page.getByRole('radio', { name: /Juragan · Bulanan/ }).check();
+    await page.getByRole('radio', { name: /Juragan\s+Bulanan/ }).check();
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page, 'section[aria-labelledby="plan-request-title"]')).toEqual([]);
     await ask.click();
@@ -57,8 +57,10 @@ test.describe('pemilik', () => {
     await expect(page.getByText('Menunggu bukti transfer')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kirim ke admin' })).toBeDisabled();
     await page.getByLabel('Pilih bukti transfer').setInputFiles({ name: 'bukti.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 contoh') });
-    await expect(page.getByText('1 berkas bukti terunggah.')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Bukti 1 \(PDF\)/ })).toHaveAttribute('href', /\/billing\/requests\/.*\/proof\/00000000-0000-4000-8000-000000000081$/);
+    await expect(page.getByText(/Bukti transfer \(1\/\d+\)/)).toBeVisible();
+    await page.getByRole('button', { name: /Bukti 1 \(PDF\)/ }).click();
+    await expect(page.getByRole('link', { name: 'Buka PDF di tab baru' })).toHaveAttribute('href', /\/billing\/requests\/.*\/proof\/00000000-0000-4000-8000-000000000081$/);
+    await page.getByRole('button', { name: 'Tutup', exact: true }).click();
     await page.getByRole('button', { name: 'Kirim ke admin' }).click();
     await expect(page.getByText('Sedang diperiksa admin')).toBeVisible();
     expect(sent).toEqual(['proof', 'submit']);
@@ -87,7 +89,7 @@ test.describe('pemilik', () => {
       [`POST ${storePath('/billing/requests')}`]: () => fail(409, 'permohonan_terbuka', 'Anda masih punya permohonan paket yang belum selesai. Selesaikan atau batalkan dulu.'),
     }));
     await page.goto('/pedagang/lainnya?tab=langganan');
-    await page.getByRole('radio', { name: /Pedagang · Bulanan/ }).check();
+    await page.getByRole('radio', { name: /Pedagang\s+Bulanan/ }).check();
     await page.getByRole('button', { name: 'Ajukan paket' }).click();
     await expect(page.getByText(/masih punya permohonan paket/)).toBeVisible();
   });
@@ -117,12 +119,14 @@ test.describe('admin', () => {
     await page.goto('/admin/permohonan');
     await expect(page.getByRole('heading', { level: 1, name: 'Permohonan Paket' })).toBeVisible();
     await expect(page.getByText('Sayur Bu Sri')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Bukti 1 \(PDF\)/ })).toHaveAttribute('href', `/api/v1/admin/plan-requests/${item().id}/proof/${uuid(9)}`);
-    for (const name of ['Setujui', 'Tolak']) expect((await page.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await page.getByRole('button', { name: 'Setujui' }).click();
+    await page.getByRole('button', { name: 'Periksa', exact: true }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByRole('link', { name: 'Buka PDF di tab baru' })).toHaveAttribute('href', `/api/v1/admin/plan-requests/${item().id}/proof/${uuid(9)}`);
+    for (const name of ['Setujui', 'Tolak']) expect((await drawer.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await drawer.getByRole('button', { name: 'Setujui' }).click();
     await expect(page.getByText(/sudah masuk ke rekening/)).toBeVisible();
     await page.getByRole('button', { name: 'Ya, setujui' }).click();
-    await expect(page.getByText('Tidak ada permohonan')).toBeVisible();
+    await expect(page.getByText('Belum ada permohonan di sini.')).toBeVisible();
     expect(calls.some((c) => c.key.endsWith('/approve'))).toBe(true);
   });
 
@@ -133,6 +137,7 @@ test.describe('admin', () => {
       [`POST /v1/admin/plan-requests/${item().id}/refuse`]: () => refused(409, 'permohonan_sudah_selesai', 'Permohonan ini sudah selesai, jadi tidak bisa diubah lagi.'),
     });
     await page.goto('/admin/permohonan');
+    await page.getByRole('button', { name: 'Periksa', exact: true }).click();
     await page.getByRole('button', { name: 'Tolak', exact: true }).click();
     const send = page.getByRole('button', { name: 'Tolak permohonan' });
     await expect(send).toBeDisabled();

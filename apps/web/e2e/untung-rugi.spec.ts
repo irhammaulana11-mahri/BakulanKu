@@ -18,7 +18,7 @@ test('shows profit, the way it is worked out, the products, and warns that it is
   await expect(page.getByText(/Laporan belum lengkap\. 3 barang terjual senilai/)).toBeVisible();
   await expect(page.getByText('Modal barang terjual')).toBeVisible();
   await expect(page.getByText(/Kulakan tidak dihitung sebagai biaya/)).toBeVisible();
-  await expect(page.getByText('Kopi sachet')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Untung tiap barang' }).getByText('Kopi sachet')).toBeVisible();
   await expect(page.getByText('Transport')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   await checkA11y(page);

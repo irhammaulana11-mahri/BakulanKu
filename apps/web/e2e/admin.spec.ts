@@ -31,7 +31,7 @@ const reject = `POST /v1/admin/merchant-registrations/${second.id}/reject`;
 
 test('lists the queue, filters by status and loads the next page', async ({ page }) => {
   const calls = await mockApi(page, base);
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   await expect(page.getByRole('heading', { level: 1, name: 'Verifikasi pedagang' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
   await checkScreen(page);
@@ -53,7 +53,7 @@ test('marks a market that is not listed yet, and shows the city that was typed',
     ...base,
     'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [typed, first], nextCursor: null }),
   });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   const row = page.getByRole('button', { name: /Batik Bu Rini/ }).first();
   await expect(row).toBeVisible();
   await expect(page.getByText('Pasar baru')).toHaveCount(1);
@@ -69,10 +69,10 @@ test('approves with the suggested link, after showing why another link is refuse
       ? refused(409, 'slug_dipakai', 'Link toko ini sudah dipakai toko lain. Pilih link lain.')
       : ok(apiSchema.approveResponse, { storeId: uuid(500) })),
   });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sri' });
-  await expect(sheet.getByText('+628130000001')).toBeVisible();
+  await expect(sheet.getByText('+628130000001', { exact: true })).toBeVisible();
   await expect(sheet.getByText('PASAR01')).toBeVisible();
   await expect(sheet.getByLabel('Link toko')).toHaveValue('sayur-bu-sri');
   await checkScreen(page, 'dialog');
@@ -96,10 +96,10 @@ test('approves with the suggested link, after showing why another link is refuse
 
 test('rejects with a reason', async ({ page }) => {
   const calls = await mockApi(page, { ...base, [reject]: () => ({ status: 204 }) });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   await page.getByRole('button', { name: /Warung Pak Joko/ }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: 'Tolak pendaftaran' }).click();
+  await sheet.getByRole('button', { name: 'Tolak', exact: true }).click();
   await sheet.getByRole('button', { name: 'Kirim penolakan' }).click();
   await expect(sheet.getByText('Tulis alasannya, minimal 3 huruf.')).toBeVisible();
   await checkScreen(page, 'dialog');
@@ -116,7 +116,7 @@ test('reloads the queue when someone else already decided', async ({ page }) => 
   const calls = await mockApi(page, {
     ...base, [approve]: () => refused(409, 'sudah_diproses', 'Pendaftaran ini sudah disetujui.'),
   });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Setujui' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -126,8 +126,8 @@ test('reloads the queue when someone else already decided', async ({ page }) => 
 
 test('asks a signed-out visitor to sign in', async ({ page }) => {
   await mockApi(page, { 'GET /v1/me': () => refused(401, 'perlu_masuk', 'Silakan masuk dulu.') });
-  await page.goto('/admin');
-  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin');
+  await page.goto('/admin/verifikasi');
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin/verifikasi');
   await checkScreen(page);
 });
 
@@ -136,10 +136,10 @@ test('tells a non-admin kindly and lets them change account', async ({ page }) =
     'GET /v1/me': () => ok(apiSchema.meResponse, { user: { ...admin, isPlatformAdmin: false }, stores: [] }),
     'POST /v1/auth/logout': () => ({ status: 204 }),
   });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   await expect(page.getByText('Halaman ini khusus admin')).toBeVisible();
   await checkScreen(page);
   await page.getByRole('button', { name: 'Masuk dengan nomor lain' }).click();
-  await expect(page).toHaveURL(/\/admin\/masuk\?next=\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/masuk\?next=\/admin\/verifikasi$/);
   expect(calls.some((c) => c.key === 'GET /v1/admin/merchant-registrations')).toBe(false);
 });

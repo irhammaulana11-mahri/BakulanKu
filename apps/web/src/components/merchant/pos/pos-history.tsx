@@ -187,7 +187,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
                   aria-checked={active}
                   onClick={() => { setStatusFilter(opt.value); setPage(1); }}
                   className={cn(
-                    'min-h-10 cursor-pointer rounded-lg px-3 text-xs font-bold transition-colors',
+                    'min-h-12 cursor-pointer rounded-lg px-3 text-xs font-bold transition-colors',
                     active ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -239,7 +239,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
                     aria-checked={active}
                     onClick={() => { setPageSize(option.value); setPage(1); }}
                     className={cn(
-                      'min-h-9 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-colors',
+                      'min-h-12 min-w-12 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-colors',
                       active ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >

@@ -236,7 +236,7 @@ export function PosScreen() {
                     aria-label="Tampilan kartu"
                     onClick={() => setViewMode('grid')}
                     className={cn(
-                      'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors',
+                      'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors',
                       viewMode === 'grid' ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -250,7 +250,7 @@ export function PosScreen() {
                     aria-label="Tampilan daftar"
                     onClick={() => setViewMode('list')}
                     className={cn(
-                      'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors',
+                      'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors',
                       viewMode === 'list' ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -272,7 +272,7 @@ export function PosScreen() {
                           aria-checked={active}
                           onClick={() => { setPageSize(option.value); setPage(1); }}
                           className={cn(
-                            'min-h-9 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-colors',
+                            'min-h-12 min-w-12 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-colors',
                             active ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
@@ -332,7 +332,7 @@ export function PosScreen() {
                               type="button"
                               aria-label={`Kurangi ${product.name}`}
                               onClick={() => stepLine(inlineLine, 'down')}
-                              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
+                              className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
                             >
                               <Minus className="size-4" aria-hidden="true" />
                             </button>
@@ -341,7 +341,7 @@ export function PosScreen() {
                               type="button"
                               aria-label={`Tambah ${product.name}`}
                               onClick={() => stepLine(inlineLine, 'up')}
-                              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
+                              className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
                             >
                               <Plus className="size-4" aria-hidden="true" />
                             </button>
@@ -426,18 +426,18 @@ export function PosScreen() {
                           type="button"
                           aria-label={`Kurangi ${product.name}`}
                           onClick={() => stepLine(inlineLine, 'down')}
-                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
+                          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
                         >
                           <Minus className="size-4" aria-hidden="true" />
                         </button>
-                        <span className="min-w-8 text-center text-sm font-extrabold tabular-nums text-foreground">
+                        <span className="text-center text-sm font-extrabold tabular-nums text-foreground">
                           {inlineLine.line.quantity}
                         </span>
                         <button
                           type="button"
                           aria-label={`Tambah ${product.name}`}
                           onClick={() => stepLine(inlineLine, 'up')}
-                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
+                          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
                         >
                           <Plus className="size-4" aria-hidden="true" />
                         </button>
@@ -637,16 +637,16 @@ export function PosScreen() {
             </div>
           )}
 
-          {body}
-
           {count > 0 && (
-            <div className="sticky bottom-20 z-10 mt-4 lg:hidden">
+            <div className="sticky top-2 z-10 mb-4 lg:hidden">
               <Button size="lg" className="w-full justify-between shadow-lg" onClick={() => setPaying(true)}>
                 <span className="inline-flex items-center gap-2"><ShoppingBasket aria-hidden />{count} jenis barang</span>
                 <span className="tabular-nums">{formatRupiah(priced.total)}</span>
               </Button>
             </div>
           )}
+
+          {body}
         </>
       )}
 
