@@ -1,6 +1,6 @@
 'use client';
 
-import { formatQuantity, formatRupiah } from '@bakulanku/shared';
+import { formatQuantity, formatRupiah, ORDER_STATUS_LABELS } from '@bakulanku/shared';
 import {
   CheckCircle2,
   ChevronRight,
@@ -136,6 +136,12 @@ function OrderCard({ order, onChanged, onPreview }: {
           <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
           <span className="shrink-0 text-xs text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
         </span>
+        {(order.parent || order.addOns.length > 0) && (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {order.parent && <Badge tone="neutral">Tambahan untuk {order.parent.code}</Badge>}
+            {order.addOns.length > 0 && <Badge tone="neutral">{order.addOns.length} tambahan</Badge>}
+          </span>
+        )}
         <span className="text-sm text-muted-foreground">{itemsSummary(order.items)}</span>
         <span className="flex w-full items-center justify-between gap-2">
           <Badge tone={chip.tone}>{chip.label}</Badge>
@@ -172,7 +178,15 @@ function OrderRow({ order, onChanged, onPreview }: {
             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
               {initials(order.buyerName)}
             </span>
-            <span>{order.buyerName}</span>
+            <span className="min-w-0">
+              <span className="block">{order.buyerName}</span>
+              {order.parent && (
+                <span className="block text-xs font-semibold text-primary-strong">Tambahan untuk {order.parent.code}</span>
+              )}
+              {order.addOns.length > 0 && (
+                <span className="block text-xs font-semibold text-muted-foreground">{order.addOns.length} pesanan tambahan</span>
+              )}
+            </span>
           </button>
         </td>
         <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
@@ -517,6 +531,40 @@ export function OrderBoard() {
                 {formatRupiah(previewOrder.finalTotal ?? previewOrder.estimatedTotal)}
               </span>
             </div>
+
+            {(previewOrder.parent || previewOrder.addOns.length > 0) && (
+              <section className="space-y-2 rounded-2xl border bg-surface p-4 text-sm">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Tambahan pesanan
+                </h3>
+                {previewOrder.parent && (
+                  <p className="text-foreground">
+                    Tambahan untuk{' '}
+                    <Link
+                      href={`/pedagang/pesanan/${previewOrder.parent.id}`}
+                      className="font-bold text-primary-strong underline-offset-4 hover:underline"
+                    >
+                      {previewOrder.parent.code}
+                    </Link>
+                  </p>
+                )}
+                {previewOrder.addOns.length > 0 && (
+                  <ul className="divide-y">
+                    {previewOrder.addOns.map((a) => (
+                      <li key={a.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                        <Link
+                          href={`/pedagang/pesanan/${a.id}`}
+                          className="font-bold text-primary-strong underline-offset-4 hover:underline"
+                        >
+                          Tambahan {a.code} ({ORDER_STATUS_LABELS[a.status]})
+                        </Link>
+                        <span className="font-extrabold tabular-nums">{formatRupiah(a.total)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             <section className="rounded-2xl border bg-surface p-4">
               <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">

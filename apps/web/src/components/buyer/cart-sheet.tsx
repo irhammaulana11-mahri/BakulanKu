@@ -5,7 +5,7 @@ import {
   formatRupiah,
   type Quantity,
 } from '@bakulanku/shared';
-import { ArrowLeft, CircleCheck, Minus, Plus, Store, Trash2 } from 'lucide-react';
+import { ArrowLeft, CircleCheck, MessageCircle, Minus, Plus, Store, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
@@ -163,7 +163,9 @@ export function CartSheet({
     step === 'cart' ? 'Keranjang belanja' : step === 'checkout' ? 'Data pemesan' : 'Pesanan terkirim';
   const subtitle =
     step === 'cart'
-      ? `${store.name} · Pengambilan di lapak`
+      ? addTo
+        ? `Tambahan untuk pesanan ${addTo.code} · ${store.name}`
+        : `${store.name} · Pengambilan di lapak`
       : step === 'checkout'
         ? 'Tanpa perlu buat akun. Status pesanan dikirim ke WhatsApp Anda.'
         : undefined;
@@ -249,6 +251,14 @@ export function CartSheet({
     >
       {step === 'cart' && (
         <div className="flex flex-col gap-4">
+          {addTo && (
+            <div className="rounded-xl border border-primary/25 bg-primary-soft/60 p-3.5 text-xs leading-relaxed text-foreground">
+              <p className="font-extrabold text-primary-strong">Tambahan untuk pesanan {addTo.code}</p>
+              <p className="mt-0.5 text-muted-foreground">
+                Barang di keranjang ini dikirim sebagai pesanan tambahan dengan nomor dan data pemesan yang sama.
+              </p>
+            </div>
+          )}
           {lines.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Keranjang masih kosong. Pilih barang dari daftar toko dulu.
@@ -366,11 +376,15 @@ export function CartSheet({
               <div className="flex items-start gap-3 rounded-xl bg-surface/70 p-3.5 text-xs leading-relaxed text-muted-foreground">
                 <Store aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
                 <div>
-                  <p className="font-bold text-foreground">Ambil di lapak, bayar saat ambil atau di muka</p>
+                  <p className="font-bold text-foreground">
+                    {addTo ? 'Dikirim langsung sebagai pesanan tambahan' : 'Ambil di lapak, bayar saat ambil atau di muka'}
+                  </p>
                   <p className="mt-0.5">
-                    {summary.hasWeighedItems
-                      ? 'Harga akhir menyesuaikan berat timbangan dan konfirmasi pedagang. Cara bayar dipilih di langkah berikutnya.'
-                      : 'Harga tetap, menunggu konfirmasi stok dari pedagang. Cara bayar dipilih di langkah berikutnya.'}
+                    {addTo
+                      ? 'Tidak perlu mengisi nama atau nomor WhatsApp lagi. Pesanan tambahan mendapat kode sendiri.'
+                      : summary.hasWeighedItems
+                        ? 'Harga akhir menyesuaikan berat timbangan dan konfirmasi pedagang. Cara bayar dipilih di langkah berikutnya.'
+                        : 'Harga tetap, menunggu konfirmasi stok dari pedagang. Cara bayar dipilih di langkah berikutnya.'}
                   </p>
                 </div>
               </div>
@@ -497,7 +511,7 @@ export function CartSheet({
               </p>
               <p className="mt-0.5 text-xs leading-relaxed text-foreground/85">
                 {!createdOrder.order.phoneConfirmed
-                  ? 'Satu langkah lagi: buka WhatsApp Anda, lalu buka link pesanan dan tekan "Ya, ini pesanan saya". Tanpa itu pesanan batal sendiri dalam 60 menit.'
+                  ? 'Satu langkah lagi sebelum pesanan diproses pedagang.'
                   : createdOrder.order.status === 'menunggu_bayar'
                   ? 'Pesanan diterima. Bayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayar di halaman pesanan (link dikirim ke WhatsApp Anda).'
                   : createdOrder.order.status === 'bayar_saat_ambil'
@@ -508,6 +522,18 @@ export function CartSheet({
               </p>
             </div>
           </div>
+
+          {!createdOrder.order.phoneConfirmed && (
+            <div className="flex items-start gap-3 rounded-2xl border border-primary/35 bg-primary-soft/60 p-4">
+              <MessageCircle aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-strong" />
+              <div className="text-xs leading-relaxed text-foreground">
+                <p className="text-sm font-extrabold text-primary-strong">Satu langkah lagi: konfirmasi nomor Anda</p>
+                <p className="mt-1">
+                  Buka WhatsApp Anda, lalu buka link pesanan dan tekan <strong>&quot;Ya, ini pesanan saya&quot;</strong>. Tanpa itu pesanan batal sendiri dalam 60 menit.
+                </p>
+              </div>
+            </div>
+          )}
 
           <dl className="divide-y rounded-2xl border bg-card px-4">
             <div className="flex items-center justify-between gap-3 py-3">

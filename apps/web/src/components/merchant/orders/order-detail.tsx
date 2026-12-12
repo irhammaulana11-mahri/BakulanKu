@@ -5,6 +5,7 @@ import {
   Bluetooth,
   Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
   CreditCard,
   MessageCircle,
@@ -422,10 +423,77 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               {/* Right: Buyer & Payment Summary Cards */}
               <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:col-span-5">
                 {!order.phoneConfirmed && order.status === 'baru' && (
-                  <section aria-label="Nomor belum dikonfirmasi" className="space-y-2 rounded-2xl border border-warning/40 bg-card p-5 shadow-card">
-                    <h2 className="text-base font-extrabold">Menunggu pembeli</h2>
-                    <p className="text-sm">Pembeli belum menekan &quot;Ya, ini pesanan saya&quot; di WhatsApp-nya. Pesanan belum bisa diterima, dan batal sendiri bila sampai satu jam tidak dikonfirmasi.</p>
+                  <section
+                    aria-label="Nomor belum dikonfirmasi"
+                    className="space-y-3.5 rounded-2xl border border-primary/40 bg-primary-soft/35 p-5 shadow-card"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        aria-hidden
+                        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"
+                      >
+                        <Clock className="size-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-extrabold text-foreground">Menunggu pembeli</h2>
+                        <p className="mt-1 text-sm leading-relaxed text-foreground/85">
+                          Pembeli belum menekan &quot;Ya, ini pesanan saya&quot; di WhatsApp-nya. Pesanan belum bisa diterima, dan batal sendiri bila sampai satu jam tidak dikonfirmasi.
+                        </p>
+                      </div>
+                    </div>
                     {store.permissions.includes('toko.pengaturan') && <BlockNumberButton storeId={store.storeId} phone={order.buyerPhone} />}
+                  </section>
+                )}
+
+                {(order.parent || order.addOns.length > 0) && (
+                  <section aria-label="Tambahan pesanan" className="space-y-3.5 rounded-2xl border bg-card p-5 shadow-card">
+                    <div className="flex items-center gap-2 border-b pb-3">
+                      <ShoppingBag aria-hidden className="size-4 text-primary-strong" />
+                      <h2 className="text-base font-extrabold">Pesanan Tambahan</h2>
+                    </div>
+
+                    {order.parent && (
+                      <div className="space-y-2 rounded-xl bg-surface/80 p-3.5 text-sm">
+                        <p className="leading-relaxed text-foreground">
+                          Tambahan untuk <strong className="font-extrabold">{order.parent.code}</strong>
+                        </p>
+                        <Button asChild variant="outline" className="w-full justify-between">
+                          <Link href={`/pedagang/pesanan/${order.parent.id}`}>
+                            <span>Buka pesanan {order.parent.code}</span>
+                            <ChevronRight aria-hidden className="size-4" />
+                          </Link>
+                        </Button>
+                      </div>
+                    )}
+
+                    {order.addOns.length > 0 && (
+                      <ul className="divide-y rounded-xl border bg-surface/50">
+                        {order.addOns.map((a) => (
+                          <li key={a.id}>
+                            <Link
+                              href={`/pedagang/pesanan/${a.id}`}
+                              className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-foreground">Tambahan {a.code}</p>
+                                <Badge
+                                  tone={a.status === 'siap_diambil' || a.status === 'selesai' ? 'success' : a.status === 'dibatalkan' || a.status === 'konfirmasi_harga' || a.status === 'menunggu_bayar' ? 'warning' : 'neutral'}
+                                  className="mt-1"
+                                >
+                                  {ORDER_STATUS_LABELS[a.status]}
+                                </Badge>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <span className="text-sm font-extrabold tabular-nums text-foreground">
+                                  {formatRupiah(a.total)}
+                                </span>
+                                <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+                              </div>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </section>
                 )}
                 {order.paymentMethod === 'qris' && order.status === 'menunggu_bayar' && (

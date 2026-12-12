@@ -24,15 +24,35 @@ export function ConfirmPhone({ orderId, orderToken, onDone }: { orderId: string;
     setBusy(false);
   }
   return (
-    <section className="space-y-3 rounded-2xl border border-primary/40 bg-primary-soft/40 p-5 shadow-card" aria-label="Konfirmasi pesanan">
-      <div className="flex items-center gap-2">
-        <ShieldCheck aria-hidden className="size-5 text-primary-strong" />
-        <h2 className="text-base font-extrabold">Konfirmasi pesanan Anda</h2>
+    <section
+      className="space-y-4 rounded-2xl border border-primary/40 bg-card p-5 shadow-card"
+      aria-label="Konfirmasi pesanan"
+    >
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"
+        >
+          <ShieldCheck className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-extrabold text-foreground">Konfirmasi pesanan Anda</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            Tekan tombol di bawah supaya pedagang memproses pesanan ini. Tanpa konfirmasi, pesanan batal sendiri dalam 60 menit.
+          </p>
+        </div>
       </div>
-      <p className="text-sm leading-relaxed">Tekan tombol di bawah supaya pedagang memproses pesanan ini. Tanpa konfirmasi, pesanan batal sendiri dalam 60 menit.</p>
-      {confirmToken
-        ? <Button type="button" loading={busy} onClick={() => void confirm()} className="w-full">Ya, ini pesanan saya</Button>
-        : <p className="text-sm font-semibold">Buka link pesanan dari pesan WhatsApp yang kami kirim ke nomor Anda, lalu tekan tombol di sana.</p>}
+
+      {confirmToken ? (
+        <Button type="button" size="lg" loading={busy} onClick={() => void confirm()} className="w-full">
+          Ya, ini pesanan saya
+        </Button>
+      ) : (
+        <p className="rounded-xl border border-border bg-surface p-3.5 text-sm font-semibold leading-relaxed text-foreground">
+          Buka link pesanan dari pesan WhatsApp yang kami kirim ke nomor Anda, lalu tekan tombol konfirmasi di sana.
+        </p>
+      )}
+
       <FormError message={error || undefined} />
     </section>
   );

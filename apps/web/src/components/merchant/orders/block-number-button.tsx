@@ -2,6 +2,7 @@
 
 import { Ban } from 'lucide-react';
 import { useState } from 'react';
+import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { api, errorMessage } from '@/lib/api';
 
@@ -22,11 +23,12 @@ export function BlockNumberButton({ storeId, phone }: { storeId: string; phone: 
     }
   }
   return (
-    <div className="space-y-1">
-      <Button type="button" variant="outline" loading={state === 'busy'} disabled={state === 'done'} className="w-full gap-1.5" onClick={() => void block()}>
-        <Ban aria-hidden className="size-4" /> {state === 'done' ? 'Nomor sudah diblokir' : 'Blokir nomor ini'}
+    <div className="space-y-2">
+      <Button type="button" variant="outline" loading={state === 'busy'} disabled={state === 'done'} className="w-full gap-2" onClick={() => void block()}>
+        <Ban aria-hidden className="size-4" />
+        {state === 'done' ? 'Nomor sudah diblokir' : 'Blokir nomor ini'}
       </Button>
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      <FormError message={error || undefined} />
     </div>
   );
 }

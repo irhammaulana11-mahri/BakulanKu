@@ -10,7 +10,9 @@ import {
   Check,
   Clock,
   KeyRound,
+  Plus,
   RefreshCw,
+  ShoppingBag,
   Store,
   X,
 } from 'lucide-react';
@@ -426,21 +428,48 @@ export function OrderStatusView({
             )}
 
             {(order.parent || order.addOns.length > 0 || order.canAddOn) && (
-              <section aria-label="Tambahan pesanan" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
-                <h2 className="text-base font-extrabold">Tambahan pesanan</h2>
-                {order.parent && <p className="text-sm">Ini tambahan untuk pesanan <strong>{order.parent.code}</strong>. Ambil bersama pesanan itu.</p>}
+              <section aria-label="Tambahan pesanan" className="space-y-3.5 rounded-2xl border bg-card p-5 shadow-card">
+                <div className="flex items-center gap-2 border-b pb-3">
+                  <ShoppingBag aria-hidden className="size-4 text-primary-strong" />
+                  <h2 className="text-base font-extrabold">Tambahan pesanan</h2>
+                </div>
+
+                {order.parent && (
+                  <p className="rounded-xl bg-surface/80 p-3 text-sm leading-relaxed text-foreground">
+                    Ini tambahan untuk pesanan <strong className="font-extrabold">{order.parent.code}</strong>. Ambil bersama pesanan itu.
+                  </p>
+                )}
+
                 {order.addOns.length > 0 && (
-                  <ul className="space-y-1 text-sm">
+                  <ul className="divide-y rounded-xl border bg-surface/50 px-3.5">
                     {order.addOns.map((a) => (
-                      <li key={a.id} className="flex justify-between gap-2"><span>Tambahan <strong>{a.code}</strong></span><span className="tabular-nums">{formatRupiah(a.total)}</span></li>
+                      <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-bold text-foreground">Tambahan {a.code}</p>
+                          <Badge tone={statusTone(a.status)} className="mt-1">
+                            {ORDER_STATUS_LABELS[a.status]}
+                          </Badge>
+                        </div>
+                        <span className="shrink-0 font-extrabold tabular-nums text-foreground">
+                          {formatRupiah(a.total)}
+                        </span>
+                      </li>
                     ))}
                   </ul>
                 )}
+
                 {order.canAddOn && (
-                  <a href={`/${order.storeSlug}?tambah=${order.id}&kode=${order.code}#t=${orderToken ?? ''}`}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-primary px-4 font-bold text-primary-strong">
-                    Tambah barang
-                  </a>
+                  <div className="space-y-2">
+                    <Button asChild variant="outline" className="w-full gap-2">
+                      <a href={`/${order.storeSlug}?tambah=${order.id}&kode=${order.code}#t=${orderToken ?? ''}`}>
+                        <Plus aria-hidden className="size-4" />
+                        Tambah barang
+                      </a>
+                    </Button>
+                    <p className="text-center text-xs text-muted-foreground">
+                      Lupa barang lain? Tambahkan ke pesanan ini tanpa isi data ulang.
+                    </p>
+                  </div>
                 )}
               </section>
             )}

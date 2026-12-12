@@ -7,7 +7,7 @@ import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
+import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
@@ -53,43 +53,79 @@ export function BlockedNumbersSection() {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card">
+    <section aria-label="Nomor diblokir" className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card">
       <NoticeBadge message={notice || undefined} onDismiss={() => setNotice('')} />
       <div className="flex items-start gap-3 border-b pb-3.5">
         <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
           <Ban className="size-5" />
         </span>
-        <div>
-          <h3 className="text-base font-extrabold">Nomor diblokir</h3>
-          <p className="text-xs text-muted-foreground">Nomor di daftar ini tidak bisa memesan di toko Anda.</p>
+        <div className="min-w-0">
+          <h3 className="text-base font-extrabold text-foreground">Nomor diblokir</h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Nomor di daftar ini tidak bisa memesan di toko Anda. Blokir dapat dibuka kapan saja.
+          </p>
         </div>
       </div>
 
       <form onSubmit={add} noValidate className="flex flex-col gap-3">
-        <TextField subtle label="Nomor WhatsApp" inputMode="tel" placeholder="0812…" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <TextField subtle label="Alasan (boleh dikosongkan)" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
-        <Button type="submit" loading={busy} disabled={phone.trim().length < 8}>Blokir nomor</Button>
+        <PhoneField
+          subtle
+          label="Nomor WhatsApp"
+          value={phone}
+          disabled={busy}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            if (error) setError('');
+          }}
+        />
+        <TextField
+          subtle
+          label="Alasan (boleh dikosongkan)"
+          placeholder="Contoh: Pesanan fiktif"
+          value={reason}
+          maxLength={200}
+          disabled={busy}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <FormError message={error || undefined} />
+        <Button type="submit" loading={busy} disabled={phone.trim().length < 8} className="w-full sm:w-auto sm:self-start">
+          Blokir nomor
+        </Button>
       </form>
-      <FormError message={error || undefined} />
 
-      {loaded.error ? <ErrorBlock error={loaded.error} onRetry={loaded.reload} retrying={loaded.loading} />
-        : !loaded.data ? <StatusBlock kind="loading" title="Memuat daftar…" />
-          : loaded.data.items.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada nomor yang diblokir.</p>
-            : (
-              <ul className="divide-y">
-                {loaded.data.items.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 py-2">
-                    <div className="min-w-0">
-                      <p className="font-semibold tabular-nums">{item.phone}</p>
-                      {item.reason && <p className="truncate text-xs text-muted-foreground">{item.reason}</p>}
-                    </div>
-                    <Button type="button" variant="outline" disabled={busy} aria-label={`Buka blokir ${item.phone}`} onClick={() => void lift(item.id)}>
-                      <Trash2 aria-hidden className="size-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-    </div>
+      <div className="border-t pt-4">
+        {loaded.error ? (
+          <ErrorBlock error={loaded.error} onRetry={loaded.reload} retrying={loaded.loading} />
+        ) : !loaded.data ? (
+          <StatusBlock kind="loading" title="Memuat daftar…" />
+        ) : loaded.data.items.length === 0 ? (
+          <p className="rounded-xl border border-dashed bg-surface/60 p-4 text-center text-sm text-muted-foreground">
+            Belum ada nomor yang diblokir.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-xl border bg-surface/40 px-3.5">
+            {loaded.data.items.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold tabular-nums text-foreground">{item.phone}</p>
+                  {item.reason && <p className="mt-0.5 break-words text-xs text-muted-foreground">{item.reason}</p>}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={busy}
+                  aria-label={`Buka blokir ${item.phone}`}
+                  onClick={() => void lift(item.id)}
+                  className="shrink-0"
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
