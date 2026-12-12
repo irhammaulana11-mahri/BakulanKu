@@ -5,7 +5,7 @@
  */
 import { withContext, schema as s, type Database, type DbContext } from '@bakulanku/db';
 import { PROOF_MAX_BYTES, paymentProofReceivedMessage, type apiSchema } from '@bakulanku/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { refusalFor } from '../db-errors';
@@ -62,6 +62,8 @@ export function orderPaymentHandlers(deps: OrderPaymentDeps & { db: Database }):
       let notice: { to: string; text: string; storeId: string } | undefined;
       try {
         const result = await withContext(db, buyer(request), async (tx) => {
+          // The same lock as the store's verdict takes, so a proof cannot land on an order that was just accepted, and the file count holds.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bukti:${orderId}`}, 0))`);
           const [order] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
           if (!order) throw new Refused(404, 'pesanan_tidak_ditemukan', NOT_FOUND);
           if (order.paymentMethod !== 'qris') throw new Refused(409, 'bukan_bayar_di_muka', 'Pesanan ini dibayar saat ambil, jadi tidak perlu bukti bayar.');
@@ -88,6 +90,9 @@ export function orderPaymentHandlers(deps: OrderPaymentDeps & { db: Database }):
         if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
         if (JSON.stringify((error as { cause?: { message?: string } }).cause?.message ?? '').includes('too many proof files')) {
           return fail(reply, 409, 'bukti_penuh', 'Bukti sudah banyak. Hubungi pedagang lewat WhatsApp.');
+        }
+        if ((error as { cause?: { code?: string } }).cause?.code === '42501') {
+          return fail(reply, 409, 'tidak_menunggu_bayar', 'Pesanan ini sedang tidak menunggu pembayaran.');
         }
         const refusal = refusalFor(error);
         if (refusal) return fail(reply, refusal.status, refusal.code, refusal.message);

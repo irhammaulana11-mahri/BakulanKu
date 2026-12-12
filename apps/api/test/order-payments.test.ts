@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDiskProofStorage } from '../src/proof-storage';
+import { contract } from '../src/routes/contract';
 import { createHarness, WEB, type Harness } from './harness';
 
 let h: Harness;
@@ -49,7 +50,7 @@ const code = (r: { json: () => { error: { code: string } } }) => r.json().error.
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'bk-bayar-'));
-  h = await createHarness({ proofs: createDiskProofStorage(dir) });
+  h = await createHarness({ proofs: createDiskProofStorage(dir), routes: contract.map(({ rateLimit: _limit, ...route }) => route) });
   A = await h.store('bayar-a');
   B = await h.store('bayar-b');
   bare = await h.store('bayar-kosong');
@@ -244,5 +245,39 @@ describe('the money did not come in', () => {
     await refuse(o);
     await h.t.owner.db.update(h.s.orders).set({ status: 'bayar_saat_ambil' }).where(eq(h.s.orders.id, o.id));
     expect((await send(o)).statusCode).toBe(409);
+  });
+});
+
+describe('cancelling an order that was already paid', () => {
+  it('takes the money out of the cash book again, by the owner, in the same go', async () => {
+    const o = await waiting();
+    await send(o);
+    await accept(o);
+    const r = await h.request('POST', `${M(A)}/orders/${o.id}/cancel`, A.cookie, { reason: 'Barang habis' });
+    expect(r.statusCode, r.body).toBe(200);
+    const cash = await h.t.owner.db.select().from(h.s.cashEntries).where(eq(h.s.cashEntries.orderId, o.id));
+    expect(cash.map((c) => [c.source, c.direction, c.amount]).sort()).toEqual([['koreksi', 'keluar', 7000], ['pesanan', 'masuk', 7000]]);
+  });
+
+  it('is not for a store member: only the owner may cancel and so correct the money', async () => {
+    const o = await waiting();
+    await send(o);
+    await accept(o);
+    const staff = await h.member(A.storeId, 'karyawan', { 'pesanan.batalkan': true });
+    const r = await h.request('POST', `${M(A)}/orders/${o.id}/cancel`, staff.cookie, { reason: 'Barang habis' });
+    expect([r.statusCode, code(r)]).toEqual([403, 'tidak_diizinkan']);
+    expect((await order(o)).status).toBe('disiapkan');
+  });
+});
+
+describe('proof arriving while the store answers', () => {
+  it('never leaves a waiting proof on an order that was accepted', async () => {
+    const o = await waiting();
+    await send(o);
+    const results = await Promise.all([accept(o), send(o), send(o)]);
+    expect(results[0]!.statusCode).toBe(200);
+    for (const r of results.slice(1)) expect([201, 409]).toContain(r.statusCode);
+    const left = await h.t.owner.db.select().from(h.s.orderProofs).where(and(eq(h.s.orderProofs.orderId, o.id), eq(h.s.orderProofs.status, 'menunggu')));
+    expect(left).toEqual([]);
   });
 });

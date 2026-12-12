@@ -267,6 +267,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
     let notice: ((storeName: string) => { to: string; text: string; storeId: string }) | undefined;
     let later: { to: string; text: string; storeId: string } | undefined;
     const answer = await inStore(deps, request, reply, async (tx, today) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bukti:${orderId}`}, 0))`);
       const order = await lockOrder(tx, store.storeId, orderId);
       const audit = (action: string, detail: object) => tx.insert(s.auditLogs).values({
         actorUserId: userId, actorRole: store.role, action, category: 'keuangan', storeId: store.storeId,
@@ -415,14 +416,32 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       await move(tx, order, status, 'pedagang', { pickupCode });
     }),
 
-    [`POST ${M}/orders/:orderId/cancel`]: (request, reply) => change(request, reply, async (tx, order) => {
+    [`POST ${M}/orders/:orderId/cancel`]: (request, reply) => change(request, reply, async (tx, order, today) => {
       const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
       const { store, userId } = context(request);
       const from = order.status;
+      // Money that already came in (an order paid up front) must leave the cash book too: only the owner may reverse it, and it is
+      // written here, in the same transaction as the cancellation (cash is append-only, so it is a reversing entry).
+      const [paid] = await tx.select({ id: s.payments.id }).from(s.payments)
+        .where(and(eq(s.payments.orderId, order.id), eq(s.payments.status, 'lunas')));
+      let reversed: string | null = null;
+      if (paid) {
+        if (!hasPermission(store, 'kas.koreksi')) {
+          throw new Refused(403, 'sudah_dibayar', 'Pesanan ini sudah dibayar. Hanya pemilik yang bisa membatalkannya, karena uang yang masuk ikut dikoreksi.');
+        }
+        const [entry] = await tx.select().from(s.cashEntries).where(and(eq(s.cashEntries.orderId, order.id), eq(s.cashEntries.source, 'pesanan')));
+        if (entry) {
+          await tx.insert(s.cashEntries).values({
+            storeId: store.storeId, direction: 'keluar', amount: entry.amount, source: 'koreksi', channel: entry.channel, orderId: order.id,
+            reversesId: entry.id, description: `Pesanan #${order.number} dibatalkan`, date: today, recordedBy: userId,
+          });
+          reversed = entry.id;
+        }
+      }
       await move(tx, order, 'dibatalkan', 'pedagang', { cancelledBy: 'pedagang', cancelReason: reason });
       await tx.insert(s.auditLogs).values({
         actorUserId: userId, actorRole: store.role, action: 'pesanan.batalkan', category: 'keuangan', storeId: store.storeId,
-        objectType: 'pesanan', objectId: order.id, reason, detail: { from },
+        objectType: 'pesanan', objectId: order.id, reason, detail: { from, reversedCashEntry: reversed },
       });
     }),
   };
