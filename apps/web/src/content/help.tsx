@@ -43,7 +43,7 @@ export const helpPage: InfoPageContent = {
               'Bagaimana cara membayar?',
               <>
                 <P>
-                  Bayar saat mengambil pesanan, tunai atau QRIS milik pedagang di lapak. Pembayaran QRIS di muka lewat BakulanKu belum tersedia.
+                  Ada dua cara: bayar saat mengambil pesanan (tunai atau QRIS milik pedagang di lapak), atau bayar di muka lewat QRIS atau transfer ke rekening pedagang, lalu kirim bukti bayarnya di halaman pesanan. Pedagang mengecek uangnya masuk, baru pesanan disiapkan.
                 </P>
                 <P>
                   Pedagang bisa menaruh QRIS miliknya sendiri di BakulanKu, lalu pembeli memindainya saat pesanan siap. Uang langsung ke pedagang, dan pedagang yang memastikan uangnya masuk.

@@ -114,8 +114,9 @@ export const termsPage: InfoPageContent = {
               Bayar saat ambil: tunai, atau QRIS milik pedagang di lapak. Pedagang yang mencatat pembayarannya di BakulanKu.
             </Item>
             <Item>
-              Pembayaran QRIS lewat BakulanKu (bayar di muka) belum tersedia. BakulanKu tidak menampung uang: pembayaran
-              terjadi langsung antara Anda dan pedagang.
+              Bayar di muka: Anda membayar lewat QRIS atau transfer ke rekening pedagang, lalu mengirim bukti bayar. Pedagang
+              mengecek uangnya, dan pesanan disiapkan setelah pembayaran diterima. BakulanKu tidak menampung uang dan tidak
+              memungut biaya admin: pembayaran terjadi langsung antara Anda dan pedagang.
             </Item>
           </List>
           <Sub>Kode ambil</Sub>

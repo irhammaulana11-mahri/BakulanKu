@@ -17,6 +17,8 @@ export interface CheckoutFormValues {
   pickupChoice: PickupChoice;
   pickupTime: string;
   note: string;
+  /** 'qris' is paying up front (the store's QRIS or account, with proof); the default is paying at pickup. */
+  paymentMethod: 'bayar_saat_ambil' | 'qris';
 }
 
 export type CheckoutErrors = Partial<Record<'buyerName' | 'buyerPhone' | 'pickupTime' | 'note' | 'cart', string>>;
@@ -151,6 +153,7 @@ export function buildCreateOrderBody(
     buyerName: values.buyerName.trim(),
     buyerPhone: phoneSchema.parse(values.buyerPhone),
     source: 'web',
+    paymentMethod: values.paymentMethod,
     pickupAt: pickup.value,
     ...(note ? { note } : {}),
     items: lines

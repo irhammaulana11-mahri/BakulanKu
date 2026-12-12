@@ -61,7 +61,7 @@ test('a buyer whose order has no QRIS to show does not see the card', async ({ p
   const id = uuid(502);
   const order = apiSchema.order.parse({
     id, number: 'BK-2', code: 'BK-7K3M9Q', status: 'baru', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
-    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null,
+    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null, payTo: null, proofs: [],
     items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
   });
   await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });

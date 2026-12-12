@@ -8,7 +8,7 @@ import {
 const waiting = apiSchema.merchantOrder.parse({
   id: id(801), number: '12', code: 'BK-7K3M9Q', status: 'siap_diambil', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
   buyerPhone: '+6281200000001', source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null,
-  estimatedTotal: 36000, finalTotal: 39000, pickupCode: null, canAcceptDirectly: false, history: [],
+  estimatedTotal: 36000, finalTotal: 39000, pickupCode: null, proofs: [], canAcceptDirectly: false, history: [],
   createdAt: '2026-12-07T01:00:00.000Z',
   items: [{
     id: id(701), productId: id(101), unitId: id(501), productName: 'Cabai rawit', unit: 'kg', requestedQuantity: '0.5',

@@ -121,6 +121,7 @@ describe('pickup time and checkout validation', () => {
       pickupChoice: 'jam',
       pickupTime: '',
       note: '',
+      paymentMethod: 'bayar_saat_ambil',
     }, lines, now);
     expect(invalid.buyerName).toBeDefined();
     expect(invalid.buyerPhone).toBeDefined();
@@ -132,6 +133,7 @@ describe('pickup time and checkout validation', () => {
       pickupChoice: '1jam',
       pickupTime: '',
       note: 'Cabai yang segar',
+      paymentMethod: 'bayar_saat_ambil',
     }, lines, now);
     expect(valid).toEqual({});
 
@@ -141,6 +143,7 @@ describe('pickup time and checkout validation', () => {
       pickupChoice: '1jam',
       pickupTime: '',
       note: '  Cabai yang segar  ',
+      paymentMethod: 'bayar_saat_ambil',
     }, lines, now);
 
     // Must match the shared API contract strictly (and never send client prices).
@@ -157,5 +160,12 @@ describe('pickup time and checkout validation', () => {
         { productId: ID.kopi, unitId: ID.kopiRenceng, quantity: '3', allowSubstitute: true },
       ],
     });
+  });
+
+  it('sends the chosen way to pay: up front or at pickup', () => {
+    const lines = hydrateCart([{ productId: ID.cabai, unitId: ID.cabaiKg, quantity: '1', allowSubstitute: false }], PRODUCTS);
+    const base = { buyerName: 'Bu Rina', buyerPhone: '0812 3456 7890', pickupChoice: 'secepatnya' as const, pickupTime: '', note: '' };
+    expect(buildCreateOrderBody({ ...base, paymentMethod: 'qris' }, lines, now).paymentMethod).toBe('qris');
+    expect(buildCreateOrderBody({ ...base, paymentMethod: 'bayar_saat_ambil' }, lines, now).paymentMethod).toBe('bayar_saat_ambil');
   });
 });

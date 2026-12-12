@@ -31,7 +31,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
     note: 'Cabai yang segar ya Bu',
     estimatedTotal: 29_000,
     finalTotal: 31_500,
-    pickupCode: null, qris: null,
+    pickupCode: null, qris: null, payTo: null, proofs: [],
     items: [
       {
         id: ID.item1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',

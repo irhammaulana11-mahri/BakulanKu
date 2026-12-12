@@ -63,7 +63,7 @@ describe('privacy policy', () => {
   it('names the outside services from the decisions and says where data lives', () => {
     expect(body).toContain('WAZAP');
     expect(body).toContain('wazap.bolinggo.org');
-    expect(body).toContain('Xendit');
+    expect(body).not.toContain('Xendit');
     expect(body).toContain('di Indonesia');
     expect(body).toContain('UU No. 27 Tahun 2022');
   });
@@ -148,7 +148,7 @@ describe('feature claims', () => {
   it('keeps every unavailable feature in "Dalam Pengembangan", without dates', () => {
     const items = IN_DEVELOPMENT.join(' | ');
     expect(items).not.toMatch(/karyawan/i);
-    expect(items).toMatch(/qris/i);
+    expect(items).toMatch(/laporan gabungan/i);
     expect(items).not.toMatch(/\b(20\d\d|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|segera|bulan depan)\b/i);
   });
 
@@ -165,16 +165,15 @@ describe('feature claims', () => {
     }
   });
 
-  it('does not offer online QRIS in the terms, privacy policy or help', () => {
+  it('describes paying up front as paying the merchant directly, with no payment provider and no admin fee', () => {
     for (const page of [termsPage, privacyPage, helpPage]) {
       const body = text(page);
-      expect(body).not.toMatch(/bayar qris di muka, bila/i);
-      expect(body).not.toMatch(/bila toko (memakai|menyediakan) qris/i);
-      for (const sentence of claims(body)) {
-        if (/qris/i.test(sentence) && /di muka|lewat bakulanku|xendit|online/i.test(sentence)) expect(sentence, sentence).toMatch(/belum|direncanakan/i);
-      }
+      expect(body).not.toMatch(/xendit/i);
     }
-    expect(text(termsPage)).toContain('belum tersedia');
+    const terms = text(termsPage);
+    expect(terms).toMatch(/bayar di muka/i);
+    expect(terms).toContain('tidak menampung uang');
+    expect(terms).toContain('tidak memungut biaya admin');
   });
 
   it('addresses readers as "Anda", never "kamu"', () => {
@@ -204,7 +203,7 @@ describe('plan comparison', () => {
 
   it('claims nothing that is still in development', () => {
     const text = PLAN_COMPARISON.flatMap((g) => g.rows).map((r) => `${r.label} ${r.hint ?? ''}`).join(' ');
-    expect(text).not.toMatch(/di muka|konfirmasi otomatis|offline|laporan gabungan/i);
+    expect(text).not.toMatch(/konfirmasi otomatis|offline|laporan gabungan/i);
     expect(text).not.toMatch(/\bkamu\b/i);
   });
 });

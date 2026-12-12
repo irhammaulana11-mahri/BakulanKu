@@ -50,6 +50,7 @@ const EMPTY_FORM: CheckoutFormValues = {
   pickupChoice: 'secepatnya',
   pickupTime: '',
   note: '',
+  paymentMethod: 'bayar_saat_ambil',
 };
 
 const stepButtonClass =
@@ -432,6 +433,22 @@ export function CartSheet({
               error={errors.pickupTime}
             />
           )}
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold">Cara bayar</legend>
+            {([
+              ['bayar_saat_ambil', 'Bayar saat ambil', 'Tunai atau QRIS di lapak.'],
+              ['qris', 'Bayar di muka', 'QRIS atau transfer ke pedagang, lalu kirim bukti bayar.'],
+            ] as const).map(([value, title, hint]) => (
+              <label key={value} className="relative flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                <input
+                  type="radio" name="paymentMethod" className="absolute inset-0 size-full cursor-pointer opacity-0" checked={form.paymentMethod === value}
+                  onChange={() => updateForm('paymentMethod', value)}
+                />
+                <span className="text-sm"><strong className="block">{title}</strong><span className="text-muted-foreground">{hint}</span></span>
+              </label>
+            ))}
+          </fieldset>
 
           <TextAreaField
             label="Catatan untuk pedagang"

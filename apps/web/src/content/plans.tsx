@@ -32,7 +32,7 @@ const everyone = (value: ComparisonCell): Record<Plan, ComparisonCell> => ({ pem
 
 /**
  * The plan comparison of the landing page. Numbers come from `limitsFor`, so the page cannot drift from what the API enforces.
- * Only what works today (rule 16); QRIS through BakulanKu stays in IN_DEVELOPMENT.
+ * Only what works today (rule 16).
  */
 export const PLAN_COMPARISON: ComparisonGroup[] = [
   {
@@ -43,6 +43,7 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
       { label: 'Transaksi per bulan (pesanan online dan Kasir)', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).ordersPerMonth)])) as Record<Plan, string> },
       { label: 'Produk aktif', cells: Object.fromEntries(PLANS.map((p) => [p, count(limits(p).activeProducts)])) as Record<Plan, string> },
       { label: 'Bayar saat ambil: tunai atau QRIS milik Anda', hint: 'QRIS didaftarkan sendiri oleh pedagang, uang langsung ke rekening Anda, dan Anda yang memastikan uang masuk.', cells: everyone(true) },
+      { label: 'Bayar di muka: QRIS atau transfer ke pedagang', hint: 'Pembeli membayar langsung ke QRIS atau rekening pedagang lalu mengirim bukti bayar. Pedagang yang mengecek uangnya masuk, lalu pesanan disiapkan. Tanpa biaya admin dari BakulanKu.', cells: everyone(true) },
       { label: 'Jumlah lapak', cells: Object.fromEntries(PLANS.map((p) => [p, limits(p).stalls === 1 ? '1 lapak' : `Sampai ${limits(p).stalls} lapak`])) as Record<Plan, string> },
     ],
   },
@@ -69,7 +70,8 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
 
 /** Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). */
 export const IN_DEVELOPMENT: readonly string[] = [
-  'Pembayaran QRIS lewat BakulanKu (bayar di muka)',
+  'Bon dari pesanan online (bon dari Kasir sudah ada)',
+  'Laporan gabungan antar lapak',
 ];
 
 export function PlanCards() {

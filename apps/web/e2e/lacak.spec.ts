@@ -9,7 +9,7 @@ test.describe('Lacak pesanan', () => {
   test('is on the landing page and the footer, and a code with the number shows the order right on the page, without the token in the address', async ({ page }) => {
     const order = {
       id: ORDER_ID, number: 'BK-2001', code: 'BK-7K3M9Q', status: 'bayar_saat_ambil', storeName: 'Lapak Bu Siti', buyerName: 'Ani', source: 'web',
-      paymentMethod: 'bayar_saat_ambil', pickupAt: '2026-12-08T02:00:00.000Z', note: null, estimatedTotal: 39_000, finalTotal: 39_000, pickupCode: null, qris: null,
+      paymentMethod: 'bayar_saat_ambil', pickupAt: '2026-12-08T02:00:00.000Z', note: null, estimatedTotal: 39_000, finalTotal: 39_000, pickupCode: null, qris: null, payTo: null, proofs: [],
       items: [{
         id: uuid(601), productId: uuid(101), unitId: uuid(201), productName: 'Kopi Kapal Api', unit: 'renceng', requestedQuantity: '3', finalQuantity: '3',
         unitPrice: 13_000, estimatedSubtotal: 39_000, finalSubtotal: 39_000, status: 'tersedia', allowSubstitute: false, replacesItemId: null, approval: null,

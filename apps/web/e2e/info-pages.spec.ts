@@ -103,17 +103,17 @@ test('landing page footer links to the information pages', async ({ page }) => {
 
 // Product Owner decision (8 Dec 2026): unbuilt features are never presented as active.
 test.describe('feature claims', () => {
-  test('the terms list unbuilt features under "Dalam Pengembangan" and say online QRIS is not available', async ({ page }) => {
+  test('the terms list unbuilt features under "Dalam Pengembangan" and describe paying up front as QRIS or transfer to the merchant', async ({ page }) => {
     await page.goto('/syarat-layanan');
     await expect(page.getByRole('heading', { level: 3, name: 'Dalam Pengembangan' })).toBeVisible();
-    await expect(page.getByText('Pembayaran QRIS lewat BakulanKu (bayar di muka) belum tersedia.')).toBeVisible();
+    await expect(page.getByText(/Bayar di muka: Anda membayar lewat QRIS atau transfer/)).toBeVisible();
     await expect(page.getByText(/bila toko (memakai|menyediakan) qris/i)).toHaveCount(0);
   });
 
-  test('the help page says online QRIS is not available yet and where employees are added', async ({ page }) => {
+  test('the help page explains paying up front and where employees are added', async ({ page }) => {
     await page.goto('/bantuan');
     await page.getByText('Bagaimana cara membayar?').click();
-    await expect(page.getByText(/Pembayaran QRIS di muka lewat BakulanKu belum tersedia/)).toBeVisible();
+    await expect(page.getByText(/bayar di muka lewat QRIS atau transfer/)).toBeVisible();
     await page.getByText('Bisakah karyawan ikut memakai?').click();
     await expect(page.getByText(/menu Lainnya, bagian Karyawan/)).toBeVisible();
   });

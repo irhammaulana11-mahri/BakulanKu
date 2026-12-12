@@ -26,7 +26,7 @@ function order(n: number, fields: Partial<Order> & Pick<Order, 'buyerName' | 'it
   return apiSchema.merchantOrder.parse({
     id: id(800 + n), number: String(n), status: 'baru', storeName: 'Lapak Bu Sri', buyerPhone: '+6281200000001',
     source: 'whatsapp', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null,
-    estimatedTotal: fields.items.reduce((sum, i) => sum + i.estimatedSubtotal, 0), finalTotal: null, pickupCode: null,
+    estimatedTotal: fields.items.reduce((sum, i) => sum + i.estimatedSubtotal, 0), finalTotal: null, pickupCode: null, proofs: [],
     canAcceptDirectly: false, history: [], createdAt: `2026-12-07T01:0${n}:00.000Z`, ...fields,
   });
 }

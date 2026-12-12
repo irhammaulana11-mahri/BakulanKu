@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { QrCode } from '@/components/qr-code';
+import { PrepayPanel } from './prepay-panel';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { cn } from '@/lib/utils';
@@ -423,11 +424,15 @@ export function OrderStatusView({
               </section>
             )}
 
+            {order.status === 'menunggu_bayar' && order.paymentMethod === 'qris' && (
+              <PrepayPanel order={order} orderToken={orderToken} onUploaded={() => void fetchOrder(undefined, true)} />
+            )}
+
             <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
               <div className="flex items-center justify-between gap-2 border-b pb-3">
                 <h2 className="text-base font-extrabold">Ringkasan Pembayaran</h2>
                 <Badge tone="neutral">
-                  {order.paymentMethod === 'qris' ? 'Bayar QRIS' : 'Bayar saat ambil'}
+                  {order.paymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
                 </Badge>
               </div>
 
@@ -472,7 +477,7 @@ export function OrderStatusView({
                   <p className="text-sm font-bold">{order.qris.merchantName}</p>
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Pindai dengan aplikasi bank atau e-wallet, lalu ketik nominal {formatRupiah(shownTotal)}. Ini QRIS milik pedagang, uang masuk langsung ke pedagang dan dikonfirmasi saat ambil pesanan.
+                  Pindai dengan aplikasi bank atau e-wallet, lalu ketik nominal {formatRupiah(shownTotal)}. Ini QRIS milik pedagang, uang masuk langsung ke pedagang dan {order.status === 'menunggu_bayar' ? 'dicek pedagang setelah Anda mengirim bukti bayar' : 'dikonfirmasi saat ambil pesanan'}.
                 </p>
               </section>
             )}

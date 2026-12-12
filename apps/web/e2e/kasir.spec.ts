@@ -7,7 +7,7 @@ const sale = (body: { items: { productId: string; unitId: string; quantity: stri
   status: 201,
   body: apiSchema.merchantOrder.parse({
     id: SALE_ID, number: '57', code: 'BK-7K3M9Q', status: 'selesai', storeName: 'Lapak', buyerName: 'Pembeli di lapak', buyerPhone: '-', source: 'kasir',
-    paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: total, finalTotal: total, pickupCode: null,
+    paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: total, finalTotal: total, pickupCode: null, proofs: [],
     canAcceptDirectly: false, history: [], createdAt: '2026-12-12T03:00:00.000Z',
     items: body.items.map((item, index) => ({
       id: `00000000-0000-4000-8000-0000000000b${index}`, productId: item.productId, unitId: item.unitId, productName: 'x', unit: 'pcs',

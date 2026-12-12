@@ -175,12 +175,6 @@ export const privacyPage: InfoPageContent = {
               WhatsApp.
             </Item>
             <Item>
-              <strong>Xendit</strong>, penyedia pembayaran QRIS, direncanakan untuk pembayaran QRIS di muka. Fitur itu belum
-              tersedia dan belum ada data Anda yang dikirim ke Xendit. Bila nanti diaktifkan, uangnya masuk langsung ke
-              akun pedagang; BakulanKu tidak menampung uang, dan kebijakan ini diperbarui lebih dulu.{' '}
-              <Fact name="xenditArrangement" />
-            </Item>
-            <Item>
               <strong>Cloudflare</strong>, layanan jaringan yang mengantar dan melindungi lalu lintas situs. Permintaan dari
               HP Anda, termasuk alamat IP, melewati jaringan ini.
             </Item>

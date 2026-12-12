@@ -41,6 +41,7 @@ import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { PaymentProofPanel } from './payment-proof-panel';
 import { CancelSheet } from './cancel-sheet';
 import { ConfirmForm } from './confirm-form';
 
@@ -418,6 +419,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
               {/* Right: Buyer & Payment Summary Cards */}
               <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:col-span-5">
+                {order.paymentMethod === 'qris' && order.status === 'menunggu_bayar' && (
+                  <PaymentProofPanel
+                    order={order} storeId={store.storeId} sending={sending} onSend={send}
+                    canAnswer={store.permissions.includes('pesanan.proses')}
+                  />
+                )}
                 <section aria-labelledby="info-pembeli" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
                   <div className="flex items-center gap-2 border-b pb-3">
                     <User aria-hidden className="size-4 text-primary-strong" />

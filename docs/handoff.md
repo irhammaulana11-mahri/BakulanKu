@@ -462,5 +462,11 @@ mengunggah bukti lewat link pesanan, pedagang mengecek lalu menekan "Pembayaran 
   `POST .../orders/:id/payment/accept` (pembayaran `lunas` + kas + status `disiapkan` dalam satu transaksi, audit) dan `.../payment/refuse` (alasan, WA ke pembeli, audit).
   `createOrderBody.paymentMethod` (`qris` ditolak 409 bila toko tak punya QRIS/rekening). Pesanan pembeli memuat `payTo` dan `proofs`.
 - Mesin status: `menunggu_bayar → disiapkan` boleh oleh pedagang hanya dengan fakta `paymentProofWaiting`.
-- Belum ada layar (PR 2). Teks "QRIS di muka belum tersedia" tetap sampai layar jadi (aturan 16).
-- Perlu direview Antigravity (kode pembayaran): `docs/review/` diisi setelah review.
+- Review Antigravity selesai dan temuannya diperbaiki: `docs/review/BAYAR-DI-MUKA-API.md`.
+
+### PR 2: layar dan klaim
+
+- Pembeli: pilihan "Cara bayar" di keranjang (`cart-sheet.tsx`), panel `prepay-panel.tsx` di halaman pesanan (rekening, QRIS, unggah bukti, status bukti).
+- Pedagang: `payment-proof-panel.tsx` di detail pesanan (lihat bukti, "Pembayaran masuk" dengan pilihan Transfer/QRIS, "Belum masuk" dengan catatan, chat WA). Fungsional; **Antigravity menata ulang tampilannya**.
+- Klaim: aturan 16 di CLAUDE.md/AGENTS.md, syarat, bantuan, perbandingan paket diubah (bayar di muka ke pedagang, tanpa biaya admin). Butir Xendit dihapus dari kebijakan privasi (tidak dipakai). "Dalam Pengembangan" sekarang: bon dari pesanan online, laporan gabungan antar lapak.
+- e2e baru `bayar-di-muka.spec.ts` (3). Spec lama yang gagal karena redesain (kode-ambil, pesanan, qris, toko-publik, alur-pembeli, pesanan-status) bukan dari perubahan ini; tugas Antigravity.
