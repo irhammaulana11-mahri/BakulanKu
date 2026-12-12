@@ -168,6 +168,8 @@ export const contract: RouteContract[] = [
     auth: 'admin', success: ok(s.waGatewayList), rateLimit: { max: 20, timeWindow: '10 minutes' } },
 
   /* public catalogue and buyer orders */
+  { method: 'GET', url: '/v1/search/stores', tag: 'Toko publik', summary: 'Cari lapak menurut nama, pasar, atau barang yang dijual', auth: 'public',
+    query: s.storeSearchQuery, success: ok(s.storeSearchResult), rateLimit: { max: 60, timeWindow: '1 minute' } },
   { method: 'GET', url: '/v1/stores/:slug', tag: 'Toko publik', summary: 'Profil toko', auth: 'public',
     params: s.params.slug, success: ok(s.publicStore) },
   { method: 'GET', url: '/v1/stores/:slug/products', tag: 'Toko publik', summary: 'Katalog dengan harga terbaru', auth: 'public',

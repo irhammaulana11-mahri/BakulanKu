@@ -23,13 +23,13 @@ describe('store settings', () => {
   it('starts open for orders, without auto-accept or hours', async () => {
     const response = await read();
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, openingHours: null });
+    expect(response.json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
   });
 
   it('changes only what is sent, and the public page follows', async () => {
-    expect((await save({ openingHours: HOURS })).json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, openingHours: HOURS });
+    expect((await save({ openingHours: HOURS })).json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: HOURS });
     expect((await save({ acceptsOnlineOrders: false, autoAccept: true })).json())
-      .toEqual({ acceptsOnlineOrders: false, autoAccept: true, openingHours: HOURS });
+      .toEqual({ acceptsOnlineOrders: false, autoAccept: true, searchable: true, openingHours: HOURS });
     const page = (await h.app.inject({ method: 'GET', url: '/v1/stores/lapak-atur' })).json();
     expect(page).toMatchObject({ isAcceptingOrders: false, openingHours: HOURS });
     expect((await save({ openingHours: null })).json().openingHours).toBeNull();

@@ -5,7 +5,7 @@ import { pageWidth } from './checks';
 import { mockApi as mockAdmin, ok, refused, uuid, type Responder } from './mock-api';
 import { checkA11y, fail, merchantRoutes, mockApi, scrollWidth, smallTargets, storePath, type Routes } from './support/merchant';
 
-const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, openingHours: null });
+const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
 const BANK = apiSchema.bankAccount.parse({ configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null });
 const BILLING = apiSchema.merchantBilling.parse({ plan: 'pemula', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null });
 const PAY_TO = { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh' };

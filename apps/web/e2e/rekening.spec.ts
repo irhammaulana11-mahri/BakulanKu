@@ -9,7 +9,7 @@ const EMPTY = apiSchema.bankAccount.parse({ configured: false, bankName: null, a
 const BRI = apiSchema.bankAccount.parse({
   configured: true, bankName: 'BRI', accountNumberMasked: '••••7890', accountHolder: 'Sri Wahyuni', updatedAt: '2026-12-07T05:00:00.000Z',
 });
-const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, openingHours: null });
+const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
 const NEEDS_CODE = () => fail(403, 'reauth_required', 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.');
 const OTP = { resendAfterSeconds: 45, expiresInSeconds: 300 };
 

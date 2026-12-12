@@ -75,6 +75,12 @@ function Fields({ settings }: { settings: Settings }) {
         onChange={(autoAccept) => change({ autoAccept })}
       />
       <SwitchField
+        label="Tampil di pencarian lapak"
+        description="Pembeli bisa menemukan toko Anda lewat menu Cari lapak. Bila dimatikan, toko tetap bisa dibuka lewat link."
+        checked={form.searchable}
+        onChange={(searchable) => change({ searchable })}
+      />
+      <SwitchField
         label="Tampilkan jam buka"
         checked={form.showHours}
         onChange={(showHours) => change({ showHours })}

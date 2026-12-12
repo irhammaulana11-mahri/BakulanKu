@@ -28,6 +28,16 @@ export function LandingHeader({ activePath }: { activePath?: string }) {
             Tanya jawab
           </Link>
           <Link
+            href="/cari"
+            aria-current={activePath === '/cari' ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground',
+              activePath === '/cari' && 'font-bold text-primary-strong',
+            )}
+          >
+            Cari lapak
+          </Link>
+          <Link
             href="/lacak"
             aria-current={activePath === '/lacak' ? 'page' : undefined}
             className={cn(

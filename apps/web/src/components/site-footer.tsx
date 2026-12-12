@@ -10,6 +10,7 @@ const QUICK_LINKS = [
   { href: '/#fitur', label: 'Fitur' },
   { href: '/#harga', label: 'Harga' },
   { href: '/#tanya-jawab', label: 'Tanya jawab' },
+  { href: '/cari', label: 'Cari lapak' },
   { href: '/lacak', label: 'Lacak pesanan' },
   { href: '/daftar', label: 'Daftar' },
   { href: '/masuk', label: 'Masuk' },

@@ -10,6 +10,8 @@ export const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
 export interface SettingsForm {
   acceptsOnlineOrders: boolean;
   autoAccept: boolean;
+  /** Shown in the public search of stalls. */
+  searchable: boolean;
   showHours: boolean;
   open: string;
   close: string;
@@ -17,19 +19,19 @@ export interface SettingsForm {
   days: number[];
 }
 
-export function settingsForm({ acceptsOnlineOrders, autoAccept, openingHours }: Settings): SettingsForm {
+export function settingsForm({ acceptsOnlineOrders, autoAccept, searchable, openingHours }: Settings): SettingsForm {
   return {
-    acceptsOnlineOrders, autoAccept, showHours: openingHours !== null,
+    acceptsOnlineOrders, autoAccept, searchable, showHours: openingHours !== null,
     open: openingHours?.open ?? '06:00', close: openingHours?.close ?? '13:00',
     days: openingHours?.days ?? [1, 2, 3, 4, 5, 6],
   };
 }
 
 export function settingsBody(form: SettingsForm): { body: SettingsBody } | { error: string } {
-  const { acceptsOnlineOrders, autoAccept, showHours, open, close, days } = form;
-  if (!showHours) return { body: { acceptsOnlineOrders, autoAccept, openingHours: null } };
+  const { acceptsOnlineOrders, autoAccept, searchable, showHours, open, close, days } = form;
+  if (!showHours) return { body: { acceptsOnlineOrders, autoAccept, searchable, openingHours: null } };
   if (!open || !close) return { error: 'Isi jam buka dan jam tutup' };
   const hours = apiSchema.openingHoursInput.safeParse({ open, close, days: [...days].sort((a, b) => a - b) });
   if (!hours.success) return { error: hours.error.issues[0]!.message };
-  return { body: { acceptsOnlineOrders, autoAccept, openingHours: hours.data } };
+  return { body: { acceptsOnlineOrders, autoAccept, searchable, openingHours: hours.data } };
 }

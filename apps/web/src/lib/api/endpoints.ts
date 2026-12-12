@@ -116,6 +116,7 @@ export const endpoints = {
   deactivateWaGateways: { method: 'POST', path: '/v1/admin/wa-gateways/deactivate', response: s.waGatewayList },
 
   /* public catalogue and buyer orders */
+  searchStores: { method: 'GET', path: '/v1/search/stores', query: s.storeSearchQuery, response: s.storeSearchResult },
   getStore: { method: 'GET', path: '/v1/stores/:slug', params: s.params.slug, response: s.publicStore },
   listStoreProducts: {
     method: 'GET', path: '/v1/stores/:slug/products', params: s.params.slug, query: s.catalogQuery, response: s.publicProductList,

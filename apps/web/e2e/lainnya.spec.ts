@@ -5,7 +5,7 @@ import {
   checkA11y, fail, merchantRoutes, mockApi, products, SCREENSHOTS, scrollWidth, smallTargets, staff, storePath, type Routes,
 } from './support/merchant';
 
-const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, openingHours: null });
+const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
 
 function routes(overrides: Routes = {}): Routes {
   return merchantRoutes({
@@ -37,7 +37,7 @@ test('shares the stall link and saves the order settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Pengaturan disimpan' })).toBeVisible();
   expect(patches(calls).map((c) => c.body)).toEqual([{
-    acceptsOnlineOrders: true, autoAccept: true, openingHours: { open: '06:00', close: '12:00', days: [1, 2, 3, 4, 5, 6, 7] },
+    acceptsOnlineOrders: true, autoAccept: true, searchable: true, openingHours: { open: '06:00', close: '12:00', days: [1, 2, 3, 4, 5, 6, 7] },
   }]);
 });
 

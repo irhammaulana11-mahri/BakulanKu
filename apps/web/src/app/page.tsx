@@ -100,7 +100,13 @@ export default function LandingPage() {
                 <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
                   Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya langsung masuk buku kas.
                 </p>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-6 flex max-w-xl flex-col gap-2 sm:flex-row">
+                  <label className="sr-only" htmlFor="cari-lapak">Nama lapak, pasar, atau barang</label>
+                  <input id="cari-lapak" name="q" type="search" maxLength={60} autoComplete="off" placeholder="Cari lapak: nama, pasar, atau barang"
+                    className="min-h-12 min-w-0 flex-1 rounded-xl border bg-card px-4 text-base shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+                  <Button type="submit" size="lg" className="w-full sm:w-auto">Cari lapak</Button>
+                </form>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Button asChild size="lg" className="w-full sm:w-auto">
                     <Link href="/daftar">
                       Daftar Gratis

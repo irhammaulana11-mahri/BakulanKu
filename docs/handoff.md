@@ -521,3 +521,9 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
   - `stat-card.tsx` & `order-board.tsx`: menambahkan dukungan klik (`onClick` & `active`) pada 4 kartu KPI (`Pesanan baru`, `Disiapkan`, `Siap diambil`, `Selesai bulan ini`), memuat data `finished` langsung agar badge tab `Selesai` menghitung jumlah transaksi selesai pada bulan berjalan, serta menyesuaikan ukuran angka & ikon (`grid-cols-2` di mobile/tablet, `text-xl sm:text-2xl xl:text-3xl`).
 - **Header Halaman Login (`/masuk`, 12 Des 2026)**:
   - `apps/web/src/app/masuk/page.tsx`: mengganti `PublicHeader` dengan `LandingHeader` (`activePath="/masuk"`) agar konsisten dengan landing page.
+
+## Cari lapak (13 Des 2026)
+- **Migrasi 0038** (belum dijalankan): ekstensi `pg_trgm`, `toko.tampil_di_pencarian` (bawaan aktif), fungsi `cari_lapak(q, pasar, batas, mulai)`. Pencarian publik `GET /v1/search/stores?q&marketId&cursor`: nama, los, pasar, kota, dan kategori yang punya produk aktif (kategori tembakau tidak pernah disebut); kata yang diketik semua harus ketemu, atau nama yang mirip (salah ketik). Hanya toko aktif yang tidak mematikan pencarian; tidak ada nomor HP atau angka keuangan di jawaban. Pedagang mengatur di Lainnya > Pesanan dan jam buka ("Tampil di pencarian lapak").
+- Web: `/cari` (kolom, filter pasar, kartu hasil dengan Buka/Tutup), kolom pencarian di hero landing, "Cari lapak" di header dan footer; `cari` masuk `RESERVED_SLUGS`.
+- Belum: saran slug otomatis dari nama + blok; urutan "buka sekarang dulu"; Antigravity belum menata ulang tampilan.
+- `e2e/lainnya.spec.ts` gagal sebagian sejak sebelum perubahan ini (target sentuh kotak hari 42px, tombol keluar); bukan dari fitur ini.

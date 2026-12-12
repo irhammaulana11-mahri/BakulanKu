@@ -267,6 +267,13 @@
       "when": 1797691003972,
       "tag": "0037_kategori_bawaan",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797777403972,
+      "tag": "0038_cari_lapak",
+      "breakpoints": true
     }
   ]
 }

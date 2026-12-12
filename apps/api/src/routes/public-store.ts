@@ -7,7 +7,7 @@ import { withContext, schema as s, type Database, type Transaction } from '@baku
 import { apiSchema } from '@bakulanku/shared';
 import { and, asc, desc, eq, ilike, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
-import { todayIn, trimDecimal } from '../store-time';
+import { isOpenAt, todayIn, trimDecimal } from '../store-time';
 import type { Handler } from './auth';
 import { fail } from './errors';
 import type { PhotoStorage } from '../photo-storage';
@@ -20,6 +20,7 @@ export interface PublicStoreDeps {
 }
 
 const ANONYMOUS = {};
+const SEARCH_PAGE = 20;
 const notFound = 'Toko tidak ditemukan atau sedang tidak aktif.';
 
 async function findStore(tx: Transaction, slug: string) {
@@ -51,6 +52,24 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
   const read = <T>(work: (tx: Transaction) => Promise<T>) => withContext(deps.db, ANONYMOUS, work);
 
   return {
+    // Public search of stalls: only active stalls that did not turn it off, and nothing private in the answer.
+    'GET /v1/search/stores': async (request) => {
+      const query = request.query as z.infer<typeof apiSchema.storeSearchQuery>;
+      const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
+      const rows = await read(async (tx) => (await tx.execute<{
+        slug: string; nama: string; los: string | null; nama_pasar: string | null; kota: string | null;
+        jam_buka: { open: string; close: string; days: number[] } | null; zona_waktu: string; terima_pesanan_online: boolean; kategori: string[];
+      }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset})`)).rows);
+      const now = deps.now();
+      return {
+        items: rows.slice(0, SEARCH_PAGE).map((r) => ({
+          slug: r.slug, name: r.nama, stall: r.los, marketName: r.nama_pasar, city: r.kota,
+          isOpen: isOpenAt(r.jam_buka, r.zona_waktu, now), isAcceptingOrders: r.terima_pesanan_online, categories: r.kategori,
+        })),
+        nextCursor: rows.length > SEARCH_PAGE ? String(offset + SEARCH_PAGE) : null,
+      };
+    },
+
     'GET /v1/stores/:slug': async (request, reply) => {
       const { slug } = request.params as { slug: string };
       const store = await read((tx) => findStore(tx, slug));

@@ -10,7 +10,7 @@ type Body = z.infer<typeof apiSchema.storeSettingsBody>;
 
 async function settingsOf(tx: Transaction, storeId: string) {
   const [settings] = await tx.select({
-    acceptsOnlineOrders: s.stores.acceptsOnlineOrders, autoAccept: s.stores.autoAccept, openingHours: s.stores.openingHours,
+    acceptsOnlineOrders: s.stores.acceptsOnlineOrders, autoAccept: s.stores.autoAccept, searchable: s.stores.searchable, openingHours: s.stores.openingHours,
   }).from(s.stores).where(eq(s.stores.id, storeId));
   return settings!;
 }

@@ -126,6 +126,8 @@ export const stores = pgTable('toko', {
   autoAccept: boolean('terima_otomatis').notNull().default(false),
   openingHours: jsonb('jam_buka').$type<{ open: string; close: string; days: number[] }>(),
   timezone: text('zona_waktu').notNull().default(DEFAULT_TIMEZONE),
+  /** Shown in the public search of stalls (migration 0038); the link works either way. */
+  searchable: boolean('tampil_di_pencarian').notNull().default(true),
   /** Empty for a main stall. A further stall of the same owner points at its main stall, whose subscription it shares (feature 6). */
   parentId: uuid('induk_id').references((): AnyPgColumn => stores.id),
   createdAt: createdAt(),

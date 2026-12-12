@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { settingsBody, settingsForm } from '@/lib/store/settings';
 import { shareHref, storeUrl } from '@/lib/store/share';
 
-const SETTINGS = { acceptsOnlineOrders: true, autoAccept: false, openingHours: null };
+const SETTINGS = { acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null };
 
 describe('settings form', () => {
   it('offers Monday to Saturday mornings when no hours are set, switched off', () => {
     expect(settingsForm(SETTINGS)).toEqual({
-      acceptsOnlineOrders: true, autoAccept: false, showHours: false, open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6],
+      acceptsOnlineOrders: true, autoAccept: false, searchable: true, showHours: false, open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6],
     });
   });
 

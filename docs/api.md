@@ -102,6 +102,7 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
+| `GET /v1/search/stores` | Cari lapak menurut nama, pasar, atau barang yang dijual | publik |
 | `GET /v1/stores/{slug}` | Profil toko | publik |
 | `GET /v1/stores/{slug}/products` | Katalog dengan harga terbaru | publik |
 | `GET /v1/stores/{slug}/products/{productId}/photo/{photoId}` | Foto produk di katalog (hanya produk yang tampil di katalog) | publik |

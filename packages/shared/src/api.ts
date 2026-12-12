@@ -339,6 +339,18 @@ export const publicStore = z.object({
   openingHours: z.object({ open: z.string(), close: z.string(), days: z.array(z.int()) }).nullable(),
   isAcceptingOrders: z.boolean(),
 });
+/** "Cari lapak": the public search of stalls. Nothing here is private: no phone number, no figures. */
+export const storeSearchQuery = z.object({
+  q: z.string().trim().max(60).optional(), marketId: id.optional(), cursor: z.string().max(10).optional(),
+});
+export const storeSearchResult = z.object({
+  items: z.array(z.object({
+    slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(), city: z.string().nullable(),
+    isOpen: z.boolean().nullable().describe('Kosong bila lapak belum mengisi jam buka'), isAcceptingOrders: z.boolean(),
+    categories: z.array(z.string()).max(3),
+  })),
+  nextCursor: z.string().nullable(),
+});
 const wholesalePrice = z.object({ price, minQuantity: quantitySchema });
 const productUnitFields = {
   id, name: z.string(),
@@ -703,12 +715,12 @@ export const openingHoursInput = z.strictObject({
 }).refine((hours) => hours.open < hours.close, 'Jam tutup harus setelah jam buka');
 
 export const storeSettings = z.object({
-  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(),
+  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), searchable: z.boolean(),
   openingHours: z.object({ open: z.string(), close: z.string(), days: z.array(z.int()) }).nullable(),
 });
 /** Only what is sent changes; `openingHours: null` removes them. */
 export const storeSettingsBody = z.strictObject({
-  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), openingHours: openingHoursInput.nullable(),
+  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), searchable: z.boolean(), openingHours: openingHoursInput.nullable(),
 }).partial();
 
 /**
