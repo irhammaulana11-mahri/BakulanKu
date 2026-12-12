@@ -354,6 +354,10 @@ export const orders = pgTable('pesanan', {
   trackingTokenHash: text('token_lacak_hash').notNull().unique(),
   idempotencyKey: text('idempotency_key'),
   cancelReason: text('alasan_batal'),
+  /** Set when the buyer taps "Ya, ini pesanan saya" (or from the start for a known number). Empty: the store may not accept it yet. */
+  phoneConfirmedAt: at('nomor_dikonfirmasi_pada'),
+  /** The buyer did not come for it; counts toward the rule that asks such a number to pay up front. */
+  noShow: boolean('tidak_diambil').notNull().default(false),
   cancelledBy: orderActor('dibatalkan_oleh'),
   createdAt: createdAt(),
   updatedAt: at('diperbarui_pada').notNull().defaultNow(),
@@ -661,6 +665,16 @@ export const planRequests = pgTable('permohonan_paket', {
   check('permohonan_paket_berbayar', sql`${t.plan} <> 'pemula'`),
   check('permohonan_jumlah_positif', sql`${t.amount} > 0`),
 ]);
+
+/** Numbers a store takes no orders from (migration 0034). */
+export const blockedNumbers = pgTable('nomor_diblokir', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  phone: text('no_wa').notNull(),
+  reason: text('alasan'),
+  createdBy: uuid('dibuat_oleh').notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [unique('nomor_diblokir_unik').on(t.storeId, t.phone)]);
 
 /**
  * Migration 0033: proof that the buyer paid an order up front (the merchant's own QRIS or account). The buyer adds it by the

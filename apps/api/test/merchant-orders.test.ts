@@ -20,6 +20,7 @@ async function place(items: object[]) {
   });
   expect(response.statusCode, response.body).toBe(201);
   const body = response.json();
+  await h.confirmNumber(body.order.id);
   return { id: body.order.id as string, token: body.trackingToken as string, items: body.order.items as { id: string; productId: string }[],
     item: (p: Product) => body.order.items.find((i: { productId: string }) => i.productId === p.id).id as string };
 }

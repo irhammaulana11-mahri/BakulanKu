@@ -13,7 +13,7 @@ const item = {
   allowSubstitute: false, replacesItemId: null, approval: null,
 };
 const merchantOrder = apiSchema.merchantOrder.parse({
-  id: id(801), number: '12', code: 'BK-7K3M9Q', status: 'menunggu_bayar', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
+  id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: true, status: 'menunggu_bayar', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
   buyerPhone: '+6281200000001', source: 'web', paymentMethod: 'qris', pickupAt: null, note: null, estimatedTotal: 30000,
   finalTotal: 30000, pickupCode: null, proofs: [proof], canAcceptDirectly: false, history: [], createdAt: '2026-12-07T01:00:00.000Z',
   items: [{ ...item, unitContent: '1', acceptBlocker: null, availableStock: null }],
@@ -53,7 +53,7 @@ test('the merchant says the money did not come in, with a note for the buyer', a
 test('the buyer sees where to pay, sends proof, and sees it waits for the store', async ({ page }) => {
   const TOKEN = 'a'.repeat(43);
   let order = apiSchema.order.parse({
-    id: id(801), number: '12', code: 'BK-7K3M9Q', status: 'menunggu_bayar', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
+    id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: true, status: 'menunggu_bayar', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
     source: 'web', paymentMethod: 'qris', pickupAt: null, note: null, estimatedTotal: 30000, finalTotal: 30000, pickupCode: null,
     qris: { payload: '0'.repeat(60), merchantName: 'Lapak Bu Sri' },
     payTo: { bankName: 'BRI', accountNumber: '0123456789', accountHolder: 'Bu Sri' }, proofs: [],

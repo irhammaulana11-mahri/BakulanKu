@@ -26,6 +26,7 @@ import { BankAccountSection } from './bank-account';
 import { BillingSection } from './billing';
 import { PrinterSettingsSection } from './printer-settings';
 import { QrisSection } from './qris';
+import { BlockedNumbersSection } from './blocked-numbers';
 import { SettingsForm } from './settings-form';
 import { ShareLink } from './share-link';
 import { StaffSection } from './staff';
@@ -123,6 +124,12 @@ export function MoreScreen() {
                 <section aria-labelledby="pesanan" className="flex flex-col gap-2 lg:col-span-7">
                   <h2 id="pesanan" className="text-base font-extrabold">Pesanan dan jam buka</h2>
                   <SettingsForm />
+                </section>
+              )}
+              {canSettings && (
+                <section aria-labelledby="diblokir" className="flex flex-col gap-2 lg:col-span-7">
+                  <h2 id="diblokir" className="text-base font-extrabold">Keamanan pesanan</h2>
+                  <BlockedNumbersSection />
                 </section>
               )}
             </div>

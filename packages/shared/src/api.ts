@@ -53,6 +53,7 @@ export const params = {
   storeProductPhoto: z.object({ storeId: id, productId: id, photoId: id }),
   storePlanRequest: z.object({ storeId: id, requestId: id }),
   storeOrderProof: z.object({ storeId: id, orderId: id, proofId: id }),
+  storeBlocked: z.object({ storeId: id, blockedId: id }),
   orderProof: z.object({ orderId: id, proofId: id }),
   adminPlanRequest: z.object({ requestId: id }),
   storePlanProof: z.object({ storeId: id, requestId: id, proofId: id }),
@@ -74,6 +75,11 @@ export const headers = {
 };
 
 export const reasonBody = z.strictObject({ reason });
+/** The merchant cancels; `noShow` says the buyer never came for it (two of these ask the number to pay up front). */
+export const merchantCancelBody = z.strictObject({ reason, noShow: z.boolean().default(false) });
+export const blockedNumber = z.object({ id, phone: z.string(), reason: z.string().nullable(), createdAt: dateTime });
+export const blockedNumberList = z.object({ items: z.array(blockedNumber) });
+export const blockNumberBody = z.strictObject({ phone: phoneSchema, reason: z.string().trim().min(3).max(200).optional() });
 
 /* ---------- auth ---------- */
 export const otpRequestBody = z.strictObject({ phone: phoneSchema });
@@ -395,6 +401,8 @@ export const order = z.object({
   id, number: z.string(),
   /** What the buyer types to follow the order, with the number that ordered: BK- and six characters. */
   code: z.string(), status: z.enum(ORDER_STATUSES), storeName: z.string(), buyerName: z.string(),
+  /** False until the buyer taps "Ya, ini pesanan saya" in the link sent to the number. The store cannot accept the order before. */
+  phoneConfirmed: z.boolean(),
   source: z.enum(ORDER_SOURCES), paymentMethod: z.enum(PAYMENT_METHODS),
   pickupAt: dateTime.nullable(), note: z.string().nullable(),
   estimatedTotal: rupiahSchema, finalTotal: rupiahSchema.nullable(),

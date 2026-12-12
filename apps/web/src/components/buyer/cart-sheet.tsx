@@ -141,7 +141,7 @@ export function CartSheet({
     step === 'cart' ? 'Keranjang belanja' : step === 'checkout' ? 'Data pemesan' : 'Pesanan terkirim';
   const subtitle =
     step === 'cart'
-      ? `${store.name} · Bayar saat ambil di lapak`
+      ? `${store.name} · Pengambilan di lapak`
       : step === 'checkout'
         ? 'Tanpa perlu buat akun. Status pesanan dikirim ke WhatsApp Anda.'
         : undefined;
@@ -341,11 +341,11 @@ export function CartSheet({
               <div className="flex items-start gap-3 rounded-xl bg-surface/70 p-3.5 text-xs leading-relaxed text-muted-foreground">
                 <Store aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
                 <div>
-                  <p className="font-bold text-foreground">Bayar saat ambil di lapak</p>
+                  <p className="font-bold text-foreground">Ambil di lapak, bayar saat ambil atau di muka</p>
                   <p className="mt-0.5">
                     {summary.hasWeighedItems
-                      ? 'Harga akhir menyesuaikan berat timbangan dan konfirmasi pedagang. Bayar tunai atau QRIS di lapak.'
-                      : 'Harga tetap, menunggu konfirmasi stok dari pedagang. Bayar tunai atau QRIS di lapak.'}
+                      ? 'Harga akhir menyesuaikan berat timbangan dan konfirmasi pedagang. Cara bayar dipilih di langkah berikutnya.'
+                      : 'Harga tetap, menunggu konfirmasi stok dari pedagang. Cara bayar dipilih di langkah berikutnya.'}
                   </p>
                 </div>
               </div>
@@ -358,7 +358,7 @@ export function CartSheet({
         <form id="buyer-checkout-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3 text-sm">
             <span className="font-semibold text-muted-foreground">
-              {summary.lineCount} barang · Bayar saat ambil
+              {summary.lineCount} barang · {form.paymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
             </span>
             <span className="text-base font-extrabold tabular-nums text-primary-strong">
               {formatRupiah(summary.estimatedTotal)}
@@ -471,9 +471,15 @@ export function CartSheet({
                 Pesanan {createdOrder.order.code} berhasil dikirim
               </p>
               <p className="mt-0.5 text-xs leading-relaxed text-foreground/85">
-                {createdOrder.order.status === 'bayar_saat_ambil'
-                  ? 'Pesanan langsung diterima. Pedagang akan segera menyiapkan barang Anda.'
-                  : 'Pesanan masuk ke pedagang untuk dicek ketersediaan dan harga akhirnya.'}
+                {!createdOrder.order.phoneConfirmed
+                  ? 'Satu langkah lagi: buka WhatsApp Anda, lalu buka link pesanan dan tekan "Ya, ini pesanan saya". Tanpa itu pesanan batal sendiri dalam 60 menit.'
+                  : createdOrder.order.status === 'menunggu_bayar'
+                  ? 'Pesanan diterima. Bayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayar di halaman pesanan (link dikirim ke WhatsApp Anda).'
+                  : createdOrder.order.status === 'bayar_saat_ambil'
+                    ? 'Pesanan langsung diterima. Pedagang akan segera menyiapkan barang Anda.'
+                    : createdOrder.order.paymentMethod === 'qris'
+                      ? 'Pesanan masuk ke pedagang untuk dicek harga akhirnya. Setelah itu Anda bayar dan kirim bukti bayar di halaman pesanan.'
+                      : 'Pesanan masuk ke pedagang untuk dicek ketersediaan dan harga akhirnya.'}
               </p>
             </div>
           </div>
@@ -489,7 +495,9 @@ export function CartSheet({
             </div>
             <div className="flex items-center justify-between gap-3 py-3">
               <dt className="text-sm text-muted-foreground">Pembayaran</dt>
-              <dd className="text-sm font-semibold">Bayar saat ambil (Tunai / QRIS)</dd>
+              <dd className="text-sm font-semibold">
+                {createdOrder.order.paymentMethod === 'qris' ? 'Bayar di muka (QRIS atau transfer)' : 'Bayar saat ambil (Tunai / QRIS)'}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-3 py-3">
               <dt className="text-sm font-semibold text-foreground">

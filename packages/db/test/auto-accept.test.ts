@@ -49,6 +49,11 @@ async function order(lines: Line[], paymentMethod: 'bayar_saat_ambil' | 'qris' =
     }
     return row!.id;
   });
+  // A number the store does not know yet is confirmed by the buyer first (order-safety.test.ts); here it is already.
+  await t.owner.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.konfirmasi_nomor', '1', true)`);
+    await tx.execute(sql`update pesanan set nomor_dikonfirmasi_pada = now() where id = ${id}`);
+  });
   return { id, buyer };
 }
 

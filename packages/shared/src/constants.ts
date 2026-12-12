@@ -108,3 +108,13 @@ export const policyRank = (policy: SessionPolicy) => SESSION_POLICIES.indexOf(po
 
 /** After a fresh WhatsApp code, a sensitive action (rule 4) is allowed for this many minutes (`sesi.reauth_pada`). */
 export const REAUTH_WINDOW_MINUTES = 5;
+
+/** Protecting a store from made-up orders (PO decision, 12 Des 2026). */
+export const MAX_OPEN_ORDERS_PER_PHONE = 3;
+/** A number with this many orders not picked up, within `NO_SHOW_WINDOW_DAYS`, must pay up front at that store. */
+export const NO_SHOW_LIMIT = 2;
+export const NO_SHOW_WINDOW_DAYS = 90;
+/** An order whose number the buyer did not confirm is cancelled after this long. */
+export const UNCONFIRMED_ORDER_MINUTES = 60;
+/** An order waiting for a prepayment, with no money and no proof to look at, is cancelled after this long. */
+export const UNPAID_ORDER_HOURS = 24;

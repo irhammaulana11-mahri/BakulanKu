@@ -33,6 +33,7 @@ async function waiting() {
   const response = await place('bayar-a');
   expect(response.statusCode, response.body).toBe(201);
   const { order, trackingToken } = response.json();
+  await h.confirmNumber(order.id);
   const accepted = await h.request('POST', `${M(A)}/orders/${order.id}/accept`, A.cookie);
   expect(accepted.statusCode, accepted.body).toBe(200);
   expect(accepted.json().status).toBe('menunggu_bayar');
@@ -137,6 +138,7 @@ describe('sending proof', () => {
   it('is refused for an order paid at pickup and for one past the waiting', async () => {
     const pickup = await place('bayar-a', {});
     const { order: placed, trackingToken } = pickup.json();
+    await h.confirmNumber(placed.id);
     await h.request('POST', `${M(A)}/orders/${placed.id}/accept`, A.cookie);
     const r = await send({ id: placed.id, token: trackingToken });
     expect([r.statusCode, code(r)]).toEqual([409, 'bukan_bayar_di_muka']);
@@ -279,5 +281,19 @@ describe('proof arriving while the store answers', () => {
     for (const r of results.slice(1)) expect([201, 409]).toContain(r.statusCode);
     const left = await h.t.owner.db.select().from(h.s.orderProofs).where(and(eq(h.s.orderProofs.orderId, o.id), eq(h.s.orderProofs.status, 'menunggu')));
     expect(left).toEqual([]);
+  });
+});
+
+describe('cancelling after the cash entry was already corrected by hand', () => {
+  it('cancels without a second reversal', async () => {
+    const o = await waiting();
+    await send(o);
+    await accept(o);
+    const [entry] = await h.t.owner.db.select().from(h.s.cashEntries).where(eq(h.s.cashEntries.orderId, o.id));
+    const fixed = await h.request('POST', `${M(A)}/cash/entries/${entry!.id}/reverse`, A.cookie, { reason: 'Salah catat' });
+    expect(fixed.statusCode, fixed.body).toBeLessThan(300);
+    const r = await h.request('POST', `${M(A)}/orders/${o.id}/cancel`, A.cookie, { reason: 'Barang habis' });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(await h.t.owner.db.select().from(h.s.cashEntries).where(eq(h.s.cashEntries.orderId, o.id))).toHaveLength(2);
   });
 });

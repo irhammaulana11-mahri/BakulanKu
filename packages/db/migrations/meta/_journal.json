@@ -239,6 +239,13 @@
       "when": 1797345403972,
       "tag": "0033_bukti_bayar_pesanan",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797431803972,
+      "tag": "0034_keamanan_pesanan",
+      "breakpoints": true
     }
   ]
 }

@@ -176,7 +176,6 @@ export const termsPage: InfoPageContent = {
             <Item>Rokok tidak boleh dijual per batang. Satuannya hanya bungkus, slop, atau dus.</Item>
             <Item>Dilarang menjual rokok kepada orang di bawah 21 tahun dan perempuan hamil (PP No. 28 Tahun 2024).</Item>
             <Item>Dilarang mendaftarkan rokok dengan nama atau kategori samaran.</Item>
-            <Item>Selama fitur Kasir belum tersedia, rokok belum bisa dijual lewat BakulanKu.</Item>
           </List>
         </>
       ),

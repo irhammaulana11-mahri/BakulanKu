@@ -41,6 +41,7 @@ import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { BlockNumberButton } from './block-number-button';
 import { PaymentProofPanel } from './payment-proof-panel';
 import { CancelSheet } from './cancel-sheet';
 import { ConfirmForm } from './confirm-form';
@@ -290,7 +291,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const canConfirm = store.permissions.includes('pesanan.konfirmasi_harga');
   /** The merchant chose to change a packaged order that could be accepted as it is. */
   const [adjusting, setAdjusting] = useState(false);
-  const confirming = !!order && order.status === 'baru' && canConfirm && (!order.canAcceptDirectly || adjusting);
+  // Not before the buyer has confirmed the number: the server refuses it, and the notice explains why.
+  const confirming = !!order && order.status === 'baru' && order.phoneConfirmed && canConfirm && (!order.canAcceptDirectly || adjusting);
   const products = useLoad((signal) => fetchAllProducts(store.storeId, signal), confirming ? store.storeId : null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -419,6 +421,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
               {/* Right: Buyer & Payment Summary Cards */}
               <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:col-span-5">
+                {!order.phoneConfirmed && order.status === 'baru' && (
+                  <section aria-label="Nomor belum dikonfirmasi" className="space-y-2 rounded-2xl border border-warning/40 bg-card p-5 shadow-card">
+                    <h2 className="text-base font-extrabold">Menunggu pembeli</h2>
+                    <p className="text-sm">Pembeli belum menekan &quot;Ya, ini pesanan saya&quot; di WhatsApp-nya. Pesanan belum bisa diterima, dan batal sendiri bila sampai satu jam tidak dikonfirmasi.</p>
+                    {store.permissions.includes('toko.pengaturan') && <BlockNumberButton storeId={store.storeId} phone={order.buyerPhone} />}
+                  </section>
+                )}
                 {order.paymentMethod === 'qris' && order.status === 'menunggu_bayar' && (
                   <PaymentProofPanel
                     order={order} storeId={store.storeId} sending={sending} onSend={send}
@@ -702,7 +711,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       </PreviewDrawer>
 
       <CancelSheet open={cancelling} buyerName={order.buyerName} sending={sending} onClose={() => setCancelling(false)}
-        onCancel={(reason) => send(() => api.request('cancelMerchantOrder', { params, body: { reason } }),
+        canNoShow={order.status !== 'baru' && order.status !== 'konfirmasi_harga'}
+        onCancel={(reason, noShow) => send(() => api.request('cancelMerchantOrder', { params, body: { reason, noShow } }),
           () => 'Pesanan dibatalkan. Pembeli sudah dikabari.')} />
     </main>
   );

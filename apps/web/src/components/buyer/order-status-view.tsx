@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { QrCode } from '@/components/qr-code';
+import { ConfirmPhone } from './confirm-phone';
 import { PrepayPanel } from './prepay-panel';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
@@ -424,6 +425,9 @@ export function OrderStatusView({
               </section>
             )}
 
+            {!order.phoneConfirmed && order.status === 'baru' && (
+              <ConfirmPhone orderId={order.id} orderToken={orderToken} onDone={(next) => setOrder(next)} />
+            )}
             {order.status === 'menunggu_bayar' && order.paymentMethod === 'qris' && (
               <PrepayPanel order={order} orderToken={orderToken} onUploaded={() => void fetchOrder(undefined, true)} />
             )}

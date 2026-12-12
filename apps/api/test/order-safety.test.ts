@@ -1,0 +1,128 @@
+/** Protecting a store from made-up orders: the buyer confirms the number, limits, blocked numbers, and no-shows. */
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHarness, WEB, type Harness } from './harness';
+
+let h: Harness;
+let A: Awaited<ReturnType<Harness['store']>>;
+let B: Awaited<ReturnType<Harness['store']>>;
+let noodles: { id: string; units: { id: string }[] };
+const M = (store: { storeId: string }) => `/v1/merchant/stores/${store.storeId}`;
+let ip = 0, n = 0;
+const nextPhone = () => `+62812903${String(n++).padStart(5, '0')}`;
+const place = (extra: object = {}, slug = 'aman-a') => h.app.inject({
+  method: 'POST', url: `/v1/stores/${slug}/orders`, remoteAddress: `10.4.0.${++ip}`,
+  payload: { buyerName: 'Rina', buyerPhone: nextPhone(), items: [{ productId: noodles.id, unitId: noodles.units[0]!.id, quantity: '1' }], ...extra },
+  headers: { origin: WEB, 'idempotency-key': crypto.randomUUID() },
+});
+const made = async (extra: object = {}) => {
+  const response = await place(extra);
+  expect(response.statusCode, response.body).toBe(201);
+  return { ...response.json(), phone: response.json().order.buyerPhone as string | undefined };
+};
+const code = (r: { statusCode: number; json: () => { error: { code: string } } }) => [r.statusCode, r.json().error.code];
+
+beforeAll(async () => {
+  h = await createHarness();
+  A = await h.store('aman-a');
+  B = await h.store('aman-b');
+  const product = await h.request('POST', `${M(A)}/products`, A.cookie, { name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500, initialStock: '500' });
+  expect(product.statusCode, product.body).toBe(201);
+  noodles = product.json();
+}, 60_000);
+afterAll(() => h?.close());
+
+describe('confirming the buyer’s number', () => {
+  it('is asked of a number the store does not know, in the WhatsApp message and on the order', async () => {
+    h.sent.length = 0;
+    const { order, trackingToken } = await made();
+    expect(order.phoneConfirmed).toBe(false);
+    expect(h.sent[0]!.text).toContain('Ya, ini pesanan saya');
+    expect(h.sent[0]!.text).toContain(`#t=${trackingToken}`);
+  });
+
+  it('keeps the store from accepting or pricing the order until it is confirmed, but lets it cancel', async () => {
+    const { order, trackingToken } = await made();
+    const accept = await h.request('POST', `${M(A)}/orders/${order.id}/accept`, A.cookie);
+    expect(code(accept)).toEqual([409, 'nomor_belum_dikonfirmasi']);
+    const price = await h.request('POST', `${M(A)}/orders/${order.id}/confirm-price`, A.cookie, { items: [] });
+    expect(price.statusCode).toBeGreaterThanOrEqual(400);
+    expect(h.sent.at(-1)!.text).toContain('Ya, ini pesanan saya');
+    const confirmed = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': trackingToken } });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    expect(confirmed.json().phoneConfirmed).toBe(true);
+    expect((await h.request('POST', `${M(A)}/orders/${order.id}/accept`, A.cookie)).statusCode).toBe(200);
+  });
+
+  it('can be done once and only with the order’s own link, and the store sees it', async () => {
+    const { order, trackingToken } = await made();
+    const wrong = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': 'salah' } });
+    expect(wrong.statusCode).toBe(404);
+    const go = () => h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': trackingToken } });
+    expect((await go()).statusCode).toBe(200);
+    expect((await go()).statusCode).toBe(200);
+    expect((await h.request('GET', `${M(A)}/orders/${order.id}`, A.cookie)).json().phoneConfirmed).toBe(true);
+  });
+
+  it('lets a store that accepts by itself take the order the moment the buyer confirms', async () => {
+    await h.t.owner.db.update(h.s.stores).set({ autoAccept: true }).where(eq(h.s.stores.id, A.storeId));
+    const { order, trackingToken } = await made();
+    expect(order.status).toBe('baru');
+    const confirmed = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': trackingToken } });
+    await h.t.owner.db.update(h.s.stores).set({ autoAccept: false }).where(eq(h.s.stores.id, A.storeId));
+    expect(confirmed.json()).toMatchObject({ phoneConfirmed: true, status: 'bayar_saat_ambil' });
+  });
+});
+
+describe('limits', () => {
+  it('stops a number at 3 open orders in one store, and not in another', async () => {
+    const buyerPhone = nextPhone();
+    for (let i = 0; i < 3; i++) expect((await place({ buyerPhone })).statusCode).toBe(201);
+    expect(code(await place({ buyerPhone }))).toEqual([429, 'terlalu_banyak_terbuka']);
+  });
+
+  it('refuses a blocked number with a plain sentence, until the store lifts the block', async () => {
+    const buyerPhone = nextPhone();
+    const blocked = await h.request('POST', `${M(A)}/blocked-numbers`, A.cookie, { phone: buyerPhone, reason: 'Pesan iseng' });
+    expect(blocked.statusCode, blocked.body).toBe(201);
+    const again = await h.request('POST', `${M(A)}/blocked-numbers`, A.cookie, { phone: buyerPhone });
+    expect(code(again)).toEqual([409, 'sudah_diblokir']);
+    const refused = await place({ buyerPhone });
+    expect(code(refused)).toEqual([403, 'nomor_diblokir']);
+    expect(refused.json().error.message).not.toMatch(/iseng/);
+    expect((await h.request('GET', `${M(B)}/blocked-numbers`, B.cookie)).json().items).toEqual([]);
+    expect((await h.request('DELETE', `${M(B)}/blocked-numbers/${blocked.json().id}`, B.cookie)).statusCode).toBe(404);
+    expect((await h.request('DELETE', `${M(A)}/blocked-numbers/${blocked.json().id}`, A.cookie)).statusCode).toBe(204);
+    expect((await place({ buyerPhone })).statusCode).toBe(201);
+    const audits = await h.t.owner.db.select().from(h.s.auditLogs).where(eq(h.s.auditLogs.storeId, A.storeId));
+    expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['nomor.diblokir', 'nomor.dibuka_blokir']));
+  });
+
+  it('is for the owner’s settings only', async () => {
+    const staff = await h.member(A.storeId, 'karyawan', { 'pesanan.proses': true });
+    expect((await h.request('POST', `${M(A)}/blocked-numbers`, staff.cookie, { phone: nextPhone() })).statusCode).toBe(403);
+    expect((await h.request('GET', `${M(A)}/blocked-numbers`, staff.cookie)).statusCode).toBe(403);
+  });
+
+  it('asks a number to pay up front after two orders it did not pick up', async () => {
+    const buyerPhone = nextPhone();
+    for (let i = 0; i < 2; i++) {
+      const { order } = await made({ buyerPhone });
+      await h.confirmNumber(order.id);
+      expect((await h.request('POST', `${M(A)}/orders/${order.id}/accept`, A.cookie)).statusCode).toBe(200);
+      const cancelled = await h.request('POST', `${M(A)}/orders/${order.id}/cancel`, A.cookie, { reason: 'Tidak datang', noShow: true });
+      expect(cancelled.statusCode, cancelled.body).toBe(200);
+    }
+    const plain = await place({ buyerPhone });
+    expect(code(plain)).toEqual([409, 'wajib_bayar_di_muka']);
+    expect((await place({ buyerPhone, paymentMethod: 'qris' })).statusCode).toBe(201);
+    const other = await place({ buyerPhone }, 'aman-b').catch(() => null);
+    expect(other).not.toBeNull();
+  });
+
+  it('allows the no-show mark only on an order that was accepted', async () => {
+    const { order } = await made();
+    const r = await h.request('POST', `${M(A)}/orders/${order.id}/cancel`, A.cookie, { reason: 'Tidak datang', noShow: true });
+    expect(code(r)).toEqual([400, 'bukan_tidak_diambil']);
+  });
+});

@@ -114,6 +114,7 @@
 | `POST /v1/orders/lookup` | Lacak pesanan dengan kode dan nomor WhatsApp pemesan | publik |
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
+| `POST /v1/orders/{orderId}/confirm-phone` | Pembeli menekan "Ya, ini pesanan saya": nomor terbukti milik pemesan | link pesanan / login |
 | `POST /v1/orders/{orderId}/substitutions` | Setujui atau tolak barang pengganti | link pesanan / login |
 | `POST /v1/orders/{orderId}/proof` | Kirim bukti bayar (pesanan bayar di muka; foto atau PDF, maksimal 5 MB) | link pesanan / login |
 | `GET /v1/orders/{orderId}/proof/{proofId}` | Bukti bayar yang dikirim pembeli (tidak pernah publik) | link pesanan / login |
@@ -131,8 +132,34 @@
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/items/{itemId}/withdraw-substitute` | Tarik tawaran pengganti yang belum dijawab (barang jadi habis) | `pesanan.konfirmasi_harga` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/confirm-price` | Timbang dan kirim total final | `pesanan.konfirmasi_harga` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/status` | Tandai disiapkan / siap diambil | `pesanan.proses` |
-| `POST /v1/merchant/stores/{storeId}/orders/{orderId}/cancel` | Batalkan dengan alasan (diaudit) | `pesanan.batalkan` |
+| `POST /v1/merchant/stores/{storeId}/orders/{orderId}/cancel` | Batalkan dengan alasan (diaudit); `noShow` bila pembeli tidak datang. Pesanan yang sudah dibayar: kas dibalik | `pesanan.batalkan` |
 | `POST /v1/merchant/stores/{storeId}/pickups` | Scan kode ambil: selesai dan masuk buku kas | `pesanan.proses` |
+
+## Pengaturan toko
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/blocked-numbers` | Nomor yang tidak boleh memesan di toko ini | `toko.pengaturan` |
+| `POST /v1/merchant/stores/{storeId}/blocked-numbers` | Blokir nomor (diaudit) | `toko.pengaturan` |
+| `DELETE /v1/merchant/stores/{storeId}/blocked-numbers/{blockedId}` | Buka blokir nomor (diaudit) | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan dan jam buka | `toko.pengaturan` |
+| `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
+| `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
+| `GET /v1/merchant/stores/{storeId}/qris` | QRIS statis milik toko (kodenya juga terlihat pembeli yang memesan) | `toko.pengaturan` |
+| `PUT /v1/merchant/stores/{storeId}/qris` | Simpan QRIS statis toko. Aksi sensitif: autentikasi ulang dan diaudit. Kode dinamis atau bernominal ditolak | `rekening.ubah` |
+| `DELETE /v1/merchant/stores/{storeId}/qris` | Hapus QRIS toko (aksi sensitif, diaudit) | `rekening.ubah` |
+| `GET /v1/merchant/stores/{storeId}/wa-settings` | WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan) | `toko.pengaturan` |
+| `PUT /v1/merchant/stores/{storeId}/wa-settings` | Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji | `wa.ubah` |
+| `DELETE /v1/merchant/stores/{storeId}/wa-settings` | Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit | `wa.ubah` |
+| `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
+| `GET /v1/merchant/stores/{storeId}/billing/requests` | Permohonan paket, harga yang bisa dipilih, dan rekening tujuan transfer | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests` | Ajukan paket (harga dikunci dari harga platform; satu permohonan terbuka per toko) | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/proof` | Unggah bukti transfer (foto atau PDF, maksimal 5 MB, sampai 5 berkas) | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/submit` | Kirim permohonan ke admin untuk diperiksa (perlu minimal satu bukti) | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/cancel` | Batalkan permohonan yang masih terbuka | `langganan.kelola` |
+| `GET /v1/merchant/stores/{storeId}/billing/requests/{requestId}/proof/{proofId}` | Bukti transfer (hanya pemilik toko; tidak pernah publik) | `langganan.kelola` |
 
 ## Kasir
 
@@ -172,29 +199,6 @@
 | `GET /v1/merchant/stores/{storeId}/stock-takes/{stockTakeId}` | Rincian stok opname | `stok.opname` |
 | `PATCH /v1/merchant/stores/{storeId}/stock-takes/{stockTakeId}/counts` | Isi hasil hitung barang | `stok.opname` |
 | `POST /v1/merchant/stores/{storeId}/stock-takes/{stockTakeId}/finish` | Selesaikan stok opname: selisih tiap barang yang sudah dihitung dicatat sebagai penyesuaian, diaudit | `stok.opname` |
-
-## Pengaturan toko
-
-| Endpoint | Kegunaan | Akses |
-|---|---|---|
-| `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan dan jam buka | `toko.pengaturan` |
-| `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
-| `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
-| `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
-| `GET /v1/merchant/stores/{storeId}/qris` | QRIS statis milik toko (kodenya juga terlihat pembeli yang memesan) | `toko.pengaturan` |
-| `PUT /v1/merchant/stores/{storeId}/qris` | Simpan QRIS statis toko. Aksi sensitif: autentikasi ulang dan diaudit. Kode dinamis atau bernominal ditolak | `rekening.ubah` |
-| `DELETE /v1/merchant/stores/{storeId}/qris` | Hapus QRIS toko (aksi sensitif, diaudit) | `rekening.ubah` |
-| `GET /v1/merchant/stores/{storeId}/wa-settings` | WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan) | `toko.pengaturan` |
-| `PUT /v1/merchant/stores/{storeId}/wa-settings` | Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji | `wa.ubah` |
-| `DELETE /v1/merchant/stores/{storeId}/wa-settings` | Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit | `wa.ubah` |
-| `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
-| `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
-| `GET /v1/merchant/stores/{storeId}/billing/requests` | Permohonan paket, harga yang bisa dipilih, dan rekening tujuan transfer | `langganan.kelola` |
-| `POST /v1/merchant/stores/{storeId}/billing/requests` | Ajukan paket (harga dikunci dari harga platform; satu permohonan terbuka per toko) | `langganan.kelola` |
-| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/proof` | Unggah bukti transfer (foto atau PDF, maksimal 5 MB, sampai 5 berkas) | `langganan.kelola` |
-| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/submit` | Kirim permohonan ke admin untuk diperiksa (perlu minimal satu bukti) | `langganan.kelola` |
-| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/cancel` | Batalkan permohonan yang masih terbuka | `langganan.kelola` |
-| `GET /v1/merchant/stores/{storeId}/billing/requests/{requestId}/proof/{proofId}` | Bukti transfer (hanya pemilik toko; tidak pernah publik) | `langganan.kelola` |
 
 ## Karyawan
 

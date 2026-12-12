@@ -166,8 +166,12 @@ export const endpoints = {
     method: 'POST', path: `${M}/orders/:orderId/status`, params: s.params.storeOrder, body: s.orderStatusBody,
     response: s.merchantOrder,
   },
+  confirmPhone: { method: 'POST', path: '/v1/orders/:orderId/confirm-phone', params: s.params.orderId, response: s.order, orderToken: true },
+  listBlockedNumbers: { method: 'GET', path: `${M}/blocked-numbers`, params: s.params.storeId, response: s.blockedNumberList },
+  blockNumber: { method: 'POST', path: `${M}/blocked-numbers`, params: s.params.storeId, body: s.blockNumberBody, response: s.blockedNumber },
+  unblockNumber: { method: 'DELETE', path: `${M}/blocked-numbers/:blockedId`, params: s.params.storeBlocked },
   cancelMerchantOrder: {
-    method: 'POST', path: `${M}/orders/:orderId/cancel`, params: s.params.storeOrder, body: s.reasonBody,
+    method: 'POST', path: `${M}/orders/:orderId/cancel`, params: s.params.storeOrder, body: s.merchantCancelBody,
     response: s.merchantOrder,
   },
   createPosSale: {

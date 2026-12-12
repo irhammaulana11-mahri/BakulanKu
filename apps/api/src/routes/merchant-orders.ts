@@ -32,6 +32,7 @@ type Item = typeof s.orderItems.$inferSelect;
 type ConfirmBody = z.infer<typeof apiSchema.confirmPriceBody>;
 
 const NOTHING_LEFT = 'Semua barang habis atau pengganti ditolak';
+const unconfirmed = () => new Refused(409, 'nomor_belum_dikonfirmasi', 'Pembeli belum menekan "Ya, ini pesanan saya" di WhatsApp-nya. Tunggu, atau hubungi pembeli lewat WhatsApp.');
 const wrongStatus = () => new Refused(409, 'status_tidak_cocok', 'Pesanan ini sudah berubah. Muat ulang daftar pesanan.');
 
 async function lockOrder(tx: Transaction, storeId: string, orderId: string): Promise<Order> {
@@ -92,6 +93,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
     })), levels) : [];
     return {
       id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: storeRow!.name,
+      phoneConfirmed: order.phoneConfirmedAt !== null,
       buyerName: order.buyerName, buyerPhone: order.buyerPhone, source: order.source, paymentMethod: order.paymentMethod,
       pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
       estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
@@ -367,6 +369,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
 
     [`POST ${M}/orders/:orderId/accept`]: (request, reply) => change(request, reply, async (tx, order) => {
       if (order.status !== 'baru') throw wrongStatus();
+      if (!order.phoneConfirmedAt) throw unconfirmed();
       const items = await itemsOf(tx, [order.id]);
       const productIds = [...new Set(items.flatMap((i) => i.productId ?? []))];
       // The same rows, in the same order, as the database's auto-accept locks.
@@ -392,8 +395,10 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       await move(tx, order, acceptedStatus(order.paymentMethod), 'pedagang', { finalTotal }, { stockCoversPackagedOrder: true });
     }),
 
-    [`POST ${M}/orders/:orderId/confirm-price`]: (request, reply) => change(request, reply, (tx, order, today) =>
-      confirmPrice(tx, order.storeId, today, order, request.body as ConfirmBody)),
+    [`POST ${M}/orders/:orderId/confirm-price`]: (request, reply) => change(request, reply, (tx, order, today) => {
+      if (!order.phoneConfirmedAt) throw unconfirmed();
+      return confirmPrice(tx, order.storeId, today, order, request.body as ConfirmBody);
+    }),
 
     [`POST ${M}/orders/:orderId/items/:itemId/withdraw-substitute`]: (request, reply) =>
       change(request, reply, async (tx, order) => {
@@ -417,9 +422,12 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
     }),
 
     [`POST ${M}/orders/:orderId/cancel`]: (request, reply) => change(request, reply, async (tx, order, today) => {
-      const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+      const { reason, noShow } = request.body as z.infer<typeof apiSchema.merchantCancelBody>;
       const { store, userId } = context(request);
       const from = order.status;
+      if (noShow && (from === 'baru' || from === 'konfirmasi_harga')) {
+        throw new Refused(400, 'bukan_tidak_diambil', 'Tanda "tidak diambil" hanya untuk pesanan yang sudah siap atau dibayar.');
+      }
       // Money that already came in (an order paid up front) must leave the cash book too: only the owner may reverse it, and it is
       // written here, in the same transaction as the cancellation (cash is append-only, so it is a reversing entry).
       const [paid] = await tx.select({ id: s.payments.id }).from(s.payments)
@@ -430,7 +438,8 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
           throw new Refused(403, 'sudah_dibayar', 'Pesanan ini sudah dibayar. Hanya pemilik yang bisa membatalkannya, karena uang yang masuk ikut dikoreksi.');
         }
         const [entry] = await tx.select().from(s.cashEntries).where(and(eq(s.cashEntries.orderId, order.id), eq(s.cashEntries.source, 'pesanan')));
-        if (entry) {
+        const [already] = entry ? await tx.select({ id: s.cashEntries.id }).from(s.cashEntries).where(eq(s.cashEntries.reversesId, entry.id)) : [];
+        if (entry && !already) {
           await tx.insert(s.cashEntries).values({
             storeId: store.storeId, direction: 'keluar', amount: entry.amount, source: 'koreksi', channel: entry.channel, orderId: order.id,
             reversesId: entry.id, description: `Pesanan #${order.number} dibatalkan`, date: today, recordedBy: userId,
@@ -439,9 +448,10 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
         }
       }
       await move(tx, order, 'dibatalkan', 'pedagang', { cancelledBy: 'pedagang', cancelReason: reason });
+      if (noShow) await tx.update(s.orders).set({ noShow: true }).where(eq(s.orders.id, order.id));
       await tx.insert(s.auditLogs).values({
         actorUserId: userId, actorRole: store.role, action: 'pesanan.batalkan', category: 'keuangan', storeId: store.storeId,
-        objectType: 'pesanan', objectId: order.id, reason, detail: { from, reversedCashEntry: reversed },
+        objectType: 'pesanan', objectId: order.id, reason, detail: { from, reversedCashEntry: reversed, noShow },
       });
     }),
   };

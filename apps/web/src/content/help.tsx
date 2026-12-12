@@ -140,7 +140,7 @@ export const helpPage: InfoPageContent = {
               'Bagaimana dengan rokok?',
               <P key="a">
                 Rokok hanya boleh dijual tatap muka lewat Kasir, tidak per batang, dan tidak kepada orang di bawah 21 tahun.
-                Rokok tidak tampil di halaman toko. Selama fitur Kasir belum tersedia, rokok belum bisa dijual lewat BakulanKu.
+                Rokok tidak tampil di halaman toko dan hanya bisa dijual tatap muka lewat Kasir.
               </P>,
             ],
             [

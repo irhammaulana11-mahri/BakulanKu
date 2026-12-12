@@ -6,6 +6,7 @@ import { PICKUP_CODE_LENGTH } from './constants';
 import { formatRupiah, type Rupiah } from './money';
 import { formatQuantity } from './quantity';
 import { TRIAL_DAYS } from './plans';
+import { UNCONFIRMED_ORDER_MINUTES } from './constants';
 
 const MAX_NAME_LENGTH = 80;
 
@@ -63,12 +64,15 @@ export interface OrderedItem {
  * `accepted` is true when the store took the order at once, so the price is already settled.
  */
 export function orderReceivedMessage({
-  storeName, orderNumber, items, total, accepted, orderUrl, trackPageUrl,
-}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; orderUrl?: string; trackPageUrl?: string }) {
+  storeName, orderNumber, items, total, accepted, orderUrl, trackPageUrl, needsConfirmation,
+}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; orderUrl?: string; trackPageUrl?: string; needsConfirmation?: boolean }) {
   const listed = (items ?? []).slice(0, MAX_LISTED_ITEMS)
     .map((item) => `• ${inline(item.name)} ${formatQuantity(item.quantity, inline(item.unit, 20))}`);
   const more = (items?.length ?? 0) - listed.length;
   const lines = [`Pesanan ${inline(orderNumber)} sudah diterima ${inline(storeName)}.`];
+  if (needsConfirmation) {
+    lines.push('', `Satu langkah lagi: buka link di bawah, lalu tekan "Ya, ini pesanan saya". Tanpa itu pesanan batal sendiri dalam ${UNCONFIRMED_ORDER_MINUTES} menit.`);
+  }
   if (listed.length > 0) {
     lines.push('', `Isi pesanan:\n${listed.join('\n')}${more > 0 ? `\ndan ${more} barang lainnya` : ''}`);
   }
@@ -100,6 +104,12 @@ export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderM
   `Maaf, pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan.` +
   (reason?.trim() ? `\nAlasan: ${inline(reason, 200)}` : '') +
   '\n\nKalau ada pertanyaan, hubungi pedagangnya langsung lewat WhatsApp.';
+
+/** To the buyer, when the system cancelled the order because nobody confirmed or paid it. */
+export const orderLapsedMessage = ({ storeName, orderNumber, cause }: OrderMessageInput & { cause: 'belum_konfirmasi' | 'belum_bayar' }) =>
+  `Pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan otomatis karena ` +
+  (cause === 'belum_konfirmasi' ? 'nomor Anda belum dikonfirmasi.' : 'pembayarannya belum kami terima.') +
+  '\n\nKalau Anda masih ingin memesan, silakan pesan lagi atau hubungi pedagangnya langsung lewat WhatsApp.';
 
 /** To the merchant, when the buyer has sent proof of a prepayment: look at it and say whether the money came in. */
 export const paymentProofReceivedMessage = ({ orderNumber, buyerName, total, orderUrl }: {

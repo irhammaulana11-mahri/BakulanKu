@@ -29,6 +29,8 @@ export type NextAction = { kind: 'terima' | 'konfirmasi' | 'siapkan' | 'siap' | 
 export function nextAction(order: Order, permissions: readonly Permission[]): NextAction | null {
   const process = permissions.includes('pesanan.proses');
   if (order.status === 'baru') {
+    // The buyer has not tapped "Ya, ini pesanan saya" yet: nothing to do but wait (or cancel).
+    if (!order.phoneConfirmed) return null;
     if (order.canAcceptDirectly) return process ? { kind: 'terima', label: 'Terima' } : null;
     return permissions.includes('pesanan.konfirmasi_harga') ? { kind: 'konfirmasi', label: 'Konfirmasi harga' } : null;
   }
@@ -41,6 +43,7 @@ export function nextAction(order: Order, permissions: readonly Permission[]): Ne
 
 export function orderChip(order: Order): { label: string; tone: 'neutral' | 'warning' | 'success' } {
   if (order.status === 'baru') {
+    if (!order.phoneConfirmed) return { label: 'Belum dikonfirmasi pembeli', tone: 'warning' };
     return order.canAcceptDirectly
       ? { label: 'Siap diterima', tone: 'success' }
       : { label: 'Perlu konfirmasi harga', tone: 'warning' };

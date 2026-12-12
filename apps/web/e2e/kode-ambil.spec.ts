@@ -6,7 +6,7 @@ import {
 } from './support/merchant';
 
 const waiting = apiSchema.merchantOrder.parse({
-  id: id(801), number: '12', code: 'BK-7K3M9Q', status: 'siap_diambil', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
+  id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: true, status: 'siap_diambil', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
   buyerPhone: '+6281200000001', source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null,
   estimatedTotal: 36000, finalTotal: 39000, pickupCode: null, proofs: [], canAcceptDirectly: false, history: [],
   createdAt: '2026-12-07T01:00:00.000Z',

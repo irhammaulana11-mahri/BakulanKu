@@ -46,8 +46,8 @@ export function PrepayPanel({ order, orderToken, onUploaded }: { order: BuyerOrd
         <Badge tone="neutral">{formatRupiah(total)}</Badge>
       </div>
       <p className="text-sm leading-relaxed">
-        Bayar {formatRupiah(total)} lewat QRIS di bawah atau transfer ke rekening pedagang, lalu kirim buktinya. Pesanan disiapkan setelah pedagang
-        mengecek uangnya masuk. Uang langsung ke pedagang, tanpa biaya admin.
+        Bayar {formatRupiah(total)} {order.qris && order.payTo ? 'lewat QRIS atau transfer ke rekening pedagang' : order.qris ? 'lewat QRIS pedagang' : 'dengan transfer ke rekening pedagang'},
+        lalu kirim buktinya. Pesanan disiapkan setelah pedagang mengecek uangnya masuk. Uang langsung ke pedagang, tanpa biaya admin.
       </p>
       {order.payTo && (
         <div className="flex items-start gap-3 rounded-xl border bg-surface p-3 text-sm">

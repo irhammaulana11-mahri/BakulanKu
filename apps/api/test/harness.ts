@@ -1,7 +1,7 @@
 /** A real app on a throwaway database and Redis prefix, with helpers to act as different users. */
 import type { PhotoStorage } from '../src/photo-storage';
 import type { ProofStorage } from '../src/proof-storage';
-import { isNull } from 'drizzle-orm';
+import { isNull, sql } from 'drizzle-orm';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase } from '../../../packages/db/test/setup';
@@ -46,6 +46,13 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
     async store(slug: string) {
       const store = await createStoreWithData(t.owner.db, slug, market!.id);
       return { ...store, cookie: await cookieFor(store.owner.id) };
+    },
+    /** The buyer's number is taken as confirmed, as if the buyer had tapped the button in WhatsApp (the rule itself is in order-safety.test.ts). */
+    async confirmNumber(orderId: string) {
+      await t.owner.db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.konfirmasi_nomor', '1', true)`);
+        await tx.execute(sql`update pesanan set nomor_dikonfirmasi_pada = now() where id = ${orderId} and nomor_dikonfirmasi_pada is null`);
+      });
     },
     async member(storeId: string, role: 'karyawan' | 'pembeli', grants: Record<string, boolean> = {}) {
       const user = await createUser(t.owner.db, role === 'karyawan' ? 'Karyawan' : 'Langganan');

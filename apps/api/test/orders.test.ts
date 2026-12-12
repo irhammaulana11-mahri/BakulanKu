@@ -26,6 +26,11 @@ const placed = async (items: object[], extra: object = {}) => {
   expect(response.statusCode, response.body).toBe(201);
   return response.json();
 };
+/** A number this store already finished an order for: it needs no confirmation from the buyer. */
+const known = (buyerPhone: string) => h.t.owner.db.insert(h.s.orders).values({
+  storeId: A.storeId, buyerName: 'Rina', buyerPhone, source: 'web', estimatedTotal: 1, finalTotal: 1, status: 'selesai',
+  completedAt: new Date(), trackingTokenHash: crypto.randomUUID(),
+});
 const storeSet = (values: object) => h.t.owner.db.update(h.s.stores).set(values).where(eq(h.s.stores.id, A.storeId));
 
 beforeAll(async () => {
@@ -113,7 +118,9 @@ describe('placing an order', () => {
 
   it('accepts packaged goods by itself when the store allows it and stock covers them', async () => {
     await storeSet({ autoAccept: true });
-    const { order: made } = await placed([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    const buyerPhone = nextPhone();
+    await known(buyerPhone);
+    const { order: made } = await placed([{ ...unit(noodles, 'pcs'), quantity: '1' }], { buyerPhone });
     await storeSet({ autoAccept: false });
     expect(made).toMatchObject({ status: 'bayar_saat_ambil', finalTotal: 3500 });
   });
@@ -141,8 +148,10 @@ describe('placing an order', () => {
 
   it('says the price is settled when the store accepted the order at once', async () => {
     await storeSet({ autoAccept: true });
+    const buyerPhone = nextPhone();
+    await known(buyerPhone);
     h.sent.length = 0;
-    const { order: made } = await placed([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    const { order: made } = await placed([{ ...unit(noodles, 'pcs'), quantity: '1' }], { buyerPhone });
     await storeSet({ autoAccept: false });
     expect(made.status).toBe('bayar_saat_ambil');
     expect(h.sent[0]!.text).toContain('Total: Rp3.500');
@@ -152,7 +161,12 @@ describe('placing an order', () => {
   it('limits how many orders one phone number can send', async () => {
     const buyerPhone = nextPhone();
     const send = () => order(body([{ ...unit(noodles, 'pcs'), quantity: '1' }], { buyerPhone }));
-    for (let i = 0; i < 5; i++) expect((await send()).statusCode).toBe(201);
+    for (let i = 0; i < 5; i++) {
+      const sent = await send();
+      expect(sent.statusCode).toBe(201);
+      // Finished, so the limit on open orders is not what is being tested here.
+      await h.t.owner.db.update(h.s.orders).set({ status: 'dibatalkan', cancelledBy: 'pembeli' }).where(eq(h.s.orders.id, sent.json().order.id));
+    }
     const sixth = await send();
     expect([sixth.statusCode, sixth.json().error.code]).toEqual([429, 'terlalu_sering']);
   });

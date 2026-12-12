@@ -43,6 +43,7 @@ import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
 import { productPhotoHandlers } from './routes/product-photos';
 import { buyerOrderHandlers } from './routes/buyer-orders';
+import { blockedNumberHandlers } from './routes/blocked-numbers';
 import { merchantOrderHandlers } from './routes/merchant-orders';
 import { orderPaymentHandlers } from './routes/order-payments';
 import { pickupHandlers } from './routes/pickups';
@@ -209,6 +210,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...profitHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...purchaseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...staffHandlers({ db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl }),
+    ...blockedNumberHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...orderPaymentHandlers({
       db: services.db, now: services.now ?? (() => new Date()), proofs: services.proofs, notify: services.notify, webUrl: services.webUrl, gate: services.orders,
     }),

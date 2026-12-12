@@ -1,5 +1,5 @@
 import { loggableError, type Database } from '@bakulanku/db';
-import { formatRupiah } from '@bakulanku/shared';
+import { formatRupiah, orderLapsedMessage, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS } from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
 import { handleNotification } from './notification';
@@ -62,6 +62,28 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
       const [row] = (await db.execute(sql`select bersihkan_data_kedaluwarsa() as hasil`)).rows;
       const { sesi, pendaftaran } = row!.hasil as { sesi: number; pendaftaran: number };
       log(`Data lama dibersihkan: ${sesi} sesi, ${pendaftaran} pendaftaran`);
+    },
+  },
+  batalkan_pesanan_kedaluwarsa: {
+    pattern: '*/10 * * * *',
+    // The database cancels what nobody confirmed or paid for and returns who to tell. A number never reaches the log, only counts.
+    run: async () => {
+      const now = (deps.now ?? (() => new Date()))();
+      const rows = (await db.execute(sql`select * from batalkan_pesanan_kedaluwarsa(${now.toISOString()}::timestamptz,
+        make_interval(mins => ${UNCONFIRMED_ORDER_MINUTES}), make_interval(hours => ${UNPAID_ORDER_HOURS}))`)).rows as unknown as
+        { toko_id: string; no_wa: string; kode: string; nama_toko: string; sebab: 'belum_konfirmasi' | 'belum_bayar' }[];
+      let told = 0;
+      let failed = 0;
+      for (const row of rows) {
+        try {
+          const text = orderLapsedMessage({ storeName: row.nama_toko, orderNumber: row.kode, cause: row.sebab });
+          await handleNotification({ to: row.no_wa, text, storeId: row.toko_id }, deps.sender, `lapsed-${row.kode}`, deps.stores);
+          told += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      if (rows.length) log(`Pesanan kedaluwarsa dibatalkan: ${rows.length}, pembeli dikabari ${told}, gagal ${failed}`);
     },
   },
   ingatkan_bon: {

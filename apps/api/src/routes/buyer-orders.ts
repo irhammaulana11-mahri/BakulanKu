@@ -3,7 +3,7 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -51,6 +51,7 @@ async function viewOrder(tx: Transaction, orderId: string) {
   const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
   return {
     id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: store?.name ?? 'Toko',
+    phoneConfirmed: order.phoneConfirmedAt !== null,
     buyerName: order.buyerName, source: order.source, paymentMethod: order.paymentMethod,
     pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
     estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
@@ -165,6 +166,19 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
           if (pickupAt && pickupAt.getTime() < now().getTime() - PICKUP_GRACE_MS) {
             throw new Refused(400, 'waktu_ambil_lewat', 'Waktu ambil sudah lewat. Pilih waktu lain.');
           }
+          // What this number may do at this store: blocked, too many open orders, or must pay up front after no-shows.
+          const limit = (await tx.execute<{ r: string | null }>(sql`select batas_pesanan_nomor(${store.id}, ${body.buyerPhone}, ${MAX_OPEN_ORDERS_PER_PHONE},
+            ${NO_SHOW_LIMIT}, ${NO_SHOW_WINDOW_DAYS}, ${now().toISOString()}::timestamptz) as r`)).rows[0]?.r;
+          if (limit === 'diblokir') {
+            throw new Refused(403, 'nomor_diblokir', 'Toko ini tidak bisa menerima pesanan dari nomor ini. Silakan hubungi pedagang lewat WhatsApp.');
+          }
+          if (limit === 'terlalu_banyak_terbuka') {
+            throw new Refused(429, 'terlalu_banyak_terbuka', 'Anda masih punya beberapa pesanan yang belum selesai di toko ini. Selesaikan atau batalkan dulu, lalu pesan lagi.');
+          }
+          if (limit === 'wajib_bayar_di_muka' && body.paymentMethod !== 'qris'
+              && (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
+            throw new Refused(409, 'wajib_bayar_di_muka', 'Untuk pesanan berikutnya di toko ini, mohon pilih "Bayar di muka" karena ada pesanan sebelumnya yang tidak diambil.');
+          }
           if (!(await gate.allow(body.buyerPhone))) {
             throw new Refused(429, 'terlalu_sering', 'Nomor ini sudah banyak memesan. Coba lagi satu jam lagi, atau hubungi pedagang.');
           }
@@ -195,7 +209,7 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         if (fresh && notify) {
           const text = orderReceivedMessage({
             storeName: store.name, orderNumber: order.code, total: order.finalTotal ?? order.estimatedTotal,
-            accepted: order.status !== 'baru',
+            accepted: order.status !== 'baru', needsConfirmation: !order.phoneConfirmed,
             items: order.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
             trackPageUrl: webUrl ? new URL('/lacak', webUrl).href : undefined,
             orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}` : undefined,
@@ -280,6 +294,19 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         if (message === 'order is not waiting for an answer' || message === 'substitute is already answered') {
           return fail(reply, 409, 'status_tidak_cocok', 'Pesanan ini sudah berubah. Muat ulang halaman.');
         }
+        throw error;
+      }
+    },
+
+    'POST /v1/orders/:orderId/confirm-phone': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      try {
+        return await withContext(db, buyer(request), async (tx) => {
+          await tx.execute(sql`select konfirmasi_nomor_pesanan(${orderId})`);
+          return viewOrder(tx, orderId);
+        });
+      } catch (error) {
+        if (String((error as { cause?: { message?: string } }).cause?.message ?? '') === 'order not found') return fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
         throw error;
       }
     },
