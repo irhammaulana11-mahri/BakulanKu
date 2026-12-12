@@ -511,33 +511,53 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   )}
 
                   {/* Receipt Actions */}
-                  <div className="grid grid-cols-2 gap-2 border-t pt-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setPrintError('');
-                        setReceiptOpen(true);
-                      }}
-                      className="gap-1.5 text-sm"
-                    >
-                      <Printer aria-hidden className="size-4" />
-                      Cetak struk
-                    </Button>
-                    <Button asChild variant="outline" className="gap-1.5 text-sm">
-                      <a
-                        href={buildWhatsAppReceiptUrl(
-                          order.buyerPhone,
-                          buildReceiptWhatsAppText(order, store.name, loadPrinterSettings(store.storeId).footerNote),
+                  {order.status !== 'dibatalkan' && (() => {
+                    const canPrintReceipt = order.status === 'siap_diambil' || order.status === 'selesai';
+                    return (
+                      <div className="space-y-2 border-t pt-3">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!canPrintReceipt}
+                            onClick={() => {
+                              setPrintError('');
+                              setReceiptOpen(true);
+                            }}
+                            className="gap-1.5 text-sm"
+                          >
+                            <Printer aria-hidden className="size-4" />
+                            Cetak struk
+                          </Button>
+                          {canPrintReceipt ? (
+                            <Button asChild variant="outline" className="gap-1.5 text-sm">
+                              <a
+                                href={buildWhatsAppReceiptUrl(
+                                  order.buyerPhone,
+                                  buildReceiptWhatsAppText(order, store.name, loadPrinterSettings(store.storeId).footerNote),
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <MessageCircle aria-hidden className="size-4 text-success-strong" />
+                                Kirim struk WA
+                              </a>
+                            </Button>
+                          ) : (
+                            <Button type="button" variant="outline" disabled className="gap-1.5 text-sm">
+                              <MessageCircle aria-hidden className="size-4" />
+                              Kirim struk WA
+                            </Button>
+                          )}
+                        </div>
+                        {!canPrintReceipt && (
+                          <p className="text-center text-xs text-muted-foreground">
+                            Aktif setelah pesanan ditandai siap.
+                          </p>
                         )}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <MessageCircle aria-hidden className="size-4 text-success-strong" />
-                        Kirim struk WA
-                      </a>
-                    </Button>
-                  </div>
+                      </div>
+                    );
+                  })()}
                 </section>
               </aside>
             </div>

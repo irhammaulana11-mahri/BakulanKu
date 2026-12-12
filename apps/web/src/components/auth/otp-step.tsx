@@ -1,13 +1,13 @@
 'use client';
 
 import { OTP_LENGTH, type apiSchema } from '@bakulanku/shared';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { z } from 'zod';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { TextField } from '@/components/ui/text-field';
 import { ApiError, errorMessage } from '@/lib/api';
 import { digitsOnly, secondsLeft } from '@/lib/login';
+import { cn } from '@/lib/utils';
 
 type Sent = z.output<typeof apiSchema.otpSent>;
 
@@ -21,6 +21,77 @@ interface OtpStepProps {
   onVerify: (code: string) => Promise<void>;
   onResend: () => Promise<Sent>;
   onBack: () => void;
+}
+
+function OtpPinInput({
+  value,
+  onChange,
+  hasError,
+  disabled,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  hasError: boolean;
+  disabled: boolean;
+}) {
+  const inputId = useId();
+  const [focused, setFocused] = useState(false);
+  const activeIndex = Math.min(value.length, OTP_LENGTH - 1);
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor={inputId} className="block text-sm font-bold text-foreground">
+        Kode {OTP_LENGTH} angka
+      </label>
+      <div className="relative">
+        <div className="grid grid-cols-6 gap-2 sm:gap-2.5" aria-hidden="true">
+          {Array.from({ length: OTP_LENGTH }, (_, index) => {
+            const char = value[index] ?? '';
+            const isCurrent = focused && index === activeIndex;
+            const filled = char !== '';
+            return (
+              <div
+                key={index}
+                className={cn(
+                  'flex h-13 items-center justify-center rounded-xl border bg-card text-xl font-extrabold tabular-nums transition-all sm:h-14 sm:text-2xl',
+                  hasError
+                    ? 'border-destructive text-destructive'
+                    : isCurrent
+                      ? 'border-primary ring-2 ring-primary/25 text-foreground'
+                      : filled
+                        ? 'border-primary/50 bg-surface/60 text-foreground'
+                        : 'border-border text-muted-foreground',
+                  disabled && 'opacity-60',
+                )}
+              >
+                {char ? (
+                  char
+                ) : isCurrent ? (
+                  <span className="h-5 w-0.5 animate-pulse rounded-full bg-primary-strong" />
+                ) : (
+                  <span className="size-1.5 rounded-full bg-border" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <input
+          id={inputId}
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          maxLength={OTP_LENGTH}
+          disabled={disabled}
+          value={value}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(event) => onChange(digitsOnly(event.target.value).slice(0, OTP_LENGTH))}
+          className="absolute inset-0 h-full w-full cursor-text rounded-xl bg-transparent text-transparent caret-transparent selection:bg-transparent focus:outline-none"
+        />
+      </div>
+    </div>
+  );
 }
 
 /** Enter the 6-digit WhatsApp code, or ask for a new one after the wait. Used by login and sign-up. */
@@ -70,27 +141,25 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, com
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <p className={compact ? 'text-sm leading-relaxed text-muted-foreground' : undefined}>
-        Kami kirim kode {OTP_LENGTH} angka lewat WhatsApp ke {phone ? <strong className="whitespace-nowrap">{phone}</strong> : 'nomor Anda'}.
-        Jangan berikan kode itu kepada siapa pun.
+      <p className={compact ? 'text-sm leading-relaxed text-muted-foreground' : 'text-sm leading-relaxed text-muted-foreground'}>
+        Masukkan kode {OTP_LENGTH} angka yang dikirim lewat WhatsApp ke {phone ? <strong className="whitespace-nowrap text-foreground">{phone}</strong> : 'nomor Anda'}.
+        Jangan bagikan kode ini kepada siapa pun.
       </p>
-      <TextField
-        subtle={compact}
-        label={`Kode ${OTP_LENGTH} angka`}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        autoFocus
-        maxLength={OTP_LENGTH}
-        placeholder={compact ? '••••••' : undefined}
-        className={compact ? 'text-center text-2xl font-extrabold tracking-[0.45em] tabular-nums' : undefined}
+      <OtpPinInput
         value={code}
-        onChange={(event) => setCode(digitsOnly(event.target.value))}
+        onChange={(next) => {
+          setCode(next);
+          if (error) setError(undefined);
+        }}
+        hasError={Boolean(error)}
+        disabled={busy !== undefined}
       />
       <FormError message={error} />
       <p role="status" className="text-xs font-semibold text-success-strong empty:hidden">{notice}</p>
       {compact ? (
         <>
-          <div className="flex justify-center">
+          <div className="flex items-center justify-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
+            <span>Belum terima kode?</span>
             <button
               type="button"
               disabled={counting || busy !== undefined}
@@ -99,12 +168,12 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, com
                 startWait(sent.resendAfterSeconds);
                 setNotice('Kode baru sudah dikirim.');
               })}
-              className="cursor-pointer text-xs font-semibold text-primary-strong hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+              className="cursor-pointer font-bold text-primary-strong hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
             >
               {busy === 'resend'
-                ? 'Mengirim ulang kode…'
+                ? 'Mengirim ulang…'
                 : wait > 0
-                  ? `Kirim ulang kode (${wait} detik)`
+                  ? `Kirim ulang (${wait} dtk)`
                   : 'Kirim ulang kode'}
             </button>
           </div>

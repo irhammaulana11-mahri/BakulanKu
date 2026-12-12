@@ -69,10 +69,10 @@ export function ReauthProvider({ children }: { children: ReactNode }) {
         title="Verifikasi Keamanan"
         description="Aksi ini penting, jadi kami pastikan ini Anda."
       >
-        <div className="mb-4 flex items-center justify-between gap-2 rounded-xl bg-surface px-3.5 py-2.5">
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/70 px-3.5 py-2.5">
           <span className="inline-flex items-center gap-2 text-xs font-bold text-foreground">
             <ShieldCheck aria-hidden className="size-4 text-primary-strong" />
-            Sesi konfirmasi WhatsApp
+            WhatsApp
           </span>
           <Badge tone="outline">Berlaku {REAUTH_WINDOW_MINUTES} menit</Badge>
         </div>
