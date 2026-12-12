@@ -72,6 +72,14 @@ describe('confirming the buyer’s number', () => {
     expect((await h.request('GET', `${M(A)}/orders/${order.id}`, A.cookie)).json().phoneConfirmed).toBe(true);
   });
 
+  it('is not done by a signed-in user holding only the confirmation token, without the order’s link', async () => {
+    const { order } = await made();
+    const link = confirmTokenIn(h.sent.at(-1)!.text);
+    const r = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, payload: { confirmToken: link }, headers: { origin: WEB, cookie: A.cookie } });
+    expect(r.statusCode).toBeGreaterThanOrEqual(400);
+    expect((await h.request('GET', `${M(A)}/orders/${order.id}`, A.cookie)).json().phoneConfirmed).toBe(false);
+  });
+
   it('lets a store that accepts by itself take the order the moment the buyer confirms', async () => {
     await h.t.owner.db.update(h.s.stores).set({ autoAccept: true }).where(eq(h.s.stores.id, A.storeId));
     const { order, trackingToken } = await made();

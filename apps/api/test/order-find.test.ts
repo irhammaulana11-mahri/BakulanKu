@@ -102,4 +102,46 @@ describe('finding orders with a code', () => {
     const again = await post('/v1/orders/find/request', { phone });
     expect([again.statusCode, again.json().error.code]).toEqual([429, 'terlalu_sering']);
   });
+
+  it('does not list a Kasir sale of the number, and does not send it a code', async () => {
+    const phone = nextPhone();
+    await h.t.owner.db.insert(h.s.orders).values({
+      storeId: A.storeId, buyerName: 'Rina', buyerPhone: phone, source: 'kasir', estimatedTotal: 1, trackingTokenHash: crypto.randomUUID(),
+    });
+    h.otpSent.length = 0;
+    expect((await post('/v1/orders/find/request', { phone })).statusCode).toBe(200);
+    expect(h.otpSent).toEqual([]);
+  });
+
+  it('does not open the other way round: a find code does not sign in', async () => {
+    const phone = nextPhone();
+    await place('cari-a', A, phone);
+    await post('/v1/orders/find/request', { phone });
+    const refused = await post('/v1/auth/otp/verify', { phone, code: codeFor(phone) });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('spends the code after 5 wrong tries', async () => {
+    const phone = nextPhone();
+    await place('cari-a', A, phone);
+    await post('/v1/orders/find/request', { phone });
+    const code = codeFor(phone);
+    const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+    for (let i = 0; i < 5; i++) expect((await post('/v1/orders/find/verify', { phone, code: wrong })).statusCode).toBe(400);
+    const late = await post('/v1/orders/find/verify', { phone, code });
+    expect([late.statusCode, late.json().error.code]).toEqual([400, 'kode_tidak_berlaku']);
+  });
+
+  it('limits the codes asked for one number in an hour', async () => {
+    const phone = nextPhone();
+    await place('cari-a', A, phone);
+    let refused = 0;
+    for (let i = 0; i < 8; i++) {
+      h.clock.now = new Date(h.clock.now.getTime());
+      const r = await post('/v1/orders/find/request', { phone });
+      if (r.statusCode === 429) refused++;
+    }
+    expect(refused).toBeGreaterThan(0);
+  });
 });

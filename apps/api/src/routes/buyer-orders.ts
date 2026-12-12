@@ -273,8 +273,10 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
       try {
         return await otp.request('cari_pesanan', phone, { send: rows.length > 0 });
       } catch (error) {
-        if (!(error instanceof OtpRateLimitedError)) throw error;
-        return codeNotSentYet(reply, error);
+        if (error instanceof OtpRateLimitedError) return codeNotSentYet(reply, error);
+        // A queue that is down must not tell a number with orders from one without: the same answer, and the failure only in the log.
+        request.log.warn('find-orders code was not queued');
+        return otp.answerShape();
       }
     },
 
