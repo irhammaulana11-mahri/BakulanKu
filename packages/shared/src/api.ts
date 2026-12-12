@@ -403,6 +403,12 @@ export const order = z.object({
   code: z.string(), status: z.enum(ORDER_STATUSES), storeName: z.string(), buyerName: z.string(),
   /** False until the buyer taps "Ya, ini pesanan saya" in the link sent to the number. The store cannot accept the order before. */
   phoneConfirmed: z.boolean(),
+  storeSlug: z.string(),
+  /** The order this one adds to, and the add-ons of this one (migration 0035). */
+  parent: z.object({ id, code: z.string() }).nullable(),
+  addOns: z.array(z.object({ id, code: z.string(), status: z.enum(ORDER_STATUSES), total: rupiahSchema })).max(3),
+  /** The buyer may still add goods: confirmed, not an add-on itself, not ready yet, fewer than 3 add-ons. */
+  canAddOn: z.boolean(),
   source: z.enum(ORDER_SOURCES), paymentMethod: z.enum(PAYMENT_METHODS),
   pickupAt: dateTime.nullable(), note: z.string().nullable(),
   estimatedTotal: rupiahSchema, finalTotal: rupiahSchema.nullable(),
@@ -432,6 +438,8 @@ export const merchantOrder = order.omit({ qris: true, payTo: true }).extend({
 export const orderLookupBody = z.strictObject({ code: z.string().trim().min(6).max(12), phone: phoneSchema });
 export const orderLookup = z.object({ orderId: id, trackingToken: z.string() });
 export const orderCreated = z.object({ order, trackingToken: z.string() });
+/** Goods added to an order that is not ready yet; they become an order of their own, linked to the first. */
+export const addOnBody = z.strictObject({ items: createOrderBody.shape.items, note: note.optional() });
 export const orderQuery = z.object({ status: z.enum(ORDER_STATUSES).optional(), ...page });
 export const merchantOrderList = list(merchantOrder);
 export const confirmPriceBody = z.strictObject({

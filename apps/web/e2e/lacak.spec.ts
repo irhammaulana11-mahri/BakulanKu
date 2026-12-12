@@ -8,7 +8,7 @@ const ORDER_ID = uuid(501);
 test.describe('Lacak pesanan', () => {
   test('is on the landing page and the footer, and a code with the number shows the order right on the page, without the token in the address', async ({ page }) => {
     const order = {
-      id: ORDER_ID, number: 'BK-2001', code: 'BK-7K3M9Q', phoneConfirmed: true, status: 'bayar_saat_ambil', storeName: 'Lapak Bu Siti', buyerName: 'Ani', source: 'web',
+      id: ORDER_ID, number: 'BK-2001', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'bayar_saat_ambil', storeName: 'Lapak Bu Siti', buyerName: 'Ani', source: 'web',
       paymentMethod: 'bayar_saat_ambil', pickupAt: '2026-12-08T02:00:00.000Z', note: null, estimatedTotal: 39_000, finalTotal: 39_000, pickupCode: null, qris: null, payTo: null, proofs: [],
       items: [{
         id: uuid(601), productId: uuid(101), unitId: uuid(201), productName: 'Kopi Kapal Api', unit: 'renceng', requestedQuantity: '3', finalQuantity: '3',
@@ -34,7 +34,7 @@ test.describe('Lacak pesanan', () => {
     await expect(page.getByText('Kopi Kapal Api').first()).toBeVisible();
     // The secret stays out of the address, so it is not in history, a shared link or a screenshot of the bar.
     await expect(page).toHaveURL(/\/lacak$/);
-    expect(calls.find((c) => c.key === 'POST /v1/orders/lookup')!.body).toEqual({ code: 'BK-7K3M9Q', phoneConfirmed: true, phone: '0812 3456 7890' });
+    expect(calls.find((c) => c.key === 'POST /v1/orders/lookup')!.body).toEqual({ code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, phone: '0812 3456 7890' });
     await page.getByRole('button', { name: 'Cari pesanan lain' }).click();
     await expect(page.getByRole('region', { name: 'Hasil pelacakan pesanan' })).toHaveCount(0);
   });

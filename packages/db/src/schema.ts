@@ -356,6 +356,8 @@ export const orders = pgTable('pesanan', {
   cancelReason: text('alasan_batal'),
   /** Set when the buyer taps "Ya, ini pesanan saya" (or from the start for a known number). Empty: the store may not accept it yet. */
   phoneConfirmedAt: at('nomor_dikonfirmasi_pada'),
+  /** The order this one adds to (migration 0035); empty for an order that stands alone. */
+  parentOrderId: uuid('induk_pesanan_id'),
   /** The buyer did not come for it; counts toward the rule that asks such a number to pay up front. */
   noShow: boolean('tidak_diambil').notNull().default(false),
   cancelledBy: orderActor('dibatalkan_oleh'),
@@ -367,6 +369,7 @@ export const orders = pgTable('pesanan', {
   unique('pesanan_nomor').on(t.number),
   unique('pesanan_kode').on(t.code),
   check('kode_pesanan_bentuk', sql`${t.code} ~ '^BK-[A-HJ-KM-NP-Z2-9]{6}$'`),
+  foreignKey({ name: 'pesanan_induk_fk', columns: [t.parentOrderId, t.storeId], foreignColumns: [t.id, t.storeId] }),
   unique('pesanan_idempotensi').on(t.storeId, t.idempotencyKey),
   // A scanned code must identify exactly one waiting order in the store.
   uniqueIndex('pesanan_kode_aktif').on(t.storeId, t.pickupCode).where(sql`status = 'siap_diambil'`),

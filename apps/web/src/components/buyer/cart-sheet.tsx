@@ -42,6 +42,8 @@ interface CartSheetProps {
   onRemove: (productId: string, unitId: string) => void;
   onToggleSubstitute: (productId: string, unitId: string, allow: boolean) => void;
   onOrderCreated: () => void;
+  /** Goods for an order the buyer already placed: the cart is sent as an add-on, no form to fill. */
+  addTo?: { orderId: string; token: string; code: string } | null;
 }
 
 const EMPTY_FORM: CheckoutFormValues = {
@@ -66,6 +68,7 @@ export function CartSheet({
   onRemove,
   onToggleSubstitute,
   onOrderCreated,
+  addTo,
 }: CartSheetProps) {
   const hydrated = useHydrated();
   const [step, setStep] = useState<SheetStep>('cart');
@@ -104,6 +107,25 @@ export function CartSheet({
   function handleClose(nextOpen: boolean) {
     if (!nextOpen && submitting) return;
     onOpenChange(nextOpen);
+  }
+
+  async function sendAddOn() {
+    if (!addTo) return;
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      const result = await api.request('addOnOrder', {
+        params: { orderId: addTo.orderId }, orderToken: addTo.token,
+        body: { items: buildCreateOrderBody({ ...EMPTY_FORM, buyerName: 'x', buyerPhone: '0' }, lines).items },
+      });
+      setCreatedOrder(result);
+      setStep('done');
+      onOrderCreated();
+    } catch (error) {
+      setSubmitError(error);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -165,19 +187,22 @@ export function CartSheet({
                 {formatRupiah(summary.estimatedTotal)}
               </span>
             </div>
+            {submitError ? <FormError message={errorMessage(submitError)} /> : null}
             <Button
               type="button"
               size="lg"
               className="w-full"
+              loading={submitting}
               disabled={!canCheckout}
               onClick={() => {
+                if (addTo) { void sendAddOn(); return; }
                 idempotencyKeyRef.current = null;
                 setSubmitError(null);
                 setErrors({});
                 setStep('checkout');
               }}
             >
-              Lanjut isi data pemesan
+              {addTo ? `Tambahkan ke pesanan ${addTo.code}` : 'Lanjut isi data pemesan'}
             </Button>
           </div>
         ) : step === 'checkout' ? (

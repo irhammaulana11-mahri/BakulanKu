@@ -61,6 +61,14 @@ export function StoreFront({ slug }: { slug: string }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  // "Tambah barang" from an order page brings the order here as ?tambah=<id>#t=<token>.
+  const [addTo, setAddTo] = useState<{ orderId: string; token: string; code: string } | null>(null);
+  useEffect(() => {
+    const orderId = new URLSearchParams(window.location.search).get('tambah');
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('t');
+    const code = new URLSearchParams(window.location.search).get('kode');
+    if (orderId && token && code) setAddTo({ orderId, token, code });
+  }, []);
 
   // Sync extra pagination cursor whenever initial catalog loads.
   useEffect(() => {
@@ -449,6 +457,7 @@ export function StoreFront({ slug }: { slug: string }) {
         onRemove={handleCartRemove}
         onToggleSubstitute={handleToggleSubstitute}
         onOrderCreated={handleOrderCreated}
+        addTo={addTo}
       />
     </>
   );

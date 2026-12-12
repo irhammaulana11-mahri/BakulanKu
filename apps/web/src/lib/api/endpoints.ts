@@ -166,6 +166,7 @@ export const endpoints = {
     method: 'POST', path: `${M}/orders/:orderId/status`, params: s.params.storeOrder, body: s.orderStatusBody,
     response: s.merchantOrder,
   },
+  addOnOrder: { method: 'POST', path: '/v1/orders/:orderId/add-on', params: s.params.orderId, body: s.addOnBody, response: s.orderCreated, orderToken: true },
   confirmPhone: { method: 'POST', path: '/v1/orders/:orderId/confirm-phone', params: s.params.orderId, response: s.order, orderToken: true },
   listBlockedNumbers: { method: 'GET', path: `${M}/blocked-numbers`, params: s.params.storeId, response: s.blockedNumberList },
   blockNumber: { method: 'POST', path: `${M}/blocked-numbers`, params: s.params.storeId, body: s.blockNumberBody, response: s.blockedNumber },

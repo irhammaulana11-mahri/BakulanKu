@@ -192,7 +192,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
         orderTokenSeen = request.headers()['x-order-token'];
         return ok(apiSchema.order, {
           id: ID.order,
-          number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true,
+          number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
           status: 'baru',
           storeName: STORE.name,
           buyerName: 'Bu Rina',
@@ -231,7 +231,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           trackingToken: 'rahasia-token-tidak-boleh-dibocorkan',
           order: {
             id: ID.order,
-            number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true,
+            number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
             status: 'baru',
             storeName: STORE.name,
             buyerName: body.buyerName,

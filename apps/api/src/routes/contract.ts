@@ -185,6 +185,8 @@ export const contract: RouteContract[] = [
     params: s.params.orderId, body: s.reasonBody, success: ok(s.order) },
   { method: 'POST', url: '/v1/orders/:orderId/confirm-phone', tag: 'Pesanan pembeli', summary: 'Pembeli menekan "Ya, ini pesanan saya": nomor terbukti milik pemesan', auth: 'orderToken',
     params: s.params.orderId, success: ok(s.order), rateLimit: { max: 30, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/orders/:orderId/add-on', tag: 'Pesanan pembeli', summary: 'Tambah barang ke pesanan yang belum siap: menjadi pesanan tambahan dengan kode sendiri', auth: 'orderToken',
+    params: s.params.orderId, body: s.addOnBody, success: created(s.orderCreated), rateLimit: { max: 10, timeWindow: '10 minutes' } },
   { method: 'POST', url: '/v1/orders/:orderId/substitutions', tag: 'Pesanan pembeli', summary: 'Setujui atau tolak barang pengganti',
     auth: 'orderToken', params: s.params.orderId, body: s.substitutionBody, success: ok(s.order) },
 

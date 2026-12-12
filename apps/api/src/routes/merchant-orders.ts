@@ -82,6 +82,9 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
   const products = await productsById(tx, productIds);
   const levels = await stockLevels(tx, productIds);
   const proofsFor = await proofsOf(tx, ids);
+  const [storeSlug] = await tx.select({ slug: s.stores.slug }).from(s.stores).where(eq(s.stores.id, store.storeId));
+  const related = await tx.select({ id: s.orders.id, code: s.orders.code, status: s.orders.status, parent: s.orders.parentOrderId, total: s.orders.finalTotal, estimated: s.orders.estimatedTotal })
+    .from(s.orders).where(or(inArray(s.orders.parentOrderId, ids), inArray(s.orders.id, orders.flatMap((o) => o.parentOrderId ?? []))));
   const showStock = hasPermission(store, 'stok.lihat');
   const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
 
@@ -94,6 +97,10 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
     return {
       id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: storeRow!.name,
       phoneConfirmed: order.phoneConfirmedAt !== null,
+      storeSlug: storeSlug?.slug ?? '',
+      parent: (() => { const p = related.find((r) => r.id === order.parentOrderId); return p ? { id: p.id, code: p.code } : null; })(),
+      addOns: related.filter((r) => r.parent === order.id).map((r) => ({ id: r.id, code: r.code, status: r.status, total: r.total ?? r.estimated })),
+      canAddOn: false,
       buyerName: order.buyerName, buyerPhone: order.buyerPhone, source: order.source, paymentMethod: order.paymentMethod,
       pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
       estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,

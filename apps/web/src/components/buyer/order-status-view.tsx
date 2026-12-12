@@ -425,6 +425,25 @@ export function OrderStatusView({
               </section>
             )}
 
+            {(order.parent || order.addOns.length > 0 || order.canAddOn) && (
+              <section aria-label="Tambahan pesanan" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
+                <h2 className="text-base font-extrabold">Tambahan pesanan</h2>
+                {order.parent && <p className="text-sm">Ini tambahan untuk pesanan <strong>{order.parent.code}</strong>. Ambil bersama pesanan itu.</p>}
+                {order.addOns.length > 0 && (
+                  <ul className="space-y-1 text-sm">
+                    {order.addOns.map((a) => (
+                      <li key={a.id} className="flex justify-between gap-2"><span>Tambahan <strong>{a.code}</strong></span><span className="tabular-nums">{formatRupiah(a.total)}</span></li>
+                    ))}
+                  </ul>
+                )}
+                {order.canAddOn && (
+                  <a href={`/${order.storeSlug}?tambah=${order.id}&kode=${order.code}#t=${orderToken ?? ''}`}
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-primary px-4 font-bold text-primary-strong">
+                    Tambah barang
+                  </a>
+                )}
+              </section>
+            )}
             {!order.phoneConfirmed && order.status === 'baru' && (
               <ConfirmPhone orderId={order.id} orderToken={orderToken} onDone={(next) => setOrder(next)} />
             )}

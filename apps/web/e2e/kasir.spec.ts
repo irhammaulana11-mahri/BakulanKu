@@ -6,7 +6,7 @@ const SALE_ID = '00000000-0000-4000-8000-000000000a01';
 const sale = (body: { items: { productId: string; unitId: string; quantity: string }[] }, total: number) => ({
   status: 201,
   body: apiSchema.merchantOrder.parse({
-    id: SALE_ID, number: '57', code: 'BK-7K3M9Q', phoneConfirmed: true, status: 'selesai', storeName: 'Lapak', buyerName: 'Pembeli di lapak', buyerPhone: '-', source: 'kasir',
+    id: SALE_ID, number: '57', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'selesai', storeName: 'Lapak', buyerName: 'Pembeli di lapak', buyerPhone: '-', source: 'kasir',
     paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: total, finalTotal: total, pickupCode: null, proofs: [],
     canAcceptDirectly: false, history: [], createdAt: '2026-12-12T03:00:00.000Z',
     items: body.items.map((item, index) => ({

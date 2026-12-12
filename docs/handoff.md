@@ -500,3 +500,10 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Batas 3 pesanan terbuka per nomor per toko (429); blokir nomor per toko (izin `toko.pengaturan`, diaudit, 403 `nomor_diblokir`); pembatalan dengan tanda "tidak diambil": 2 kali dalam 90 hari, nomor itu wajib bayar di muka (409 `wajib_bayar_di_muka`).
 - Layar (fungsional, **Antigravity menata ulang**): `confirm-phone.tsx`, `block-number-button.tsx`, `blocked-numbers.tsx` (Lainnya, tab Toko), kotak centang di `cancel-sheet.tsx`, chip papan "Belum dikonfirmasi pembeli".
 - Tes: db `order-safety` (13), api `order-safety` (9), worker `lapsed-orders`, e2e `keamanan-pesanan` (2). Tes lama yang membuat pesanan dari nomor asing memakai `h.confirmNumber`.
+
+## Pesanan tambahan (12 Des 2026), PR 2 dari 3
+- **Migrasi 0035** (belum dijalankan di DB dev): `pesanan.induk_pesanan_id`, trigger penjaga (satu nomor, satu toko, induk bukan tambahan dan bukan Kasir, status belum `siap_diambil`, maksimal 3 tambahan, nomor dikonfirmasi ikut induk), fungsi `tautan_pesanan`. Tambahan tidak dihitung di batas 3 pesanan terbuka.
+- API `POST /v1/orders/:orderId/add-on` (token pesanan): jadi pesanan baru dengan kode sendiri; WA ke pembeli memuat "Tambahan untuk pesanan BK-…". `order` kini memuat `storeSlug`, `parent`, `addOns`, `canAddOn`; papan pedagang memuat `parent`/`addOns`.
+- Web: halaman pesanan pembeli menampilkan "Tambahan pesanan" dan tombol "Tambah barang" yang membuka halaman toko dengan `?tambah=…&kode=…#t=…`; keranjang lalu mengirim sebagai tambahan tanpa isi data. Layar fungsional; **Antigravity menata ulang**, dan pedagang belum punya tampilan khusus tambahan di detail pesanan (hanya data di API).
+- `e2e/alur-pembeli.spec.ts` (2 tes) masih gagal sejak desain ulang Antigravity (sudah usang sebelum PR ini).
+- Berikutnya: PR 3 "Cari pesanan saya" lewat kode WA (OTP; PR tersendiri + review keamanan).

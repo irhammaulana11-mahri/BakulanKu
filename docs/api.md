@@ -115,6 +115,7 @@
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
 | `POST /v1/orders/{orderId}/confirm-phone` | Pembeli menekan "Ya, ini pesanan saya": nomor terbukti milik pemesan | link pesanan / login |
+| `POST /v1/orders/{orderId}/add-on` | Tambah barang ke pesanan yang belum siap: menjadi pesanan tambahan dengan kode sendiri | link pesanan / login |
 | `POST /v1/orders/{orderId}/substitutions` | Setujui atau tolak barang pengganti | link pesanan / login |
 | `POST /v1/orders/{orderId}/proof` | Kirim bukti bayar (pesanan bayar di muka; foto atau PDF, maksimal 5 MB) | link pesanan / login |
 | `GET /v1/orders/{orderId}/proof/{proofId}` | Bukti bayar yang dikirim pembeli (tidak pernah publik) | link pesanan / login |

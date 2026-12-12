@@ -3,7 +3,7 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -32,10 +32,19 @@ const PICKUP_GRACE_MS = 5 * 60_000;
 // 'menunggu_bayar' too: the buyer who pays up front pays this QRIS (or the account) and sends proof.
 const QRIS_VISIBLE: readonly string[] = ['menunggu_bayar', 'bayar_saat_ambil', 'disiapkan', 'siap_diambil'];
 
+/** May goods still be added to this order? */
+export const canAddTo = (order: { status: string; phoneConfirmedAt: Date | null; parentOrderId: string | null; source: string }, addOns: number) =>
+  order.phoneConfirmedAt !== null && order.parentOrderId === null && order.source !== 'kasir' && addOns < 3
+  && ['baru', 'konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil', 'disiapkan'].includes(order.status);
+
 async function viewOrder(tx: Transaction, orderId: string) {
   const [order] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
   if (!order) return null;
-  const [store] = await tx.select({ name: s.stores.name }).from(s.stores).where(eq(s.stores.id, order.storeId));
+  const [store] = await tx.select({ name: s.stores.name, slug: s.stores.slug }).from(s.stores).where(eq(s.stores.id, order.storeId));
+  const linked = (await tx.execute<{ arah: string; id: string; kode: string; status: OrderStatus; total: string | number }>(
+    sql`select arah, id, kode, status, total from tautan_pesanan(${orderId})`)).rows;
+  const addOns = linked.filter((l) => l.arah === 'tambahan').map((l) => ({ id: l.id, code: l.kode, status: l.status, total: Number(l.total) }));
+  const parent = linked.find((l) => l.arah === 'induk');
   // The merchant's own QRIS, as a way to pay at pickup, once the price is settled. The buyer already sees this order.
   const qris = QRIS_VISIBLE.includes(order.status)
     ? (await tx.execute<{ payload: string; nama_merchant: string }>(sql`select payload, nama_merchant from qris_toko_publik(${order.storeId})`)).rows[0] ?? null
@@ -52,6 +61,10 @@ async function viewOrder(tx: Transaction, orderId: string) {
   return {
     id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: store?.name ?? 'Toko',
     phoneConfirmed: order.phoneConfirmedAt !== null,
+    storeSlug: store?.slug ?? '',
+    parent: parent ? { id: parent.id, code: parent.kode } : null,
+    addOns,
+    canAddOn: canAddTo(order, addOns.length),
     buyerName: order.buyerName, source: order.source, paymentMethod: order.paymentMethod,
     pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
     estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
@@ -294,6 +307,56 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         if (message === 'order is not waiting for an answer' || message === 'substitute is already answered') {
           return fail(reply, 409, 'status_tidak_cocok', 'Pesanan ini sudah berubah. Muat ulang halaman.');
         }
+        throw error;
+      }
+    },
+
+    'POST /v1/orders/:orderId/add-on': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as z.infer<typeof apiSchema.addOnBody>;
+      const parent = (await withContext(db, buyer(request), (tx) => tx.select().from(s.orders).where(eq(s.orders.id, orderId))))[0];
+      if (!parent) return fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
+      if (!parent.phoneConfirmedAt) return fail(reply, 409, 'nomor_belum_dikonfirmasi', 'Konfirmasi dulu pesanan Anda dengan tombol "Ya, ini pesanan saya", baru bisa menambah barang.');
+      const [store] = await withContext(db, {}, (tx) => tx.select().from(s.stores).where(and(eq(s.stores.id, parent.storeId), eq(s.stores.status, 'aktif'))));
+      if (!store) return fail(reply, 404, 'toko_tidak_ditemukan', 'Toko tidak ditemukan atau sedang tidak aktif.');
+      const key = crypto.randomUUID();
+      const trackingToken = gate.tokenFor(store.id, key);
+      const trackingTokenHash = hashToken(trackingToken);
+      try {
+        const made = await withContext(db, { orderTokenHash: trackingTokenHash, userId: request.session?.user.id }, async (tx) => {
+          if (!store.acceptsOnlineOrders) throw new Refused(409, 'toko_tidak_menerima', 'Toko ini sedang tidak menerima pesanan online. Hubungi pedagang lewat WhatsApp.');
+          const limit = (await tx.execute<{ r: string | null }>(sql`select batas_pesanan_nomor(${store.id}, ${parent.buyerPhone}, ${MAX_OPEN_ORDERS_PER_PHONE},
+            ${NO_SHOW_LIMIT}, ${NO_SHOW_WINDOW_DAYS}, ${now().toISOString()}::timestamptz) as r`)).rows[0]?.r;
+          if (limit === 'diblokir') throw new Refused(403, 'nomor_diblokir', 'Toko ini tidak bisa menerima pesanan dari nomor ini. Silakan hubungi pedagang lewat WhatsApp.');
+          const lines = await priceItems(tx, store.id, todayIn(store.timezone, now()), body.items);
+          if (!(await storeCanTakeOrder(tx, store.id, now()))) {
+            throw new Refused(409, 'pesanan_penuh', 'Pesanan online toko ini sudah penuh bulan ini. Silakan hubungi pedagang lewat WhatsApp.');
+          }
+          const [created] = await tx.insert(s.orders).values({
+            storeId: store.id, buyerUserId: parent.buyerUserId, buyerName: parent.buyerName, buyerPhone: parent.buyerPhone, source: parent.source,
+            paymentMethod: parent.paymentMethod, pickupAt: parent.pickupAt, note: body.note, parentOrderId: parent.id,
+            estimatedTotal: sumRupiah(lines.map((l) => l.estimatedSubtotal)), trackingTokenHash, idempotencyKey: key, createdAt: now(),
+          }).returning({ id: s.orders.id });
+          await tx.insert(s.orderItems).values(lines.map((line) => ({ ...line, orderId: created!.id })));
+          await tx.execute(sql`select terima_otomatis_pesanan(${created!.id})`);
+          return (await viewOrder(tx, created!.id))!;
+        });
+        if (notify) {
+          const text = orderReceivedMessage({
+            storeName: store.name, orderNumber: made.code, total: made.finalTotal ?? made.estimatedTotal, accepted: made.status !== 'baru',
+            items: made.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
+            orderUrl: webUrl ? `${new URL(`/pesanan/${made.id}`, webUrl).href}#t=${trackingToken}` : undefined,
+          });
+          await notify({ to: parent.buyerPhone, text: `Tambahan untuk pesanan ${parent.code}.\n\n${text}`, storeId: store.id })
+            .catch(() => request.log.warn({ orderId: made.id }, 'add-on confirmation was not queued'));
+        }
+        reply.status(201);
+        return { order: made, trackingToken };
+      } catch (error) {
+        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+        const message = String((error as { cause?: { message?: string } }).cause?.message ?? '');
+        if (/too many add-ons/.test(message)) return fail(reply, 409, 'tambahan_penuh', 'Pesanan ini sudah menerima 3 tambahan. Buat pesanan baru setelah yang ini selesai.');
+        if (/too far along|cannot take an add-on/.test(message)) return fail(reply, 409, 'tidak_bisa_ditambah', 'Pesanan ini sudah tidak bisa ditambah. Buat pesanan baru.');
         throw error;
       }
     },

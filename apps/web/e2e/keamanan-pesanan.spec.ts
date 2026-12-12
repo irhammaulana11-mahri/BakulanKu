@@ -10,7 +10,7 @@ const item = {
   allowSubstitute: false, replacesItemId: null, approval: null,
 };
 const base = {
-  id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: false, status: 'baru', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
+  id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: false, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'baru', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
   source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: 30000, finalTotal: null, pickupCode: null,
   proofs: [], history: [{ status: 'baru', at: '2026-12-07T01:00:00.000Z' }], createdAt: '2026-12-07T01:00:00.000Z',
 };
