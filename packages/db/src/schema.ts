@@ -4,7 +4,7 @@
  * migrations (`0001_security.sql` onwards). A new table with `toko_id` needs a policy.
  */
 import {
-  CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES,
+  CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES, PLAN_REQUEST_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
   PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
   SESSION_POLICIES, STORE_STATUSES, SUBSTITUTE_ANSWERS,
@@ -36,6 +36,7 @@ export const stockMovementKind = pgEnum('jenis_mutasi_stok', STOCK_MOVEMENT_KIND
 export const plan = pgEnum('paket', PLANS);
 export const billingCycle = pgEnum('siklus_tagihan', ['bulanan', 'tahunan']);
 export const invoiceStatus = pgEnum('status_tagihan', INVOICE_STATUSES);
+export const planRequestStatus = pgEnum('status_permohonan', PLAN_REQUEST_STATUSES);
 export const registrationStatus = pgEnum('status_pendaftaran', REGISTRATION_STATUSES);
 export const auditCategory = pgEnum('kategori_audit', ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan']);
 export const auditResult = pgEnum('hasil_audit', ['berhasil', 'ditolak']);
@@ -632,6 +633,48 @@ export const invoices = pgTable('tagihan', {
   uniqueIndex('tagihan_per_periode').on(t.storeId, t.periodStart).where(sql`${t.status} <> 'batal'`),
   check('tagihan_positif', sql`${t.amount} > 0`),
   check('tagihan_lunas_berwaktu', sql`(${t.status} = 'lunas') = (${t.paidAt} IS NOT NULL)`),
+]);
+
+/**
+ * Migration 0032: the owner asks for a plan and a cycle, pays by transfer, uploads proof, and an admin approves or refuses. Only an
+ * approval changes the subscription. `amount` is copied from `harga_paket` by a trigger when the request is made.
+ */
+export const planRequests = pgTable('permohonan_paket', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  plan: plan('paket').notNull(),
+  cycle: billingCycle('siklus').notNull(),
+  amount: bigint('jumlah', { mode: 'number' }).notNull().default(0),
+  status: planRequestStatus('status').notNull().default('menunggu_bukti'),
+  requestedBy: uuid('diajukan_oleh').notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: at('diperbarui_pada').notNull().defaultNow(),
+  reviewedBy: uuid('diperiksa_oleh').references(() => users.id),
+  reviewedAt: at('diperiksa_pada'),
+  refusalReason: text('alasan_tolak'),
+  invoiceId: uuid('tagihan_id').references(() => invoices.id),
+}, (t) => [
+  unique('permohonan_id_toko').on(t.id, t.storeId),
+  uniqueIndex('permohonan_terbuka').on(t.storeId).where(sql`status IN ('menunggu_bukti', 'menunggu_review')`),
+  index('permohonan_antrean_idx').on(t.status, t.createdAt),
+  check('permohonan_paket_berbayar', sql`${t.plan} <> 'pemula'`),
+  check('permohonan_jumlah_positif', sql`${t.amount} > 0`),
+]);
+
+/** One file of proof for a request (append-only). The bytes are on the data disk, named by store and id. */
+export const paymentProofs = pgTable('bukti_bayar', {
+  id: id(),
+  requestId: uuid('permohonan_id').notNull(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  contentType: text('jenis').notNull(),
+  size: integer('ukuran').notNull(),
+  uploadedBy: uuid('diunggah_oleh').references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: 'bukti_bayar_permohonan_fk', columns: [t.requestId, t.storeId], foreignColumns: [planRequests.id, planRequests.storeId] }),
+  index('bukti_bayar_permohonan_idx').on(t.requestId, t.createdAt),
+  check('bukti_bayar_jenis', sql`${t.contentType} IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')`),
+  check('bukti_bayar_ukuran', sql`${t.size} BETWEEN 1 AND 5242880`),
 ]);
 
 /** W-07d 3b: prices set by an admin per paid plan and cycle. `harga` null = not set yet (cannot be invoiced); 0 = free. */

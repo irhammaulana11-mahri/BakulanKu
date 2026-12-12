@@ -110,6 +110,16 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/admin/stores/:targetStoreId/subscription/change', tag: 'Admin', summary: 'Ubah paket toko secara manual (tiket dan alasan wajib, diaudit)', auth: 'admin',
     params: s.params.adminStoreId, body: s.subscriptionChangeBody, success: ok(s.adminSubscription), rateLimit: { max: 20, timeWindow: '10 minutes' } },
 
+  /* admin: the queue of plan requests. Approving writes the paid invoice and moves the plan in one transaction with its audit row. */
+  { method: 'GET', url: '/v1/admin/plan-requests', tag: 'Admin', summary: 'Antrean permohonan paket (yang menunggu diperiksa lebih dulu) dan jumlahnya', auth: 'admin',
+    query: s.adminPlanRequestQuery, success: ok(s.adminPlanRequestList) },
+  { method: 'GET', url: '/v1/admin/plan-requests/:requestId/proof/:proofId', tag: 'Admin', summary: 'Bukti transfer sebuah permohonan', auth: 'admin',
+    params: s.params.adminPlanProof, success: { status: 200 as const, file: { contentType: 'image/jpeg' } } },
+  { method: 'POST', url: '/v1/admin/plan-requests/:requestId/approve', tag: 'Admin', summary: 'Setujui: tagihan lunas dibuat dan paket toko berubah (diaudit)', auth: 'admin',
+    params: s.params.adminPlanRequest, success: ok(s.adminPlanRequest), rateLimit: { max: 60, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/plan-requests/:requestId/refuse', tag: 'Admin', summary: 'Tolak dengan alasan (diaudit); paket tidak berubah', auth: 'admin',
+    params: s.params.adminPlanRequest, body: s.planRequestRefuseBody, success: ok(s.adminPlanRequest), rateLimit: { max: 60, timeWindow: '10 minutes' } },
+
   /* admin: prices, the platform bank account and manual invoices (W-07d, stage 3b). Every change needs a ticket and a reason, runs in
      one transaction with its audit row, and refusals are audited too. No payment is taken in the app: a transfer is confirmed by
      an admin (rule 16). */
@@ -275,6 +285,21 @@ export const contract: RouteContract[] = [
     permission: 'karyawan.kelola', params: s.params.storeStaff, success: noContent, rateLimit: { max: 20, timeWindow: '10 minutes' } },
   { method: 'GET', url: `${M}/billing`, tag: 'Pengaturan toko', summary: 'Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar)', auth: 'session',
     permission: 'langganan.kelola', params: s.params.storeId, success: ok(s.merchantBilling) },
+  /* plan requests (PO decision, 12 Des 2026): the owner asks and uploads proof of the transfer, an admin approves or refuses, and only
+     an approval changes the plan. Nothing is paid in the app (rule 16). */
+  { method: 'GET', url: `${M}/billing/requests`, tag: 'Pengaturan toko', summary: 'Permohonan paket, harga yang bisa dipilih, dan rekening tujuan transfer', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storeId, success: ok(s.planRequestList) },
+  { method: 'POST', url: `${M}/billing/requests`, tag: 'Pengaturan toko', summary: 'Ajukan paket (harga dikunci dari harga platform; satu permohonan terbuka per toko)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storeId, body: s.planRequestCreateBody, success: created(s.planRequest), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/billing/requests/:requestId/proof`, tag: 'Pengaturan toko', summary: 'Unggah bukti transfer (foto atau PDF, maksimal 5 MB, sampai 5 berkas)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanRequest, body: s.proofBody, success: created(s.proofSaved),
+    bodyLimit: 7 * 1024 * 1024, rateLimit: { max: 30, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/billing/requests/:requestId/submit`, tag: 'Pengaturan toko', summary: 'Kirim permohonan ke admin untuk diperiksa (perlu minimal satu bukti)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanRequest, success: ok(s.planRequest), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/billing/requests/:requestId/cancel`, tag: 'Pengaturan toko', summary: 'Batalkan permohonan yang masih terbuka', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanRequest, success: ok(s.planRequest), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'GET', url: `${M}/billing/requests/:requestId/proof/:proofId`, tag: 'Pengaturan toko', summary: 'Bukti transfer (hanya pemilik toko; tidak pernah publik)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanProof, success: { status: 200 as const, file: { contentType: 'image/jpeg' } } },
   { method: 'GET', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Harga hari ini dan kemarin', auth: 'session',
     permission: 'produk.lihat', params: s.params.storeId, query: s.dateQuery, success: ok(s.dailyPriceList) },
   { method: 'PUT', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Simpan harga hari ini (banyak sekaligus)', auth: 'session',

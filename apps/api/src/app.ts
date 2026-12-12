@@ -37,6 +37,7 @@ import { qrisHandlers } from './routes/qris';
 import { waGatewayHandlers } from './routes/wa-gateway';
 import { waSettingsHandlers } from './routes/wa-settings';
 import { billingHandlers } from './routes/billing';
+import { planRequestHandlers } from './routes/plan-requests';
 import { storeSettingsHandlers } from './routes/store-settings';
 import { stockHandlers } from './routes/stock';
 import { publicStoreHandlers } from './routes/public-store';
@@ -188,6 +189,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...waSettingsHandlers({ db: services.db, now: services.now ?? (() => new Date()), seal: services.waSeal, test: services.waTest }),
     ...waGatewayHandlers({ db: services.db, now: services.now ?? (() => new Date()), seal: services.waSeal, test: services.waTest, production: services.production ?? false }),
     ...billingHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...planRequestHandlers({ db: services.db, now: services.now ?? (() => new Date()), proofs: services.proofs, notify: services.notify, webUrl: services.webUrl }),
     ...catalogHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),

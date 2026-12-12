@@ -41,6 +41,14 @@ export const staffInvitedMessage = ({ storeName, loginUrl }: { storeName: string
   `Anda ditambahkan sebagai karyawan di ${inline(storeName)} lewat BakulanKu.\n\n` +
   `Masuk dengan nomor WhatsApp ini di ${loginUrl}. Kode masuk akan dikirim ke nomor ini.`;
 
+/** Sent to the owner when an admin approves the plan request: what changed and until when. */
+export const planApprovedMessage = ({ storeName, planName, until }: { storeName: string; planName: string; until: string }) =>
+  `Pembayaran paket untuk ${inline(storeName)} sudah kami terima. Paket Anda sekarang ${planName}, berlaku sampai ${until}.\n\nTerima kasih sudah memakai BakulanKu.`;
+
+/** Sent to the owner when an admin refuses it: the reason, and that the plan did not change. */
+export const planRefusedMessage = ({ storeName, reason, pageUrl }: { storeName: string; reason: string; pageUrl: string }) =>
+  `Permohonan paket untuk ${inline(storeName)} belum bisa kami setujui, paket Anda tidak berubah.\n\nAlasan: ${inline(reason)}\n\nAnda bisa mengajukan lagi di ${pageUrl}.`;
+
 /** Lines of the order shown in the message; the rest is counted, so a long order does not become a wall of text. */
 const MAX_LISTED_ITEMS = 20;
 

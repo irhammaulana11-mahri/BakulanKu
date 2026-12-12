@@ -7,7 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
-  WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES,
+  WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES, PLAN_REQUEST_STATUSES, PROOF_MAX_BYTES, PROOF_MAX_FILES, PROOF_TYPES,
   WA_SESSION_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
@@ -51,6 +51,10 @@ export const params = {
   storeOrder: z.object({ storeId: id, orderId: id }),
   storeProduct: z.object({ storeId: id, productId: id }),
   storeProductPhoto: z.object({ storeId: id, productId: id, photoId: id }),
+  storePlanRequest: z.object({ storeId: id, requestId: id }),
+  adminPlanRequest: z.object({ requestId: id }),
+  storePlanProof: z.object({ storeId: id, requestId: id, proofId: id }),
+  adminPlanProof: z.object({ requestId: id, proofId: id }),
   publicProductPhoto: z.object({ slug: slugSchema, productId: id, photoId: id }),
   storeExpense: z.object({ storeId: id, expenseId: id }),
   storeCashEntry: z.object({ storeId: id, entryId: id }),
@@ -891,6 +895,37 @@ export const merchantBilling = z.object({
     bankName: z.enum(BANK_NAMES), accountNumber: z.string().regex(/^[0-9]{6,20}$/), accountHolder: z.string(),
   }).nullable(),
 });
+
+/**
+ * Plan requests (PO decision, 12 Des 2026). The owner picks a paid plan and a cycle; the price is the platform's, copied when the
+ * request is made. After the transfer the owner uploads proof (a photo or a PDF, at most 5 MB, as base64 in JSON), and an admin
+ * approves or refuses. Only an approval changes the plan. One request is open per store (409 `permohonan_terbuka`).
+ */
+export const planRequestCreateBody = z.strictObject({ plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES) });
+export const planRequest = z.object({
+  id, plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES), amount: rupiahSchema.min(1),
+  status: z.enum(PLAN_REQUEST_STATUSES), createdAt: dateTime, reviewedAt: dateTime.nullable(),
+  /** Why an admin refused it; only on a refused request. */
+  refusalReason: z.string().nullable(),
+  proofCount: z.number().int().min(0).max(PROOF_MAX_FILES),
+});
+export const planRequestList = z.object({
+  /** What the owner may ask for: the prices that are set and not free. */
+  prices: z.array(z.object({ plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES), amount: rupiahSchema.min(1) })),
+  items: z.array(planRequest).max(24),
+  payTo: merchantBilling.shape.payTo,
+});
+export const proofBody = z.strictObject({
+  contentType: z.enum(PROOF_TYPES),
+  data: z.string().min(100).max(Math.ceil((PROOF_MAX_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Bukti tidak terbaca'),
+});
+export const proofSaved = z.object({ proofId: id, proofCount: z.number().int().min(1).max(PROOF_MAX_FILES) });
+export const adminPlanRequest = planRequest.extend({
+  storeId: id, storeName: z.string(), proofs: z.array(z.object({ id, contentType: z.enum(PROOF_TYPES), size: z.number().int(), createdAt: dateTime })).max(PROOF_MAX_FILES),
+});
+export const adminPlanRequestList = z.object({ pending: z.number().int().min(0), items: z.array(adminPlanRequest).max(100) });
+export const adminPlanRequestQuery = z.object({ status: z.enum(PLAN_REQUEST_STATUSES).optional() });
+export const planRequestRefuseBody = z.strictObject({ reason: z.string().trim().min(5).max(300) });
 
 /** Weighed and counted goods only; packaged goods keep their price on the product. */
 export const dailyPriceList = z.object({

@@ -1,5 +1,6 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createDiskPhotoStorage } from './photo-storage';
+import { createDiskProofStorage } from './proof-storage';
 import { assertRestrictedRole, createDb } from '@bakulanku/db';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
@@ -26,6 +27,7 @@ const app = await buildApp({
     db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
     orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
     webUrl: config.PUBLIC_WEB_URL, waTest,
+    proofs: photoDir ? createDiskProofStorage(join(photoDir, 'bukti-bayar')) : undefined,
     photos: photoDir ? createDiskPhotoStorage(photoDir) : undefined, production: config.NODE_ENV === 'production',
     waSeal: config.WA_SEAL_PUBLIC_KEY ? { publicKey: config.WA_SEAL_PUBLIC_KEY, version: config.WA_SEAL_KEY_VERSION } : undefined,
   },

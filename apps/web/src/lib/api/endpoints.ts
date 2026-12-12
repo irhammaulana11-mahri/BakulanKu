@@ -50,6 +50,12 @@ export const endpoints = {
     method: 'GET', path: '/v1/merchant-registrations/:registrationId', params: s.params.registrationId, response: s.registrationStatus,
   },
 
+  /* admin: plan requests */
+  adminListPlanRequests: { method: 'GET', path: '/v1/admin/plan-requests', query: s.adminPlanRequestQuery, response: s.adminPlanRequestList },
+  adminApprovePlanRequest: { method: 'POST', path: '/v1/admin/plan-requests/:requestId/approve', params: s.params.adminPlanRequest, response: s.adminPlanRequest },
+  adminRefusePlanRequest: { method: 'POST', path: '/v1/admin/plan-requests/:requestId/refuse', params: s.params.adminPlanRequest, body: s.planRequestRefuseBody, response: s.adminPlanRequest },
+  /** The answer is the file itself, opened by address. */
+  adminGetPlanProof: { method: 'GET', path: '/v1/admin/plan-requests/:requestId/proof/:proofId', params: s.params.adminPlanProof },
   /* admin verification */
   listRegistrations: {
     method: 'GET', path: '/v1/admin/merchant-registrations', query: s.adminRegistrationQuery, response: s.adminRegistrationList,
@@ -197,6 +203,13 @@ export const endpoints = {
   changeStaff: { method: 'PATCH', path: `${M}/staff/:staffUserId`, params: s.params.storeStaff, body: s.staffUpdateBody, response: s.staffMember },
   removeStaff: { method: 'DELETE', path: `${M}/staff/:staffUserId`, params: s.params.storeStaff },
   getMerchantBilling: { method: 'GET', path: `${M}/billing`, params: s.params.storeId, response: s.merchantBilling },
+  listPlanRequests: { method: 'GET', path: `${M}/billing/requests`, params: s.params.storeId, response: s.planRequestList },
+  createPlanRequest: { method: 'POST', path: `${M}/billing/requests`, params: s.params.storeId, body: s.planRequestCreateBody, response: s.planRequest },
+  uploadPlanProof: { method: 'POST', path: `${M}/billing/requests/:requestId/proof`, params: s.params.storePlanRequest, body: s.proofBody, response: s.proofSaved },
+  submitPlanRequest: { method: 'POST', path: `${M}/billing/requests/:requestId/submit`, params: s.params.storePlanRequest, response: s.planRequest },
+  cancelPlanRequest: { method: 'POST', path: `${M}/billing/requests/:requestId/cancel`, params: s.params.storePlanRequest, response: s.planRequest },
+  /** The answer is the file itself (an image or a PDF), opened by address, not through the api client. */
+  getPlanProof: { method: 'GET', path: `${M}/billing/requests/:requestId/proof/:proofId`, params: s.params.storePlanProof },
   getQris: { method: 'GET', path: `${M}/qris`, params: s.params.storeId, response: s.storeQris },
   saveQris: { method: 'PUT', path: `${M}/qris`, params: s.params.storeId, body: s.storeQrisBody, response: s.storeQris },
   removeQris: { method: 'DELETE', path: `${M}/qris`, params: s.params.storeId },

@@ -1,3 +1,4 @@
+import type { ProofStorage } from '../proof-storage';
 import type { PhotoStorage } from '../photo-storage';
 import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
@@ -37,6 +38,8 @@ export interface Services {
   waTest?: WaTestService;
   /** Where product photos are kept; without it the photo routes answer 503. */
   photos?: PhotoStorage;
+  /** Where proof of a plan transfer is kept (private); without it the proof routes answer 503. */
+  proofs?: ProofStorage;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 

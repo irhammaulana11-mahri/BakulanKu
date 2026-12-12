@@ -1,5 +1,6 @@
 /** A real app on a throwaway database and Redis prefix, with helpers to act as different users. */
 import type { PhotoStorage } from '../src/photo-storage';
+import type { ProofStorage } from '../src/proof-storage';
 import { isNull } from 'drizzle-orm';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
@@ -13,7 +14,7 @@ import { createTestRedis } from './redis';
 
 export const WEB = 'https://bakulanku.test';
 
-export async function createHarness(options: { waSeal?: { publicKey: string; version: number }; routes?: RouteContract[]; waTest?: boolean; photos?: PhotoStorage } = {}) {
+export async function createHarness(options: { waSeal?: { publicKey: string; version: number }; routes?: RouteContract[]; waTest?: boolean; photos?: PhotoStorage; proofs?: ProofStorage } = {}) {
   const t = await createTestDatabase();
   const r = createTestRedis();
   const clock = { now: new Date('2026-12-07T05:00:00Z') };
@@ -33,7 +34,7 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
     enqueueGateway: async () => {},
     allowGateway: async () => true,
   };
-  const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB, waSeal: options.waSeal, waTest, photos: options.photos, db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB], routes: options.routes });
+  const app = await buildApp({ services: { notify: async (message) => { sent.push(message); }, webUrl: WEB, waSeal: options.waSeal, waTest, photos: options.photos, proofs: options.proofs, db: t.app.db, otp, orders: createOrderGate({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}pesan:` }), now: () => clock.now }, allowedOrigins: [WEB], routes: options.routes });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 

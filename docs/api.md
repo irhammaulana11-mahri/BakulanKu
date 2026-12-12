@@ -71,6 +71,10 @@
 | `GET /v1/admin/stores/{targetStoreId}/orders-today` | Jumlah pesanan hari ini per status, hanya saat akses bantuan berlaku (pembacaan dan penolakan dicatat di audit) | admin |
 | `GET /v1/admin/stores/{targetStoreId}/subscription` | Paket, masa berlaku, dan tagihan toko (hanya baca) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/subscription/change` | Ubah paket toko secara manual (tiket dan alasan wajib, diaudit) | admin |
+| `GET /v1/admin/plan-requests` | Antrean permohonan paket (yang menunggu diperiksa lebih dulu) dan jumlahnya | admin |
+| `GET /v1/admin/plan-requests/{requestId}/proof/{proofId}` | Bukti transfer sebuah permohonan | admin |
+| `POST /v1/admin/plan-requests/{requestId}/approve` | Setujui: tagihan lunas dibuat dan paket toko berubah (diaudit) | admin |
+| `POST /v1/admin/plan-requests/{requestId}/refuse` | Tolak dengan alasan (diaudit); paket tidak berubah | admin |
 | `GET /v1/admin/platform/prices` | Harga paket per siklus (kosong = belum diatur, 0 = gratis) | admin |
 | `PUT /v1/admin/platform/prices` | Atur harga paket per siklus (tiket dan alasan wajib, diaudit) | admin |
 | `GET /v1/admin/platform/bank-account` | Rekening penerima langganan (nomor hanya empat angka terakhir) | admin |
@@ -180,6 +184,12 @@
 | `DELETE /v1/merchant/stores/{storeId}/wa-settings` | Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit | `wa.ubah` |
 | `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
+| `GET /v1/merchant/stores/{storeId}/billing/requests` | Permohonan paket, harga yang bisa dipilih, dan rekening tujuan transfer | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests` | Ajukan paket (harga dikunci dari harga platform; satu permohonan terbuka per toko) | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/proof` | Unggah bukti transfer (foto atau PDF, maksimal 5 MB, sampai 5 berkas) | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/submit` | Kirim permohonan ke admin untuk diperiksa (perlu minimal satu bukti) | `langganan.kelola` |
+| `POST /v1/merchant/stores/{storeId}/billing/requests/{requestId}/cancel` | Batalkan permohonan yang masih terbuka | `langganan.kelola` |
+| `GET /v1/merchant/stores/{storeId}/billing/requests/{requestId}/proof/{proofId}` | Bukti transfer (hanya pemilik toko; tidak pernah publik) | `langganan.kelola` |
 
 ## Karyawan
 

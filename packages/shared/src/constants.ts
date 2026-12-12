@@ -42,6 +42,11 @@ export const WA_GATEWAY_IDS = ['wazap', 'starsender', 'fonnte', 'watzap', 'cloud
 /** Plans that are paid for: an invoice or a price exists only for these (Pemula is free). */
 export const PAID_PLANS = ['pedagang', 'juragan'] as const;
 export const INVOICE_STATUSES = ['belum_dibayar', 'lunas', 'batal'] as const;
+export const PLAN_REQUEST_STATUSES = ['menunggu_bukti', 'menunggu_review', 'disetujui', 'ditolak', 'dibatalkan'] as const;
+/** What may be uploaded as proof of a transfer, and how big. The bytes are checked again on the server. */
+export const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+export const PROOF_MAX_FILES = 5;
 export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
 export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] as const;
 

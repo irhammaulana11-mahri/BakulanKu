@@ -24,6 +24,7 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
     status: 409, code: 'pendaftaran_aktif',
     message: 'Nomor ini sudah punya pendaftaran yang sedang diperiksa admin. Kabarnya kami kirim lewat WhatsApp paling lambat 1×24 jam.',
   },
+  permohonan_terbuka: { status: 409, code: 'permohonan_terbuka', message: 'Anda masih punya permohonan paket yang belum selesai. Selesaikan atau batalkan dulu.' },
   produk_barcode_per_toko: { status: 409, code: 'barcode_dipakai', message: 'Barcode ini sudah dipakai barang lain di toko Anda.' },
   produk_satuan_nama: { status: 400, code: 'satuan_ganda', message: 'Barang ini sudah punya satuan dengan nama itu.' },
   pelanggan_nama_unik: { status: 409, code: 'pelanggan_sudah_ada', message: 'Sudah ada pelanggan dengan nama itu.' },
