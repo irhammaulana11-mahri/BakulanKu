@@ -2,7 +2,7 @@ import { KeyRound, MessageCircle, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BrandIcon } from '@/components/brand-logo';
-import { PublicHeader } from '@/components/public-header';
+import { LandingHeader } from '@/components/landing/landing-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Card } from '@/components/ui/card';
 import { LoginScreen } from './login-screen';
@@ -22,7 +22,7 @@ const HOW = [
 export default function LoginPage() {
   return (
     <>
-      <PublicHeader offer="register" />
+      <LandingHeader activePath="/masuk" />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-14">
           <div className="space-y-6 lg:col-span-6">
