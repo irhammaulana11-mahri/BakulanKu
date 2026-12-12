@@ -17,6 +17,8 @@ const LEGAL: Rule[] = [
   ['konfirmasi_harga', 'dibatalkan', ['pembeli', 'pedagang']],
   ['konfirmasi_harga', 'dibatalkan', ['sistem'], 'nothingLeftToSell'],
   ['menunggu_bayar', 'disiapkan', ['sistem']],
+  // The merchant says the money came in only with proof to look at.
+  ['menunggu_bayar', 'disiapkan', ['pedagang'], 'paymentProofWaiting'],
   ['menunggu_bayar', 'bayar_saat_ambil', ['pembeli']],
   ['menunggu_bayar', 'dibatalkan', ['pembeli', 'pedagang']],
   ['bayar_saat_ambil', 'disiapkan', ['pedagang']],
@@ -29,6 +31,7 @@ const LEGAL: Rule[] = [
 
 const ALL_FACTS: Required<TransitionFacts> = {
   stockCoversPackagedOrder: true, allSubstitutionsAnswered: true, nothingLeftToSell: true,
+  paymentProofWaiting: true,
 };
 const allCombos = ORDER_STATUSES.flatMap((from) =>
   ORDER_STATUSES.flatMap((to) => ORDER_ACTORS.map((actor) => ({ from, to, actor }))),

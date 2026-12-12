@@ -7,7 +7,7 @@ import {
   CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
-  WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES, PLAN_REQUEST_STATUSES, PROOF_MAX_BYTES, PROOF_MAX_FILES, PROOF_TYPES,
+  WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES, PROOF_MAX_BYTES, PROOF_MAX_FILES, PROOF_TYPES,
   WA_SESSION_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
@@ -52,6 +52,8 @@ export const params = {
   storeProduct: z.object({ storeId: id, productId: id }),
   storeProductPhoto: z.object({ storeId: id, productId: id, photoId: id }),
   storePlanRequest: z.object({ storeId: id, requestId: id }),
+  storeOrderProof: z.object({ storeId: id, orderId: id, proofId: id }),
+  orderProof: z.object({ orderId: id, proofId: id }),
   adminPlanRequest: z.object({ requestId: id }),
   storePlanProof: z.object({ storeId: id, requestId: id, proofId: id }),
   adminPlanProof: z.object({ requestId: id, proofId: id }),
@@ -356,6 +358,11 @@ export const createOrderBody = z.strictObject({
   buyerName: name,
   buyerPhone: phoneSchema,
   source: z.enum(['web', 'whatsapp']).default('web'),
+  /**
+   * `qris` is paying up front: the buyer pays the store's own QRIS or account and uploads proof, and the store says the money came in
+   * (409 `bayar_di_muka_belum_tersedia` when the store has neither filled in). `bayar_saat_ambil` is the default.
+   */
+  paymentMethod: z.enum(PAYMENT_METHODS).default('bayar_saat_ambil'),
   /** null means "secepatnya" */
   pickupAt: dateTime.nullable().default(null),
   note: note.optional(),
@@ -375,6 +382,15 @@ export const orderItem = z.object({
   /** Set on a substitute line, together with the buyer's answer. */
   replacesItemId: id.nullable(), approval: z.enum(SUBSTITUTE_ANSWERS).nullable(),
 });
+/** One file of proof for an order paid up front, as the buyer and the store see it. */
+export const orderProof = z.object({
+  id, contentType: z.enum(PROOF_TYPES), size: z.number().int(), status: z.enum(ORDER_PROOF_STATUSES),
+  /** Why the store refused it; only on a refused proof. */
+  refusalReason: z.string().nullable(), createdAt: dateTime,
+});
+export const orderProofSaved = z.object({ proofId: id });
+export const paymentAcceptBody = z.strictObject({ channel: z.enum(['qris_di_lapak', 'transfer']) });
+export const paymentRefuseBody = z.strictObject({ reason: z.string().trim().min(3).max(300) });
 export const order = z.object({
   id, number: z.string(),
   /** What the buyer types to follow the order, with the number that ordered: BK- and six characters. */
@@ -386,6 +402,10 @@ export const order = z.object({
   pickupCode: z.string().nullable(),
   /** The store's own QRIS, as a way to pay at pickup once the price is settled (null if the store has none). The merchant confirms the payment. */
   qris: z.object({ payload: z.string(), merchantName: z.string() }).nullable(),
+  /** The store's own account, while the order waits for a prepayment (null otherwise, or if the store has none). */
+  payTo: z.object({ bankName: z.string(), accountNumber: z.string(), accountHolder: z.string() }).nullable(),
+  /** Proof the buyer sent; the newest last. */
+  proofs: z.array(orderProof).max(10),
   items: z.array(orderItem),
   history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: dateTime })),
   createdAt: dateTime,
@@ -397,7 +417,7 @@ export const merchantOrderItem = orderItem.extend({
   /** In base units, after other orders' reservations. Null if untracked or without `stok.lihat`. */
   availableStock: stockBalanceSchema.nullable(),
 });
-export const merchantOrder = order.omit({ qris: true }).extend({
+export const merchantOrder = order.omit({ qris: true, payTo: true }).extend({
   buyerPhone: z.string(), canAcceptDirectly: z.boolean(), items: z.array(merchantOrderItem),
 });
 /** "Lacak pesanan": the code and the number that ordered. Both are needed, so the code alone shows nothing. */

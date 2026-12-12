@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import type { OrderGate } from '../order-gate';
 import { hashSessionToken as hashToken } from '../session';
 import { todayIn, trimDecimal } from '../store-time';
+import { proofsOf } from '../order-proofs';
 import type { Handler, Services } from './auth';
 import { fail } from './errors';
 import { Refused } from './store-scope';
@@ -28,7 +29,8 @@ export interface BuyerOrderDeps {
 /** Pickup times a little in the past are a slow connection, not a mistake. */
 const PICKUP_GRACE_MS = 5 * 60_000;
 
-const QRIS_VISIBLE: readonly string[] = ['bayar_saat_ambil', 'disiapkan', 'siap_diambil'];
+// 'menunggu_bayar' too: the buyer who pays up front pays this QRIS (or the account) and sends proof.
+const QRIS_VISIBLE: readonly string[] = ['menunggu_bayar', 'bayar_saat_ambil', 'disiapkan', 'siap_diambil'];
 
 async function viewOrder(tx: Transaction, orderId: string) {
   const [order] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
@@ -38,6 +40,10 @@ async function viewOrder(tx: Transaction, orderId: string) {
   const qris = QRIS_VISIBLE.includes(order.status)
     ? (await tx.execute<{ payload: string; nama_merchant: string }>(sql`select payload, nama_merchant from qris_toko_publik(${order.storeId})`)).rows[0] ?? null
     : null;
+  const { rows: [account] = [] } = order.status === 'menunggu_bayar'
+    ? await tx.execute<{ bank: string; nomor_rekening: string; nama_pemilik: string }>(sql`select bank, nomor_rekening, nama_pemilik from rekening_toko_untuk_pesanan(${orderId})`)
+    : { rows: [] };
+  const proofs = (await proofsOf(tx, [orderId]))(orderId);
   const items = await tx.select().from(s.orderItems).where(eq(s.orderItems.orderId, orderId))
     .orderBy(asc(s.orderItems.productName), asc(s.orderItems.id));
   const history = await tx.select().from(s.orderStatusHistory).where(eq(s.orderStatusHistory.orderId, orderId))
@@ -50,6 +56,8 @@ async function viewOrder(tx: Transaction, orderId: string) {
     estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
     pickupCode: order.status === 'siap_diambil' ? order.pickupCode : null,
     qris: qris ? { payload: qris.payload, merchantName: qris.nama_merchant } : null,
+    payTo: account ? { bankName: account.bank, accountNumber: account.nomor_rekening, accountHolder: account.nama_pemilik } : null,
+    proofs,
     items: items.map((i) => ({
       id: i.id, productId: i.productId, unitId: i.unitId, productName: i.productName, unit: i.unit,
       requestedQuantity: trimDecimal(i.requestedQuantity), finalQuantity: quantity(i.finalQuantity),
@@ -160,6 +168,10 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
           if (!(await gate.allow(body.buyerPhone))) {
             throw new Refused(429, 'terlalu_sering', 'Nomor ini sudah banyak memesan. Coba lagi satu jam lagi, atau hubungi pedagang.');
           }
+          if (body.paymentMethod === 'qris'
+            && !(await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
+            throw new Refused(409, 'bayar_di_muka_belum_tersedia', 'Toko ini belum bisa menerima bayar di muka. Pilih bayar saat ambil, atau hubungi pedagang.');
+          }
           const lines = await priceItems(tx, store.id, todayIn(store.timezone, now()), body.items);
           // Takes the store's lock on limited plans until this transaction ends.
           if (!(await storeCanTakeOrder(tx, store.id, now()))) {
@@ -168,7 +180,7 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
 
           const [created] = await tx.insert(s.orders).values({
             storeId: store.id, buyerUserId: request.session?.user.id, buyerName: body.buyerName,
-            buyerPhone: body.buyerPhone, source: body.source, pickupAt, note: body.note,
+            buyerPhone: body.buyerPhone, source: body.source, paymentMethod: body.paymentMethod, pickupAt, note: body.note,
             estimatedTotal: sumRupiah(lines.map((l) => l.estimatedSubtotal)), trackingTokenHash, idempotencyKey,
             createdAt: now(),
           }).returning({ id: s.orders.id });

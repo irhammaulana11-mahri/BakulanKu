@@ -30,6 +30,7 @@ export const CASH_CHANNEL_LABELS: Record<PaymentChannel, string> = {
   tunai: 'Tunai',
   qris_di_lapak: 'QRIS di lapak',
   qris_online: 'QRIS',
+  transfer: 'Transfer',
 };
 
 export function expenseCategoryLabel(category: ExpenseCategory): string {

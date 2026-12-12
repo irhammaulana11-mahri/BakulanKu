@@ -17,7 +17,7 @@ import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type EntryRow = typeof s.cashEntries.$inferSelect;
 
-const CHANNEL_NAME = { tunai: 'Tunai', qris_di_lapak: 'QRIS di lapak', qris_online: 'QRIS online' } as const;
+const CHANNEL_NAME = { tunai: 'Tunai', qris_di_lapak: 'QRIS di lapak', qris_online: 'QRIS online', transfer: 'Transfer' } as const;
 const SOURCE_NAME = { pesanan: 'Pesanan', kasir: 'Kasir', pengeluaran: 'Pengeluaran', bayar_bon: 'Bayar bon', koreksi: 'Koreksi' } as const;
 const CATEGORY_NAME = { kulakan: 'Kulakan', transport: 'Transport', retribusi: 'Retribusi', sewa_lapak: 'Sewa lapak', lainnya: 'Lainnya' } as const;
 /** A workbook this large still opens in any spreadsheet; beyond it the owner is asked for a shorter period. */

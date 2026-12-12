@@ -82,10 +82,11 @@ export function orderReceivedMessage({
 }
 
 export const totalConfirmedMessage = ({
-  storeName, orderNumber, total, orderUrl,
-}: OrderMessageInput & { total: Rupiah; orderUrl?: string }) =>
+  storeName, orderNumber, total, orderUrl, prepay,
+}: OrderMessageInput & { total: Rupiah; orderUrl?: string; prepay?: boolean }) =>
   `Total pesanan ${inline(orderNumber)} di ${inline(storeName)}: ${formatRupiah(total)}.` +
-  (orderUrl ? `\n\nCek rinciannya (barang habis atau diganti) di sini:\n${orderUrl}` : '');
+  (prepay ? '\n\nBayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayarnya di link pesanan. Pesanan disiapkan setelah pembayaran dicek.' : '') +
+  (orderUrl ? `\n\n${prepay ? 'Cara bayar dan kirim bukti' : 'Cek rinciannya (barang habis atau diganti)'} di sini:\n${orderUrl}` : '');
 
 const PICKUP_CODE = new RegExp(`^\\d{${PICKUP_CODE_LENGTH}}$`);
 
@@ -99,6 +100,23 @@ export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderM
   `Maaf, pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan.` +
   (reason?.trim() ? `\nAlasan: ${inline(reason, 200)}` : '') +
   '\n\nKalau ada pertanyaan, hubungi pedagangnya langsung lewat WhatsApp.';
+
+/** To the merchant, when the buyer has sent proof of a prepayment: look at it and say whether the money came in. */
+export const paymentProofReceivedMessage = ({ orderNumber, buyerName, total, orderUrl }: {
+  orderNumber: string; buyerName: string; total: Rupiah | null; orderUrl?: string;
+}) =>
+  `${inline(buyerName)} mengirim bukti bayar untuk pesanan ${inline(orderNumber)}${total === null ? '' : ` (${formatRupiah(total)})`}.\n\n` +
+  `Cek apakah uangnya sudah masuk, lalu tekan "Pembayaran masuk" supaya pesanan disiapkan.` + (orderUrl ? `\n${orderUrl}` : '');
+
+/** To the buyer, when the store has seen the money: the order is being prepared. */
+export const paymentAcceptedMessage = ({ storeName, orderNumber }: OrderMessageInput) =>
+  `Pembayaran pesanan ${inline(orderNumber)} di ${inline(storeName)} sudah diterima. Pesanan Anda sedang disiapkan.`;
+
+/** To the buyer, when the store did not find the money: what to do next. */
+export const paymentRefusedMessage = ({ storeName, orderNumber, reason, orderUrl }: OrderMessageInput & { reason: string; orderUrl?: string }) =>
+  `Pembayaran pesanan ${inline(orderNumber)} di ${inline(storeName)} belum kami temukan.\nCatatan pedagang: ${inline(reason, 200)}\n\n` +
+  `Kalau Anda sudah membayar, kirim ulang bukti yang jelas` + (orderUrl ? ` di sini:\n${orderUrl}` : '.') +
+  '\nAtau hubungi pedagangnya langsung lewat WhatsApp.';
 
 /** Sent to a merchant when the admin approves the registration: where to start. */
 export const merchantApprovedMessage = ({ storeName, link }: { storeName: string; link: string }) =>

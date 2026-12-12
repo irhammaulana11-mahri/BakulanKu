@@ -115,6 +115,8 @@
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
 | `POST /v1/orders/{orderId}/substitutions` | Setujui atau tolak barang pengganti | link pesanan / login |
+| `POST /v1/orders/{orderId}/proof` | Kirim bukti bayar (pesanan bayar di muka; foto atau PDF, maksimal 5 MB) | link pesanan / login |
+| `GET /v1/orders/{orderId}/proof/{proofId}` | Bukti bayar yang dikirim pembeli (tidak pernah publik) | link pesanan / login |
 
 ## Pesanan pedagang
 
@@ -122,6 +124,9 @@
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/orders` | Papan pesanan | `pesanan.lihat` |
 | `GET /v1/merchant/stores/{storeId}/orders/{orderId}` | Detail pesanan | `pesanan.lihat` |
+| `GET /v1/merchant/stores/{storeId}/orders/{orderId}/proof/{proofId}` | Bukti bayar dari pembeli | `pesanan.proses` |
+| `POST /v1/merchant/stores/{storeId}/orders/{orderId}/payment/accept` | Pembayaran masuk: uang dicatat (pembayaran dan buku kas) dan pesanan disiapkan, dalam satu transaksi | `pesanan.proses` |
+| `POST /v1/merchant/stores/{storeId}/orders/{orderId}/payment/refuse` | Pembayaran belum masuk: pembeli diberi tahu dan boleh mengirim bukti lagi | `pesanan.proses` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/accept` | Terima langsung: semua barang kemasan dan stok cukup | `pesanan.proses` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/items/{itemId}/withdraw-substitute` | Tarik tawaran pengganti yang belum dijawab (barang jadi habis) | `pesanan.konfirmasi_harga` |
 | `POST /v1/merchant/stores/{storeId}/orders/{orderId}/confirm-price` | Timbang dan kirim total final | `pesanan.konfirmasi_harga` |

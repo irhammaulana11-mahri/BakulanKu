@@ -6,7 +6,7 @@ import { randomInt } from 'node:crypto';
 import { schema as s, type Transaction } from '@bakulanku/db';
 import {
   acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, orderCancelledMessage, parseQuantity,
-  parseStock, priceLine, readyForPickupMessage, STOCK_RESERVING_STATUSES, sumRupiah, toBaseQuantity, totalConfirmedMessage,
+  parseStock, paymentAcceptedMessage, paymentRefusedMessage, priceLine, readyForPickupMessage, STOCK_RESERVING_STATUSES, sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
 } from '@bakulanku/shared';
 import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
@@ -14,6 +14,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { StoreAccess } from '../guard';
 import type { OrderGate } from '../order-gate';
+import { proofsOf } from '../order-proofs';
 import { hashSessionToken as hashToken } from '../session';
 import { trimDecimal } from '../store-time';
 import type { Handler, Services } from './auth';
@@ -79,6 +80,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
   const productIds = [...new Set(items.flatMap((i) => i.productId ?? []))];
   const products = await productsById(tx, productIds);
   const levels = await stockLevels(tx, productIds);
+  const proofsFor = await proofsOf(tx, ids);
   const showStock = hasPermission(store, 'stok.lihat');
   const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
 
@@ -95,6 +97,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
       estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
       // The buyer proves the pickup with this code, so the merchant's screens never show it.
       pickupCode: null,
+      proofs: proofsFor(order.id),
       canAcceptDirectly: order.status === 'baru' && own.length > 0 && blockers.length === 0,
       items: own.map((i) => {
         const product = products.get(i.productId ?? '');
@@ -250,8 +253,70 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
     const base = { storeName, orderNumber: order.code };
     if (order.status === 'dibatalkan') return orderCancelledMessage({ ...base, reason: order.cancelReason ?? undefined });
     if (order.status === 'siap_diambil') return readyForPickupMessage({ ...base, pickupCode: order.pickupCode! });
-    return totalConfirmedMessage({ ...base, total: order.finalTotal!, orderUrl: link(order) });
+    return totalConfirmedMessage({ ...base, total: order.finalTotal!, orderUrl: link(order), prepay: order.paymentMethod === 'qris' });
   };
+
+  /**
+   * The store says whether the money of an order paid up front came in. Accepting writes the payment, the cash book, the proof
+   * and the status in one transaction (rule 12), so the order is prepared only when the money is booked. A refusal keeps the
+   * order waiting and tells the buyer to send proof again. Both are written to the audit log.
+   */
+  async function judgePayment(request: FastifyRequest, reply: FastifyReply, verdict: { accept: true; channel: 'qris_di_lapak' | 'transfer' } | { accept: false; reason: string }) {
+    const { orderId } = request.params as { orderId: string };
+    const { store, userId } = context(request);
+    let notice: ((storeName: string) => { to: string; text: string; storeId: string }) | undefined;
+    let later: { to: string; text: string; storeId: string } | undefined;
+    const answer = await inStore(deps, request, reply, async (tx, today) => {
+      const order = await lockOrder(tx, store.storeId, orderId);
+      const audit = (action: string, detail: object) => tx.insert(s.auditLogs).values({
+        actorUserId: userId, actorRole: store.role, action, category: 'keuangan', storeId: store.storeId,
+        objectType: 'pesanan', objectId: order.id, detail,
+      });
+      if (order.paymentMethod !== 'qris') throw new Refused(409, 'bukan_bayar_di_muka', 'Pesanan ini dibayar saat ambil, bukan di muka.');
+      if (order.status !== 'menunggu_bayar') {
+        // The answer to an accept that went through may have been lost: give the order again, book nothing.
+        if (verdict.accept && order.status !== 'baru' && order.status !== 'konfirmasi_harga' && order.status !== 'dibatalkan') {
+          const [paid] = await tx.select({ id: s.payments.id }).from(s.payments).where(and(eq(s.payments.orderId, order.id), eq(s.payments.status, 'lunas')));
+          if (paid) return view(tx, store, order.id);
+        }
+        throw wrongStatus();
+      }
+      const waiting = await tx.select().from(s.orderProofs).where(and(eq(s.orderProofs.orderId, order.id), eq(s.orderProofs.status, 'menunggu')));
+      const facts: TransitionFacts = { paymentProofWaiting: waiting.length > 0 };
+      if (waiting.length === 0) {
+        throw new Refused(409, 'bukti_belum_ada', 'Pembeli belum mengirim bukti bayar. Minta pembeli mengirim buktinya, atau hubungi lewat WhatsApp.');
+      }
+      const now = deps.now();
+      const decided = { reviewedBy: userId, reviewedAt: now };
+      if (verdict.accept) {
+        if (!canTransition(order.status, 'disiapkan', 'pedagang', facts)) throw wrongStatus();
+        const amount = order.finalTotal ?? 0;
+        if (amount <= 0) throw wrongStatus();
+        await tx.update(s.orderProofs).set({ status: 'diterima', ...decided }).where(and(eq(s.orderProofs.orderId, order.id), eq(s.orderProofs.status, 'menunggu')));
+        await tx.insert(s.payments).values({ storeId: store.storeId, orderId: order.id, channel: verdict.channel, status: 'lunas', amount, paidAt: now });
+        await tx.insert(s.cashEntries).values({
+          storeId: store.storeId, direction: 'masuk', amount, source: 'pesanan', channel: verdict.channel,
+          orderId: order.id, description: `Pesanan #${order.number}`, date: today, recordedBy: userId,
+        });
+        await tx.update(s.orders).set({ status: 'disiapkan', updatedAt: now }).where(eq(s.orders.id, order.id));
+        await audit('pesanan.bayar_diterima', { amount, channel: verdict.channel, proofs: waiting.length });
+        notice = (storeName) => ({ to: order.buyerPhone, text: paymentAcceptedMessage({ storeName, orderNumber: order.code }), storeId: store.storeId });
+      } else {
+        await tx.update(s.orderProofs).set({ status: 'ditolak', refusalReason: verdict.reason, ...decided })
+          .where(and(eq(s.orderProofs.orderId, order.id), eq(s.orderProofs.status, 'menunggu')));
+        await audit('pesanan.bayar_ditolak', { proofs: waiting.length });
+        notice = (storeName) => ({ to: order.buyerPhone, text: paymentRefusedMessage({ storeName, orderNumber: order.code, reason: verdict.reason, orderUrl: link(order) }), storeId: store.storeId });
+      }
+      const result = await view(tx, store, order.id);
+      if (notice) later = notice(result.storeName);
+      return result;
+    });
+    if (reply.sent) return reply;
+    if (later && deps.notify) {
+      await deps.notify(later).catch(() => request.log.warn({ orderId }, 'payment notification was not queued'));
+    }
+    return answer;
+  }
 
   /**
    * Locks the order, applies `change`, answers with the order, then tells the buyer if its status moved.
@@ -292,6 +357,12 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
 
     [`GET ${M}/orders/:orderId`]: (request, reply) => inStore(deps, request, reply, (tx) =>
       view(tx, context(request).store, (request.params as { orderId: string }).orderId)),
+
+    [`POST ${M}/orders/:orderId/payment/accept`]: (request, reply) =>
+      judgePayment(request, reply, { accept: true, channel: (request.body as z.infer<typeof apiSchema.paymentAcceptBody>).channel }),
+
+    [`POST ${M}/orders/:orderId/payment/refuse`]: (request, reply) =>
+      judgePayment(request, reply, { accept: false, reason: (request.body as z.infer<typeof apiSchema.paymentRefuseBody>).reason }),
 
     [`POST ${M}/orders/:orderId/accept`]: (request, reply) => change(request, reply, async (tx, order) => {
       if (order.status !== 'baru') throw wrongStatus();

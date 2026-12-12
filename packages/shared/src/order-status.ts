@@ -21,6 +21,8 @@ export interface TransitionFacts {
   allSubstitutionsAnswered?: boolean;
   /** Every item is sold out or its substitute was rejected. */
   nothingLeftToSell?: boolean;
+  /** The buyer sent proof of payment that the merchant has not yet answered. */
+  paymentProofWaiting?: boolean;
 }
 
 type Rule = Partial<Record<OrderActor, true | keyof TransitionFacts>>;
@@ -42,7 +44,8 @@ const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Rule>>> = {
     dibatalkan: { ...buyerOrMerchant, sistem: 'nothingLeftToSell' },
   },
   menunggu_bayar: {
-    disiapkan: { sistem: true },
+    // A payment provider (the system) needs no proof; the merchant says the money came in only once there is proof to look at.
+    disiapkan: { sistem: true, pedagang: 'paymentProofWaiting' },
     bayar_saat_ambil: { pembeli: true },
     dibatalkan: buyerOrMerchant,
   },

@@ -1,6 +1,6 @@
 export const PAYMENT_METHODS = ['bayar_saat_ambil', 'qris'] as const;
 /** How money was actually received. */
-export const PAYMENT_CHANNELS = ['tunai', 'qris_di_lapak', 'qris_online'] as const;
+export const PAYMENT_CHANNELS = ['tunai', 'qris_di_lapak', 'qris_online', 'transfer'] as const;
 export const PAYMENT_STATUSES = ['menunggu', 'lunas', 'gagal', 'kedaluwarsa'] as const;
 export const ORDER_SOURCES = ['web', 'whatsapp', 'aplikasi', 'kasir'] as const;
 export const ORDER_ITEM_STATUSES = ['tersedia', 'habis', 'diganti'] as const;
@@ -47,6 +47,8 @@ export const PLAN_REQUEST_STATUSES = ['menunggu_bukti', 'menunggu_review', 'dise
 export const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
 export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 export const PROOF_MAX_FILES = 5;
+/** Proof of an order paid up front: waiting for the merchant's look, then accepted or refused. */
+export const ORDER_PROOF_STATUSES = ['menunggu', 'diterima', 'ditolak'] as const;
 export const RECEIVABLE_KINDS = ['utang', 'bayar'] as const;
 export const STOCK_MOVEMENT_KINDS = ['masuk', 'keluar', 'penyesuaian', 'rusak'] as const;
 

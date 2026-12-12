@@ -17,7 +17,7 @@ export function order(overrides: Partial<Order> = {}): Order {
   return {
     id: uuid(), number: '1', code: 'BK-7K3M9Q', status: 'baru', storeName: 'Lapak', buyerName: 'Bu Sri', buyerPhone: '+6281200000000',
     source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: 60000, finalTotal: null,
-    pickupCode: null, canAcceptDirectly: false, items: [orderLine()], history: [], createdAt: '2026-12-07T01:00:00.000Z',
+    pickupCode: null, proofs: [], canAcceptDirectly: false, items: [orderLine()], history: [], createdAt: '2026-12-07T01:00:00.000Z',
     ...overrides,
   };
 }

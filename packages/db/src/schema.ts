@@ -4,7 +4,7 @@
  * migrations (`0001_security.sql` onwards). A new table with `toko_id` needs a policy.
  */
 import {
-  CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES, PLAN_REQUEST_STATUSES,
+  CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
   PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
   SESSION_POLICIES, STORE_STATUSES, SUBSTITUTE_ANSWERS,
@@ -37,6 +37,7 @@ export const plan = pgEnum('paket', PLANS);
 export const billingCycle = pgEnum('siklus_tagihan', ['bulanan', 'tahunan']);
 export const invoiceStatus = pgEnum('status_tagihan', INVOICE_STATUSES);
 export const planRequestStatus = pgEnum('status_permohonan', PLAN_REQUEST_STATUSES);
+export const orderProofStatus = pgEnum('status_bukti_pesanan', ORDER_PROOF_STATUSES);
 export const registrationStatus = pgEnum('status_pendaftaran', REGISTRATION_STATUSES);
 export const auditCategory = pgEnum('kategori_audit', ['akun', 'keuangan', 'akses_support', 'tagihan', 'pengaturan']);
 export const auditResult = pgEnum('hasil_audit', ['berhasil', 'ditolak']);
@@ -659,6 +660,28 @@ export const planRequests = pgTable('permohonan_paket', {
   index('permohonan_antrean_idx').on(t.status, t.createdAt),
   check('permohonan_paket_berbayar', sql`${t.plan} <> 'pemula'`),
   check('permohonan_jumlah_positif', sql`${t.amount} > 0`),
+]);
+
+/**
+ * Migration 0033: proof that the buyer paid an order up front (the merchant's own QRIS or account). The buyer adds it by the
+ * secret link of the order, the merchant accepts or refuses it. The bytes are on the data disk, named by store and id.
+ */
+export const orderProofs = pgTable('bukti_bayar_pesanan', {
+  id: id(),
+  orderId: uuid('pesanan_id').notNull(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  contentType: text('jenis').notNull(),
+  size: integer('ukuran').notNull(),
+  status: orderProofStatus('status').notNull().default('menunggu'),
+  refusalReason: text('alasan_tolak'),
+  reviewedBy: uuid('diperiksa_oleh').references(() => users.id),
+  reviewedAt: at('diperiksa_pada'),
+  createdAt: createdAt(),
+}, (t) => [
+  foreignKey({ name: 'bukti_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  index('bukti_pesanan_idx').on(t.orderId, t.createdAt),
+  check('bukti_pesanan_jenis', sql`${t.contentType} IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')`),
+  check('bukti_pesanan_ukuran', sql`${t.size} BETWEEN 1 AND 5242880`),
 ]);
 
 /** One file of proof for a request (append-only). The bytes are on the data disk, named by store and id. */

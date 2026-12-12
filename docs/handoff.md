@@ -449,3 +449,18 @@ Keputusan PO: pemilik memilih paket berbayar dan siklus, transfer ke rekening pl
 - **PR 2 (selesai, fungsional)**: layar pemilik `components/merchant/settings/plan-requests.tsx` (tab Langganan: pilih paket dan siklus dari harga platform, rekening tujuan, unggah bukti, kirim ke admin, batalkan, riwayat dengan alasan tolak) dan antrean admin `components/admin/plan-request-queue.tsx` di `/admin/permohonan` (menu "Permohonan paket" dengan lencana jumlah, lihat bukti, setujui dengan konfirmasi, tolak dengan alasan). Logika di `lib/billing/plan-request.ts` (foto besar dikecilkan di HP). e2e `permohonan-paket.spec.ts` (7). Tampilan fungsional; **Antigravity menata ulang**. Catatan: pemilik hanya melihat jumlah berkas bukti, bukan gambarnya.
 
 - **Lacak, tampilan baru (Antigravity, dicek 12 Des 2026)**: hasil pelacakan tampil langsung di halaman `/lacak` (komponen `OrderStatusView` mode `embedded`), token tidak lagi masuk ke alamat. Dicek: lint, build, 409 tes web, `lacak.spec` (3, diperbarui untuk tampilan inline). Belum di-commit di folder utama.
+
+## Bayar di muka dengan bukti (QRIS atau transfer ke pedagang) — PR 1: skema dan API
+
+Keputusan PO 12 Des 2026: tanpa Xendit/aplikasi pihak ketiga, tanpa biaya admin. Pembeli membayar ke QRIS atau rekening pedagang sendiri,
+mengunggah bukti lewat link pesanan, pedagang mengecek lalu menekan "Pembayaran masuk" atau "Belum masuk".
+
+- Migrasi **0033** (belum dijalankan di DB dev; butuh persetujuan): nilai `transfer` pada `kanal_bayar`, tabel `bukti_bayar_pesanan` (RLS: pembeli
+  lewat token/akun, staf toko; sisip hanya saat pesanan `menunggu_bayar` + `qris`; maks 10 berkas; keputusan hanya maju), fungsi
+  `rekening_toko_untuk_pesanan` dan `toko_bisa_bayar_di_muka`.
+- API: `POST /v1/orders/:id/proof`, `GET /v1/orders/:id/proof/:proofId`, `GET .../merchant/stores/:id/orders/:id/proof/:proofId`,
+  `POST .../orders/:id/payment/accept` (pembayaran `lunas` + kas + status `disiapkan` dalam satu transaksi, audit) dan `.../payment/refuse` (alasan, WA ke pembeli, audit).
+  `createOrderBody.paymentMethod` (`qris` ditolak 409 bila toko tak punya QRIS/rekening). Pesanan pembeli memuat `payTo` dan `proofs`.
+- Mesin status: `menunggu_bayar → disiapkan` boleh oleh pedagang hanya dengan fakta `paymentProofWaiting`.
+- Belum ada layar (PR 2). Teks "QRIS di muka belum tersedia" tetap sampai layar jadi (aturan 16).
+- Perlu direview Antigravity (kode pembayaran): `docs/review/` diisi setelah review.

@@ -149,6 +149,7 @@ describe('pickup time and checkout validation', () => {
       buyerName: 'Bu Rina',
       buyerPhone: '+6281234567890',
       source: 'web',
+      paymentMethod: 'bayar_saat_ambil',
       pickupAt: '2026-12-07T03:00:00.000Z',
       note: 'Cabai yang segar',
       items: [

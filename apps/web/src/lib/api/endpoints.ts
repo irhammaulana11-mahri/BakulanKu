@@ -132,6 +132,10 @@ export const endpoints = {
     method: 'POST', path: '/v1/orders/:orderId/cancel', params: s.params.orderId, body: s.reasonBody,
     response: s.order, orderToken: true,
   },
+  uploadOrderProof: {
+    method: 'POST', path: '/v1/orders/:orderId/proof', params: s.params.orderId, body: s.proofBody, response: s.orderProofSaved, orderToken: true,
+  },
+  getOrderProof: { method: 'GET', path: '/v1/orders/:orderId/proof/:proofId', params: s.params.orderProof, orderToken: true },
   answerSubstitutions: {
     method: 'POST', path: '/v1/orders/:orderId/substitutions', params: s.params.orderId, body: s.substitutionBody,
     response: s.order, orderToken: true,
@@ -143,6 +147,13 @@ export const endpoints = {
   },
   getMerchantOrder: { method: 'GET', path: `${M}/orders/:orderId`, params: s.params.storeOrder, response: s.merchantOrder },
   acceptOrder: { method: 'POST', path: `${M}/orders/:orderId/accept`, params: s.params.storeOrder, response: s.merchantOrder },
+  getMerchantOrderProof: { method: 'GET', path: `${M}/orders/:orderId/proof/:proofId`, params: s.params.storeOrderProof },
+  acceptPayment: {
+    method: 'POST', path: `${M}/orders/:orderId/payment/accept`, params: s.params.storeOrder, body: s.paymentAcceptBody, response: s.merchantOrder,
+  },
+  refusePayment: {
+    method: 'POST', path: `${M}/orders/:orderId/payment/refuse`, params: s.params.storeOrder, body: s.paymentRefuseBody, response: s.merchantOrder,
+  },
   withdrawSubstitute: {
     method: 'POST', path: `${M}/orders/:orderId/items/:itemId/withdraw-substitute`, params: s.params.storeOrderItem,
     response: s.merchantOrder,
