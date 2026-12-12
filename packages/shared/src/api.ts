@@ -909,10 +909,13 @@ export const planRequest = z.object({
   refusalReason: z.string().nullable(),
   proofCount: z.number().int().min(0).max(PROOF_MAX_FILES),
 });
+/** The files of proof of a request: the owner opens them by address (never a public one). */
+export const proofFile = z.object({ id, contentType: z.enum(PROOF_TYPES), size: z.number().int(), createdAt: dateTime });
+export const planRequestListed = planRequest.extend({ proofs: z.array(proofFile).max(PROOF_MAX_FILES) });
 export const planRequestList = z.object({
   /** What the owner may ask for: the prices that are set and not free. */
   prices: z.array(z.object({ plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES), amount: rupiahSchema.min(1) })),
-  items: z.array(planRequest).max(24),
+  items: z.array(planRequestListed).max(24),
   payTo: merchantBilling.shape.payTo,
 });
 export const proofBody = z.strictObject({
@@ -921,7 +924,7 @@ export const proofBody = z.strictObject({
 });
 export const proofSaved = z.object({ proofId: id, proofCount: z.number().int().min(1).max(PROOF_MAX_FILES) });
 export const adminPlanRequest = planRequest.extend({
-  storeId: id, storeName: z.string(), proofs: z.array(z.object({ id, contentType: z.enum(PROOF_TYPES), size: z.number().int(), createdAt: dateTime })).max(PROOF_MAX_FILES),
+  storeId: id, storeName: z.string(), proofs: z.array(proofFile).max(PROOF_MAX_FILES),
 });
 export const adminPlanRequestList = z.object({ pending: z.number().int().min(0), items: z.array(adminPlanRequest).max(100) });
 export const adminPlanRequestQuery = z.object({ status: z.enum(PLAN_REQUEST_STATUSES).optional() });

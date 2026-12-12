@@ -12,7 +12,7 @@ const PAY_TO = { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'P
 const PRICES = [{ plan: 'pedagang', cycle: 'bulanan', amount: 29000 }, { plan: 'juragan', cycle: 'bulanan', amount: 59000 }];
 const request = (extra: object = {}) => ({
   id: '00000000-0000-4000-8000-000000000071', plan: 'pedagang', cycle: 'bulanan', amount: 29000, status: 'menunggu_bukti',
-  createdAt: '2026-12-12T03:00:00.000Z', reviewedAt: null, refusalReason: null, proofCount: 0, ...extra,
+  createdAt: '2026-12-12T03:00:00.000Z', reviewedAt: null, refusalReason: null, proofCount: 0, proofs: [], ...extra,
 });
 const list = (items: object[], payTo: object | null = null) => apiSchema.planRequestList.parse({ prices: PRICES, items, payTo });
 
@@ -44,12 +44,13 @@ test.describe('pemilik', () => {
   });
 
   test('shows where to transfer, uploads proof, and sends it only once there is proof', async ({ page }) => {
+    const proofs = [{ id: '00000000-0000-4000-8000-000000000081', contentType: 'application/pdf', size: 15, createdAt: '2026-12-12T03:05:00.000Z' }];
     let current = request();
     const sent: string[] = [];
     await mockApi(page, routes({
       [`GET ${storePath('/billing/requests')}`]: () => list([current], PAY_TO),
-      [`POST ${storePath(`/billing/requests/${current.id}/proof`)}`]: () => { current = request({ proofCount: 1 }); sent.push('proof'); return { status: 201, body: { proofId: uuid(9), proofCount: 1 } }; },
-      [`POST ${storePath(`/billing/requests/${current.id}/submit`)}`]: () => { current = request({ status: 'menunggu_review', proofCount: 1 }); sent.push('submit'); return { body: current }; },
+      [`POST ${storePath(`/billing/requests/${current.id}/proof`)}`]: () => { current = request({ proofCount: 1, proofs }); sent.push('proof'); return { status: 201, body: { proofId: uuid(9), proofCount: 1 } }; },
+      [`POST ${storePath(`/billing/requests/${current.id}/submit`)}`]: () => { current = request({ status: 'menunggu_review', proofCount: 1, proofs }); sent.push('submit'); return { body: current }; },
     }));
     await page.goto('/pedagang/lainnya?tab=langganan');
     await expect(page.getByText('5550123456').last()).toBeVisible();
@@ -57,6 +58,7 @@ test.describe('pemilik', () => {
     await expect(page.getByRole('button', { name: 'Kirim ke admin' })).toBeDisabled();
     await page.getByLabel('Pilih bukti transfer').setInputFiles({ name: 'bukti.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 contoh') });
     await expect(page.getByText('1 berkas bukti terunggah.')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Bukti 1 \(PDF\)/ })).toHaveAttribute('href', /\/billing\/requests\/.*\/proof\/00000000-0000-4000-8000-000000000081$/);
     await page.getByRole('button', { name: 'Kirim ke admin' }).click();
     await expect(page.getByText('Sedang diperiksa admin')).toBeVisible();
     expect(sent).toEqual(['proof', 'submit']);

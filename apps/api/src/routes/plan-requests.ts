@@ -89,8 +89,9 @@ export function planRequestHandlers(deps: PlanRequestDeps & { db: Database }): R
         const { store } = context(request);
         if (store.parentStoreId) throw new Refused(409, 'langganan_di_lapak_utama', 'Langganan diatur dari lapak utama Anda.');
         const rows = await tx.select().from(s.planRequests).where(eq(s.planRequests.storeId, store.storeId)).orderBy(desc(s.planRequests.createdAt)).limit(24);
-        const counts = await tx.select({ requestId: s.paymentProofs.requestId, n: count() }).from(s.paymentProofs)
-          .where(eq(s.paymentProofs.storeId, store.storeId)).groupBy(s.paymentProofs.requestId);
+        const files = await tx.select().from(s.paymentProofs).where(eq(s.paymentProofs.storeId, store.storeId)).orderBy(asc(s.paymentProofs.createdAt));
+        const filesOf = (requestId: string) => files.filter((f) => f.requestId === requestId)
+          .map((f) => ({ id: f.id, contentType: f.contentType as 'image/jpeg', size: f.size, createdAt: f.createdAt.toISOString() }));
         const priced = await tx.execute<{ paket: string; siklus: string; harga: string }>(
           sql`select paket, siklus, harga from harga_paket_untuk_toko(${store.storeId}) order by paket, siklus`);
         const { rows: accountRows } = await tx.execute<{ bank: string; nomor_rekening: string; nama_pemilik: string }>(
@@ -98,7 +99,7 @@ export function planRequestHandlers(deps: PlanRequestDeps & { db: Database }): R
         const account = accountRows[0];
         return {
           prices: priced.rows.map((r) => ({ plan: r.paket as View['plan'], cycle: r.siklus as View['cycle'], amount: Number(r.harga) })),
-          items: rows.map((row) => view(row, counts.find((c) => c.requestId === row.id)?.n ?? 0)),
+          items: rows.map((row) => { const proofs = filesOf(row.id); return { ...view(row, proofs.length), proofs }; }),
           payTo: account ? { bankName: account.bank as never, accountNumber: account.nomor_rekening, accountHolder: account.nama_pemilik } : null,
         };
       });

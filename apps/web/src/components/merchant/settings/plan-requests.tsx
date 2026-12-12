@@ -1,7 +1,7 @@
 'use client';
 
 import { PROOF_MAX_FILES, formatRupiah, PLAN_LABELS } from '@bakulanku/shared';
-import { Copy, FileUp, Send } from 'lucide-react';
+import { Copy, FileText, FileUp, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
-import { REQUEST_STATUS_LABELS, ProofError, isOpen, proofBody } from '@/lib/billing/plan-request';
+import { REQUEST_STATUS_LABELS, ProofError, isOpen, proofBody, proofUrl } from '@/lib/billing/plan-request';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 
@@ -91,6 +91,20 @@ function Panel({ data, reload }: { data: Data; reload: () => void }) {
           <p className="text-sm text-muted-foreground">
             {open.proofCount === 0 ? 'Belum ada bukti transfer.' : `${open.proofCount} berkas bukti terunggah.`} Paket Anda baru berubah setelah admin menyetujui.
           </p>
+          {open.proofs.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Bukti yang sudah diunggah">
+              {open.proofs.map((proof, index) => (
+                <li key={proof.id}>
+                  <a
+                    href={proofUrl(store.storeId, open.id, proof.id)} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <FileText aria-hidden className="size-4" /> Bukti {index + 1} ({proof.contentType === 'application/pdf' ? 'PDF' : 'foto'})
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           <input
             ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" aria-label="Pilih bukti transfer"
             onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }}

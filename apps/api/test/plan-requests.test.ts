@@ -145,6 +145,10 @@ describe('proof of payment', () => {
     expect(String(got.headers['cache-control'])).toContain('no-store');
     expect(got.headers['x-content-type-options']).toBe('nosniff');
     expect(got.rawPayload.equals(bytes)).toBe(true);
+    // The list tells the owner which files there are, and the address in it opens the same bytes.
+    const listed = (await mine()).json().items.find((i: { id: string }) => i.id === id);
+    expect(listed.proofs).toEqual([expect.objectContaining({ id: res.json().proofId, contentType: 'application/pdf', size: bytes.length })]);
+    expect(apiSchema.planRequestList.safeParse((await mine()).json()).success).toBe(true);
     // Not another store, not the public.
     expect((await h.request('GET', `${M(B)}/billing/requests/${id}/proof/${res.json().proofId}`, B.cookie)).statusCode).toBe(404);
     expect((await h.app.inject({ method: 'GET', url: `${M(A)}/billing/requests/${id}/proof/${res.json().proofId}` })).statusCode).toBe(401);
