@@ -95,6 +95,7 @@ export default function LandingPage() {
             <a href="#fitur" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Fitur</a>
             <a href="#harga" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Harga</a>
             <a href="#tanya-jawab" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Tanya jawab</a>
+            <Link href="/lacak" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Lacak pesanan</Link>
             <Link href="/bantuan" className="inline-flex min-h-12 min-w-12 items-center justify-center transition-colors hover:text-foreground">Bantuan</Link>
           </nav>
           <div className="flex items-center gap-2">

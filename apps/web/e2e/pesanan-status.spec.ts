@@ -21,7 +21,7 @@ const ID = {
 function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
     id: ORDER_ID,
-    number: 'BK-1042',
+    number: 'BK-1042', code: 'BK-7K3M9Q',
     status: 'konfirmasi_harga',
     storeName: 'Lapak Bu Siti',
     buyerName: 'Bu Rina',
@@ -93,7 +93,7 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
 
     await page.goto(`/pesanan/${ORDER_ID}#t=${TOKEN}`);
 
-    await expect(page.getByRole('heading', { level: 1, name: /#BK-1042/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /BK-7K3M9Q/ })).toBeVisible();
     await expect(page.getByText('Lapak Bu Siti')).toBeVisible();
     await expect(page.getByText('Menunggu total harga').first()).toBeVisible();
     await expect(page.getByText('1 renceng · Rp14.000 / renceng')).toBeVisible();

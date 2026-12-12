@@ -44,7 +44,7 @@ async function viewOrder(tx: Transaction, orderId: string) {
     .orderBy(asc(s.orderStatusHistory.id));
   const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
   return {
-    id: order.id, number: String(order.number), status: order.status, storeName: store?.name ?? 'Toko',
+    id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: store?.name ?? 'Toko',
     buyerName: order.buyerName, source: order.source, paymentMethod: order.paymentMethod,
     pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
     estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
@@ -182,9 +182,10 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         // must not undo an order that was taken, so it is only logged.
         if (fresh && notify) {
           const text = orderReceivedMessage({
-            storeName: store.name, orderNumber: `#${order.number}`, total: order.finalTotal ?? order.estimatedTotal,
+            storeName: store.name, orderNumber: order.code, total: order.finalTotal ?? order.estimatedTotal,
             accepted: order.status !== 'baru',
             items: order.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
+            trackPageUrl: webUrl ? new URL('/lacak', webUrl).href : undefined,
             orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}` : undefined,
           });
           await notify({ to: body.buyerPhone, text, storeId: store.id })
@@ -196,6 +197,26 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
         throw error;
       }
+    },
+
+    /**
+     * "Lacak pesanan": the code and the number that ordered give back the order's link. The same answer whether the code is
+     * wrong, the number is wrong or there is no such order, and a wrong try is counted against the number.
+     */
+    'POST /v1/orders/lookup': async (request, reply) => {
+      const { code, phone } = request.body as z.infer<typeof apiSchema.orderLookupBody>;
+      if (!(await gate.tryLookup(phone))) {
+        return fail(reply, 429, 'terlalu_sering', 'Terlalu banyak percobaan. Coba lagi satu jam lagi, atau buka link pesanan dari WhatsApp.');
+      }
+      const found = await withContext(db, {}, async (tx) => (await tx.execute<{ id: string; toko_id: string; idempotency_key: string | null; token_lacak_hash: string }>(
+        sql`select * from cari_pesanan_kode(${code}, ${phone})`)).rows[0]);
+      // The link is made again from the order's key; a link that does not match what is stored is not given out.
+      const token = found?.idempotency_key ? gate.tokenFor(found.toko_id, found.idempotency_key) : null;
+      if (!found || !token || hashToken(token) !== found.token_lacak_hash) {
+        return fail(reply, 404, 'pesanan_tidak_ditemukan', 'Pesanan tidak ditemukan. Periksa kode dan nomor WhatsApp yang dipakai saat memesan.');
+      }
+      await gate.lookupWasRight(phone);
+      return { orderId: found.id, trackingToken: token };
     },
 
     'GET /v1/orders/:orderId': async (request, reply) => {

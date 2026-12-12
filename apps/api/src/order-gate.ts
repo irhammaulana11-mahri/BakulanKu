@@ -12,6 +12,8 @@ export interface OrderGateOptions {
 
 export const ORDERS_PER_PHONE_PER_HOUR = 5;
 export const PICKUP_CODE_ATTEMPTS = 5;
+/** Wrong order-code lookups for one phone number in an hour, before the lookup is closed for it. */
+export const LOOKUP_ATTEMPTS_PER_HOUR = 10;
 export const PICKUP_LOCK_SECONDS = 15 * 60;
 
 export function createOrderGate({ redis, secret, keyPrefix = 'pesan:', maxPerHour = ORDERS_PER_PHONE_PER_HOUR }: OrderGateOptions) {
@@ -38,6 +40,18 @@ export function createOrderGate({ redis, secret, keyPrefix = 'pesan:', maxPerHou
       const key = `${keyPrefix}code:${storeId}`;
       const results = await redis.multi().incr(key).expire(key, PICKUP_LOCK_SECONDS, 'NX').exec();
       return Number(results![0]![1]) <= PICKUP_CODE_ATTEMPTS;
+    },
+    /**
+     * Counts a lookup before it is answered, so parallel guesses cannot slip through; a right answer gives the try back
+     * (`lookupWasRight`). Redis holds a hash of the number. False once there were too many wrong tries in an hour.
+     */
+    async tryLookup(phone: string): Promise<boolean> {
+      const key = `${keyPrefix}${hmac(`lookup-phone:${phone}`)}`;
+      const results = await redis.multi().incr(key).expire(key, 3600, 'NX').exec();
+      return Number(results![0]![1]) <= LOOKUP_ATTEMPTS_PER_HOUR;
+    },
+    async lookupWasRight(phone: string): Promise<void> {
+      await redis.decr(`${keyPrefix}${hmac(`lookup-phone:${phone}`)}`);
     },
     async pickupCodeWasRight(storeId: string): Promise<void> {
       await redis.del(`${keyPrefix}code:${storeId}`);

@@ -58,10 +58,11 @@ describe('order messages', () => {
 
   it('order received lists what was ordered, the total and the link to follow it', () => {
     const text = orderReceivedMessage({
-      ...order, orderUrl: 'https://bakulanku.id/pesanan/abc#t=xyz', total: 51800, accepted: false,
+      ...order, orderUrl: 'https://bakulanku.id/pesanan/abc#t=xyz', trackPageUrl: 'https://bakulanku.id/lacak', total: 51800, accepted: false,
       items: [{ name: 'Cabai rawit', quantity: '0.5', unit: 'kg' }, { name: 'Kopi sachet', quantity: '3', unit: 'sachet' }],
     });
     expect(text).toContain('Isi pesanan:\n• Cabai rawit 0,5 kg\n• Kopi sachet 3 sachet');
+    expect(text).toContain('Lacak kapan saja di https://bakulanku.id/lacak');
     expect(text).toContain('Perkiraan total: Rp51.800');
     expect(text).toMatch(/menimbang dulu/);
     expect(text).toContain('https://bakulanku.id/pesanan/abc#t=xyz');

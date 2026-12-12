@@ -83,7 +83,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
         ]);
         currentOrder = {
           id: ID.order,
-          number: 'BK-2001',
+          number: 'BK-2001', code: 'BK-7K3M9Q',
           status: 'bayar_saat_ambil',
           storeName: STORE.name,
           buyerName: body.buyerName,
@@ -186,7 +186,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
         ]);
         currentOrder = {
           id: ID.order,
-          number: 'BK-2002',
+          number: 'BK-2002', code: 'BK-7K3M9Q',
           status: 'baru',
           storeName: STORE.name,
           buyerName: body.buyerName,
@@ -303,7 +303,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
   test('rejecting the only substitute cancels the order automatically', async ({ page }) => {
     let currentOrder: Order = {
       id: ID.order,
-      number: 'BK-2003',
+      number: 'BK-2003', code: 'BK-7K3M9Q',
       status: 'konfirmasi_harga',
       storeName: STORE.name,
       buyerName: 'Bu Rina',

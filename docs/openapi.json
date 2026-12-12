@@ -17829,6 +17829,9 @@
                         "number": {
                           "type": "string"
                         },
+                        "code": {
+                          "type": "string"
+                        },
                         "status": {
                           "type": "string",
                           "enum": [
@@ -18103,6 +18106,7 @@
                       "required": [
                         "id",
                         "number",
+                        "code",
                         "status",
                         "storeName",
                         "buyerName",
@@ -18126,6 +18130,324 @@
                   },
                   "required": [
                     "order",
+                    "trackingToken"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/lookup": {
+      "post": {
+        "summary": "Lacak pesanan dengan kode dan nomor WhatsApp pemesan",
+        "tags": [
+          "Pesanan pembeli"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 12
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 30
+                  }
+                },
+                "required": [
+                  "code",
+                  "phone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "trackingToken": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "orderId",
                     "trackingToken"
                   ],
                   "additionalProperties": false
@@ -18434,6 +18756,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -18708,6 +19033,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -19050,6 +19376,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -19324,6 +19653,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -19684,6 +20014,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -19958,6 +20291,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -20320,6 +20654,9 @@
                           "number": {
                             "type": "string"
                           },
+                          "code": {
+                            "type": "string"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -20609,6 +20946,7 @@
                         "required": [
                           "id",
                           "number",
+                          "code",
                           "status",
                           "storeName",
                           "buyerName",
@@ -20953,6 +21291,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -21242,6 +21583,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -21572,6 +21914,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -21861,6 +22206,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -22201,6 +22547,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -22490,6 +22839,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -22930,6 +23280,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -23219,6 +23572,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -23572,6 +23926,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -23861,6 +24218,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -24212,6 +24570,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -24501,6 +24862,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -24849,6 +25211,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -25138,6 +25503,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -25528,6 +25894,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -25817,6 +26186,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",
@@ -26155,6 +26525,9 @@
                           "number": {
                             "type": "string"
                           },
+                          "code": {
+                            "type": "string"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -26444,6 +26817,7 @@
                         "required": [
                           "id",
                           "number",
+                          "code",
                           "status",
                           "storeName",
                           "buyerName",
@@ -26809,6 +27183,9 @@
                     "number": {
                       "type": "string"
                     },
+                    "code": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -27098,6 +27475,7 @@
                   "required": [
                     "id",
                     "number",
+                    "code",
                     "status",
                     "storeName",
                     "buyerName",

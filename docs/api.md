@@ -107,6 +107,7 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `POST /v1/stores/{slug}/orders` | Buat pesanan tanpa login | publik |
+| `POST /v1/orders/lookup` | Lacak pesanan dengan kode dan nomor WhatsApp pemesan | publik |
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
 | `POST /v1/orders/{orderId}/substitutions` | Setujui atau tolak barang pengganti | link pesanan / login |

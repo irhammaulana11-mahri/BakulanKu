@@ -120,6 +120,7 @@ export const endpoints = {
     method: 'POST', path: '/v1/stores/:slug/orders', params: s.params.slug, body: s.createOrderBody,
     response: s.orderCreated, idempotent: true,
   },
+  lookupOrder: { method: 'POST', path: '/v1/orders/lookup', body: s.orderLookupBody, response: s.orderLookup },
   getOrder: { method: 'GET', path: '/v1/orders/:orderId', params: s.params.orderId, response: s.order, orderToken: true },
   cancelOrder: {
     method: 'POST', path: '/v1/orders/:orderId/cancel', params: s.params.orderId, body: s.reasonBody,
