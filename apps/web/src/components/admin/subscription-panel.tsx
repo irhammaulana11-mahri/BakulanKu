@@ -1,23 +1,25 @@
 'use client';
 
 import { INVOICE_STATUSES, PLANS, PLAN_LABELS, formatRupiah, type Plan } from '@bakulanku/shared';
+import { Crown, ReceiptText } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { isAccessLost } from '@/app/(admin)/admin/access';
 import { formatTime } from '@/app/(admin)/admin/labels';
+import { IssueInvoiceSheet, SettleInvoiceSheet } from '@/components/admin/billing-sheets';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { IssueInvoiceSheet, SettleInvoiceSheet } from '@/components/admin/billing-sheets';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
-import { api, errorMessage, type ResponseOf } from '@/lib/api';
-import {
-  CYCLE_LABELS, changeBody, dateInputOf, summaryOfChange, type CurrentPlan, type PlanForm, planNote } from '@/lib/admin/subscription-form';
 import { suggestTicket } from '@/lib/admin/billing';
+import {
+  CYCLE_LABELS, changeBody, dateInputOf, summaryOfChange, type CurrentPlan, type PlanForm, planNote,
+} from '@/lib/admin/subscription-form';
+import { api, errorMessage, type ResponseOf } from '@/lib/api';
 
 type Data = ResponseOf<'getAdminSubscription'>;
 
@@ -27,8 +29,9 @@ const INVOICE_LABELS: Record<(typeof INVOICE_STATUSES)[number], string> = {
 const dateOnly = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
 const day = (isoDate: string) => dateOnly.format(new Date(`${isoDate}T00:00:00+07:00`));
 
-function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
-  storeId: string; current: Data; onClose: () => void; onSaved: (data: Data) => void; onAccessLost: (error: unknown) => void;
+function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost, onBusyChange }: {
+  storeId: string; current: Data; onClose: () => void; onSaved: (data: Data) => void;
+  onAccessLost: (error: unknown) => void; onBusyChange: (busy: boolean) => void;
 }) {
   // Made when the sheet opens, from what the store has now; it is not rebuilt while the admin types.
   const [form, setForm] = useState<PlanForm>(() => ({
@@ -52,6 +55,7 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
     setErrors(next);
     if (next.ticket || next.reason) return;
     setSaving(true);
+    onBusyChange(true);
     try {
       onSaved(await api.request('changeSubscription', { params: { targetStoreId: storeId }, body: changeBody(form, current) }));
       onClose();
@@ -60,11 +64,12 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
       else setFormError(errorMessage(error));
     } finally {
       setSaving(false);
+      onBusyChange(false);
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form id="change-subscription-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SearchDropdown
           label="Paket"
@@ -95,12 +100,8 @@ function ChangeForm({ storeId, current, onClose, onSaved, onAccessLost }: {
       <TextField subtle label="Alasan" value={form.reason} error={errors.reason} disabled={saving} autoComplete="off" maxLength={300}
         hint="Pemilik toko bisa membaca alasan ini di catatan audit mereka. Jangan tulis catatan internal atau data orang lain."
         onChange={(event) => set({ reason: event.target.value })} />
-      <p className="rounded-xl bg-surface p-3.5 text-sm font-semibold" role="status">{summaryOfChange(form, current as CurrentPlan)}</p>
+      <p className="rounded-xl border border-border/70 bg-surface p-3.5 text-sm font-semibold" role="status">{summaryOfChange(form, current as CurrentPlan)}</p>
       <FormError message={formError} />
-      <div className="grid grid-cols-2 gap-2.5 pt-1">
-        <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Batal</Button>
-        <Button type="submit" loading={saving}>Simpan perubahan</Button>
-      </div>
     </form>
   );
 }
@@ -113,6 +114,7 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [settling, setSettling] = useState<{ invoice: Data['invoices'][number]; mode: 'pay' | 'cancel' }>();
@@ -136,72 +138,155 @@ export function SubscriptionPanel({ storeId, onAccessLost, onChanged }: {
   }, [storeId, onAccessLost]);
   useEffect(() => void load(), [load]);
 
+  if (!data && error !== undefined) return <ErrorBlock error={error} onRetry={load} retrying={loading} />;
+  if (!data) return <StatusBlock kind="loading" title="Memuat paket…" />;
+
   return (
-    <section aria-labelledby="subscription" className="mt-6 flex flex-col gap-4">
-      <h2 id="subscription" className="text-xl font-extrabold">Paket dan tagihan</h2>
-      {!data && error !== undefined && <ErrorBlock error={error} onRetry={load} retrying={loading} />}
-      {!data && error === undefined && <StatusBlock kind="loading" title="Memuat paket…" />}
-      {data && (
-        <>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-            <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Paket dibayar</dt>
-              <dd className="font-semibold">{PLAN_LABELS[data.plan]} ({CYCLE_LABELS[data.cycle]})</dd></div>
-            <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Paket berlaku sekarang</dt>
-              <dd className="font-semibold">{PLAN_LABELS[data.effectivePlan]}{planNote(data.plan, data.effectivePlan)}</dd></div>
-            <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Masa coba sampai</dt>
-              <dd className="font-semibold">{data.trialEndsAt ? formatTime(data.trialEndsAt) : '-'}</dd></div>
-            <div className="contents"><dt className="text-sm font-semibold text-muted-foreground">Berlaku sampai</dt>
-              <dd className="font-semibold">{data.periodEndsAt ? formatTime(data.periodEndsAt) : 'Tanpa batas'}</dd></div>
+    <>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <section aria-labelledby="subscription" className="space-y-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6 lg:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div className="flex items-center gap-2">
+              <Crown aria-hidden className="size-4 text-primary-strong" />
+              <h2 id="subscription" className="text-base font-extrabold">Paket Langganan</h2>
+            </div>
+            <Button
+              variant="outline"
+              className="w-full whitespace-nowrap border border-border bg-card text-xs text-foreground hover:bg-surface sm:w-auto"
+              onClick={() => { setSaved(false); setNote(undefined); setEditing(true); }}
+            >
+              Ubah paket
+            </Button>
+          </div>
+
+          <dl className="divide-y text-sm">
+            <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
+              <dt className="text-muted-foreground">Paket dibayar</dt>
+              <dd className="text-right font-bold text-foreground">{PLAN_LABELS[data.plan]} ({CYCLE_LABELS[data.cycle]})</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="text-muted-foreground">Paket berlaku sekarang</dt>
+              <dd className="text-right font-bold text-foreground">{PLAN_LABELS[data.effectivePlan]}{planNote(data.plan, data.effectivePlan)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="text-muted-foreground">Masa coba sampai</dt>
+              <dd className="text-right font-semibold tabular-nums">{data.trialEndsAt ? formatTime(data.trialEndsAt) : '-'}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+              <dt className="text-muted-foreground">Berlaku sampai</dt>
+              <dd className="text-right font-semibold tabular-nums">{data.periodEndsAt ? formatTime(data.periodEndsAt) : 'Tanpa batas'}</dd>
+            </div>
           </dl>
+
           <NoticeBadge message={saved ? 'Paket toko sudah diubah dan tercatat di audit.' : undefined} onDismiss={() => setSaved(false)} />
-          <NoticeBadge message={note} onDismiss={() => setNote(undefined)} />
-          <Button variant="outline" onClick={() => { setSaved(false); setNote(undefined); setEditing(true); }}>Ubah paket</Button>
-          <p className="text-sm text-muted-foreground">
-            Pembayaran langganan tidak bisa dilakukan lewat aplikasi. Pemilik toko transfer ke rekening platform, lalu Anda menandai tagihan lunas setelah uangnya masuk.
+
+          <p className="rounded-xl bg-surface p-3.5 text-xs leading-relaxed text-muted-foreground">
+            Pembayaran langganan tidak dilakukan otomatis lewat aplikasi. Pemilik toko transfer ke rekening platform, lalu Anda menandai tagihan lunas setelah uangnya masuk.
           </p>
-          <h3 className="text-lg font-bold">Tagihan</h3>
-          <Button variant="outline" onClick={() => { setNote(undefined); setIssuing(true); }}>Terbitkan tagihan</Button>
-          {data.invoices.length === 0 ? <p>Belum ada tagihan untuk toko ini.</p> : (
-            <ul className="flex flex-col gap-2">
+        </section>
+
+        <section aria-labelledby="invoices-heading" className="space-y-4 rounded-2xl border bg-card p-5 shadow-card sm:p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div className="flex items-center gap-2">
+              <ReceiptText aria-hidden className="size-4 text-primary-strong" />
+              <h3 id="invoices-heading" className="text-base font-extrabold">Tagihan</h3>
+              <Badge tone="neutral">{data.invoices.length}</Badge>
+            </div>
+            <Button
+              variant="outline"
+              className="w-full whitespace-nowrap border border-border bg-card text-xs text-foreground hover:bg-surface sm:w-auto"
+              onClick={() => { setNote(undefined); setIssuing(true); }}
+            >
+              Terbitkan tagihan
+            </Button>
+          </div>
+
+          <NoticeBadge message={note} onDismiss={() => setNote(undefined)} />
+
+          {data.invoices.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-surface/50 p-5 text-center text-sm text-muted-foreground">
+              Belum ada tagihan untuk toko ini.
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-3">
               {data.invoices.map((invoice) => (
-                <li key={invoice.id} className="rounded-xl border border-border bg-card p-3">
+                <li key={invoice.id} className="rounded-xl border border-border bg-surface/40 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold tabular-nums">{formatRupiah(invoice.amount)}</span>
-                    <Badge tone={invoice.status === 'lunas' ? 'success' : invoice.status === 'batal' ? 'neutral' : 'warning'}>{INVOICE_LABELS[invoice.status]}</Badge>
+                    <span className="text-base font-extrabold tabular-nums text-foreground">{formatRupiah(invoice.amount)}</span>
+                    <Badge tone={invoice.status === 'lunas' ? 'success' : invoice.status === 'batal' ? 'neutral' : 'warning'}>
+                      {INVOICE_LABELS[invoice.status]}
+                    </Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                     Paket {PLAN_LABELS[invoice.plan]}{invoice.cycle ? ` (${CYCLE_LABELS[invoice.cycle]})` : ''}, {day(invoice.periodStart)} sampai {day(invoice.periodEnd)}. Jatuh tempo {day(invoice.dueDate)}
                     {invoice.paidAt ? `, dibayar ${formatTime(invoice.paidAt)}` : ''}.
                     {invoice.reference ? ` Catatan transfer: ${invoice.reference}.` : ''}
                   </p>
                   {invoice.status === 'belum_dibayar' && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <Button size="default" onClick={() => { setNote(undefined); setSettling({ invoice, mode: 'pay' }); }}>Tandai lunas</Button>
-                      <Button size="default" variant="outline" onClick={() => { setNote(undefined); setSettling({ invoice, mode: 'cancel' }); }}>Batalkan</Button>
+                    <div className="mt-3 flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center">
+                      <Button
+                        size="default"
+                        className="w-full sm:w-auto"
+                        onClick={() => { setNote(undefined); setSettling({ invoice, mode: 'pay' }); }}
+                      >
+                        Tandai lunas
+                      </Button>
+                      <Button
+                        size="default"
+                        variant="outline"
+                        className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
+                        onClick={() => { setNote(undefined); setSettling({ invoice, mode: 'cancel' }); }}
+                      >
+                        Batalkan
+                      </Button>
                     </div>
                   )}
                 </li>
               ))}
             </ul>
           )}
+
           {error !== undefined && <ErrorBlock error={error} onRetry={load} retrying={loading} />}
-          <IssueInvoiceSheet storeId={storeId} open={issuing} onClose={() => setIssuing(false)} onAccessLost={onAccessLost}
-            onDone={afterInvoice('Tagihan diterbitkan dan tercatat di audit.')} />
-          <SettleInvoiceSheet storeId={storeId} invoice={settling?.invoice} mode={settling?.mode ?? 'pay'} onClose={() => setSettling(undefined)} onAccessLost={onAccessLost}
-            onDone={afterInvoice(settling?.mode === 'cancel' ? 'Tagihan dibatalkan dan tercatat di audit.' : 'Tagihan ditandai lunas. Paket toko ikut diperbarui.')} />
-          <PreviewDrawer
-            open={editing}
-            onOpenChange={(next) => !next && setEditing(false)}
-            title="Ubah paket toko"
-            subtitle="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan."
-          >
-            {editing && (
-              <ChangeForm storeId={storeId} current={data} onClose={() => setEditing(false)} onAccessLost={onAccessLost}
-                onSaved={(next) => { setData(next); setSaved(true); onChanged?.(next); }} />
-            )}
-          </PreviewDrawer>
-        </>
-      )}
-    </section>
+        </section>
+      </div>
+
+      <IssueInvoiceSheet storeId={storeId} open={issuing} onClose={() => setIssuing(false)} onAccessLost={onAccessLost}
+        onDone={afterInvoice('Tagihan diterbitkan dan tercatat di audit.')} />
+      <SettleInvoiceSheet storeId={storeId} invoice={settling?.invoice} mode={settling?.mode ?? 'pay'} onClose={() => setSettling(undefined)} onAccessLost={onAccessLost}
+        onDone={afterInvoice(settling?.mode === 'cancel' ? 'Tagihan dibatalkan dan tercatat di audit.' : 'Tagihan ditandai lunas. Paket toko ikut diperbarui.')} />
+      <PreviewDrawer
+        open={editing}
+        onOpenChange={(next) => !next && !editSaving && setEditing(false)}
+        title="Ubah paket toko"
+        subtitle="Perubahan dicatat di catatan audit bersama nomor tiket dan alasan."
+        footer={(
+          <div className="grid w-full grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={editSaving}
+              onClick={() => setEditing(false)}
+              className="border border-border bg-card text-foreground hover:bg-surface"
+            >
+              Batal
+            </Button>
+            <Button type="submit" form="change-subscription-form" loading={editSaving}>
+              Simpan perubahan
+            </Button>
+          </div>
+        )}
+      >
+        {editing && (
+          <ChangeForm
+            storeId={storeId}
+            current={data}
+            onClose={() => setEditing(false)}
+            onAccessLost={onAccessLost}
+            onBusyChange={setEditSaving}
+            onSaved={(next) => { setData(next); setSaved(true); onChanged?.(next); }}
+          />
+        )}
+      </PreviewDrawer>
+    </>
   );
 }

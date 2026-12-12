@@ -16,12 +16,12 @@ const QUICK_LINKS = [
 ] as const;
 
 const linkClass =
-  'flex min-h-12 items-center text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline focus-visible:text-background aria-[current=page]:font-bold aria-[current=page]:text-background';
+  'flex min-h-12 items-center text-sm text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline focus-visible:text-background aria-[current=page]:font-bold aria-[current=page]:text-background';
 
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="mb-2 text-lg font-bold">{title}</h2>
+      <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-background/60">{title}</h2>
       {children}
     </div>
   );
@@ -34,21 +34,21 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
 export function SiteFooter({ current }: { current?: string }) {
   return (
     <footer className="bg-foreground text-background">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.3fr] lg:gap-10 xl:gap-12">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.25fr_1.15fr_0.8fr_1.2fr] lg:gap-10 xl:gap-12">
           <div>
             <Link href="/" className="inline-flex min-h-12 items-center gap-2.5 text-2xl font-extrabold tracking-tight">
               <BrandIcon size={34} className="shrink-0 rounded-lg" />
               <FooterAppName />
             </Link>
-            <p className="mt-3 max-w-xs leading-relaxed text-background/80">
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-background/75">
               <FooterDescription />
             </p>
           </div>
 
           <Column title="Menu cepat">
             <nav aria-label="Menu cepat">
-              <ul>
+              <ul className="grid grid-cols-2 gap-x-6">
                 {QUICK_LINKS.map(({ href, label }) => (
                   <li key={href}><Link href={href} className={linkClass}>{label}</Link></li>
                 ))}
@@ -75,7 +75,7 @@ export function SiteFooter({ current }: { current?: string }) {
       </div>
 
       <div className="border-t border-background/15">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-center text-sm text-background/80 sm:px-6 md:flex-row md:text-left lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-background/65 sm:px-6 md:flex-row md:text-left lg:px-10">
           <p><FooterCopyright /></p>
           <p>Dibuat untuk pedagang pasar di Indonesia.</p>
         </div>

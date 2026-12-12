@@ -31,13 +31,13 @@ import { api, isLoginRequired } from '@/lib/api';
 const PRIMARY_ITEMS: NavItem[] = [
   { href: '/pedagang/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/pedagang/pesanan', label: 'Pesanan', icon: ClipboardList },
+  { href: '/pedagang/kasir', label: 'Kasir', icon: Calculator },
   { href: '/pedagang/produk', label: 'Produk', icon: Package },
   { href: '/pedagang/kas', label: 'Kas', icon: Wallet },
   { href: '/pedagang/lainnya', label: 'Lainnya', icon: Menu },
 ];
 
 const QUICK_LINKS = [
-  { href: '/pedagang/kasir', label: 'Kasir', icon: Calculator },
   { href: '/pedagang/produk/harga', label: 'Harga hari ini', icon: Scale },
   { href: '/pedagang/pesanan/ambil', label: 'Ambil pesanan', icon: ShoppingBag },
   { href: '/pedagang/bon', label: 'Bon pelanggan', icon: ReceiptText },

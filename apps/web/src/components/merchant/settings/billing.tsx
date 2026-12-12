@@ -438,7 +438,14 @@ function View({ data }: { data: Billing }) {
 export function BillingSection() {
   const { store } = useMerchantStore();
   const billing = useLoad((signal) => api.request('getMerchantBilling', { params: { storeId: store.storeId }, signal }), store.storeId);
-  if (billing.data) return <><View key={store.storeId} data={billing.data} /><PlanRequestsSection /></>;
+  if (billing.data) {
+    return (
+      <div className="space-y-6">
+        <View key={store.storeId} data={billing.data} />
+        <PlanRequestsSection />
+      </div>
+    );
+  }
   if (billing.error) return <ErrorBlock error={billing.error} onRetry={billing.reload} retrying={billing.loading} />;
   return <StatusBlock kind="loading" title="Memuat langganan…" />;
 }

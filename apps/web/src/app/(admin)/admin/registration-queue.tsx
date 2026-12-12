@@ -2,7 +2,6 @@
 
 import type { REGISTRATION_STATUSES } from '@bakulanku/shared';
 import {
-  ArrowRight,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -11,7 +10,6 @@ import {
   UserCheck,
   XCircle,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RegistrationTable } from '@/components/admin/registration-table';
 import { AdminStatCard } from '@/components/admin/stat-card';
@@ -128,13 +126,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
               : 'Memuat antrean verifikasi…'}
           </span>
         </p>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-          <Button asChild variant="outline" className="gap-1.5 text-sm">
-            <Link href="/admin">
-              Buka Dashboard
-              <ArrowRight aria-hidden className="size-4" />
-            </Link>
-          </Button>
+        <div className="flex w-full justify-end sm:w-auto">
           <Button
             type="button"
             variant="default"
@@ -143,7 +135,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
               void load(status);
               loadSummary();
             }}
-            className="gap-2 text-sm"
+            className="w-full gap-2 text-sm sm:w-auto"
           >
             <RefreshCw aria-hidden className="size-4" />
             Segarkan

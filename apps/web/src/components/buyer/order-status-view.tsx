@@ -46,10 +46,18 @@ function statusTone(status: OrderStatus): 'neutral' | 'warning' | 'success' {
   return 'neutral';
 }
 
-export function OrderStatusView({ orderId }: { orderId: string }) {
+export function OrderStatusView({
+  orderId,
+  initialToken,
+  embedded = false,
+}: {
+  orderId: string;
+  initialToken?: string;
+  embedded?: boolean;
+}) {
   const hydrated = useHydrated();
-  const [tokenReady, setTokenReady] = useState(false);
-  const [orderToken, setOrderToken] = useState<string | undefined>(undefined);
+  const [tokenReady, setTokenReady] = useState(Boolean(initialToken));
+  const [orderToken, setOrderToken] = useState<string | undefined>(initialToken);
 
   const [order, setOrder] = useState<BuyerOrder | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,11 +74,16 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   const [cancelApiError, setCancelApiError] = useState<unknown>(null);
   const [cancelling, setCancelling] = useState(false);
 
-  // Read the secret token only on the client from the URL fragment (#t=...).
+  // Read the secret token only on the client from the URL fragment (#t=...), unless provided directly.
   useEffect(() => {
+    if (initialToken) {
+      setOrderToken(initialToken);
+      setTokenReady(true);
+      return;
+    }
     setOrderToken(parseOrderTokenFromHash(window.location.hash));
     setTokenReady(true);
-  }, []);
+  }, [initialToken]);
 
   const fetchOrder = useCallback(async (signal?: AbortSignal, isManualRefresh = false) => {
     if (isManualRefresh) {
@@ -159,6 +172,13 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
   }
 
   if (loading && !order) {
+    if (embedded) {
+      return (
+        <div className="py-2">
+          <StatusBlock kind="loading" title="Memuat status pesanan..." />
+        </div>
+      );
+    }
     return (
       <main className="mx-auto max-w-md px-4 pt-6 pb-24">
         <h1 className="sr-only">Status pesanan</h1>
@@ -171,29 +191,34 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
     const needsLogin = loadError instanceof ApiError && loadError.status === 401;
     const notFound = loadError instanceof ApiError && loadError.status === 404;
     const loginHref = `/masuk?next=${encodeURIComponent(`/pesanan/${orderId}`)}`;
+    const content = needsLogin || notFound ? (
+      <StatusBlock
+        kind={needsLogin ? 'error' : 'empty'}
+        title={needsLogin ? 'Link pesanan diperlukan' : 'Pesanan tidak ditemukan'}
+        description={
+          needsLogin
+            ? 'Buka lagi link pesanan dari WhatsApp. Kalau Anda memesan saat sudah masuk, masuk kembali dengan nomor WhatsApp.'
+            : loadError.message
+        }
+        action={(
+          <Button asChild variant="outline">
+            <Link href={needsLogin ? loginHref : '/'}>
+              {needsLogin ? 'Masuk dengan nomor WhatsApp' : 'Kembali ke beranda'}
+            </Link>
+          </Button>
+        )}
+      />
+    ) : (
+      <ErrorBlock error={loadError} onRetry={() => void fetchOrder(undefined, false)} />
+    );
+
+    if (embedded) {
+      return <div className="flex flex-col gap-4">{content}</div>;
+    }
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-6 pb-24">
         <h1 className="sr-only">Status pesanan</h1>
-        {needsLogin || notFound ? (
-          <StatusBlock
-            kind={needsLogin ? 'error' : 'empty'}
-            title={needsLogin ? 'Link pesanan diperlukan' : 'Pesanan tidak ditemukan'}
-            description={
-              needsLogin
-                ? 'Buka lagi link pesanan dari WhatsApp. Kalau Anda memesan saat sudah masuk, masuk kembali dengan nomor WhatsApp.'
-                : loadError.message
-            }
-            action={(
-              <Button asChild variant="outline">
-                <Link href={needsLogin ? loginHref : '/'}>
-                  {needsLogin ? 'Masuk dengan nomor WhatsApp' : 'Kembali ke beranda'}
-                </Link>
-              </Button>
-            )}
-          />
-        ) : (
-          <ErrorBlock error={loadError} onRetry={() => void fetchOrder(undefined, false)} />
-        )}
+        {content}
       </main>
     );
   }
@@ -202,10 +227,12 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
 
   const cancellable = canBuyerCancelOrder(order.status);
   const shownTotal = order.finalTotal ?? order.estimatedTotal;
+  const Container = embedded ? 'div' : 'main';
+  const Heading = embedded ? 'h2' : 'h1';
 
   return (
     <>
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-12">
+      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-12'}>
         <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -214,7 +241,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
                 <span>{order.storeName}</span>
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-extrabold tracking-tight">Pesanan {order.code}</h1>
+                <Heading className="text-2xl font-extrabold tracking-tight">Pesanan {order.code}</Heading>
                 <Badge tone={statusTone(order.status)}>{ORDER_STATUS_LABELS[order.status]}</Badge>
               </div>
               <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Pemesan: {order.buyerName}</p>
@@ -466,7 +493,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             )}
           </aside>
         </div>
-      </main>
+      </Container>
 
       <PreviewDrawer
         open={cancelOpen}

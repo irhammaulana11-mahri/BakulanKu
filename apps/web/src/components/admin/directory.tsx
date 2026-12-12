@@ -460,36 +460,36 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
               </div>
             </div>
 
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
-              <div className="grid w-full grid-cols-3 divide-x rounded-xl border bg-surface/60 text-center sm:w-auto">
-                <div className="px-4 py-2.5">
+            <div className="flex w-full flex-col gap-3 lg:w-auto lg:items-end">
+              <div className="grid w-full grid-cols-3 divide-x rounded-xl border bg-surface/60 text-center lg:w-auto">
+                <div className="px-3 py-2.5 sm:px-4">
                   <p className="text-xs text-muted-foreground">Anggota</p>
                   <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.memberCount} org</p>
                 </div>
-                <div className="px-4 py-2.5">
+                <div className="px-3 py-2.5 sm:px-4">
                   <p className="text-xs text-muted-foreground">Produk</p>
                   <p className="mt-0.5 text-sm font-extrabold tabular-nums">{data.productCount}</p>
                 </div>
-                <div className="px-4 py-2.5">
+                <div className="px-3 py-2.5 sm:px-4">
                   <p className="text-xs text-muted-foreground">Pesanan</p>
                   <p className="mt-0.5 text-sm font-extrabold">{data.acceptsOnlineOrders ? 'Aktif' : 'Nonaktif'}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild variant="ghost" className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface sm:flex-initial">
+              <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:justify-end">
+                <Button asChild variant="ghost" className="w-full gap-1.5 whitespace-nowrap border border-border bg-card text-xs text-foreground hover:bg-surface sm:w-auto">
                   <Link href={`/admin/audit?storeId=${data.id}`}>
                     <ShieldAlert aria-hidden className="size-3.5 text-primary-strong" />
                     Catatan audit
                   </Link>
                 </Button>
-                <Button asChild variant="ghost" className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface sm:flex-initial">
+                <Button asChild variant="ghost" className="w-full gap-1.5 whitespace-nowrap border border-border bg-card text-xs text-foreground hover:bg-surface sm:w-auto">
                   <Link href={`/${data.slug}`} target="_blank" rel="noreferrer">
                     <ExternalLink aria-hidden className="size-3.5" />
                     Buka toko
                   </Link>
                 </Button>
                 {ownerWa && (
-                  <Button asChild variant="ghost" className="flex-1 gap-1.5 border border-border bg-card text-xs text-foreground hover:bg-surface sm:flex-initial">
+                  <Button asChild variant="ghost" className="w-full gap-1.5 whitespace-nowrap border border-border bg-card text-xs text-foreground hover:bg-surface sm:w-auto">
                     <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer">
                       <MessageCircle aria-hidden className="size-3.5 text-success-strong" />
                       Chat pemilik
@@ -501,16 +501,18 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
           </div>
         </section>
 
-        <AdminTabs
-          ariaLabel="Detail dan pengelolaan toko"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { id: 'info', label: 'Informasi Toko', icon: StoreIcon },
-            { id: 'billing', label: 'Paket & Tagihan', icon: Crown },
-            { id: 'support', label: 'Akses Support', icon: Lock },
-          ]}
-        />
+        <div className="overflow-x-auto pb-1">
+          <AdminTabs
+            ariaLabel="Detail dan pengelolaan toko"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: 'info', label: 'Informasi Toko', icon: StoreIcon },
+              { id: 'billing', label: 'Paket & Tagihan', icon: Crown },
+              { id: 'support', label: 'Akses Support', icon: Lock },
+            ]}
+          />
+        </div>
 
         {tab === 'info' && (
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -569,13 +571,11 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
         )}
 
         {tab === 'billing' && (
-          <div className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-            <SubscriptionPanel
-              storeId={data.id}
-              onAccessLost={onAccessLost}
-              onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
-            />
-          </div>
+          <SubscriptionPanel
+            storeId={data.id}
+            onAccessLost={onAccessLost}
+            onChanged={(next) => setData({ ...data, plan: next.plan, trialEndsAt: next.trialEndsAt, periodEndsAt: next.periodEndsAt, effectivePlan: next.effectivePlan })}
+          />
         )}
 
         {tab === 'support' && (

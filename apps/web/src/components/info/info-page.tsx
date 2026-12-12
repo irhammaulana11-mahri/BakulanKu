@@ -1,7 +1,6 @@
 import { ArrowLeft, Hash } from 'lucide-react';
 import Link from 'next/link';
-import { BrandIcon } from '@/components/brand-logo';
-import { PublicHeader } from '@/components/public-header';
+import { LandingHeader } from '@/components/landing/landing-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
 import { INFO_PAGES_DRAFT } from '@/content/facts';
@@ -14,7 +13,7 @@ const heading = (page: InfoPageContent, index: number) =>
 export function InfoPage({ page }: { page: InfoPageContent }) {
   return (
     <>
-      <PublicHeader offer="both" />
+      <LandingHeader activePath={page.path} />
 
       {/* Phone and tablet: one column, contents first. From a laptop up: contents stay beside the text while reading. */}
       <main className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-10 lg:pt-12 lg:pb-20">
@@ -29,23 +28,22 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
               </div>
             )}
 
-            <p className="mb-3 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-bold text-primary-strong">
-              <BrandIcon size={16} />
-              Pusat Informasi BakulanKu
-            </p>
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight lg:text-4xl">{page.title}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Terakhir diperbarui <time dateTime={page.updatedAt}>{formatUpdatedDate(page.updatedAt)}</time>
             </p>
-            <div className="mt-4 text-lg leading-8 text-muted-foreground">{page.intro}</div>
+            <div className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg sm:leading-8">{page.intro}</div>
           </div>
 
-          <nav aria-labelledby="daftar-isi" className="mt-6 self-start rounded-2xl border bg-card px-4 py-3 shadow-xs lg:sticky lg:top-20 lg:col-span-3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
-            <h2 id="daftar-isi" className="text-base font-bold">Daftar isi</h2>
-            <ol className="mt-1 md:columns-2 lg:columns-1">
+          <nav aria-labelledby="daftar-isi" className="mt-6 self-start rounded-2xl border bg-card p-4 shadow-card lg:sticky lg:top-20 lg:col-span-3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
+            <h2 id="daftar-isi" className="px-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daftar isi</h2>
+            <ol className="mt-2 space-y-0.5 md:columns-2 lg:columns-1">
               {page.sections.map((section, i) => (
                 <li key={section.id} className="break-inside-avoid">
-                  <a href={`#${section.id}`} className="flex min-h-12 items-center py-1 font-semibold leading-snug text-primary-strong underline-offset-4 transition-colors hover:underline">
+                  <a
+                    href={`#${section.id}`}
+                    className="flex min-h-12 items-center rounded-lg px-2.5 py-1.5 text-sm font-medium leading-snug text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
                     {heading(page, i)}
                   </a>
                 </li>
@@ -60,26 +58,26 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
                 <h2 id={section.id} className="scroll-mt-20 text-2xl font-extrabold leading-tight">
                   <a href={`#${section.id}`} className="group flex min-h-12 items-center gap-2">
                     <span>{heading(page, i)}</span>
-                    <Hash aria-hidden className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary-strong" />
+                    <Hash aria-hidden className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:text-primary-strong group-hover:opacity-100 group-focus-visible:opacity-100" />
                   </a>
                 </h2>
                 {section.body}
               </section>
             ))}
 
-            <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+            <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
               <div>
-                <p className="font-bold">Siap mulai berjualan dengan BakulanKu?</p>
-                <p className="text-sm text-muted-foreground">Pendaftaran lapak hanya butuh 2 menit, gratis selamanya untuk paket Pemula.</p>
+                <p className="font-bold text-foreground">Siap mulai berjualan dengan BakulanKu?</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">Pendaftaran lapak hanya butuh 2 menit, gratis selamanya untuk paket Pemula.</p>
               </div>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <Button asChild variant="outline">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:flex-row">
+                <Button asChild variant="outline" className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto">
                   <Link href="/">
                     <ArrowLeft aria-hidden className="size-4" />
                     Beranda
                   </Link>
                 </Button>
-                <Button asChild>
+                <Button asChild className="w-full sm:w-auto">
                   <Link href="/daftar">Daftar Gratis</Link>
                 </Button>
               </div>

@@ -6,9 +6,20 @@ import { mockApi, ok, refused, uuid } from './mock-api';
 const ORDER_ID = uuid(501);
 
 test.describe('Lacak pesanan', () => {
-  test('is on the landing page and the footer, and a code with the number leads to the order link', async ({ page }) => {
+  test('is on the landing page and the footer, and a code with the number shows the order right on the page, without the token in the address', async ({ page }) => {
+    const order = {
+      id: ORDER_ID, number: 'BK-2001', code: 'BK-7K3M9Q', status: 'bayar_saat_ambil', storeName: 'Lapak Bu Siti', buyerName: 'Ani', source: 'web',
+      paymentMethod: 'bayar_saat_ambil', pickupAt: '2026-12-08T02:00:00.000Z', note: null, estimatedTotal: 39_000, finalTotal: 39_000, pickupCode: null, qris: null,
+      items: [{
+        id: uuid(601), productId: uuid(101), unitId: uuid(201), productName: 'Kopi Kapal Api', unit: 'renceng', requestedQuantity: '3', finalQuantity: '3',
+        unitPrice: 13_000, estimatedSubtotal: 39_000, finalSubtotal: 39_000, status: 'tersedia', allowSubstitute: false, replacesItemId: null, approval: null,
+      }],
+      history: [{ status: 'baru', at: '2026-12-08T01:00:00.000Z' }, { status: 'bayar_saat_ambil', at: '2026-12-08T01:00:01.000Z' }],
+      createdAt: '2026-12-08T01:00:00.000Z',
+    };
     const calls = await mockApi(page, {
       'POST /v1/orders/lookup': () => ok(apiSchema.orderLookup, { orderId: ORDER_ID, trackingToken: 'rahasia/token+1' }),
+      [`GET /v1/orders/${ORDER_ID}`]: () => ({ body: order }),
     });
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Lacak pesanan' }).first()).toHaveAttribute('href', '/lacak');
@@ -19,8 +30,13 @@ test.describe('Lacak pesanan', () => {
     await page.getByLabel('Kode pesanan').fill('bk 7k3m9q');
     await page.getByLabel('Nomor WhatsApp saat memesan').fill('0812 3456 7890');
     await page.getByRole('button', { name: 'Lacak pesanan' }).click();
-    await page.waitForURL(`**/pesanan/${ORDER_ID}#t=rahasia%2Ftoken%2B1`);
+    await expect(page.getByRole('region', { name: 'Hasil pelacakan pesanan' })).toBeVisible();
+    await expect(page.getByText('Kopi Kapal Api').first()).toBeVisible();
+    // The secret stays out of the address, so it is not in history, a shared link or a screenshot of the bar.
+    await expect(page).toHaveURL(/\/lacak$/);
     expect(calls.find((c) => c.key === 'POST /v1/orders/lookup')!.body).toEqual({ code: 'BK-7K3M9Q', phone: '0812 3456 7890' });
+    await page.getByRole('button', { name: 'Cari pesanan lain' }).click();
+    await expect(page.getByRole('region', { name: 'Hasil pelacakan pesanan' })).toHaveCount(0);
   });
 
   test('says what is wrong with the form before asking the server', async ({ page }) => {
