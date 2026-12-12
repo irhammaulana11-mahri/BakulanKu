@@ -27,7 +27,7 @@ if ((await db.select().from(s.stores).where(eq(s.stores.slug, 'sayur-bu-siti')))
     const categories = await tx.select().from(s.categories).where(eq(s.categories.storeId, storeId));
     const categoryId = (name: string) => categories.find((c) => c.name === name)!.id;
     const catalog = [
-      ['Bawang merah', 'Bumbu & rempah', 'timbang', 'kg', 38000], ['Cabai rawit', 'Bumbu & rempah', 'timbang', 'kg', 60000],
+      ['Bawang merah', 'Bumbu dapur & bahan masakan', 'timbang', 'kg', 38000], ['Cabai rawit', 'Bumbu dapur & bahan masakan', 'timbang', 'kg', 60000],
       ['Tomat', 'Sayur & buah', 'timbang', 'kg', 14000], ['Kangkung', 'Sayur & buah', 'satuan', 'ikat', 3000],
       ['Wortel', 'Sayur & buah', 'timbang', 'kg', 12000],
     ] as const;

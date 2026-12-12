@@ -27,8 +27,8 @@ const noodles = { name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500 }
 describe('categories', () => {
   it('starts with the defaults, Rokok marked as tobacco', async () => {
     const list = await categories();
-    expect(list).toHaveLength(12);
-    expect(list.filter((c: { isTobacco: boolean }) => c.isTobacco).map((c: { name: string }) => c.name)).toEqual(['Rokok']);
+    expect(list).toHaveLength(15);
+    expect(list.filter((c: { isTobacco: boolean }) => c.isTobacco).map((c: { name: string }) => c.name)).toEqual(['Rokok & tembakau']);
   });
 
   it('adds one at the end and refuses a duplicate whatever its case', async () => {
@@ -42,7 +42,7 @@ describe('categories', () => {
   });
 
   it('renames and reorders, but only its own', async () => {
-    const id = await categoryId('Telur');
+    const id = await categoryId('Sembako & curah');
     const renamed = await h.request('PATCH', `${M(A.storeId)}/categories/${id}`, A.cookie, { name: 'Telur & tahu', sortOrder: 0 });
     expect(renamed.json()).toMatchObject({ name: 'Telur & tahu', sortOrder: 0 });
     const foreign = await h.request('PATCH', `${M(B.storeId)}/categories/${id}`, B.cookie, { name: 'Curian' });
@@ -52,7 +52,7 @@ describe('categories', () => {
 
 describe('adding products', () => {
   it('weighed goods: the price becomes today’s daily price, stock is not tracked', async () => {
-    const response = await create({ name: 'Cabai keriting', kind: 'timbang', unit: 'kg', price: 52000, categoryId: await categoryId('Bumbu & rempah') });
+    const response = await create({ name: 'Cabai keriting', kind: 'timbang', unit: 'kg', price: 52000, categoryId: await categoryId('Bumbu dapur & bahan masakan') });
     expect(response.statusCode).toBe(201);
     const product = response.json();
     expect(product).toMatchObject({ kind: 'timbang', unit: 'kg', price: 52000, tracksStock: false, stock: null, isTobacco: false });
@@ -84,7 +84,7 @@ describe('adding products', () => {
   });
 
   it('cigarettes only in bungkus, slop or dus, and are flagged as tobacco', async () => {
-    const rokok = await categoryId('Rokok');
+    const rokok = await categoryId('Rokok & tembakau');
     const stick = await create({ name: 'Kretek', kind: 'kemasan', unit: 'batang', price: 2000, categoryId: rokok });
     expect(stick.statusCode).toBe(400);
     expect(stick.json().error.code).toBe('satuan_tembakau');
@@ -93,7 +93,7 @@ describe('adding products', () => {
   });
 
   it('refuses another store’s category and a barcode already used', async () => {
-    const theirs = await create({ ...noodles, name: 'Salah', categoryId: await categoryId('Telur', B) });
+    const theirs = await create({ ...noodles, name: 'Salah', categoryId: await categoryId('Sembako & curah', B) });
     expect(theirs.statusCode).toBe(400);
     expect(theirs.json().error.code).toBe('kategori_tidak_ada');
     expect((await create({ ...noodles, name: 'Kopi', barcode: '8991002101111' })).statusCode).toBe(201);
@@ -220,7 +220,7 @@ describe('listing products', () => {
     const list = (query: string) => h.request('GET', `${M(A.storeId)}/products?${query}`, A.cookie);
     expect((await list('q=kopi')).json().items.map((p: { name: string }) => p.name)).toEqual(['Kopi']);
     expect((await list('barcode=8991002101111')).json().items).toHaveLength(1);
-    const spices = (await list(`categoryId=${await categoryId('Bumbu & rempah')}`)).json().items;
+    const spices = (await list(`categoryId=${await categoryId('Bumbu dapur & bahan masakan')}`)).json().items;
     expect(spices.map((p: { name: string }) => p.name)).toEqual(['Cabai keriting']);
 
     const first = (await list('limit=3')).json();

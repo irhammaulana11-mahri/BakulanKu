@@ -260,6 +260,13 @@
       "when": 1797604603972,
       "tag": "0036_cari_pesanan_nomor",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797691003972,
+      "tag": "0037_kategori_bawaan",
+      "breakpoints": true
     }
   ]
 }

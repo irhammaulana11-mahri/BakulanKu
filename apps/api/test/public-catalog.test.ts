@@ -38,18 +38,18 @@ beforeAll(async () => {
     return response.json() as { id: string; units: { id: string; name: string }[] };
   };
   const noodles = await create({
-    name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500, initialStock: '30', categoryId: category('Mi & makanan instan'),
+    name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500, initialStock: '30', categoryId: category('Mie instan & makanan kering'),
     units: [{ name: 'dus', content: '40', price: 120000 }], wholesale: { price: 3300, minQuantity: '10' },
   });
   ids.noodles = noodles.id;
   ids.noodlesBox = noodles.units.find((u) => u.name === 'dus')!.id;
-  ids.rice = (await create({ name: 'Beras curah', kind: 'timbang', unit: 'kg', price: 13000, categoryId: category('Beras & tepung') })).id;
+  ids.rice = (await create({ name: 'Beras curah', kind: 'timbang', unit: 'kg', price: 13000, categoryId: category('Sembako & curah') })).id;
   ids.soap = (await create({ name: 'Sabun batang', kind: 'kemasan', unit: 'pcs', price: 4000, initialStock: '5' })).id;
   ids.hidden = (await create({ name: 'Barang lama', kind: 'kemasan', unit: 'pcs', price: 1000 })).id;
   await h.request('PATCH', `${M(A.storeId)}/products/${ids.hidden}`, A.cookie, { isActive: false });
   ids.empty = (await create({ name: 'Sabun cair', kind: 'kemasan', unit: 'pcs', price: 9000, initialStock: '3' })).id;
   await h.request('PATCH', `${M(A.storeId)}/products/${ids.empty}`, A.cookie, { inStock: false });
-  ids.cigarettes = (await create({ name: 'Kretek 12', kind: 'kemasan', unit: 'bungkus', price: 25000, initialStock: '20', categoryId: category('Rokok') })).id;
+  ids.cigarettes = (await create({ name: 'Kretek 12', kind: 'kemasan', unit: 'bungkus', price: 25000, initialStock: '20', categoryId: category('Rokok & tembakau') })).id;
   // Tomorrow's price is already set but must not show today.
   await h.t.owner.db.insert(h.s.dailyPrices).values({ storeId: A.storeId, productId: ids.rice, date: '2026-12-08', price: 99000 });
 }, 60_000);
@@ -121,19 +121,19 @@ describe('catalogue', () => {
       const { items, categories } = await catalog('', cookie);
       expect(items.map((i) => i.name)).not.toContain('Kretek 12');
       expect(items.map((i) => i.name)).not.toContain('Barang lama');
-      expect(categories.map((c) => c.name)).not.toContain('Rokok');
+      expect(categories.map((c) => c.name)).not.toContain('Rokok & tembakau');
     }
   });
 
   it('lists only categories that have something to buy, in the store’s order', async () => {
     const { categories } = await catalog();
     // Sabun has no category; Tomat comes from the fixture's Sayur & buah.
-    expect(categories.map((c) => c.name)).toEqual(['Sayur & buah', 'Beras & tepung', 'Mi & makanan instan']);
+    expect(categories.map((c) => c.name)).toEqual(['Sayur & buah', 'Sembako & curah', 'Mie instan & makanan kering']);
   });
 
   it('filters by category and by name, and pages', async () => {
     const { categories } = await catalog();
-    const rice = categories.find((c) => c.name === 'Beras & tepung')!.id;
+    const rice = categories.find((c) => c.name === 'Sembako & curah')!.id;
     expect((await catalog(`?categoryId=${rice}`)).items.map((i) => i.name)).toEqual(['Beras curah']);
     expect((await catalog('?q=sabun')).items.map((i) => i.name).sort()).toEqual(['Sabun batang', 'Sabun cair']);
     expect((await catalog('?q=100%25')).items).toEqual([]);

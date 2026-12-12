@@ -194,7 +194,7 @@ describe('approving', () => {
     const trialDays = (subscription!.trialEndsAt!.getTime() - Date.now()) / 86_400_000;
     expect(trialDays).toBeGreaterThan(TRIAL_DAYS - 0.1);
     expect(trialDays).toBeLessThan(TRIAL_DAYS + 0.1);
-    expect(await t.owner.db.select().from(s.categories).where(eq(s.categories.storeId, storeId))).toHaveLength(12);
+    expect(await t.owner.db.select().from(s.categories).where(eq(s.categories.storeId, storeId))).toHaveLength(15);
 
     expect(await row(id)).toMatchObject({ status: 'disetujui', storeId, processedBy: adminId });
     expect(await auditOf(id)).toMatchObject([{

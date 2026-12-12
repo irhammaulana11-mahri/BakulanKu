@@ -79,7 +79,7 @@ describe('tenant isolation', () => {
   it('A cannot point its own rows at B data', async () => {
     await rejects(addUnit(asA(), A.storeId, B.productId), /produk_satuan_produk_fk|row-level security|base unit/);
     await rejects(run(asA(), sql`update produk set kategori_id =
-      (select id from kategori where toko_id = ${B.storeId} and nama = 'Telur') where id = ${A.productId}`),
+      (select id from kategori where toko_id = ${B.storeId} and nama = 'Sembako & curah') where id = ${A.productId}`),
     /produk_kategori_fk/);
   });
 
@@ -134,7 +134,7 @@ describe('database invariants', () => {
   });
 
   it('category names are unique per store and the tobacco flag cannot be switched off', async () => {
-    await rejects(run(asA(), sql`insert into kategori (toko_id, nama) values (${A.storeId}, 'TELUR')`), /kategori_nama_unik/);
+    await rejects(run(asA(), sql`insert into kategori (toko_id, nama) values (${A.storeId}, 'SEMBAKO & CURAH')`), /kategori_nama_unik/);
     await rejects(run(asA(), sql`update kategori set tembakau = false where toko_id = ${A.storeId}`), /permission denied/);
     await run(asA(), sql`update kategori set nama = 'Kretek' where toko_id = ${A.storeId} and tembakau`);
   });
@@ -145,7 +145,7 @@ describe('database invariants', () => {
 });
 
 describe('merchant approval', () => {
-  it('creates the default categories with only Rokok marked as tobacco', async () => {
+  it('creates the default categories with only Rokok & tembakau marked as tobacco', async () => {
     const admin = await createUser(t.owner.db, 'Admin', true);
     const [row] = await t.owner.db.insert(s.merchantRegistrations).values({
       name: 'Yati', phone: '+6281377777752', storeName: 'Toko Yati', goodsCategory: 'sembako',
@@ -155,6 +155,6 @@ describe('merchant approval', () => {
     const created = (await t.owner.pool.query(
       `select nama, tembakau from kategori where toko_id = $1 order by urutan`, [storeId])).rows;
     expect(created).toEqual(DEFAULT_CATEGORIES.map((c) => ({ nama: c.name, tembakau: c.tobacco })));
-    expect(DEFAULT_CATEGORIES.filter((c) => c.tobacco).map((c) => c.name)).toEqual(['Rokok']);
+    expect(DEFAULT_CATEGORIES.filter((c) => c.tobacco).map((c) => c.name)).toEqual(['Rokok & tembakau']);
   });
 });

@@ -12,21 +12,24 @@ export function requiresStockTracking(kind: ProductKind): boolean {
 }
 
 /**
- * Categories every new store starts with (PRD section 3a). The merchant may rename them, but a
+ * Categories every new store starts with (PRD section 3a, list of the PO 12 Des 2026). The merchant may rename them, but a
  * tobacco category stays one. The database function `buat_kategori_bawaan` creates the same list.
  */
 export const DEFAULT_CATEGORIES = [
   { name: 'Sayur & buah', tobacco: false },
   { name: 'Daging, ayam & ikan', tobacco: false },
-  { name: 'Bumbu & rempah', tobacco: false },
-  { name: 'Telur', tobacco: false },
-  { name: 'Beras & tepung', tobacco: false },
-  { name: 'Minyak & gula', tobacco: false },
-  { name: 'Mi & makanan instan', tobacco: false },
-  { name: 'Kopi, teh & minuman', tobacco: false },
-  { name: 'Sabun & perawatan diri', tobacco: false },
-  { name: 'Kebutuhan rumah tangga', tobacco: false },
-  { name: 'Rokok', tobacco: true },
+  { name: 'Sembako & curah', tobacco: false },
+  { name: 'Mie instan & makanan kering', tobacco: false },
+  { name: 'Bumbu dapur & bahan masakan', tobacco: false },
+  { name: 'Minuman & sachet', tobacco: false },
+  { name: 'Minuman dingin', tobacco: false },
+  { name: 'Jajanan & snack', tobacco: false },
+  { name: 'Rokok & tembakau', tobacco: true },
+  { name: 'Kebersihan diri', tobacco: false },
+  { name: 'Kebersihan rumah', tobacco: false },
+  { name: 'Perlengkapan bayi', tobacco: false },
+  { name: 'Plastik & perlengkapan warung', tobacco: false },
+  { name: 'Obat-obatan & gas', tobacco: false },
   { name: 'Lainnya', tobacco: false },
 ] as const;
 

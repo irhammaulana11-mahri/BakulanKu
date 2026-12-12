@@ -89,14 +89,14 @@ export async function seedDemoData(db: Database): Promise<'seeded' | 'already-pr
     const rina = await user('Rina (karyawan contoh)', '+6280000000003');
     await tx.insert(s.memberships).values({ userId: rina.id, storeId: siti$, role: 'karyawan', grants: { 'produk.ubah': true, 'pengeluaran.catat': true } }).onConflictDoNothing();
     const veg = await addProducts(tx, siti$, today, [
-      { name: 'Bawang merah', category: 'Bumbu & rempah', kind: 'timbang', unit: 'kg', price: 38_000 },
+      { name: 'Bawang merah', category: 'Bumbu dapur & bahan masakan', kind: 'timbang', unit: 'kg', price: 38_000 },
       { name: 'Tomat', category: 'Sayur & buah', kind: 'timbang', unit: 'kg', price: 14_000 },
       { name: 'Kangkung', category: 'Sayur & buah', kind: 'satuan', unit: 'ikat', price: 3_000 },
       { name: 'Wortel', category: 'Sayur & buah', kind: 'timbang', unit: 'kg', price: 12_000 },
       { name: 'Jeruk', category: 'Sayur & buah', kind: 'timbang', unit: 'kg', price: 22_000 },
-      { name: 'Telur ayam', category: 'Telur', kind: 'timbang', unit: 'kg', price: 29_000, stock: 40, cost: 25_000 },
-      { name: 'Minyak goreng 1 L', category: 'Minyak & gula', kind: 'kemasan', unit: 'pcs', price: 18_500, stock: 24, cost: 16_000 },
-      { name: 'Gula pasir 1 kg', category: 'Minyak & gula', kind: 'kemasan', unit: 'pcs', price: 17_000, stock: 30, cost: 14_500 },
+      { name: 'Telur ayam', category: 'Sembako & curah', kind: 'timbang', unit: 'kg', price: 29_000, stock: 40, cost: 25_000 },
+      { name: 'Minyak goreng 1 L', category: 'Sembako & curah', kind: 'kemasan', unit: 'pcs', price: 18_500, stock: 24, cost: 16_000 },
+      { name: 'Gula pasir 1 kg', category: 'Sembako & curah', kind: 'kemasan', unit: 'pcs', price: 17_000, stock: 30, cost: 14_500 },
     ]);
     const v = (name: string) => veg[name]!;
     await addOrder(tx, siti$, { name: 'Bu Ani', phone: '+6280000000011' }, [
@@ -123,10 +123,10 @@ export async function seedDemoData(db: Database): Promise<'seeded' | 'already-pr
     await tx.insert(s.subscriptions).values({ storeId: hadi$ });
     await tx.execute(sql`select buat_kategori_bawaan(${hadi$})`);
     const grocery = await addProducts(tx, hadi$, today, [
-      { name: 'Beras 5 kg', category: 'Beras & tepung', kind: 'kemasan', unit: 'pcs', price: 68_000, stock: 20, cost: 62_000 },
-      { name: 'Mi instan goreng', category: 'Mi & makanan instan', kind: 'kemasan', unit: 'pcs', price: 3_500, stock: 100, cost: 2_900 },
-      { name: 'Kopi sachet', category: 'Kopi, teh & minuman', kind: 'kemasan', unit: 'pcs', price: 2_000, stock: 120, cost: 1_500 },
-      { name: 'Sabun mandi', category: 'Sabun & perawatan diri', kind: 'kemasan', unit: 'pcs', price: 4_500, stock: 3, cost: 3_600 },
+      { name: 'Beras 5 kg', category: 'Sembako & curah', kind: 'kemasan', unit: 'pcs', price: 68_000, stock: 20, cost: 62_000 },
+      { name: 'Mi instan goreng', category: 'Mie instan & makanan kering', kind: 'kemasan', unit: 'pcs', price: 3_500, stock: 100, cost: 2_900 },
+      { name: 'Kopi sachet', category: 'Minuman & sachet', kind: 'kemasan', unit: 'pcs', price: 2_000, stock: 120, cost: 1_500 },
+      { name: 'Sabun mandi', category: 'Kebersihan diri', kind: 'kemasan', unit: 'pcs', price: 4_500, stock: 3, cost: 3_600 },
     ]);
     await addOrder(tx, hadi$, { name: 'Bu Lilis', phone: '+6280000000014' }, [
       { product: grocery['Beras 5 kg']!, name: 'Beras 5 kg', unit: 'pcs', quantity: 1 }, { product: grocery['Mi instan goreng']!, name: 'Mi instan goreng', unit: 'pcs', quantity: 10 },

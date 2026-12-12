@@ -51,7 +51,7 @@ beforeAll(async () => {
   soap = await create({ name: 'Sabun', kind: 'kemasan', unit: 'pcs', price: 4000 });
   cigarettes = await create({
     name: 'Kretek 12', kind: 'kemasan', unit: 'bungkus', price: 25000, initialStock: '20',
-    categoryId: categories.find((c: { name: string }) => c.name === 'Rokok').id,
+    categoryId: categories.find((c: { name: string }) => c.name === 'Rokok & tembakau').id,
   });
 }, 60_000);
 afterAll(() => h?.close());

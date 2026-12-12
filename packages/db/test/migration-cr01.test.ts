@@ -2,7 +2,8 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { DEFAULT_CATEGORIES } from '@bakulanku/shared';
+/** The list migration 0002 gives a store; the list for new stores has changed since (0037). */
+const CR01_CATEGORIES = ['Sayur & buah', 'Daging, ayam & ikan', 'Bumbu & rempah', 'Telur', 'Beras & tepung', 'Minyak & gula', 'Mi & makanan instan', 'Kopi, teh & minuman', 'Sabun & perawatan diri', 'Kebutuhan rumah tangga', 'Rokok', 'Lainnya'];
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/migrate';
 import { createTestDatabase, type TestDatabase } from './setup';
@@ -70,7 +71,7 @@ describe('CR-01 catalog migration on existing data', () => {
   it('gives every existing store the default categories', async () => {
     const names = (await rows(`select nama from kategori where toko_id = '00000000-0000-0000-0000-00000000000b' order by urutan`))
       .map((row) => row.nama);
-    expect(names).toEqual(DEFAULT_CATEGORIES.map((category) => category.name));
+    expect(names).toEqual(CR01_CATEGORIES);
   });
 
   it('flags cigarettes, and reports each one for review', async () => {
