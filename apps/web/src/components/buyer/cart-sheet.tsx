@@ -451,7 +451,7 @@ export function CartSheet({
             <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-success-strong" />
             <div>
               <p className="text-sm font-extrabold text-success-strong">
-                Pesanan #{createdOrder.order.number} berhasil dikirim
+                Pesanan {createdOrder.order.code} berhasil dikirim
               </p>
               <p className="mt-0.5 text-xs leading-relaxed text-foreground/85">
                 {createdOrder.order.status === 'bayar_saat_ambil'
@@ -463,8 +463,8 @@ export function CartSheet({
 
           <dl className="divide-y rounded-2xl border bg-card px-4">
             <div className="flex items-center justify-between gap-3 py-3">
-              <dt className="text-sm text-muted-foreground">Nomor pesanan</dt>
-              <dd className="text-sm font-extrabold tabular-nums">#{createdOrder.order.number}</dd>
+              <dt className="text-sm text-muted-foreground">Kode pesanan</dt>
+              <dd className="text-sm font-extrabold tabular-nums">{createdOrder.order.code}</dd>
             </div>
             <div className="flex items-center justify-between gap-3 py-3">
               <dt className="text-sm text-muted-foreground">Toko</dt>

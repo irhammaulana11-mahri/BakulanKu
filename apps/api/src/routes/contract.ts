@@ -167,6 +167,8 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/stores/:slug/orders', tag: 'Pesanan pembeli', summary: 'Buat pesanan tanpa login', auth: 'public',
     feature: 'online_orders', params: s.params.slug, headers: s.headers.idempotency, body: s.createOrderBody,
     success: created(s.orderCreated), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/orders/lookup', tag: 'Pesanan pembeli', summary: 'Lacak pesanan dengan kode dan nomor WhatsApp pemesan', auth: 'public',
+    body: s.orderLookupBody, success: ok(s.orderLookup), rateLimit: { max: 30, timeWindow: '10 minutes' } },
   { method: 'GET', url: '/v1/orders/:orderId', tag: 'Pesanan pembeli', summary: 'Status, total final, dan kode ambil', auth: 'orderToken',
     params: s.params.orderId, success: ok(s.order) },
   { method: 'POST', url: '/v1/orders/:orderId/cancel', tag: 'Pesanan pembeli', summary: 'Batalkan sebelum disiapkan', auth: 'orderToken',

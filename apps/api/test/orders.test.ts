@@ -128,7 +128,8 @@ describe('placing an order', () => {
     expect(h.sent).toHaveLength(1);
     expect(h.sent[0]).toMatchObject({ to: payload.buyerPhone, storeId: A.storeId });
     const text = h.sent[0]!.text;
-    expect(text).toContain(`#${made.number}`);
+    expect(text).toContain(made.code);
+    expect(text).toContain(`${WEB}/lacak`);
     expect(text).toContain('• Mi goreng 2 pcs');
     expect(text).toContain('• Beras curah 0,5 kg');
     expect(text).toContain('Perkiraan total: Rp13.500');
@@ -200,5 +201,69 @@ describe('following and cancelling', () => {
     expect([again.statusCode, again.json().error.code]).toEqual([409, 'tidak_bisa_dibatalkan']);
     const other = await cancel(made.order.id, 'token-orang-lain');
     expect(other.statusCode).toBe(404);
+  });
+});
+
+describe('following an order by its code', () => {
+  const lookup = (payload: object, remote = `10.9.${Math.floor(++ip / 250)}.${ip % 250}`) => h.app.inject({
+    method: 'POST', url: '/v1/orders/lookup', payload, remoteAddress: remote, headers: { origin: WEB },
+  });
+
+  it('gives each order a short code, and shows it to the buyer and to the merchant', async () => {
+    const { order: made } = await placed([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    expect(made.code).toMatch(/^BK-[A-HJ-KM-NP-Z2-9]{6}$/);
+    const merchant = (await h.request('GET', `${M(A.storeId)}/orders/${made.id}`, A.cookie)).json();
+    expect(merchant.code).toBe(made.code);
+  });
+
+  it('opens the link of the order for the code and the number that ordered, in any case and spacing', async () => {
+    const payload = body([{ ...unit(noodles, 'pcs'), quantity: '2' }]);
+    const created = (await order(payload)).json();
+    const found = await lookup({ code: ` ${created.order.code.toLowerCase()} `, phone: payload.buyerPhone });
+    expect(found.statusCode, found.body).toBe(200);
+    expect(found.json()).toEqual({ orderId: created.order.id, trackingToken: created.trackingToken });
+    // The answer is the same link the buyer got on WhatsApp, so it opens the order.
+    expect((await view(found.json().orderId, found.json().trackingToken)).statusCode).toBe(200);
+  });
+
+  it('says the same for a wrong code, a wrong number and an order that is not there: nothing to tell them apart', async () => {
+    const payload = body([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    const { order: made } = (await order(payload)).json();
+    const answers = [
+      await lookup({ code: made.code, phone: nextPhone() }),
+      await lookup({ code: 'BK-AAAAAA', phone: payload.buyerPhone }),
+      await lookup({ code: 'x', phone: payload.buyerPhone }),
+    ];
+    expect(answers.map((a) => a.statusCode)).toEqual([404, 404, 400]);
+    expect(answers[0]!.json().error.code).toBe('pesanan_tidak_ditemukan');
+    expect(answers[0]!.json()).toEqual(answers[1]!.json());
+    expect(JSON.stringify(answers[0]!.json())).not.toContain(made.code);
+  });
+
+  it('does not find a sale at the stall', async () => {
+    const [sale] = await h.t.owner.db.insert(h.s.orders).values({
+      storeId: A.storeId, buyerName: 'Pembeli di lapak', buyerPhone: '-', source: 'kasir', status: 'selesai', estimatedTotal: 1000, finalTotal: 1000,
+      trackingTokenHash: crypto.randomUUID(),
+    }).returning();
+    expect((await lookup({ code: sale!.code, phone: '+6281200000000' })).statusCode).toBe(404);
+  });
+
+  it('stops after too many wrong tries for one number, and the right code after that is not answered either until later', async () => {
+    const payload = body([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    const { order: made } = (await order(payload)).json();
+    const target = { code: 'BK-ZZZZZZ', phone: payload.buyerPhone };
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) statuses.push((await lookup(target)).statusCode);
+    expect(statuses.slice(0, 10).every((code) => code === 404)).toBe(true);
+    expect(statuses.slice(10)).toEqual([429, 429]);
+    const blocked = await lookup({ code: made.code, phone: payload.buyerPhone });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().error.code).toBe('terlalu_sering');
+  });
+
+  it('a right answer does not use up the tries', async () => {
+    const payload = body([{ ...unit(noodles, 'pcs'), quantity: '1' }]);
+    const { order: made } = (await order(payload)).json();
+    for (let i = 0; i < 15; i++) expect((await lookup({ code: made.code, phone: payload.buyerPhone })).statusCode).toBe(200);
   });
 });

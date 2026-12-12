@@ -218,6 +218,13 @@
       "when": 1797086203972,
       "tag": "0030_kuota_transaksi_kasir",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797172603972,
+      "tag": "0031_kode_pesanan",
+      "breakpoints": true
     }
   ]
 }

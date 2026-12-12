@@ -372,7 +372,9 @@ export const orderItem = z.object({
   replacesItemId: id.nullable(), approval: z.enum(SUBSTITUTE_ANSWERS).nullable(),
 });
 export const order = z.object({
-  id, number: z.string(), status: z.enum(ORDER_STATUSES), storeName: z.string(), buyerName: z.string(),
+  id, number: z.string(),
+  /** What the buyer types to follow the order, with the number that ordered: BK- and six characters. */
+  code: z.string(), status: z.enum(ORDER_STATUSES), storeName: z.string(), buyerName: z.string(),
   source: z.enum(ORDER_SOURCES), paymentMethod: z.enum(PAYMENT_METHODS),
   pickupAt: dateTime.nullable(), note: z.string().nullable(),
   estimatedTotal: rupiahSchema, finalTotal: rupiahSchema.nullable(),
@@ -394,6 +396,9 @@ export const merchantOrderItem = orderItem.extend({
 export const merchantOrder = order.omit({ qris: true }).extend({
   buyerPhone: z.string(), canAcceptDirectly: z.boolean(), items: z.array(merchantOrderItem),
 });
+/** "Lacak pesanan": the code and the number that ordered. Both are needed, so the code alone shows nothing. */
+export const orderLookupBody = z.strictObject({ code: z.string().trim().min(6).max(12), phone: phoneSchema });
+export const orderLookup = z.object({ orderId: id, trackingToken: z.string() });
 export const orderCreated = z.object({ order, trackingToken: z.string() });
 export const orderQuery = z.object({ status: z.enum(ORDER_STATUSES).optional(), ...page });
 export const merchantOrderList = list(merchantOrder);

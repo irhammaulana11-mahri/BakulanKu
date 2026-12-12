@@ -89,7 +89,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
       quantity: trimDecimal(i.requestedQuantity), unitContent: i.unitContent,
     })), levels) : [];
     return {
-      id: order.id, number: String(order.number), status: order.status, storeName: storeRow!.name,
+      id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: storeRow!.name,
       buyerName: order.buyerName, buyerPhone: order.buyerPhone, source: order.source, paymentMethod: order.paymentMethod,
       pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
       estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
@@ -247,7 +247,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
 
   /** What the buyer should hear about the order as it now stands. */
   const message = (order: Order, storeName: string) => {
-    const base = { storeName, orderNumber: `#${order.number}` };
+    const base = { storeName, orderNumber: order.code };
     if (order.status === 'dibatalkan') return orderCancelledMessage({ ...base, reason: order.cancelReason ?? undefined });
     if (order.status === 'siap_diambil') return readyForPickupMessage({ ...base, pickupCode: order.pickupCode! });
     return totalConfirmedMessage({ ...base, total: order.finalTotal!, orderUrl: link(order) });

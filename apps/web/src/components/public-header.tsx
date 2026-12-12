@@ -20,6 +20,11 @@ export function PublicHeader({ offer }: { offer: 'login' | 'register' | 'both' }
         <div className="flex items-center gap-2">
           {offer !== 'both' && (
             <Button asChild variant="ghost" className="hidden sm:inline-flex">
+              <Link href="/lacak">Lacak pesanan</Link>
+            </Button>
+          )}
+          {offer !== 'both' && (
+            <Button asChild variant="ghost" className="hidden sm:inline-flex">
               <Link href="/bantuan">Bantuan</Link>
             </Button>
           )}

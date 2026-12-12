@@ -335,6 +335,8 @@ export const orders = pgTable('pesanan', {
   id: id(),
   storeId: uuid('toko_id').notNull().references(() => stores.id),
   number: bigint('nomor', { mode: 'number' }).notNull().default(sql`nextval('pesanan_nomor_seq')`),
+  /** What the buyer types to follow the order: BK- and six characters. Made by the database, see buat_kode_pesanan. */
+  code: text('kode_pesanan').notNull().default(sql`buat_kode_pesanan()`),
   buyerUserId: uuid('pembeli_user_id').references(() => users.id),
   buyerName: text('nama_pembeli').notNull(),
   buyerPhone: text('no_wa_pembeli').notNull(),
@@ -357,6 +359,8 @@ export const orders = pgTable('pesanan', {
 }, (t) => [
   unique('pesanan_id_toko').on(t.id, t.storeId),
   unique('pesanan_nomor').on(t.number),
+  unique('pesanan_kode').on(t.code),
+  check('kode_pesanan_bentuk', sql`${t.code} ~ '^BK-[A-HJ-KM-NP-Z2-9]{6}$'`),
   unique('pesanan_idempotensi').on(t.storeId, t.idempotencyKey),
   // A scanned code must identify exactly one waiting order in the store.
   uniqueIndex('pesanan_kode_aktif').on(t.storeId, t.pickupCode).where(sql`status = 'siap_diambil'`),

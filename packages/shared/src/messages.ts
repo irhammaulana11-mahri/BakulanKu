@@ -55,8 +55,8 @@ export interface OrderedItem {
  * `accepted` is true when the store took the order at once, so the price is already settled.
  */
 export function orderReceivedMessage({
-  storeName, orderNumber, items, total, accepted, orderUrl,
-}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; orderUrl?: string }) {
+  storeName, orderNumber, items, total, accepted, orderUrl, trackPageUrl,
+}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; orderUrl?: string; trackPageUrl?: string }) {
   const listed = (items ?? []).slice(0, MAX_LISTED_ITEMS)
     .map((item) => `• ${inline(item.name)} ${formatQuantity(item.quantity, inline(item.unit, 20))}`);
   const more = (items?.length ?? 0) - listed.length;
@@ -69,6 +69,7 @@ export function orderReceivedMessage({
     ? 'Pesanan Anda sedang disiapkan. Bayar saat ambil.'
     : 'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.');
   if (orderUrl) lines.push('', `Pantau pesanan Anda di sini:\n${orderUrl}`);
+  if (trackPageUrl) lines.push('', `Lacak kapan saja di ${trackPageUrl} dengan kode ${inline(orderNumber)} dan nomor WhatsApp ini.`);
   return lines.join('\n');
 }
 

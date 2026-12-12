@@ -214,7 +214,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
                 <span>{order.storeName}</span>
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-extrabold tracking-tight">Pesanan #{order.number}</h1>
+                <h1 className="text-2xl font-extrabold tracking-tight">Pesanan {order.code}</h1>
                 <Badge tone={statusTone(order.status)}>{ORDER_STATUS_LABELS[order.status]}</Badge>
               </div>
               <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Pemesan: {order.buyerName}</p>

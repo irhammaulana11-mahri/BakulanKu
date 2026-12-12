@@ -60,7 +60,7 @@ test('an employee sees the QRIS but has no buttons to change it', async ({ page 
 test('a buyer whose order has no QRIS to show does not see the card', async ({ page }) => {
   const id = uuid(502);
   const order = apiSchema.order.parse({
-    id, number: 'BK-2', status: 'baru', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
+    id, number: 'BK-2', code: 'BK-7K3M9Q', status: 'baru', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
     pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null,
     items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
   });
@@ -73,7 +73,7 @@ test('a buyer whose order has no QRIS to show does not see the card', async ({ p
 test('a buyer with a settled order sees the store QRIS and the amount to type, without a claim of automatic confirmation', async ({ page }) => {
   const id = uuid(501);
   const order = apiSchema.order.parse({
-    id, number: 'BK-1', status: 'siap_diambil', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
+    id, number: 'BK-1', code: 'BK-7K3M9Q', status: 'siap_diambil', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
     pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: 39000, pickupCode: '7391', qris: { payload: qris(), merchantName: 'WARUNG BU SRI' },
     items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }, { status: 'siap_diambil', at: '2026-12-08T02:30:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
   });

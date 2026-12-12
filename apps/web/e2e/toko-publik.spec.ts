@@ -192,7 +192,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
         orderTokenSeen = request.headers()['x-order-token'];
         return ok(apiSchema.order, {
           id: ID.order,
-          number: 'BK-1042',
+          number: 'BK-1042', code: 'BK-7K3M9Q',
           status: 'baru',
           storeName: STORE.name,
           buyerName: 'Bu Rina',
@@ -231,7 +231,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           trackingToken: 'rahasia-token-tidak-boleh-dibocorkan',
           order: {
             id: ID.order,
-            number: 'BK-1042',
+            number: 'BK-1042', code: 'BK-7K3M9Q',
             status: 'baru',
             storeName: STORE.name,
             buyerName: body.buyerName,
@@ -294,7 +294,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await dialog.getByRole('button', { name: 'Kirim pesanan' }).click();
 
     await expect(dialog.getByRole('heading', { name: 'Pesanan terkirim' })).toBeVisible();
-    await expect(dialog.getByText('#BK-1042')).toBeVisible();
+    await expect(dialog.getByText('BK-7K3M9Q')).toBeVisible();
     await expect(dialog.getByRole('link', { name: 'Lihat status pesanan' }))
       .toHaveAttribute('href', `/pesanan/${ID.order}#t=rahasia-token-tidak-boleh-dibocorkan`);
     await checkScreen(page, 'dialog[open]');
@@ -317,7 +317,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     // Cart is cleared after order creation, and clicking "Lihat status pesanan" carries the hash token.
     await dialog.getByRole('link', { name: 'Lihat status pesanan' }).click();
     await expect(page).toHaveURL(new RegExp(`/pesanan/${ID.order}#t=rahasia-token-tidak-boleh-dibocorkan$`));
-    await expect(page.getByRole('heading', { level: 1, name: /#BK-1042/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /BK-7K3M9Q/ })).toBeVisible();
     expect(orderTokenSeen).toBe('rahasia-token-tidak-boleh-dibocorkan');
 
     await page.goto(`/${SLUG}`);
