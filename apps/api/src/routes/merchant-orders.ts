@@ -432,7 +432,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       const { reason, noShow } = request.body as z.infer<typeof apiSchema.merchantCancelBody>;
       const { store, userId } = context(request);
       const from = order.status;
-      if (noShow && (from === 'baru' || from === 'konfirmasi_harga')) {
+      if (noShow && (from === 'baru' || from === 'konfirmasi_harga' || from === 'menunggu_bayar')) {
         throw new Refused(400, 'bukan_tidak_diambil', 'Tanda "tidak diambil" hanya untuk pesanan yang sudah siap atau dibayar.');
       }
       // Money that already came in (an order paid up front) must leave the cash book too: only the owner may reverse it, and it is

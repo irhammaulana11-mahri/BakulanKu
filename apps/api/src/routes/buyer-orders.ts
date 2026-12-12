@@ -5,6 +5,7 @@
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
 import { apiSchema, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { OrderGate } from '../order-gate';
@@ -14,6 +15,8 @@ import { proofsOf } from '../order-proofs';
 import type { Handler, Services } from './auth';
 import { fail } from './errors';
 import { Refused } from './store-scope';
+import { OtpRateLimitedError, type OtpService } from '../otp';
+import { codeNotSentYet, codeRefused } from './otp-replies';
 
 type OrderBody = z.infer<typeof apiSchema.createOrderBody>;
 
@@ -22,6 +25,7 @@ export interface BuyerOrderDeps {
   gate: OrderGate;
   now: () => Date;
   notify?: Services['notify'];
+  otp: OtpService;
   /** Where the web app lives: the order link in the confirmation message. */
   webUrl?: string;
 }
@@ -133,7 +137,7 @@ function sameRequest(existing: NonNullable<Awaited<ReturnType<typeof viewOrder>>
   return phone === storedPhone && existing.buyerName === body.buyerName && before.join() === after.join();
 }
 
-export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrderDeps): Record<string, Handler> {
+export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: BuyerOrderDeps): Record<string, Handler> {
   /** Who may see this order: whoever holds the link, or the signed-in buyer it belongs to. */
   const buyer = (request: FastifyRequest): DbContext => {
     const token = request.headers['x-order-token'];
@@ -179,6 +183,12 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
           if (pickupAt && pickupAt.getTime() < now().getTime() - PICKUP_GRACE_MS) {
             throw new Refused(400, 'waktu_ambil_lewat', 'Waktu ambil sudah lewat. Pilih waktu lain.');
           }
+          // Asked of every number first, so the answers below do not tell a stranger the state of a number.
+          if (!(await gate.allow(body.buyerPhone))) {
+            throw new Refused(429, 'terlalu_sering', 'Nomor ini sudah banyak memesan. Coba lagi satu jam lagi, atau hubungi pedagang.');
+          }
+          // Orders of one number at one store are counted one at a time, so parallel requests cannot pass the limit together.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`batas:${store.id}:${body.buyerPhone}`}, 0))`);
           // What this number may do at this store: blocked, too many open orders, or must pay up front after no-shows.
           const limit = (await tx.execute<{ r: string | null }>(sql`select batas_pesanan_nomor(${store.id}, ${body.buyerPhone}, ${MAX_OPEN_ORDERS_PER_PHONE},
             ${NO_SHOW_LIMIT}, ${NO_SHOW_WINDOW_DAYS}, ${now().toISOString()}::timestamptz) as r`)).rows[0]?.r;
@@ -191,9 +201,6 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
           if (limit === 'wajib_bayar_di_muka' && body.paymentMethod !== 'qris'
               && (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
             throw new Refused(409, 'wajib_bayar_di_muka', 'Untuk pesanan berikutnya di toko ini, mohon pilih "Bayar di muka" karena ada pesanan sebelumnya yang tidak diambil.');
-          }
-          if (!(await gate.allow(body.buyerPhone))) {
-            throw new Refused(429, 'terlalu_sering', 'Nomor ini sudah banyak memesan. Coba lagi satu jam lagi, atau hubungi pedagang.');
           }
           if (body.paymentMethod === 'qris'
             && !(await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
@@ -222,10 +229,10 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         if (fresh && notify) {
           const text = orderReceivedMessage({
             storeName: store.name, orderNumber: order.code, total: order.finalTotal ?? order.estimatedTotal,
-            accepted: order.status !== 'baru', needsConfirmation: !order.phoneConfirmed,
+            accepted: order.status !== 'baru', prepay: order.status === 'menunggu_bayar', needsConfirmation: !order.phoneConfirmed,
             items: order.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
             trackPageUrl: webUrl ? new URL('/lacak', webUrl).href : undefined,
-            orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}` : undefined,
+            orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}${order.phoneConfirmed ? '' : `&c=${gate.confirmTokenFor(store.id, idempotencyKey)}`}` : undefined,
           });
           await notify({ to: body.buyerPhone, text, storeId: store.id })
             .catch(() => request.log.warn({ orderId: order.id }, 'order confirmation was not queued'));
@@ -256,6 +263,37 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
       }
       await gate.lookupWasRight(phone);
       return { orderId: found.id, trackingToken: token };
+    },
+
+    // "Cari pesanan saya": the buyer proves the number with a WhatsApp code and gets the running orders of that number. No session is made.
+    // A number with no running order goes through the same limits and answers the same, but is sent nothing.
+    'POST /v1/orders/find/request': async (request, reply) => {
+      const { phone } = request.body as z.infer<typeof apiSchema.findOrdersBody>;
+      const rows = await withContext(db, {}, async (tx) => (await tx.execute(sql`select 1 from cari_pesanan_nomor(${phone}) limit 1`)).rows);
+      try {
+        return await otp.request('cari_pesanan', phone, { send: rows.length > 0 });
+      } catch (error) {
+        if (!(error instanceof OtpRateLimitedError)) throw error;
+        return codeNotSentYet(reply, error);
+      }
+    },
+
+    'POST /v1/orders/find/verify': async (request, reply) => {
+      const { phone, code } = request.body as z.infer<typeof apiSchema.findOrdersVerifyBody>;
+      const check = await otp.verify('cari_pesanan', phone, code);
+      if (!check.ok) return codeRefused(reply, check);
+      const rows = await withContext(db, {}, async (tx) => (await tx.execute<{
+        id: string; toko_id: string; idempotency_key: string | null; token_lacak_hash: string; kode: string; nama_toko: string;
+        status: OrderStatus; total: string | number; dibuat_pada: Date | string;
+      }>(sql`select * from cari_pesanan_nomor(${phone})`)).rows);
+      // Each link is made again from the order's key; one that does not match what is stored is not given out.
+      const orders = rows.flatMap((row) => {
+        const token = row.idempotency_key ? gate.tokenFor(row.toko_id, row.idempotency_key) : null;
+        if (!token || hashToken(token) !== row.token_lacak_hash) return [];
+        return [{ orderId: row.id, trackingToken: token, code: row.kode, storeName: row.nama_toko, status: row.status,
+          total: Number(row.total), createdAt: new Date(row.dibuat_pada).toISOString() }];
+      });
+      return { orders };
     },
 
     'GET /v1/orders/:orderId': async (request, reply) => {
@@ -333,7 +371,7 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
             throw new Refused(409, 'pesanan_penuh', 'Pesanan online toko ini sudah penuh bulan ini. Silakan hubungi pedagang lewat WhatsApp.');
           }
           const [created] = await tx.insert(s.orders).values({
-            storeId: store.id, buyerUserId: parent.buyerUserId, buyerName: parent.buyerName, buyerPhone: parent.buyerPhone, source: parent.source,
+            storeId: store.id, buyerUserId: request.session?.user.id ?? null, buyerName: parent.buyerName, buyerPhone: parent.buyerPhone, source: parent.source,
             paymentMethod: parent.paymentMethod, pickupAt: parent.pickupAt, note: body.note, parentOrderId: parent.id,
             estimatedTotal: sumRupiah(lines.map((l) => l.estimatedSubtotal)), trackingTokenHash, idempotencyKey: key, createdAt: now(),
           }).returning({ id: s.orders.id });
@@ -343,7 +381,7 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
         });
         if (notify) {
           const text = orderReceivedMessage({
-            storeName: store.name, orderNumber: made.code, total: made.finalTotal ?? made.estimatedTotal, accepted: made.status !== 'baru',
+            storeName: store.name, orderNumber: made.code, total: made.finalTotal ?? made.estimatedTotal, accepted: made.status !== 'baru', prepay: made.status === 'menunggu_bayar',
             items: made.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
             orderUrl: webUrl ? `${new URL(`/pesanan/${made.id}`, webUrl).href}#t=${trackingToken}` : undefined,
           });
@@ -363,13 +401,23 @@ export function buyerOrderHandlers({ db, gate, now, notify, webUrl }: BuyerOrder
 
     'POST /v1/orders/:orderId/confirm-phone': async (request, reply) => {
       const { orderId } = request.params as { orderId: string };
+      const { confirmToken } = request.body as z.infer<typeof apiSchema.confirmPhoneBody>;
       try {
         return await withContext(db, buyer(request), async (tx) => {
+          const [own] = await tx.select({ storeId: s.orders.storeId, key: s.orders.idempotencyKey }).from(s.orders).where(eq(s.orders.id, orderId));
+          if (!own?.key) throw new Error('order not found');
+          // The token that only the WhatsApp message carries: the link from the answer that made the order is not enough.
+          const expected = Buffer.from(gate.confirmTokenFor(own.storeId, own.key));
+          const given = Buffer.from(confirmToken);
+          if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
+            throw new Refused(403, 'konfirmasi_salah', 'Link konfirmasi tidak cocok. Buka link dari pesan WhatsApp yang kami kirim.');
+          }
           await tx.execute(sql`select konfirmasi_nomor_pesanan(${orderId})`);
           return viewOrder(tx, orderId);
         });
       } catch (error) {
-        if (String((error as { cause?: { message?: string } }).cause?.message ?? '') === 'order not found') return fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
+        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+        if (String((error as Error).message) === 'order not found' || String((error as { cause?: { message?: string } }).cause?.message ?? '') === 'order not found') return fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
         throw error;
       }
     },

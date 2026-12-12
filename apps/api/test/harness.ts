@@ -18,7 +18,9 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
   const t = await createTestDatabase();
   const r = createTestRedis();
   const clock = { now: new Date('2026-12-07T05:00:00Z') };
-  const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
+  /** Codes the app sent by WhatsApp (not through `sent`). */
+  const otpSent: { to: string; text: string }[] = [];
+  const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async (m) => { otpSent.push(m); } });
   /** WhatsApp messages the app queued. */
   const sent: { to: string; text: string; storeId?: string }[] = [];
   /** Test jobs for a store's WhatsApp session that were queued; one a minute per store, as in production. */
@@ -41,7 +43,7 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
   const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 
   return {
-    t, app, clock, s, sent, waTests,
+    t, app, clock, s, sent, otpSent, waTests,
     /** A store with sample rows (see packages/db/test/fixtures), its owner signed in. */
     async store(slug: string) {
       const store = await createStoreWithData(t.owner.db, slug, market!.id);

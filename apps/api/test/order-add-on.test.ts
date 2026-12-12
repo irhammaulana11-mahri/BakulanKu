@@ -1,6 +1,7 @@
 /** Adding goods to an order that is not ready yet: a new order, linked to the first, with its own code. */
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { contract } from '../src/routes/contract';
 import { createHarness, WEB, type Harness } from './harness';
 
 let h: Harness;
@@ -27,7 +28,7 @@ const add = (orderId: string, token: string) => h.app.inject({
 const get = (orderId: string, token: string) => h.app.inject({ method: 'GET', url: `/v1/orders/${orderId}`, headers: { 'x-order-token': token } });
 
 beforeAll(async () => {
-  h = await createHarness({ routes: undefined });
+  h = await createHarness({ routes: contract.map(({ rateLimit: _limit, ...route }) => route) });
   A = await h.store('tambah-a');
   const product = await h.request('POST', `${M()}/products`, A.cookie, { name: 'Mi goreng', kind: 'kemasan', unit: 'pcs', price: 3500, initialStock: '500' });
   noodles = product.json();
@@ -81,12 +82,44 @@ describe('an add-on order', () => {
 
   it('is refused for a blocked number, and is not counted among the open orders', async () => {
     const { order, token } = await place();
-    for (let i = 0; i < 3; i++) await add(order.id, token);
-    expect((await h.app.inject({
+    const phone = (await h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.id, order.id)))[0]!.buyerPhone;
+    for (let i = 0; i < 3; i++) expect((await add(order.id, token)).statusCode).toBe(201);
+    // Three add-ons do not fill the number's three open orders: it can still make orders of its own.
+    const own = await h.app.inject({
       method: 'POST', url: '/v1/stores/tambah-a/orders', remoteAddress: `10.8.0.${++ip}`,
-      payload: { buyerName: 'Rina', buyerPhone: order.buyerPhone ?? '+6281200000000', items: items() }, headers: { origin: WEB, 'idempotency-key': crypto.randomUUID() },
-    })).statusCode).toBeLessThan(500);
-    const blocked = await h.request('POST', `${M()}/blocked-numbers`, A.cookie, { phone: nextPhone() });
-    expect(blocked.statusCode).toBe(201);
+      payload: { buyerName: 'Rina', buyerPhone: phone, items: items() }, headers: { origin: WEB, 'idempotency-key': crypto.randomUUID() },
+    });
+    expect(own.statusCode, own.body).toBe(201);
+    const other = await place();
+    const otherPhone = (await h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.id, other.order.id)))[0]!.buyerPhone;
+    expect((await h.request('POST', `${M()}/blocked-numbers`, A.cookie, { phone: otherPhone })).statusCode).toBe(201);
+    const refused = await add(other.order.id, other.token);
+    expect([refused.statusCode, refused.json().error.code]).toEqual([403, 'nomor_diblokir']);
+  });
+
+  it('works from a link opened without signing in, for an order made while signed in', async () => {
+    const { order, token } = await place();
+    await h.t.owner.db.update(h.s.orders).set({ buyerUserId: A.owner.id }).where(eq(h.s.orders.id, order.id));
+    const made = await add(order.id, token);
+    expect(made.statusCode, made.body).toBe(201);
+  });
+
+  it('does not pass 3 add-ons when sent at the same time', async () => {
+    const { order, token } = await place();
+    const answers = await Promise.all(Array.from({ length: 6 }, () => add(order.id, token)));
+    expect(answers.filter((a) => a.statusCode === 201)).toHaveLength(3);
+    expect(answers.filter((a) => a.statusCode === 409)).toHaveLength(3);
+  });
+
+  it('does not pass 3 open orders for a number when sent at the same time', async () => {
+    const buyerPhone = nextPhone();
+    const send = () => h.app.inject({
+      method: 'POST', url: '/v1/stores/tambah-a/orders', remoteAddress: `10.8.1.${++ip}`,
+      payload: { buyerName: 'Rina', buyerPhone, items: items() }, headers: { origin: WEB, 'idempotency-key': crypto.randomUUID() },
+    });
+    const answers = await Promise.all(Array.from({ length: 6 }, send));
+    expect(answers.filter((a) => a.statusCode === 201)).toHaveLength(3);
+    // Refused either by the open-order limit or by the hourly one; never a fourth open order.
+    expect(answers.filter((a) => a.statusCode === 429)).toHaveLength(3);
   });
 });

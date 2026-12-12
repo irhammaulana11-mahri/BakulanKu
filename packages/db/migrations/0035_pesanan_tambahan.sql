@@ -14,7 +14,7 @@ CREATE FUNCTION pesanan_tambahan_jaga() RETURNS trigger LANGUAGE plpgsql SECURIT
 DECLARE v_induk pesanan%ROWTYPE;
 BEGIN
   IF NEW.induk_pesanan_id IS NULL THEN RETURN NEW; END IF;
-  SELECT * INTO v_induk FROM pesanan WHERE id = NEW.induk_pesanan_id AND toko_id = NEW.toko_id FOR SHARE;
+  SELECT * INTO v_induk FROM pesanan WHERE id = NEW.induk_pesanan_id AND toko_id = NEW.toko_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'order not found'; END IF;
   IF v_induk.induk_pesanan_id IS NOT NULL OR v_induk.sumber = 'kasir' OR v_induk.no_wa_pembeli <> NEW.no_wa_pembeli THEN
     RAISE EXCEPTION 'this order cannot take an add-on' USING ERRCODE = 'check_violation';
@@ -29,7 +29,8 @@ BEGIN
   RETURN NEW;
 END $$;
 --> statement-breakpoint
-CREATE TRIGGER pesanan_tambahan_jaga BEFORE INSERT ON pesanan FOR EACH ROW EXECUTE FUNCTION pesanan_tambahan_jaga();
+-- Named so that it runs after `pesanan_nomor_awal` (triggers of one kind run in name order) and takes over the confirmation.
+CREATE TRIGGER pesanan_z_tambahan_jaga BEFORE INSERT ON pesanan FOR EACH ROW EXECUTE FUNCTION pesanan_tambahan_jaga();
 --> statement-breakpoint
 -- Who may add to this order: whoever holds its link. The first order and its add-ons, as the buyer sees them.
 CREATE FUNCTION tautan_pesanan(p_pesanan uuid) RETURNS TABLE (arah text, id uuid, kode text, status status_pesanan, total bigint)

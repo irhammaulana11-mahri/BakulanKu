@@ -37,6 +37,10 @@ export const registrationOtpMessage = (code: string, minutes: number) =>
 export const reauthOtpMessage = (code: string, minutes: number) =>
   `Kode konfirmasi aksi di BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
 
+/** Sent to a buyer who asks to find their orders: not a sign-in code, and the text says so. */
+export const findOrdersOtpMessage = (code: string, minutes: number) =>
+  `Kode untuk mencari pesanan Anda di BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
+
 /** Sent when the owner adds an employee. No code: the employee asks for one at the sign-in page. */
 export const staffInvitedMessage = ({ storeName, loginUrl }: { storeName: string; loginUrl: string }) =>
   `Anda ditambahkan sebagai karyawan di ${inline(storeName)} lewat BakulanKu.\n\n` +
@@ -64,8 +68,8 @@ export interface OrderedItem {
  * `accepted` is true when the store took the order at once, so the price is already settled.
  */
 export function orderReceivedMessage({
-  storeName, orderNumber, items, total, accepted, orderUrl, trackPageUrl, needsConfirmation,
-}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; orderUrl?: string; trackPageUrl?: string; needsConfirmation?: boolean }) {
+  storeName, orderNumber, items, total, accepted, prepay, orderUrl, trackPageUrl, needsConfirmation,
+}: OrderMessageInput & { items?: readonly OrderedItem[]; total?: Rupiah; accepted?: boolean; prepay?: boolean; orderUrl?: string; trackPageUrl?: string; needsConfirmation?: boolean }) {
   const listed = (items ?? []).slice(0, MAX_LISTED_ITEMS)
     .map((item) => `• ${inline(item.name)} ${formatQuantity(item.quantity, inline(item.unit, 20))}`);
   const more = (items?.length ?? 0) - listed.length;
@@ -77,7 +81,9 @@ export function orderReceivedMessage({
     lines.push('', `Isi pesanan:\n${listed.join('\n')}${more > 0 ? `\ndan ${more} barang lainnya` : ''}`);
   }
   if (total !== undefined) lines.push('', `${accepted ? 'Total' : 'Perkiraan total'}: ${formatRupiah(total)}`);
-  lines.push('', accepted
+  lines.push('', accepted && prepay
+    ? 'Pesanan Anda sudah diterima. Bayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayarnya di link pesanan.'
+    : accepted
     ? 'Pesanan Anda sedang disiapkan. Bayar saat ambil.'
     : 'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.');
   if (orderUrl) lines.push('', `Pantau pesanan Anda di sini:\n${orderUrl}`);

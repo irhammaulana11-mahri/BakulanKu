@@ -112,6 +112,8 @@
 |---|---|---|
 | `POST /v1/stores/{slug}/orders` | Buat pesanan tanpa login | publik |
 | `POST /v1/orders/lookup` | Lacak pesanan dengan kode dan nomor WhatsApp pemesan | publik |
+| `POST /v1/orders/find/request` | Kirim kode WhatsApp untuk mencari pesanan; jawabannya sama untuk nomor yang tidak punya pesanan | publik |
+| `POST /v1/orders/find/verify` | Tukar kode WhatsApp dengan daftar pesanan berjalan dan link-nya (tanpa sesi) | publik |
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
 | `POST /v1/orders/{orderId}/confirm-phone` | Pembeli menekan "Ya, ini pesanan saya": nomor terbukti milik pemesan | link pesanan / login |

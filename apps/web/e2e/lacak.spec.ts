@@ -34,7 +34,7 @@ test.describe('Lacak pesanan', () => {
     await expect(page.getByText('Kopi Kapal Api').first()).toBeVisible();
     // The secret stays out of the address, so it is not in history, a shared link or a screenshot of the bar.
     await expect(page).toHaveURL(/\/lacak$/);
-    expect(calls.find((c) => c.key === 'POST /v1/orders/lookup')!.body).toEqual({ code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, phone: '0812 3456 7890' });
+    expect(calls.find((c) => c.key === 'POST /v1/orders/lookup')!.body).toEqual({ code: 'BK-7K3M9Q', phone: '0812 3456 7890' });
     await page.getByRole('button', { name: 'Cari pesanan lain' }).click();
     await expect(page.getByRole('region', { name: 'Hasil pelacakan pesanan' })).toHaveCount(0);
   });
@@ -65,5 +65,23 @@ test.describe('Lacak pesanan', () => {
     await page.getByRole('button', { name: 'Lacak pesanan' }).click();
     await expect(page.getByText(/Terlalu banyak percobaan/)).toBeVisible();
     await checkScreen(page);
+  });
+
+  test('finds the running orders with a WhatsApp code when the buyer lost the code', async ({ page }) => {
+    const calls = await mockApi(page, {
+      'POST /v1/orders/find/request': () => ok(apiSchema.otpSent, { resendAfterSeconds: 60, expiresInSeconds: 300 }),
+      'POST /v1/orders/find/verify': () => ok(apiSchema.foundOrders, {
+        orders: [{ orderId: ORDER_ID, trackingToken: 'tok', code: 'BK-7K3M9Q', storeName: 'Lapak Bu Siti', status: 'disiapkan', total: 39_000, createdAt: '2026-12-08T01:00:00.000Z' }],
+      }),
+    });
+    await page.goto('/lacak');
+    const card = page.getByRole('region', { name: 'Cari pesanan lewat WhatsApp' }).or(page.locator('[aria-label="Cari pesanan lewat WhatsApp"]'));
+    await card.getByLabel('Nomor WhatsApp untuk kode').fill('081234567890');
+    await card.getByRole('button', { name: 'Kirim kode' }).click();
+    await expect(card).toContainText('Jangan berikan kode ini');
+    await card.getByLabel('Kode 6 angka').fill('123456');
+    await card.getByRole('button', { name: 'Lihat pesanan' }).click();
+    await expect(card).toContainText('Lapak Bu Siti · BK-7K3M9Q');
+    expect(calls.filter((c) => c.key.includes('/find/'))).toHaveLength(2);
   });
 });

@@ -10,6 +10,8 @@ import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { trackBody, trackErrors, type TrackErrors } from '@/lib/buyer/track-order';
 
+import { FindOrders } from './find-orders';
+
 type FoundOrder = { orderId: string; trackingToken: string };
 
 /** Follow an order with its code and the number that ordered. Results render inline below the search card. */
@@ -91,6 +93,8 @@ export function TrackForm() {
           </p>
         </form>
       </Card>
+
+      {!found && <FindOrders onOpen={(order) => setFound(order)} />}
 
       {found && (
         <section ref={resultRef} id="hasil-lacak" aria-label="Hasil pelacakan pesanan" className="scroll-mt-20 space-y-4">

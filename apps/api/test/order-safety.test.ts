@@ -20,6 +20,11 @@ const made = async (extra: object = {}) => {
   expect(response.statusCode, response.body).toBe(201);
   return { ...response.json(), phone: response.json().order.buyerPhone as string | undefined };
 };
+/** What only the WhatsApp message carries; the answer that made the order does not. */
+const confirmTokenIn = (text: string) => /[#&]c=([\w-]+)/.exec(text)![1]!;
+const confirm = (orderId: string, token: string, confirmToken: string) => h.app.inject({
+  method: 'POST', url: `/v1/orders/${orderId}/confirm-phone`, payload: { confirmToken }, headers: { origin: WEB, 'x-order-token': token },
+});
 const code = (r: { statusCode: number; json: () => { error: { code: string } } }) => [r.statusCode, r.json().error.code];
 
 beforeAll(async () => {
@@ -48,7 +53,7 @@ describe('confirming the buyer’s number', () => {
     const price = await h.request('POST', `${M(A)}/orders/${order.id}/confirm-price`, A.cookie, { items: [] });
     expect(price.statusCode).toBeGreaterThanOrEqual(400);
     expect(h.sent.at(-1)!.text).toContain('Ya, ini pesanan saya');
-    const confirmed = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': trackingToken } });
+    const confirmed = await confirm(order.id, trackingToken, confirmTokenIn(h.sent.at(-1)!.text));
     expect(confirmed.statusCode, confirmed.body).toBe(200);
     expect(confirmed.json().phoneConfirmed).toBe(true);
     expect((await h.request('POST', `${M(A)}/orders/${order.id}/accept`, A.cookie)).statusCode).toBe(200);
@@ -56,9 +61,12 @@ describe('confirming the buyer’s number', () => {
 
   it('can be done once and only with the order’s own link, and the store sees it', async () => {
     const { order, trackingToken } = await made();
-    const wrong = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': 'salah' } });
-    expect(wrong.statusCode).toBe(404);
-    const go = () => h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': trackingToken } });
+    const link = confirmTokenIn(h.sent.at(-1)!.text);
+    expect((await confirm(order.id, 'salah', link)).statusCode).toBe(404);
+    // Whoever made the order holds its link, but not the proof that only the WhatsApp message carries.
+    expect(code(await confirm(order.id, trackingToken, 'x'.repeat(43)))).toEqual([403, 'konfirmasi_salah']);
+    expect((await h.request('GET', `${M(A)}/orders/${order.id}`, A.cookie)).json().phoneConfirmed).toBe(false);
+    const go = () => confirm(order.id, trackingToken, link);
     expect((await go()).statusCode).toBe(200);
     expect((await go()).statusCode).toBe(200);
     expect((await h.request('GET', `${M(A)}/orders/${order.id}`, A.cookie)).json().phoneConfirmed).toBe(true);
@@ -68,7 +76,7 @@ describe('confirming the buyer’s number', () => {
     await h.t.owner.db.update(h.s.stores).set({ autoAccept: true }).where(eq(h.s.stores.id, A.storeId));
     const { order, trackingToken } = await made();
     expect(order.status).toBe('baru');
-    const confirmed = await h.app.inject({ method: 'POST', url: `/v1/orders/${order.id}/confirm-phone`, headers: { origin: WEB, 'x-order-token': trackingToken } });
+    const confirmed = await confirm(order.id, trackingToken, confirmTokenIn(h.sent.at(-1)!.text));
     await h.t.owner.db.update(h.s.stores).set({ autoAccept: false }).where(eq(h.s.stores.id, A.storeId));
     expect(confirmed.json()).toMatchObject({ phoneConfirmed: true, status: 'bayar_saat_ambil' });
   });

@@ -26,6 +26,11 @@ export function createOrderGate({ redis, secret, keyPrefix = 'pesan:', maxPerHou
      * while the database keeps only the hash of it.
      */
     tokenFor: (storeId: string, idempotencyKey: string) => hmac(`order-link:${storeId}:${idempotencyKey}`),
+    /**
+     * The proof that a buyer reads the WhatsApp of the number: it is sent only in that message, never in the answer that made the order
+     * (whoever makes an order gets its link back, so the link alone cannot prove the number).
+     */
+    confirmTokenFor: (storeId: string, idempotencyKey: string) => hmac(`order-confirm:${storeId}:${idempotencyKey}`),
     /** Counts one attempt; Redis holds a hash of the number, never the number itself. */
     async allow(phone: string): Promise<boolean> {
       const key = `${keyPrefix}${hmac(`order-phone:${phone}`)}`;

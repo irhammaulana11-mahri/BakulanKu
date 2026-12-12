@@ -22,7 +22,7 @@ test('the buyer confirms the number from the order link', async ({ page }) => {
     [`GET /v1/orders/${order.id}`]: () => ok(apiSchema.order, order),
     [`POST /v1/orders/${order.id}/confirm-phone`]: () => { order = { ...order, phoneConfirmed: true }; return ok(apiSchema.order, order); },
   });
-  await page.goto(`/pesanan/${order.id}#t=${TOKEN}`);
+  await page.goto(`/pesanan/${order.id}#t=${TOKEN}&c=${'b'.repeat(43)}`);
   const panel = page.getByRole('region', { name: 'Konfirmasi pesanan' });
   await expect(panel).toContainText('batal sendiri dalam 60 menit');
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);

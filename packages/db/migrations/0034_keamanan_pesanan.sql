@@ -43,7 +43,7 @@ CREATE FUNCTION konfirmasi_nomor_pesanan(p_pesanan uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   PERFORM 1 FROM pesanan
-    WHERE id = p_pesanan AND (token_lacak_hash = app_setting('token_lacak_hash') OR pembeli_user_id = app_user_id()) FOR UPDATE;
+    WHERE id = p_pesanan AND token_lacak_hash = app_setting('token_lacak_hash') FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'order not found'; END IF;
   PERFORM set_config('app.konfirmasi_nomor', '1', true);
   UPDATE pesanan SET nomor_dikonfirmasi_pada = now() WHERE id = p_pesanan AND nomor_dikonfirmasi_pada IS NULL AND status = 'baru';
