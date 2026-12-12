@@ -12,6 +12,7 @@ import { AuditLog } from '@/components/admin/audit-log';
 import { AdminSummary } from '@/components/admin/summary';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
 import { ADMIN_LOGIN } from '@/lib/login';
+import { PlanRequestQueue } from '@/components/admin/plan-request-queue';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
 import { TotpForm } from './totp-form';
@@ -28,6 +29,12 @@ const SECTIONS = {
     menu: 'Verifikasi pedagang',
     title: 'Verifikasi Pedagang',
     description: 'Periksa data calon lapak dan ambil keputusan persetujuan atau penolakan.',
+  },
+  planRequests: {
+    href: '/admin/permohonan',
+    menu: 'Permohonan paket',
+    title: 'Permohonan Paket',
+    description: 'Periksa bukti transfer pedagang, lalu setujui atau tolak. Paket berubah hanya setelah disetujui.',
   },
   stores: {
     href: '/admin/toko',
@@ -83,9 +90,13 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
   useEffect(() => {
     if (gate.state !== 'admin') return;
     let active = true;
-    api.request('getAdminSummary').then((summary) => {
+    Promise.all([
+      api.request('getAdminSummary'),
+      api.request('adminListPlanRequests', { query: { status: 'menunggu_review' } }).then((q) => q.pending).catch(() => 0),
+    ]).then(([summary, waitingPlanRequests]) => {
       if (!active) return;
       setNotifications({
+        waitingPlanRequests,
         waitingRegistrations: summary.registrations.waiting,
         trialsEndingSoon: summary.stores.trialsEndingIn7Days,
         refusedToday: summary.audit.refusedToday,
@@ -138,6 +149,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
     );
   } else if (gate.state === 'needs-code') content = <TotpForm onVerified={check} onAccessLost={accessLost} />;
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
+  else if (section === 'planRequests') content = <PlanRequestQueue onAccessLost={accessLost} />;
   else if (section === 'stores') {
     content = detailId ? <StoreDetail storeId={detailId} onAccessLost={accessLost} /> : <StoreDirectory onAccessLost={accessLost} />;
   } else if (section === 'summary') {

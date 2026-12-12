@@ -32,6 +32,7 @@ import { api, type ResponseOf } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
+import { PlanRequestsSection } from './plan-requests';
 
 type Billing = ResponseOf<'getMerchantBilling'>;
 type InvoiceItem = Billing['invoices'][number];
@@ -437,7 +438,7 @@ function View({ data }: { data: Billing }) {
 export function BillingSection() {
   const { store } = useMerchantStore();
   const billing = useLoad((signal) => api.request('getMerchantBilling', { params: { storeId: store.storeId }, signal }), store.storeId);
-  if (billing.data) return <View key={store.storeId} data={billing.data} />;
+  if (billing.data) return <><View key={store.storeId} data={billing.data} /><PlanRequestsSection /></>;
   if (billing.error) return <ErrorBlock error={billing.error} onRetry={billing.reload} retrying={billing.loading} />;
   return <StatusBlock kind="loading" title="Memuat langganan…" />;
 }

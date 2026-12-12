@@ -17,6 +17,7 @@ import {
   User,
   UserCheck,
   Users,
+  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ export interface AdminSection {
 
 export interface AdminNotifications {
   waitingRegistrations: number;
+  waitingPlanRequests: number;
   trialsEndingSoon: number;
   refusedToday: number;
 }
@@ -60,6 +62,7 @@ interface Props {
 const SECTION_ICONS: Record<string, LucideIcon> = {
   summary: LayoutDashboard,
   registrations: UserCheck,
+  planRequests: Wallet,
   stores: Store,
   users: Users,
   audit: ShieldAlert,
@@ -93,6 +96,7 @@ export function AdminShell({
 
   const totalAlerts =
     (notifications?.waitingRegistrations ?? 0) +
+    (notifications?.waitingPlanRequests ?? 0) +
     (notifications?.trialsEndingSoon ?? 0) +
     (notifications?.refusedToday ?? 0);
 
@@ -104,7 +108,7 @@ export function AdminShell({
   const renderNavLinks = (onNavigate?: () => void) =>
     Object.entries(sections).map(([key, { href, menu }]) => {
       const Icon = SECTION_ICONS[key] ?? LayoutGrid;
-      const badgeCount = key === 'registrations' ? (notifications?.waitingRegistrations ?? 0) : 0;
+      const badgeCount = key === 'registrations' ? (notifications?.waitingRegistrations ?? 0) : key === 'planRequests' ? (notifications?.waitingPlanRequests ?? 0) : 0;
       const active = key === current;
       return (
         <Link
@@ -278,6 +282,18 @@ export function AdminShell({
                             <span className="font-medium">Pendaftaran menunggu</span>
                             <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-extrabold tabular-nums text-primary-strong">
                               {notifications.waitingRegistrations}
+                            </span>
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/admin/permohonan"
+                            onClick={() => setOpenMenu(null)}
+                            className="flex min-h-12 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
+                          >
+                            <span className="font-medium">Permohonan paket menunggu</span>
+                            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-extrabold tabular-nums text-primary-strong">
+                              {notifications.waitingPlanRequests}
                             </span>
                           </Link>
                         </li>
