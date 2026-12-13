@@ -8,10 +8,12 @@ test.use({ serviceWorkers: 'block' });
 const ID = uuid(7);
 const R = '/v1/merchant-registrations';
 const waiting = { status: 'menunggu_verifikasi', storeName: 'Sayur Bu Sri', rejectionReason: null };
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 
 const routes: Record<string, Responder> = {
   'GET /v1/markets': () => ok(apiSchema.marketList, { items: [{ id: uuid(1), name: 'Pasar Legi', city: 'Solo' }] }),
   [`POST ${R}`]: () => ok(apiSchema.registrationCreated, { registrationId: ID, ...OTP_SENT }, 201),
+  [`POST ${R}/${ID}/photo`]: () => ({ status: 204 }),
   [`POST ${R}/${ID}/verify`]: () => ok(apiSchema.registrationStatus, waiting),
   [`GET ${R}/${ID}`]: () => ok(apiSchema.registrationStatus, waiting),
 };
@@ -21,16 +23,25 @@ async function fill(page: Page) {
   await page.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
   await page.getByLabel('Nama toko').fill('Sayur Bu Sri');
   await page.getByLabel('Pasar').selectOption({ label: 'Pasar Legi (Solo)' });
+  await page.getByLabel('Los atau blok').fill('B-12');
   await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
 }
-const send = (page: Page) => page.getByRole('button', { name: 'Kirim kode ke WhatsApp' }).click();
+const send = (page: Page) => page.getByRole('button', { name: 'Lanjut ke foto lapak' }).click();
+async function uploadPhoto(page: Page) {
+  await page.getByLabel('Foto lapak').setInputFiles({ name: 'lapak.png', mimeType: 'image/png', buffer: TINY_PNG });
+  await expect(page.getByAltText('Pratinjau foto lapak')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ganti foto' })).toBeVisible();
+  await page.getByRole('button', { name: 'Kirim foto & lanjut' }).click();
+}
 const check = (page: Page) => page.getByRole('button', { name: 'Verifikasi' }).click();
 const storage = (page: Page) => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
 
-test('signs a merchant up in three steps and keeps nothing personal in the browser', async ({ page }) => {
+test('signs a merchant up in four steps with location and stall photo, keeping nothing personal in the browser', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -7.5666, longitude: 110.8166 });
   const calls = await mockApi(page, routes);
   await page.goto('/daftar');
-  await expect(page.getByText('Langkah 1 dari 3')).toBeVisible();
+  await expect(page.getByText('Langkah 1 dari 4')).toBeVisible();
   await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/daftar-360.png`, fullPage: true });
@@ -42,18 +53,36 @@ test('signs a merchant up in three steps and keeps nothing personal in the brows
   await checkScreen(page);
 
   await fill(page);
+  await page.getByRole('button', { name: 'Pakai lokasi saya sekarang' }).click();
+  await expect(page.getByText('Lokasi tersimpan')).toBeVisible();
   await send(page);
-  await expect(page.getByText('Langkah 2 dari 3')).toBeVisible();
+
+  await expect(page.getByText('Langkah 2 dari 4')).toBeVisible();
+  await expect(page.getByText('Foto lapak hanya dilihat tim BakulanKu untuk memastikan lapak Anda nyata. Tidak tampil di toko.')).toBeVisible();
   expect(calls.find((c) => c.key === `POST ${R}`)?.body).toEqual({
-    name: 'Sri Wahyuni', phone: '+6281234567890', storeName: 'Sayur Bu Sri', marketId: uuid(1), goodsCategory: 'sayur_buah',
+    name: 'Sri Wahyuni',
+    phone: '+6281234567890',
+    storeName: 'Sayur Bu Sri',
+    marketId: uuid(1),
+    stall: 'B-12',
+    goodsCategory: 'sayur_buah',
+    location: { latitude: -7.5666, longitude: 110.8166 },
   });
+  await checkScreen(page);
+
+  await uploadPhoto(page);
+  const photoBody = calls.find((c) => c.key === `POST ${R}/${ID}/photo`)?.body as { contentType: string; data: string } | undefined;
+  expect(photoBody?.contentType).toBe('image/jpeg');
+  expect(photoBody?.data.length).toBeGreaterThanOrEqual(100);
+
+  await expect(page.getByText('Langkah 3 dari 4')).toBeVisible();
   expect(await storage(page)).not.toMatch(/81234|Sri/);
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/daftar-kode-360.png`, fullPage: true });
 
   await page.getByLabel('Kode 6 angka').fill('123456');
   await check(page);
-  await expect(page.getByText('Langkah 3 dari 3')).toBeVisible();
+  await expect(page.getByText('Langkah 4 dari 4')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Menunggu verifikasi' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Menunggu verifikasi' }).locator('xpath=..')).toContainText(/1\s×\s24\sjam/);
   expect(await storage(page)).not.toMatch(/81234|123456/);
@@ -66,11 +95,27 @@ test('going back without changes returns to the code instead of asking for a new
   await page.goto('/daftar');
   await fill(page);
   await send(page);
+  await uploadPhoto(page);
   await page.getByRole('button', { name: 'Ubah data' }).click();
   await expect(page.getByLabel('Nama toko')).toHaveValue('Sayur Bu Sri');
   await send(page);
   await expect(page.getByLabel('Kode 6 angka')).toBeVisible();
   expect(calls.filter((c) => c.key === `POST ${R}`)).toHaveLength(1);
+});
+
+test('returns to the photo step when verify answers 409 foto_belum_ada', async ({ page }) => {
+  await mockApi(page, {
+    ...routes,
+    [`POST ${R}/${ID}/verify`]: () => refused(409, 'foto_belum_ada', 'Unggah foto lapak dulu sebelum verifikasi.'),
+  });
+  await page.goto('/daftar');
+  await fill(page);
+  await send(page);
+  await uploadPhoto(page);
+  await page.getByLabel('Kode 6 angka').fill('123456');
+  await check(page);
+  await expect(page.getByText('Langkah 2 dari 4')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Unggah foto lapak dulu' })).toBeVisible();
 });
 
 test('survives a reload while the person is reading the code in WhatsApp', async ({ page }) => {
@@ -82,6 +127,7 @@ test('survives a reload while the person is reading the code in WhatsApp', async
   await page.goto('/daftar');
   await fill(page);
   await send(page);
+  await uploadPhoto(page);
   await expect(page.getByLabel('Kode 6 angka')).toBeVisible();
 
   await page.reload();
@@ -107,6 +153,7 @@ test('explains when the number already has a registration being checked', async 
   await page.goto('/daftar');
   await fill(page);
   await send(page);
+  await uploadPhoto(page);
   await page.getByLabel('Kode 6 angka').fill('123456');
   await check(page);
   await expect(page.getByRole('heading', { name: 'Pendaftaran Anda sedang diperiksa' })).toBeVisible();
@@ -130,6 +177,7 @@ test('shows the API messages for a wrong code and a code asked too soon', async 
     ...routes, [`POST ${R}/${ID}/verify`]: () => refused(400, 'kode_salah', 'Kode salah. Masih bisa coba 4 kali lagi.'),
   });
   await send(page);
+  await uploadPhoto(page);
   await page.getByLabel('Kode 6 angka').fill('000000');
   await check(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Kode salah' })).toBeVisible();
@@ -156,6 +204,7 @@ test('lets the visitor enter a market name and city manually when not listed', a
   await page.getByLabel('Pasar').selectOption({ label: 'Pasar belum terdaftar (isi manual)' });
   await expect(page.getByLabel('Nama pasar')).toBeVisible();
   await expect(page.getByLabel('Kota / kabupaten')).toBeVisible();
+  await page.getByLabel('Los atau blok').fill('Los 7 blok C');
   await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
 
   await send(page);
@@ -167,13 +216,14 @@ test('lets the visitor enter a market name and city manually when not listed', a
   await page.getByLabel('Kota / kabupaten').fill('Banyumas');
   await checkScreen(page);
   await send(page);
-  await expect(page.getByText('Langkah 2 dari 3')).toBeVisible();
+  await expect(page.getByText('Langkah 2 dari 4')).toBeVisible();
   expect(calls.find((c) => c.key === `POST ${R}`)?.body).toEqual({
     name: 'Sri Wahyuni',
     phone: '+6281234567890',
     storeName: 'Sayur Bu Sri',
     customMarketName: 'Pasar Wage',
     customMarketCity: 'Banyumas',
+    stall: 'Los 7 blok C',
     goodsCategory: 'sayur_buah',
   });
 });

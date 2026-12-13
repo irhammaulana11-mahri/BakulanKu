@@ -1,7 +1,7 @@
 'use client';
 
 import { GOODS_CATEGORIES } from '@bakulanku/shared';
-import { RotateCw } from 'lucide-react';
+import { MapPin, RotateCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
@@ -15,6 +15,8 @@ import { useHydrated } from '@/lib/use-hydrated';
 
 const LINK = 'inline-flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4';
 
+const LOCATION_UNAVAILABLE = 'Lokasi tidak terbaca. Anda tetap bisa mendaftar, tetapi pendaftaran lebih cepat dicek bila ada lokasi.';
+
 interface Props {
   values: FormValues;
   onChange: (values: FormValues) => void;
@@ -22,7 +24,7 @@ interface Props {
   onSubmit: (body: RegistrationBody) => Promise<void>;
 }
 
-/** Step 1: five fields and an optional referral code (PRD section 6). */
+/** Step 1: merchant and stall fields, optional GPS location, and optional referral code. */
 export function RegistrationForm({ values, onChange, onSubmit }: Props) {
   const hydrated = useHydrated();
   const form = useRef<HTMLFormElement>(null);
@@ -31,6 +33,8 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string>();
 
   const loadMarkets = useCallback(async () => {
     setMarketError(undefined);
@@ -45,11 +49,37 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
   // Take the person to the first field that needs fixing.
   useEffect(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), [errors]);
 
-  const bind = (field: keyof FormValues) => ({
+  const bind = (field: Exclude<keyof FormValues, 'location'>) => ({
     value: values[field],
     error: errors[field],
     onChange: (event: { target: { value: string } }) => onChange({ ...values, [field]: event.target.value }),
   });
+
+  function pickLocation() {
+    setLocationError(undefined);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError(LOCATION_UNAVAILABLE);
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        onChange({
+          ...values,
+          location: {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          },
+        });
+        setLocating(false);
+      },
+      () => {
+        setLocationError(LOCATION_UNAVAILABLE);
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -95,13 +125,59 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
       {markets?.length === 0 && (
         <p className="text-sm text-muted-foreground">Belum ada pasar terdaftar. Anda tetap bisa memilih &quot;Pasar belum terdaftar (isi manual)&quot;.</p>
       )}
+      <TextField label="Los atau blok" hint="Contoh: B-12 atau Los 7 blok C" maxLength={40} {...bind('stall')} />
       <SelectField label="Jenis dagangan" {...bind('goodsCategory')}>
         <option value="">Pilih jenis dagangan</option>
         {GOODS_CATEGORIES.map((category) => <option key={category} value={category}>{GOODS_LABELS[category]}</option>)}
       </SelectField>
+      <div className="space-y-2.5 rounded-xl border border-border bg-surface/60 p-4">
+        <div>
+          <p className="text-base font-semibold">
+            Lokasi lapak <span className="font-normal text-muted-foreground">(boleh dikosongkan)</span>
+          </p>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Lokasi hanya dilihat tim BakulanKu untuk memastikan lapak Anda nyata.
+          </p>
+        </div>
+        {values.location ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-success-strong">
+              <MapPin aria-hidden className="size-4 shrink-0" />
+              Lokasi tersimpan
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onChange({ ...values, location: null });
+                setLocationError(undefined);
+              }}
+            >
+              Hapus
+            </Button>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            loading={locating}
+            disabled={!hydrated}
+            onClick={pickLocation}
+            className="w-full sm:w-auto"
+          >
+            <MapPin aria-hidden />
+            Pakai lokasi saya sekarang
+          </Button>
+        )}
+        {locationError && (
+          <p className="rounded-lg bg-primary-soft px-3 py-2 text-sm font-medium text-primary-strong">
+            {locationError}
+          </p>
+        )}
+      </div>
       <TextField label="Kode referral" optional autoCapitalize="characters" maxLength={20} {...bind('referralCode')} />
       <FormError message={error} />
-      <Button type="submit" size="lg" disabled={!hydrated} loading={sending}>Kirim kode ke WhatsApp</Button>
+      <Button type="submit" size="lg" disabled={!hydrated} loading={sending}>Lanjut ke foto lapak</Button>
       <div>
         <p className="text-sm text-muted-foreground">Dengan mendaftar, Anda menyetujui:</p>
         <div className="flex flex-wrap gap-x-6">

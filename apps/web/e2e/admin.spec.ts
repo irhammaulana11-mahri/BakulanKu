@@ -6,11 +6,15 @@ import { mockApi, ok, refused, uuid, type Responder } from './mock-api';
 test.use({ serviceWorkers: 'block' });
 
 const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 const registration = (n: number, storeName: string) => ({
   id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi', customMarketCity: null, isNewMarket: false,
   goodsCategory: 'sayur_buah', referralCode: n === 1 ? 'PASAR01' : null, status: 'menunggu_verifikasi',
   otpVerifiedAt: '2026-12-07T01:05:00.000Z', createdAt: '2026-12-07T01:00:00.000Z',
   warnings: [],
+  stall: 'B-12',
+  location: { latitude: -7.5666, longitude: 110.8166 },
+  hasPhoto: true,
 });
 const first = registration(1, 'Sayur Bu Sri');
 const second = registration(2, 'Warung Pak Joko');
@@ -26,7 +30,15 @@ const queue: Responder = (_request, url) => {
     : ok(apiSchema.adminRegistrationList, { items: [first, second], nextCursor: second.id });
 };
 const totp: Responder = () => ok(apiSchema.totpState, { verified: true });
-const base = { 'GET /v1/me': me, 'GET /v1/admin/totp': totp, 'GET /v1/admin/merchant-registrations': queue };
+const photoReply: Responder = () => ({ status: 200, raw: TINY_PNG, contentType: 'image/png' });
+const base = {
+  'GET /v1/me': me,
+  'GET /v1/admin/totp': totp,
+  'GET /v1/admin/merchant-registrations': queue,
+  [`GET /v1/admin/merchant-registrations/${first.id}/photo`]: photoReply,
+  [`GET /v1/admin/merchant-registrations/${second.id}/photo`]: photoReply,
+  [`GET /v1/admin/merchant-registrations/${third.id}/photo`]: photoReply,
+};
 const approve = `POST /v1/admin/merchant-registrations/${first.id}/approve`;
 const reject = `POST /v1/admin/merchant-registrations/${second.id}/reject`;
 
@@ -75,6 +87,15 @@ test('approves with the suggested link, after showing why another link is refuse
   const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sri' });
   await expect(sheet.getByText('+628130000001', { exact: true })).toBeVisible();
   await expect(sheet.getByText('PASAR01')).toBeVisible();
+  await expect(sheet.getByText('B-12')).toBeVisible();
+  await expect(sheet.getByRole('img', { name: 'Foto lapak' })).toBeVisible();
+  const mapLink = sheet.getByRole('link', { name: 'Lihat di peta' });
+  await expect(mapLink).toHaveAttribute('href', 'https://www.openstreetmap.org/?mlat=-7.5666&mlon=110.8166#map=18/-7.5666/110.8166');
+  await expect(mapLink).toHaveAttribute('target', '_blank');
+  await expect(mapLink).toHaveAttribute('rel', 'noopener noreferrer');
+  await sheet.getByRole('button', { name: 'Perbesar foto lapak' }).click();
+  await expect(page.getByRole('dialog', { name: 'Foto lapak diperbesar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tutup foto lapak' }).click();
   await expect(sheet.getByLabel('Link toko')).toHaveValue('sayur-bu-sri');
   await checkScreen(page, 'dialog');
   await page.screenshot({ path: `${SCREENSHOTS}/admin-detail-360.png` });
@@ -148,10 +169,15 @@ test('tells a non-admin kindly and lets them change account', async ({ page }) =
 test('shows registration warnings as hints without blocking the queue at 360px', async ({ page }) => {
   const warned = {
     ...registration(5, 'Sayur Bu Sari'),
+    stall: null,
+    location: null,
+    hasPhoto: false,
     warnings: [
       { code: 'nama_toko_mirip' as const, detail: 'Sayur Bu Sri' },
       { code: 'nomor_pernah_ditolak' as const, detail: null },
       { code: 'nomor_mirip' as const, detail: null },
+      { code: 'perangkat_sama' as const, detail: null },
+      { code: 'tanpa_titik_lokasi' as const, detail: null },
     ],
   };
   await mockApi(page, {
@@ -163,5 +189,12 @@ test('shows registration warnings as hints without blocking the queue at 360px',
   await expect(page.getByText('Nama toko mirip dengan "Sayur Bu Sri". Cek apakah ini lapak yang sama.')).toBeVisible();
   await expect(page.getByText('Nomor ini pernah ditolak sebelumnya.')).toBeVisible();
   await expect(page.getByText('Nomor ini mirip dengan nomor lain yang sudah terdaftar.')).toBeVisible();
+  await expect(page.getByText('Beberapa pendaftaran datang dari tempat yang sama dalam 24 jam.')).toBeVisible();
+  await expect(page.getByText('Pendaftar tidak mengirim lokasi lapak.')).toBeVisible();
   await checkScreen(page);
+
+  await page.getByRole('button', { name: /Sayur Bu Sari/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sari' });
+  await expect(sheet.getByText('Tidak ada foto')).toBeVisible();
+  await expect(sheet.getByText('Tanpa lokasi')).toBeVisible();
 });

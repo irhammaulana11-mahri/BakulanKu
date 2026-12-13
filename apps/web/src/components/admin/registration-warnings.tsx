@@ -14,6 +14,10 @@ function warningText(warning: Warning): string {
       return 'Nomor ini pernah ditolak sebelumnya.';
     case 'nomor_mirip':
       return 'Nomor ini mirip dengan nomor lain yang sudah terdaftar.';
+    case 'perangkat_sama':
+      return 'Beberapa pendaftaran datang dari tempat yang sama dalam 24 jam.';
+    case 'tanpa_titik_lokasi':
+      return 'Pendaftar tidak mengirim lokasi lapak.';
   }
 }
 

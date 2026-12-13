@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { ApiError, api, errorMessage, type ResponseOf } from '@/lib/api';
 import { EMPTY_FORM, type RegistrationBody } from '@/lib/registration-form';
 import { RegistrationForm } from './registration-form';
+import { StallPhotoStep } from './stall-photo-step';
 
 /**
  * Only the random registration id is kept, and only for this tab: a cheap phone may reload the page
@@ -31,12 +32,18 @@ const stored = {
 type Status = ResponseOf<'getRegistration'>;
 type View =
   | { step: 'form' }
+  | { step: 'photo'; id: string; wait: number; phone?: string; error?: string }
   | { step: 'code'; id: string; wait: number; phone?: string }
   | { step: 'status'; id: string; registration: Status }
   | { step: 'taken'; message: string }
   | { step: 'failed'; id: string; error: unknown };
 
-const STEPS = { form: [1, 'Data lapak'], code: [2, 'Kode WhatsApp'], status: [3, 'Status pendaftaran'] } as const;
+const STEPS = {
+  form: [1, 'Data lapak'],
+  photo: [2, 'Foto lapak'],
+  code: [3, 'Kode WhatsApp'],
+  status: [4, 'Status pendaftaran'],
+} as const;
 
 type Heading = 'h2' | 'h3';
 
@@ -50,14 +57,14 @@ function Result({ as: Title, icon, title, children }: { as: Heading; icon: React
   );
 }
 
-/** The 3-step merchant sign-up, on the landing page and on /daftar. `heading` fits the page outline. */
+/** The 4-step merchant sign-up on /daftar. `heading` fits the page outline. */
 export function SignUpFlow({ heading }: { heading: Heading }) {
   const [view, setView] = useState<View>({ step: 'form' });
   const [values, setValues] = useState(EMPTY_FORM);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string>();
-  // Sending unchanged data again would only hit the resend limit: go back to the code instead.
-  const sent = useRef<{ data: string; id: string; resendAt: number; phone: string }>(undefined);
+  // Sending unchanged data again would only hit the resend limit: go back to the photo/code instead.
+  const sent = useRef<{ data: string; id: string; resendAt: number; phone: string; photoUploaded: boolean }>(undefined);
 
   const restart = useCallback(() => {
     stored.clear();
@@ -90,19 +97,34 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
     if (previous?.data === data) {
       const wait = Math.max(0, Math.ceil((previous.resendAt - Date.now()) / 1000));
       stored.set(previous.id);
-      return setView({ step: 'code', id: previous.id, wait, phone: previous.phone });
+      return setView(
+        previous.photoUploaded
+          ? { step: 'code', id: previous.id, wait, phone: previous.phone }
+          : { step: 'photo', id: previous.id, wait, phone: previous.phone },
+      );
     }
     const created = await api.request('createRegistration', { body });
     const { registrationId: id, resendAfterSeconds: wait } = created;
-    sent.current = { data, id, resendAt: Date.now() + wait * 1000, phone: values.phone };
+    sent.current = { data, id, resendAt: Date.now() + wait * 1000, phone: values.phone, photoUploaded: false };
     stored.set(id);
-    setView({ step: 'code', id, wait, phone: values.phone });
+    setView({ step: 'photo', id, wait, phone: values.phone });
   }
 
   async function verify(id: string, code: string) {
     try {
       show(id, await api.request('verifyRegistration', { params: { registrationId: id }, body: { code } }));
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'foto_belum_ada') {
+        if (sent.current?.id === id) sent.current.photoUploaded = false;
+        setView({
+          step: 'photo',
+          id,
+          wait: view.step === 'code' ? view.wait : 0,
+          phone: view.step === 'code' ? view.phone : undefined,
+          error: error.message,
+        });
+        return;
+      }
       if (!(error instanceof ApiError && error.code === 'pendaftaran_aktif')) throw error;
       restart();
       setView({ step: 'taken', message: error.message });
@@ -132,7 +154,23 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
 
   let content: ReactNode;
   if (view.step === 'form') content = <RegistrationForm values={values} onChange={setValues} onSubmit={register} />;
-  else if (view.step === 'code') {
+  else if (view.step === 'photo') {
+    content = (
+      <StallPhotoStep
+        key={view.id}
+        registrationId={view.id}
+        initialError={view.error}
+        onUploaded={() => {
+          if (sent.current?.id === view.id) sent.current.photoUploaded = true;
+          setView({ step: 'code', id: view.id, wait: view.wait, phone: view.phone });
+        }}
+        onBack={() => {
+          stored.clear();
+          setView({ step: 'form' });
+        }}
+      />
+    );
+  } else if (view.step === 'code') {
     content = (
       <OtpStep
         key={view.id}
@@ -188,10 +226,10 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
     }
   }
 
-  const step = view.step === 'form' || view.step === 'code' || view.step === 'status' ? STEPS[view.step] : undefined;
+  const step = view.step === 'form' || view.step === 'photo' || view.step === 'code' || view.step === 'status' ? STEPS[view.step] : undefined;
   return (
     <>
-      {step && <p className="mb-3 font-bold text-muted-foreground">Langkah {step[0]} dari 3: {step[1]}</p>}
+      {step && <p className="mb-3 font-bold text-muted-foreground">Langkah {step[0]} dari 4: {step[1]}</p>}
       {content}
     </>
   );

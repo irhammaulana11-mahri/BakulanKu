@@ -71,6 +71,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
                 <td className="px-4 py-3 text-sm text-muted-foreground">
                   {item.marketName}
                   {item.isNewMarket && <Badge tone="outline" className="ml-2">Pasar baru</Badge>}
+                  {item.stall && <span className="block text-xs">Los: {item.stall}</span>}
                 </td>
                 <td className="px-4 py-3 text-sm">{GOODS_LABELS[item.goodsCategory]}</td>
                 <td className="px-4 py-3 whitespace-nowrap">

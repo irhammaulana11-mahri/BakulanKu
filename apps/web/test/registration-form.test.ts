@@ -4,21 +4,27 @@ import { EMPTY_FORM, OTHER_MARKET, checkRegistration } from '@/lib/registration-
 const filled = {
   name: ' Sri Wahyuni ', phone: '0812 3456 7890', storeName: 'Sayur Bu Sri',
   marketId: '00000000-0000-4000-8000-000000000001', customMarketName: '', customMarketCity: '',
-  goodsCategory: 'sayur_buah', referralCode: '',
+  stall: ' B-12 ', goodsCategory: 'sayur_buah', referralCode: '', location: null,
 };
 
 describe('checkRegistration', () => {
-  it('builds the request, normalised, without an empty referral code', () => {
+  it('builds the request, normalised, without an empty referral code or location', () => {
     expect(checkRegistration(filled)).toEqual({
       body: {
         name: 'Sri Wahyuni', phone: '+6281234567890', storeName: 'Sayur Bu Sri',
-        marketId: filled.marketId, goodsCategory: 'sayur_buah',
+        marketId: filled.marketId, stall: 'B-12', goodsCategory: 'sayur_buah',
       },
     });
   });
 
-  it('keeps a referral code that was filled in', () => {
-    expect(checkRegistration({ ...filled, referralCode: ' PASAR01 ' }).body?.referralCode).toBe('PASAR01');
+  it('keeps a referral code and location that were filled in', () => {
+    const result = checkRegistration({
+      ...filled,
+      referralCode: ' PASAR01 ',
+      location: { latitude: -7.5666, longitude: 110.8166 },
+    });
+    expect(result.body?.referralCode).toBe('PASAR01');
+    expect(result.body?.location).toEqual({ latitude: -7.5666, longitude: 110.8166 });
   });
 
   it('says in Indonesian what is missing, per field', () => {
@@ -27,10 +33,14 @@ describe('checkRegistration', () => {
       phone: 'Isi nomor WhatsApp yang benar, contoh 0812 3456 7890.',
       storeName: 'Isi nama toko, minimal 2 huruf.',
       marketId: 'Pilih pasar tempat Anda berjualan.',
+      stall: 'Isi los atau blok lapak Anda, maksimal 40 huruf.',
       goodsCategory: 'Pilih jenis dagangan.',
     });
     expect(checkRegistration({ ...filled, referralCode: 'x'.repeat(21) }).errors).toEqual({
       referralCode: 'Kode referral paling panjang 20 huruf.',
+    });
+    expect(checkRegistration({ ...filled, stall: 'x'.repeat(41) }).errors).toEqual({
+      stall: 'Isi los atau blok lapak Anda, maksimal 40 huruf.',
     });
   });
 
@@ -51,6 +61,7 @@ describe('checkRegistration', () => {
         storeName: 'Sayur Bu Sri',
         customMarketName: 'Pasar Wage',
         customMarketCity: 'Banyumas',
+        stall: 'B-12',
         goodsCategory: 'sayur_buah',
       },
     });

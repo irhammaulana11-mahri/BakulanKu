@@ -5,6 +5,8 @@ import { apiSchema } from '@bakulanku/shared';
 export interface Reply {
   status?: number;
   body?: unknown;
+  raw?: Buffer | string;
+  contentType?: string;
   headers?: Record<string, string>;
 }
 export type Responder = (request: Request, url: URL) => Reply;
@@ -32,7 +34,11 @@ export async function mockApi(page: Page, routes: Record<string, Responder>) {
     await route.fulfill({
       status: reply.status ?? 200,
       headers: reply.headers,
-      ...(reply.body === undefined ? {} : { json: reply.body }),
+      ...(reply.raw !== undefined
+        ? { body: reply.raw, contentType: reply.contentType }
+        : reply.body === undefined
+          ? {}
+          : { json: reply.body }),
     });
   });
   return calls;

@@ -11,8 +11,10 @@ export const EMPTY_FORM = {
   marketId: '',
   customMarketName: '',
   customMarketCity: '',
+  stall: '',
   goodsCategory: '',
   referralCode: '',
+  location: null as { latitude: number; longitude: number } | null,
 };
 
 export type FormValues = typeof EMPTY_FORM;
@@ -20,21 +22,26 @@ export type FormErrors = Partial<Record<keyof FormValues, string>>;
 
 export type RegistrationBody = z.output<typeof apiSchema.registrationBody>;
 
-const MESSAGES: Record<keyof FormValues, string> = {
+const MESSAGES: Record<Exclude<keyof FormValues, 'location'>, string> = {
   name: 'Isi nama Anda, minimal 2 huruf.',
   phone: 'Isi nomor WhatsApp yang benar, contoh 0812 3456 7890.',
   storeName: 'Isi nama toko, minimal 2 huruf.',
   marketId: 'Pilih pasar tempat Anda berjualan.',
   customMarketName: 'Isi nama pasar, minimal 2 huruf.',
   customMarketCity: 'Isi nama kota atau kabupaten, minimal 2 huruf.',
+  stall: 'Isi los atau blok lapak Anda, maksimal 40 huruf.',
   goodsCategory: 'Pilih jenis dagangan.',
   referralCode: 'Kode referral paling panjang 20 huruf.',
 };
 
 /** The contract decides what is valid; this picks the part of it that matches the choice and puts its refusals into words, per field. */
 export function checkRegistration(values: FormValues): { body: RegistrationBody; errors?: never } | { errors: FormErrors; body?: never } {
-  const { referralCode, customMarketName, customMarketCity, marketId, ...rest } = values;
-  const common = { ...rest, ...(referralCode.trim() ? { referralCode } : {}) };
+  const { referralCode, customMarketName, customMarketCity, marketId, location, ...rest } = values;
+  const common = {
+    ...rest,
+    ...(referralCode.trim() ? { referralCode } : {}),
+    ...(location ? { location } : {}),
+  };
   const parsed = marketId === OTHER_MARKET
     ? apiSchema.registrationByCustomMarket.safeParse({ ...common, customMarketName, customMarketCity })
     : apiSchema.registrationByMarketId.safeParse({ ...common, marketId });
@@ -42,7 +49,7 @@ export function checkRegistration(values: FormValues): { body: RegistrationBody;
   return {
     errors: Object.fromEntries(parsed.error.issues.map((issue) => {
       const field = issue.path[0] as keyof FormValues;
-      return [field, MESSAGES[field]];
+      return [field, field === 'location' ? 'Titik lokasi tidak valid.' : MESSAGES[field]];
     })),
   };
 }

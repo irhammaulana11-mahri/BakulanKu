@@ -1,8 +1,8 @@
 'use client';
 
 import { apiSchema } from '@bakulanku/shared';
-import { MessageCircle } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { ExternalLink, MessageCircle, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,15 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   const [fieldError, setFieldError] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const photoDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = photoDialogRef.current;
+    if (!dialog) return;
+    if (photoOpen && !dialog.open) dialog.showModal();
+    else if (!photoOpen && dialog.open) dialog.close();
+  }, [photoOpen]);
 
   async function send(work: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -91,10 +100,17 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     ['Nama pendaftar', registration.name],
     ['Nomor WhatsApp', registration.phone],
     ['Pasar', registration.isNewMarket ? `${registration.marketName}, ${registration.customMarketCity} (belum terdaftar)` : registration.marketName],
+    ['Los / blok', registration.stall ?? 'Tidak diisi'],
     ['Jenis dagangan', GOODS_LABELS[registration.goodsCategory]],
     ['Kode referral', registration.referralCode ?? 'Tidak ada'],
     ['Waktu daftar', formatTime(registration.createdAt)],
   ];
+
+  const location = registration.location;
+  const osmUrl = location
+    ? `https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}#map=18/${location.latitude}/${location.longitude}`
+    : null;
+  const photoUrl = `/api/v1/admin/merchant-registrations/${id}/photo`;
 
   const waDigits = registration.phone.replace(/\D/g, '');
   const waNumber = waDigits.startsWith('0') ? `62${waDigits.slice(1)}` : waDigits;
@@ -174,7 +190,49 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
               <dd className="text-right text-sm font-semibold break-words">{value}</dd>
             </div>
           ))}
+          <div className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-sm text-muted-foreground">Lokasi lapak</dt>
+            <dd className="text-right text-sm font-semibold">
+              {osmUrl ? (
+                <a
+                  href={osmUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center gap-1.5 text-primary-strong underline underline-offset-4"
+                >
+                  Lihat di peta
+                  <ExternalLink aria-hidden className="size-4" />
+                </a>
+              ) : (
+                <span className="inline-flex min-h-12 items-center text-muted-foreground">Tanpa lokasi</span>
+              )}
+            </dd>
+          </div>
         </dl>
+
+        <div className="space-y-2 rounded-2xl border bg-card p-4">
+          <p className="text-sm font-semibold text-foreground">Foto lapak</p>
+          {registration.hasPhoto ? (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setPhotoOpen(true)}
+                aria-label="Perbesar foto lapak"
+                className="block min-h-12 w-full max-w-xs cursor-zoom-in overflow-hidden rounded-xl border border-border bg-surface text-left focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- a private photo from our own API; next/image cannot fetch it */}
+                <img
+                  src={photoUrl}
+                  alt="Foto lapak"
+                  className="max-h-56 w-full object-contain"
+                />
+              </button>
+              <p className="text-xs text-muted-foreground">Ketuk foto untuk memperbesar.</p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Tidak ada foto</p>
+          )}
+        </div>
 
         {status === 'menunggu_verifikasi' && !rejecting && (
           <form id={formId} onSubmit={approve} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
@@ -231,6 +289,43 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
           </form>
         )}
       </div>
+
+      {registration.hasPhoto && (
+        <dialog
+          ref={photoDialogRef}
+          aria-label="Foto lapak diperbesar"
+          onCancel={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setPhotoOpen(false);
+          }}
+          // React lets a nested dialog's close event reach the sheet around it, which would close the sheet too.
+          onClose={(event) => {
+            event.stopPropagation();
+            setPhotoOpen(false);
+          }}
+          onClick={(event) => event.target === event.currentTarget && setPhotoOpen(false)}
+          className="m-auto max-h-[90dvh] max-w-2xl overflow-hidden rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-2xl backdrop:bg-foreground/70"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <p className="text-sm font-bold">Foto lapak — {storeName}</p>
+            <button
+              type="button"
+              onClick={() => setPhotoOpen(false)}
+              aria-label="Tutup foto lapak"
+              className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <X aria-hidden className="size-5" />
+            </button>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a private photo from our own API; next/image cannot fetch it */}
+          <img
+            src={photoUrl}
+            alt="Foto lapak"
+            className="max-h-[75dvh] w-full rounded-xl bg-surface object-contain"
+          />
+        </dialog>
+      )}
     </PreviewDrawer>
   );
 }

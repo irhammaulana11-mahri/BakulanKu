@@ -11,6 +11,7 @@ const registration = (n: number, storeName: string, status = 'menunggu_verifikas
   id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi', customMarketCity: null, isNewMarket: false,
   goodsCategory: 'sayur_buah', referralCode: null, status,
   otpVerifiedAt: '2026-12-07T01:05:00.000Z', createdAt: '2026-12-07T01:00:00.000Z',
+  warnings: [], stall: 'B-12', location: null, hasPhoto: false,
 });
 const items = [registration(1, 'Sayur Bu Sri'), registration(2, 'Warung Pak Joko'), registration(3, 'Bumbu Mbak Rini')];
 const routes = {

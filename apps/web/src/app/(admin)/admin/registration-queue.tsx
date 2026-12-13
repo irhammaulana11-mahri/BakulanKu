@@ -107,6 +107,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
         item.storeName.toLowerCase().includes(needle)
         || item.name.toLowerCase().includes(needle)
         || item.marketName.toLowerCase().includes(needle)
+        || (item.stall?.toLowerCase().includes(needle) ?? false)
       );
     });
   }, [items, search, goodsFilter]);
@@ -314,7 +315,9 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                             </Badge>
                             {item.isNewMarket && <Badge tone="outline">Pasar baru</Badge>}
                           </span>
-                          <span className="block truncate text-sm text-muted-foreground">{item.name} · {item.marketName}</span>
+                          <span className="block truncate text-sm text-muted-foreground">
+                            {item.name} · {item.marketName}{item.stall ? ` · ${item.stall}` : ''}
+                          </span>
                           <span className="block text-xs text-muted-foreground">Daftar {formatTime(item.createdAt)}</span>
                           <RegistrationWarnings warnings={item.warnings} className="mt-2" />
                         </span>

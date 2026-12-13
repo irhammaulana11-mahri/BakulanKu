@@ -39,6 +39,9 @@ export const endpoints = {
   createRegistration: {
     method: 'POST', path: '/v1/merchant-registrations', body: s.registrationBody, response: s.registrationCreated,
   },
+  merchantRegistrationPhoto: {
+    method: 'POST', path: '/v1/merchant-registrations/:registrationId/photo', params: s.params.registrationId, body: s.stallPhotoBody,
+  },
   resendRegistrationOtp: {
     method: 'POST', path: '/v1/merchant-registrations/:registrationId/otp', params: s.params.registrationId, response: s.otpSent,
   },
@@ -59,6 +62,10 @@ export const endpoints = {
   /* admin verification */
   listRegistrations: {
     method: 'GET', path: '/v1/admin/merchant-registrations', query: s.adminRegistrationQuery, response: s.adminRegistrationList,
+  },
+  /** The answer is the picture itself: it goes into an `<img src>`, not through the api client. */
+  adminRegistrationPhoto: {
+    method: 'GET', path: '/v1/admin/merchant-registrations/:registrationId/photo', params: s.params.registrationId,
   },
   approveRegistration: {
     method: 'POST', path: '/v1/admin/merchant-registrations/:registrationId/approve', params: s.params.registrationId,
