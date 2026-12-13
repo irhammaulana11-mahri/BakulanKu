@@ -33,6 +33,7 @@ const STORE = {
   phone: '+6281234567890',
   openingHours: { open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6] },
   isAcceptingOrders: true,
+  acceptsPrepay: true,
 };
 
 const CATALOG = {

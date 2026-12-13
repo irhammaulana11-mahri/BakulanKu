@@ -34,6 +34,7 @@ const STORE = {
   phone: '+6281234567890',
   openingHours: { open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6] },
   isAcceptingOrders: true,
+  acceptsPrepay: true,
 };
 
 const CATALOG = {
@@ -334,6 +335,60 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await expect(page.getByRole('link', { name: 'Hubungi lewat WhatsApp' }))
       .toHaveAttribute('href', 'https://wa.me/6281234567890');
     await checkScreen(page);
+  });
+
+  test('hides prepayment option when store does not accept prepay yet, and submits bayar_saat_ambil', async ({ page }) => {
+    const sentBodies: Record<string, unknown>[] = [];
+    await mockApi(page, storeRoutes({
+      [`GET /v1/stores/${SLUG}`]: () => ok(apiSchema.publicStore, { ...STORE, acceptsPrepay: false }),
+      [`POST /v1/stores/${SLUG}/orders`]: (request) => {
+        const body = apiSchema.createOrderBody.parse(request.postDataJSON());
+        sentBodies.push(body);
+        return ok(apiSchema.orderCreated, {
+          trackingToken: 'rahasia-token-baru',
+          order: {
+            id: ID.order,
+            number: 'BK-1043', code: 'BK-7K3M9R', phoneConfirmed: false, storeSlug: SLUG, parent: null, addOns: [], canAddOn: false,
+            status: 'baru',
+            storeName: STORE.name,
+            buyerName: body.buyerName,
+            source: 'web',
+            paymentMethod: body.paymentMethod,
+            pickupAt: body.pickupAt,
+            note: body.note ?? null,
+            estimatedTotal: 15_000,
+            finalTotal: null,
+            pickupCode: null, qris: null, payTo: null, proofs: [],
+            items: [
+              {
+                id: ID.orderItem1, productId: ID.cabai, unitId: ID.cabaiKg, productName: 'Cabai Rawit Merah', unit: 'kg',
+                requestedQuantity: '0.25', finalQuantity: null, unitPrice: 60_000, estimatedSubtotal: 15_000,
+                finalSubtotal: null, status: 'tersedia', allowSubstitute: false, replacesItemId: null, approval: null,
+              },
+            ],
+            history: [{ status: 'baru', at: '2026-12-07T02:00:00.000Z' }],
+            createdAt: '2026-12-07T02:00:00.000Z',
+          },
+        }, 201);
+      },
+    }));
+
+    await page.goto(`/${SLUG}`);
+    await page.locator('article', { hasText: 'Cabai Rawit Merah' }).getByRole('button', { name: '¼ kg' }).click();
+    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
+
+    await expect(dialog.getByRole('radio', { name: /Bayar saat ambil/ })).toBeChecked();
+    await expect(dialog.getByText('Bayar di muka')).toHaveCount(0);
+
+    await dialog.getByLabel('Nama Anda').fill('Bu Rina');
+    await dialog.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
+    await dialog.getByRole('button', { name: 'Kirim pesanan' }).click();
+
+    await expect(dialog.getByRole('heading', { name: 'Pesanan terkirim' })).toBeVisible();
+    expect(sentBodies).toHaveLength(1);
+    expect(sentBodies[0]?.paymentMethod).toBe('bayar_saat_ambil');
   });
 
   test('shows a friendly message when store is not found', async ({ page }) => {

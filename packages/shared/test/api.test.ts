@@ -492,7 +492,7 @@ describe('merchant sign-up with a market that is not listed', () => {
     const item = {
       id: id(), name: 'Bu Yati', phone: '081234562210', storeName: 'Sembako Bu Yati', marketName: 'Pasar Legi',
       goodsCategory: 'sembako', referralCode: null, status: 'menunggu_verifikasi', otpVerifiedAt: null,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(), warnings: [],
     };
     const parse = (extra: object) => api.adminRegistrationList.safeParse({ items: [{ ...item, ...extra }], nextCursor: null });
     expect(parse({ isNewMarket: true, customMarketCity: 'Solo' }).success).toBe(true);

@@ -82,6 +82,12 @@ export function CartSheet({
   const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!store.acceptsPrepay && form.paymentMethod === 'qris') {
+      setForm((prev) => (prev.paymentMethod === 'qris' ? { ...prev, paymentMethod: 'bayar_saat_ambil' } : prev));
+    }
+  }, [store.acceptsPrepay, form.paymentMethod]);
+
+  useEffect(() => {
     if (!open && step === 'done') {
       setStep('cart');
       setCreatedOrder(null);
@@ -130,7 +136,10 @@ export function CartSheet({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const checked = validateCheckout(form, lines);
+    const submittedForm: CheckoutFormValues = store.acceptsPrepay
+      ? form
+      : { ...form, paymentMethod: 'bayar_saat_ambil' };
+    const checked = validateCheckout(submittedForm, lines);
     if (Object.keys(checked).length > 0) {
       setErrors(checked);
       return;
@@ -141,7 +150,7 @@ export function CartSheet({
     setSubmitting(true);
     const idempotencyKey = (idempotencyKeyRef.current ??= newIdempotencyKey());
     try {
-      const body = buildCreateOrderBody(form, lines);
+      const body = buildCreateOrderBody(submittedForm, lines);
       const result = await api.request('createOrder', {
         params: { slug: store.slug },
         body,
@@ -171,6 +180,16 @@ export function CartSheet({
         : undefined;
 
   const canCheckout = store.isAcceptingOrders && lines.length > 0 && summary.unavailableCount === 0;
+  const effectivePaymentMethod: CheckoutFormValues['paymentMethod'] =
+    store.acceptsPrepay ? form.paymentMethod : 'bayar_saat_ambil';
+  const paymentChoices = store.acceptsPrepay
+    ? ([
+        ['bayar_saat_ambil', 'Bayar saat ambil', 'Tunai atau QRIS di lapak.'],
+        ['qris', 'Bayar di muka', 'QRIS atau transfer ke pedagang, lalu kirim bukti bayar.'],
+      ] as const)
+    : ([
+        ['bayar_saat_ambil', 'Bayar saat ambil', 'Tunai atau QRIS di lapak.'],
+      ] as const);
 
   return (
     <PreviewDrawer
@@ -377,7 +396,11 @@ export function CartSheet({
                 <Store aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-strong" />
                 <div>
                   <p className="font-bold text-foreground">
-                    {addTo ? 'Dikirim langsung sebagai pesanan tambahan' : 'Ambil di lapak, bayar saat ambil atau di muka'}
+                    {addTo
+                      ? 'Dikirim langsung sebagai pesanan tambahan'
+                      : store.acceptsPrepay
+                        ? 'Ambil di lapak, bayar saat ambil atau di muka'
+                        : 'Ambil di lapak, bayar saat ambil'}
                   </p>
                   <p className="mt-0.5">
                     {addTo
@@ -397,7 +420,7 @@ export function CartSheet({
         <form id="buyer-checkout-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3 text-sm">
             <span className="font-semibold text-muted-foreground">
-              {summary.lineCount} barang · {form.paymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
+              {summary.lineCount} barang · {effectivePaymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
             </span>
             <span className="text-base font-extrabold tabular-nums text-primary-strong">
               {formatRupiah(summary.estimatedTotal)}
@@ -475,13 +498,10 @@ export function CartSheet({
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">Cara bayar</legend>
-            {([
-              ['bayar_saat_ambil', 'Bayar saat ambil', 'Tunai atau QRIS di lapak.'],
-              ['qris', 'Bayar di muka', 'QRIS atau transfer ke pedagang, lalu kirim bukti bayar.'],
-            ] as const).map(([value, title, hint]) => (
+            {paymentChoices.map(([value, title, hint]) => (
               <label key={value} className="relative flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
                 <input
-                  type="radio" name="paymentMethod" className="absolute inset-0 size-full cursor-pointer opacity-0" checked={form.paymentMethod === value}
+                  type="radio" name="paymentMethod" className="absolute inset-0 size-full cursor-pointer opacity-0" checked={effectivePaymentMethod === value}
                   onChange={() => updateForm('paymentMethod', value)}
                 />
                 <span className="text-sm"><strong className="block">{title}</strong><span className="text-muted-foreground">{hint}</span></span>
