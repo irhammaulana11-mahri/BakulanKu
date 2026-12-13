@@ -234,7 +234,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             trackPageUrl: webUrl ? new URL('/lacak', webUrl).href : undefined,
             orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}${order.phoneConfirmed ? '' : `&c=${gate.confirmTokenFor(store.id, idempotencyKey)}`}` : undefined,
           });
-          await notify({ to: body.buyerPhone, text, storeId: store.id })
+          await notify({ to: body.buyerPhone, text, storeId: store.id, kind: 'pesanan' })
             .catch(() => request.log.warn({ orderId: order.id }, 'order confirmation was not queued'));
         }
         reply.status(201);
@@ -387,7 +387,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             items: made.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
             orderUrl: webUrl ? `${new URL(`/pesanan/${made.id}`, webUrl).href}#t=${trackingToken}` : undefined,
           });
-          await notify({ to: parent.buyerPhone, text: `Tambahan untuk pesanan ${parent.code}.\n\n${text}`, storeId: store.id })
+          await notify({ to: parent.buyerPhone, text: `Tambahan untuk pesanan ${parent.code}.\n\n${text}`, storeId: store.id, kind: 'pesanan' })
             .catch(() => request.log.warn({ orderId: made.id }, 'add-on confirmation was not queued'));
         }
         reply.status(201);

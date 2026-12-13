@@ -1,15 +1,16 @@
-import { NOTIFICATION_JOB_OPTIONS, WA_GATEWAY_TEST_COOLDOWN_SECONDS, NOTIFICATION_QUEUE, WA_TEST_JOB_OPTIONS, WA_TEST_QUEUE } from '@bakulanku/shared';
+import { NOTIFICATION_POLICY, notificationJobOptions, WA_GATEWAY_TEST_COOLDOWN_SECONDS, NOTIFICATION_QUEUE, WA_TEST_JOB_OPTIONS, WA_TEST_QUEUE } from '@bakulanku/shared';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { OtpDelivery } from './otp';
 
-/** Fills the queue the worker drains. Retry and cleanup rules live in NOTIFICATION_JOB_OPTIONS. */
-export function createNotificationQueue(connection: Redis) {
-  const queue = new Queue(NOTIFICATION_QUEUE, { connection, defaultJobOptions: NOTIFICATION_JOB_OPTIONS });
+/** Fills the queue the worker drains. Retry, expiry and cleanup rules live in NOTIFICATION_POLICY and notificationJobOptions. */
+export function createNotificationQueue(connection: Redis, prefix?: string) {
+  const queue = new Queue(NOTIFICATION_QUEUE, { connection, prefix });
   return {
     queue,
-    send: async (message: OtpDelivery) => {
-      await queue.add('teks', message);
+    send: async ({ kind = 'status', ...message }: OtpDelivery) => {
+      const expiresAt = Date.now() + NOTIFICATION_POLICY[kind].ttlSeconds * 1000;
+      await queue.add('teks', { ...message, kind, expiresAt }, notificationJobOptions(kind));
     },
   };
 }

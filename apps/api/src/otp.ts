@@ -5,7 +5,7 @@
 import { createHmac, randomInt } from 'node:crypto';
 import {
   OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, otpMessage,
-  findOrdersOtpMessage, reauthOtpMessage, registrationOtpMessage,
+  findOrdersOtpMessage, reauthOtpMessage, registrationOtpMessage, type NotificationKind,
 } from '@bakulanku/shared';
 import type { Redis } from 'ioredis';
 
@@ -30,6 +30,8 @@ export interface OtpDelivery {
   text: string;
   /** Set for a message that is the store's own to the buyer: the worker sends it through the store's WhatsApp session when it has a working one. */
   storeId?: string;
+  /** How long it is worth sending and trying again; see NOTIFICATION_POLICY. Default: `status`. */
+  kind?: NotificationKind;
 }
 
 export type OtpCheck =
@@ -110,7 +112,7 @@ export function createOtpService({ redis, secret, deliver, keyPrefix = 'otp:', l
       const wait = Number(await redis.eval(REQUEST, 3, k.code, k.cooldown, k.hourly,
         codeHash(purpose, phone, code), config.ttlSeconds, config.resendSeconds, config.maxPerHour));
       if (wait > 0) throw new OtpRateLimitedError(wait);
-      if (options.send !== false) await deliver({ to: phone, text: MESSAGES[purpose](code, Math.ceil(config.ttlSeconds / 60)) });
+      if (options.send !== false) await deliver({ to: phone, text: MESSAGES[purpose](code, Math.ceil(config.ttlSeconds / 60)), kind: 'kode' });
       return { resendAfterSeconds: config.resendSeconds, expiresInSeconds: config.ttlSeconds };
     },
 

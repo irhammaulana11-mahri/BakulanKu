@@ -1,4 +1,4 @@
-import { NOTIFICATION_QUEUE, phoneSchema } from '@bakulanku/shared';
+import { NOTIFICATION_KINDS, NOTIFICATION_QUEUE, notificationBackoffMs, phoneSchema } from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
@@ -8,7 +8,11 @@ import { isFinalRefusal, StoreSenderConfigurationError, type StoreSenders } from
 export { NOTIFICATION_QUEUE };
 
 /** `storeId` says whose message it is: the store's own session sends it when it has a working one. System messages carry none. */
-export const notificationJobSchema = z.object({ to: phoneSchema, text: z.string().min(1).max(4096), storeId: z.uuid().optional() });
+export const notificationJobSchema = z.object({
+  to: phoneSchema, text: z.string().min(1).max(4096), storeId: z.uuid().optional(),
+  /** What kind of message it is, and until when it is worth sending (epoch ms). Jobs made before these existed carry neither. */
+  kind: z.enum(NOTIFICATION_KINDS).optional(), expiresAt: z.number().int().optional(),
+});
 
 /**
  * Sends one queued message. Bad data and errors the provider marks as final skip the remaining retries.
@@ -19,7 +23,10 @@ export async function handleNotification(
 ): Promise<void> {
   const parsed = notificationJobSchema.safeParse(data);
   if (!parsed.success) throw new UnrecoverableError('Invalid notification job data');
-  const { storeId, ...message } = parsed.data;
+  const { storeId, expiresAt, to, text } = parsed.data;
+  const message = { to, text };
+  // Too late to be of use (a code that expired, a link of an order that lapsed): not sent, and not tried again.
+  if (expiresAt !== undefined && Date.now() > expiresAt) throw new UnrecoverableError('Notification expired before it could be sent');
   // The store's own session sends only once a test has shown it works. Without one, or before that, the platform's does.
   // A fault of ours (no private key, a sealed value that does not open) will not pass on a retry: stop, and say what it is.
   // Note: a retry looks the status up again, so if the store's session went to `gagal` between two tries, the retry goes
@@ -58,7 +65,11 @@ export function createNotificationWorker({ connection, sender, stores, prefix, l
     NOTIFICATION_QUEUE,
     // The job id is stable across retries, so the provider can drop a repeat of a message it already took.
     (job) => handleNotification(job.data, sender, `bakulanku-notif-${job.id}`, stores),
-    { connection, prefix, concurrency: 1 },
+    {
+      connection, prefix, concurrency: 1,
+      // A gateway that is down is tried again every minute at most (see NOTIFICATION_POLICY for how long, by kind of message).
+      settings: { backoffStrategy: (attemptsMade) => notificationBackoffMs(attemptsMade) },
+    },
   );
   // Log ids only: job data holds phone numbers and message text.
   worker.on('failed', (job, error) => {

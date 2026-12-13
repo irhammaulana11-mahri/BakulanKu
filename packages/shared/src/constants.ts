@@ -66,6 +66,32 @@ export const NOTIFICATION_JOB_OPTIONS = {
   removeOnFail: { age: 600 },
 } as const;
 
+/**
+ * How long a message is worth sending, by kind. A gateway that is down for a while must not lose a message that still matters,
+ * and must not deliver one that no longer does (a code that expired, a link of an order that lapsed).
+ *  - `kode`: a one-time code. Valid for 5 minutes, so two minutes of trying at most.
+ *  - `pesanan`: the confirmation of an order. The buyer needs it within the hour an unconfirmed order lives.
+ *  - `status`: everything else about an order or the shop. A few hours.
+ * Between tries the wait grows from 5 seconds to a minute, so a gateway that comes back is found within a minute.
+ */
+export const NOTIFICATION_KINDS = ['kode', 'pesanan', 'status'] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export const NOTIFICATION_RETRY_CAP_MS = 60_000;
+export const NOTIFICATION_POLICY: Record<NotificationKind, { attempts: number; ttlSeconds: number }> = {
+  kode: { attempts: 4, ttlSeconds: 120 },
+  pesanan: { attempts: 70, ttlSeconds: 60 * 60 },
+  status: { attempts: 200, ttlSeconds: 3 * 60 * 60 },
+};
+/** The wait before try number `attemptsMade + 1`: 5 s, 10 s, 20 s, 40 s, then a minute. */
+export const notificationBackoffMs = (attemptsMade: number) => Math.min(5_000 * 2 ** Math.max(attemptsMade - 1, 0), NOTIFICATION_RETRY_CAP_MS);
+/** Options for one job of a kind; `expiresAt` goes into the job data. */
+export const notificationJobOptions = (kind: NotificationKind) => ({
+  attempts: NOTIFICATION_POLICY[kind].attempts,
+  backoff: { type: 'custom' as const },
+  removeOnComplete: true as const,
+  removeOnFail: { age: 600 },
+});
+
 /** BullMQ queue for the test message of a store's own WhatsApp session (W-07d 3c). The worker drains it. */
 export const WA_TEST_QUEUE = 'wa-uji';
 export const WA_GATEWAY_TEST_COOLDOWN_SECONDS = 60;

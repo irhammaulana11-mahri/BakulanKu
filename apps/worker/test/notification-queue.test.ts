@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { NOTIFICATION_JOB_OPTIONS, NOTIFICATION_QUEUE } from '@bakulanku/shared';
+import { NOTIFICATION_JOB_OPTIONS, NOTIFICATION_POLICY, NOTIFICATION_QUEUE, notificationBackoffMs, notificationJobOptions } from '@bakulanku/shared';
 import { type TextMessage, WazapError, type WhatsAppSender } from '@bakulanku/wa';
 import { Queue, QueueEvents, type Worker } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -51,7 +51,46 @@ describe('notification job options', () => {
   });
 });
 
+describe('how long a message is tried', () => {
+  it('waits 5, 10, 20, 40 seconds and then a minute between tries', () => {
+    expect([1, 2, 3, 4, 5, 9].map(notificationBackoffMs)).toEqual([5_000, 10_000, 20_000, 40_000, 60_000, 60_000]);
+  });
+
+  it('keeps a code for two minutes, an order confirmation for an hour, and the rest for a few hours', () => {
+    expect(NOTIFICATION_POLICY.kode.ttlSeconds).toBe(120);
+    expect(NOTIFICATION_POLICY.pesanan.ttlSeconds).toBe(3600);
+    expect(NOTIFICATION_POLICY.status.ttlSeconds).toBe(3 * 3600);
+    for (const kind of ['kode', 'pesanan', 'status'] as const) {
+      expect(notificationJobOptions(kind)).toMatchObject({ attempts: NOTIFICATION_POLICY[kind].attempts, backoff: { type: 'custom' }, removeOnComplete: true });
+    }
+    // The tries cover the whole life of the message, so the time limit is what stops it, not the count.
+    const covered = (kind: 'pesanan' | 'status') => Array.from({ length: NOTIFICATION_POLICY[kind].attempts }, (_, i) => notificationBackoffMs(i + 1)).reduce((a, b) => a + b, 0);
+    expect(covered('pesanan')).toBeGreaterThanOrEqual(3600 * 1000);
+    expect(covered('status')).toBeGreaterThanOrEqual(3 * 3600 * 1000);
+  });
+});
+
 describe('notification worker', () => {
+  it('does not send a message that outlived its time, and does not try again', async () => {
+    let calls = 0;
+    start(async () => { calls += 1; return { messageId: 'x' }; });
+    const job = await queue.add('teks', { to: PHONE, text: TEXT, kind: 'kode', expiresAt: Date.now() - 1000 }, FAST);
+    await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow(/expired/);
+    expect(calls).toBe(0);
+    await vi.waitFor(() => expect(logs).toHaveLength(1));
+    expectSafeLogs();
+  });
+
+  it('sends a message that is still in time, and a job made before kinds existed', async () => {
+    const sent: string[] = [];
+    start(async ({ text }) => { sent.push(text); return { messageId: 'x' }; });
+    const a = await queue.add('teks', { to: PHONE, text: 'a', kind: 'pesanan', expiresAt: Date.now() + 60_000 }, FAST);
+    const b = await queue.add('teks', { to: PHONE, text: 'b' }, FAST);
+    await a.waitUntilFinished(events, 10_000);
+    await b.waitUntilFinished(events, 10_000);
+    expect(sent.sort()).toEqual(['a', 'b']);
+  });
+
   it('retries a failed send, then removes the finished job from Redis', async () => {
     const keys: (string | undefined)[] = [];
     start(async ({ idempotencyKey }) => {
