@@ -2,11 +2,13 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
+import { unzip } from './unzip';
 
 let h: Harness;
 let A: Awaited<ReturnType<Harness['store']>>;
 let B: typeof A;
 let P: typeof A;
+let J: typeof A;
 const M = (storeId: string) => `/v1/merchant/stores/${storeId}`;
 const report = (store = A, query = '', cookie = store.cookie) => h.request('GET', `${M(store.storeId)}/stock/report${query}`, cookie);
 const dayAfter = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -23,6 +25,8 @@ beforeAll(async () => {
   // A paid plan for the two stores that read the report; the third stays on the free one.
   for (const store of [A, B]) await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, store.storeId));
   await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, P.storeId));
+  J = await h.store('lap-stok-juragan');
+  await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'juragan' }).where(eq(h.s.subscriptions.storeId, J.storeId));
 });
 afterAll(() => h?.close());
 
@@ -92,5 +96,32 @@ describe('the stock report', () => {
   it('needs the permission to see stock', async () => {
     const plain = await h.member(A.storeId, 'pembeli');
     expect((await report(A, '', plain.cookie)).statusCode).toBeGreaterThanOrEqual(403);
+  });
+});
+
+describe('the Excel export of the stock report', () => {
+  const download = (store: typeof A, query = '', cookie = store.cookie) => h.request('GET', `${M(store.storeId)}/stock/export${query}`, cookie);
+
+  it('is a workbook with the summary and one row per product, quantities as numbers', async () => {
+    await product(J, { name: 'Gula pasir', kind: 'timbang', unit: 'kg', price: 15000, tracksStock: true, initialStock: '8.5' });
+    const res = await download(J);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="stok-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.xlsx"$/);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const files = unzip(res.rawPayload);
+    expect(files['xl/workbook.xml']).toMatch(/Ringkasan[\s\S]*Stok per barang/);
+    expect(files['xl/worksheets/sheet2.xml']).toContain('Gula pasir');
+    expect(files['xl/worksheets/sheet2.xml']).toContain('<v>8.5</v>');
+    expect(files['xl/worksheets/sheet1.xml']).toContain('Laporan keluar masuk barang');
+  });
+
+  it('is Juragan only: Pedagang and Pemula get 403 fitur_paket, and another store’s goods never show', async () => {
+    for (const store of [A, P]) {
+      const res = await download(store);
+      expect([res.statusCode, res.json().error.code]).toEqual([403, 'fitur_paket']);
+    }
+    expect(Object.values(unzip((await download(J)).rawPayload)).join('\n')).not.toContain('Barang toko lain');
+    expect((await download(J, '?from=2026-12-10&to=2026-12-01')).statusCode).toBe(400);
   });
 });

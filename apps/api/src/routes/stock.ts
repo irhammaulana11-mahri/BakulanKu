@@ -4,7 +4,9 @@ import { apiSchema, canUse, costOfStock, formatStock, parseStock } from '@bakula
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { trimDecimal } from '../store-time';
+import { buildWorkbook } from '../xlsx';
 import type { Handler } from './auth';
+import { XLSX_TYPE } from './contract';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type Adjustment = z.infer<typeof apiSchema.stockAdjustmentBody>;
@@ -107,6 +109,33 @@ export async function stockReport(tx: Transaction, storeId: string, timezone: st
 
 export function stockHandlers(deps: StoreDeps): Record<string, Handler> {
   return {
+    // The same report as a workbook (Juragan: `excel_export`). Quantities only, like the report; the store's name is the only name in it.
+    [`GET ${M}/stock/export`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.cashReportQuery>;
+      const { store } = context(request);
+      const built = await inStore(deps, request, reply, async (tx, today) => {
+        const [row] = await tx.select({ timezone: s.stores.timezone, name: s.stores.name }).from(s.stores).where(eq(s.stores.id, store.storeId));
+        const to = query.to ?? today;
+        return { storeName: row!.name, report: await stockReport(tx, store.storeId, row!.timezone, query.from ?? `${to.slice(0, 8)}01`, to) };
+      });
+      if (reply.sent) return reply;
+      const { storeName, report } = built as { storeName: string; report: Awaited<ReturnType<typeof stockReport>> };
+      const q = (quantity: string) => ({ quantity });
+      return reply
+        .header('content-type', XLSX_TYPE)
+        .header('content-disposition', `attachment; filename="stok-${report.from}-${report.to}.xlsx"`)
+        .header('cache-control', 'no-store')
+        .send(buildWorkbook([
+          { name: 'Ringkasan', widths: [34, 30], rows: [
+            ['Laporan keluar masuk barang', storeName], ['Dari tanggal', report.from], ['Sampai tanggal', report.to], ['Jumlah barang yang bergerak', report.items.length],
+          ] },
+          { name: 'Stok per barang', widths: [34, 10, 12, 12, 12, 12, 14, 12], rows: [
+            ['Barang', 'Satuan', 'Stok awal', 'Masuk', 'Keluar', 'Rusak', 'Penyesuaian', 'Stok akhir'],
+            ...report.items.map((i) => [i.name, i.unit, q(i.opening), q(i.received), q(i.sold), q(i.damaged), q(i.adjustment), q(i.closing)]),
+          ] },
+        ]));
+    },
+
     [`GET ${M}/stock/report`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
       const query = request.query as z.infer<typeof apiSchema.cashReportQuery>;
       const { store } = context(request);

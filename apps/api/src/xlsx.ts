@@ -5,7 +5,9 @@
  */
 import { crc32, deflateRawSync } from 'node:zlib';
 
-export type Cell = string | number | null;
+/** A quantity with up to three decimals (stock in kg or pieces), given as the exact decimal text; shown with its decimals, still a number. */
+export interface Quantity { quantity: string }
+export type Cell = string | number | Quantity | null;
 export interface Sheet { name: string; rows: Cell[][]; /** Column widths in characters. */ widths?: number[] }
 
 /** XML 1.0 cannot hold most control characters at all; they are dropped rather than written as something Excel refuses to open. */
@@ -28,6 +30,10 @@ function sheetXml({ rows, widths }: Sheet) {
     const cells = row.map((cell, c) => {
       const ref = `${column(c)}${r + 1}`;
       if (cell === null) return '';
+      if (typeof cell === 'object') {
+        if (!/^-?\d{1,9}(\.\d{1,3})?$/.test(cell.quantity)) throw new Error('xlsx: a quantity is a decimal with at most three decimals');
+        return `<c r="${ref}" s="3"><v>${cell.quantity}</v></c>`;
+      }
       if (typeof cell === 'number') {
         if (!Number.isSafeInteger(cell)) throw new Error('xlsx: only whole numbers that are exact in a spreadsheet may be written');
         return `<c r="${ref}" s="2"><v>${cell}</v></c>`;
@@ -39,7 +45,7 @@ function sheetXml({ rows, widths }: Sheet) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${body}</sheetData></worksheet>`;
 }
 
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.###"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
 /** One zip entry, deflated. DOS time and date are fixed so the same input always gives the same bytes. */
 function zip(files: { path: string; data: Buffer }[]): Buffer {

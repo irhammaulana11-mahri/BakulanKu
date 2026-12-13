@@ -590,3 +590,7 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Keadaan memuat, kosong (`Belum ada barang yang bergerak pada periode ini`), galat (`ErrorBlock` dengan `Coba lagi`), akses tanpa izin `stok.lihat`, dan paket Pemula (`UpgradeHint` tanpa memanggil API).
 - Tautan masuk `Laporan stok` ditambahkan di `merchant-shell.tsx` dan `more-screen.tsx` (hanya tampil bila izin `stok.lihat` dan `canUse('stock_report', storePlan(store))`).
 - Tes e2e baru: `apps/web/e2e/laporan-stok.spec.ts` (belum dijalankan di sesi ini karena pembatasan tanpa perintah shell; perlu dijalankan lewat `pnpm check` / `test:e2e`).
+
+## Ekspor laporan stok (13 Des 2026)
+- `GET /v1/merchant/stores/:storeId/stock/export?from&to` (izin `stok.lihat`, fitur `excel_export` = **hanya Juragan**, 10 per 10 menit): berkas `stok-<dari>-<sampai>.xlsx` berisi sheet "Ringkasan" (nama toko, periode, jumlah barang) dan "Stok per barang" (satuan, stok awal, masuk, keluar, rusak, penyesuaian, stok akhir; jumlah berupa angka dengan tiga desimal). Hanya jumlah, tanpa nilai modal. `xlsx.ts` mendapat sel jumlah desimal (`{ quantity }`).
+- Cetak (Juragan): tugas layar, memakai cetak browser dari layar laporan stok; belum dikerjakan.

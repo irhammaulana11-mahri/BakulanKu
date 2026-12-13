@@ -24,6 +24,14 @@ describe('buildWorkbook', () => {
     expect(files['xl/worksheets/sheet1.xml']).toContain('r="AC1"');
   });
 
+  it('writes a quantity with decimals as a number with its own format, and refuses text that is not a quantity', () => {
+    const files = unzip(buildWorkbook([{ name: 'A', rows: [['h'], [{ quantity: '8.5' }, { quantity: '-0.25' }]] }]));
+    expect(files['xl/worksheets/sheet1.xml']).toContain('<c r="A2" s="3"><v>8.5</v></c>');
+    expect(files['xl/worksheets/sheet1.xml']).toContain('<c r="B2" s="3"><v>-0.25</v></c>');
+    expect(files['xl/styles.xml']).toContain('formatCode="#,##0.###"');
+    for (const bad of ['1,5', '=1', '1.2345', '', '1e3']) expect(() => buildWorkbook([{ name: 'A', rows: [['h'], [{ quantity: bad }]] }])).toThrow();
+  });
+
   it('refuses a number a spreadsheet cannot hold exactly, and a workbook with no sheet', () => {
     expect(() => buildWorkbook([{ name: 'A', rows: [['h'], [2 ** 53]] }])).toThrow();
     expect(() => buildWorkbook([{ name: 'A', rows: [['h'], [1.5]] }])).toThrow();
