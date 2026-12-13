@@ -51,22 +51,22 @@ test('shows stock report figures, negative stock badge, search, period filter, a
   await page.goto('/pedagang/laporan-stok');
   await expect(page.getByRole('heading', { name: 'Laporan keluar masuk barang' })).toBeVisible();
   await expect(page.getByText('Produk bergerak')).toBeVisible();
-  await expect(page.getByText('Beras pandan wangi')).toBeVisible();
+  await expect(page.getByText('Beras pandan wangi').locator('visible=true')).toBeVisible();
   await expect(page.getByText('18,5 kg')).toBeVisible();
   await expect(page.getByText('15 kg')).toBeVisible();
-  await expect(page.getByText('Minyak goreng')).toBeVisible();
+  await expect(page.getByText('Minyak goreng').locator('visible=true')).toBeVisible();
   await expect(page.getByText('-2 liter')).toBeVisible();
-  await expect(page.getByText('Minus', { exact: true })).toBeVisible();
+  await expect(page.getByText('Minus', { exact: true }).locator('visible=true')).toBeVisible();
 
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
 
   await page.getByLabel('Cari nama produk').fill('Minyak');
-  await expect(page.getByText('Minyak goreng')).toBeVisible();
-  await expect(page.getByText('Beras pandan wangi')).toHaveCount(0);
+  await expect(page.getByText('Minyak goreng').locator('visible=true')).toBeVisible();
+  await expect(page.getByText('Beras pandan wangi').locator('visible=true')).toHaveCount(0);
   await page.getByLabel('Cari nama produk').fill('');
-  await expect(page.getByText('Beras pandan wangi')).toBeVisible();
+  await expect(page.getByText('Beras pandan wangi').locator('visible=true')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Bulan lalu' }).click();
   await expect.poll(() => calls.filter((c) => c.path.includes('/stock/report')).length).toBe(2);
@@ -104,4 +104,47 @@ test('Pemula sees UpgradeHint without calling the API; employee without permissi
   await staffPage.goto('/pedagang/laporan-stok');
   await expect(staffPage.getByText('Akses laporan dibatasi')).toBeVisible();
   expect(staffCalls.filter((c) => c.path.includes('/stock/report'))).toHaveLength(0);
+});
+
+test('Juragan sees Unduh Excel and Cetak buttons, calls /stock/export with from & to, and passes 360px + a11y checks', async ({ page }) => {
+  let exportUrl = '';
+  await mockApi(page, merchantRoutes({
+    'GET /v1/me': () => me({ plan: 'juragan' }),
+    [`GET ${storePath('/stock/report')}`]: () => REPORT,
+    [`GET ${storePath('/stock/export')}`]: (request) => {
+      exportUrl = request.url();
+      return { status: 200, body: 'PK-mock-xlsx' };
+    },
+  }));
+
+  await page.goto('/pedagang/laporan-stok');
+  const downloadBtn = page.getByRole('button', { name: 'Unduh Excel' });
+  const printBtn = page.getByRole('button', { name: 'Cetak' });
+  await expect(downloadBtn).toBeVisible();
+  await expect(printBtn).toBeVisible();
+
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
+
+  await downloadBtn.click();
+  await expect.poll(() => exportUrl).toContain(`/api${storePath('/stock/export')}`);
+  const parsed = new URL(exportUrl);
+  expect(parsed.searchParams.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(parsed.searchParams.get('to')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('Pedagang sees UpgradeHint without Unduh Excel or Cetak buttons, and passes 360px + a11y checks', async ({ page }) => {
+  await mockApi(page, merchantRoutes({
+    [`GET ${storePath('/stock/report')}`]: () => REPORT,
+  }));
+
+  await page.goto('/pedagang/laporan-stok');
+  await expect(page.getByText('Simpan laporan ini sebagai berkas Excel atau cetak.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cetak' })).toHaveCount(0);
+
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+  await checkA11y(page);
 });

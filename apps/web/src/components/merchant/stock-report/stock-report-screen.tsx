@@ -1,7 +1,7 @@
 'use client';
 
 import { canUse, formatStock, parseStock } from '@bakulanku/shared';
-import { AlertTriangle, Package, PackageSearch, Search } from 'lucide-react';
+import { AlertTriangle, Download, Package, PackageSearch, Printer, Search } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
@@ -13,10 +13,12 @@ import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
 import { UpgradeHint } from '@/components/merchant/upgrade-hint';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { todayIsoDate } from '@/lib/merchant/cash';
+import { downloadStockExcel } from '@/lib/merchant/cash-export';
 import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
 import { useLoad } from '@/lib/use-load';
 
@@ -92,6 +94,135 @@ function StockReportCard({ item }: { item: StockReportItem }) {
   );
 }
 
+function StockReportTable({ items, forPrint = false }: { items: StockReportItem[]; forPrint?: boolean }) {
+  return (
+    <div className={forPrint ? undefined : 'overflow-x-auto'}>
+      <table className={forPrint ? 'w-full text-left text-xs' : 'w-full text-left'}>
+        <caption className="sr-only">Laporan keluar masuk barang per produk</caption>
+        <thead className="border-b bg-surface print:table-header-group">
+          <tr>
+            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Produk
+            </th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Stok awal
+            </th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Masuk
+            </th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Keluar
+            </th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Rusak
+            </th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Penyesuaian
+            </th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Stok akhir
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {items.map((item) => {
+            const isNegative = parseStock(item.closing) < 0n;
+            return (
+              <tr key={item.productId} className="break-inside-avoid transition-colors hover:bg-surface/80">
+                <td className="px-4 py-3">
+                  <span className="font-bold text-foreground">{item.name}</span>
+                  <span className="ml-2 text-xs font-medium text-muted-foreground">({item.unit})</span>
+                </td>
+                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap print:text-xs">
+                  {formatStockNumber(item.opening)}
+                </td>
+                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap text-success-strong print:text-xs">
+                  {formatStockNumber(item.received)}
+                </td>
+                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap print:text-xs">
+                  {formatStockNumber(item.sold)}
+                </td>
+                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap print:text-xs">
+                  {formatStockNumber(item.damaged)}
+                </td>
+                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap print:text-xs">
+                  {formatStockNumber(item.adjustment, true)}
+                </td>
+                <td className="px-4 py-3 text-right text-sm font-bold tabular-nums whitespace-nowrap print:text-xs">
+                  <span className="inline-flex items-center justify-end gap-2">
+                    <span className={isNegative ? 'text-destructive' : 'text-foreground'}>
+                      {formatStockNumber(item.closing)}
+                    </span>
+                    {isNegative && <Badge tone="warning">Minus</Badge>}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StockExportActions({ from, to }: { from: string; to: string }) {
+  const { store } = useMerchantStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  if (!canUse('excel_export', storePlan(store))) {
+    return (
+      <div className="print:hidden">
+        <UpgradeHint feature="excel_export" title="Unduh ke Excel atau cetak">
+          Simpan laporan ini sebagai berkas Excel atau cetak.
+        </UpgradeHint>
+      </div>
+    );
+  }
+
+  async function save() {
+    setBusy(true);
+    setError(undefined);
+    setError(await downloadStockExcel(store.storeId, { from, to }));
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-2 rounded-2xl border bg-card p-4 shadow-card sm:p-5 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-extrabold">Ekspor &amp; cetak laporan</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Simpan laporan periode ini sebagai berkas Excel atau cetak ke kertas A4.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            loading={busy}
+            onClick={save}
+            className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+          >
+            <Download aria-hidden className="size-4" />
+            Unduh Excel
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => window.print()}
+            className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+          >
+            <Printer aria-hidden className="size-4" />
+            Cetak
+          </Button>
+        </div>
+      </div>
+      <FormError message={error ?? ''} />
+    </div>
+  );
+}
+
 export function StockReportScreen() {
   const { store } = useMerchantStore();
   const wide = useWide();
@@ -148,7 +279,7 @@ export function StockReportScreen() {
   }
 
   return (
-    <main className="flex w-full flex-col gap-5 pb-24 lg:pb-6">
+    <main className="flex w-full flex-col gap-5 pb-24 lg:pb-6 print:pb-0">
       <PageHeader
         icon={PackageSearch}
         title="Laporan keluar masuk barang"
@@ -167,7 +298,7 @@ export function StockReportScreen() {
         </UpgradeHint>
       ) : (
         <>
-          <section aria-label="Filter periode dan pencarian" className="space-y-4 rounded-2xl border bg-card p-4 shadow-card sm:p-5">
+          <section aria-label="Filter periode dan pencarian" className="space-y-4 rounded-2xl border bg-card p-4 shadow-card sm:p-5 print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <AdminTabs<ReportPeriod | ''>
                 ariaLabel="Pintasan periode laporan stok"
@@ -247,7 +378,15 @@ export function StockReportScreen() {
             <StatusBlock kind="loading" title="Menyusun laporan…" />
           ) : !rangeError && report.data ? (
             <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="hidden border-b pb-3 print:block">
+                <h1 className="text-xl font-extrabold text-foreground">Laporan keluar masuk barang</h1>
+                {store.name ? <p className="mt-0.5 text-sm font-semibold text-foreground">{store.name}</p> : null}
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Periode: {formatReportRange(report.data.from, report.data.to)}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:hidden">
                 <AdminStatCard
                   icon={Package}
                   label="Produk bergerak"
@@ -264,6 +403,8 @@ export function StockReportScreen() {
                 />
               </div>
 
+              <StockExportActions from={report.data.from} to={report.data.to} />
+
               {items.length === 0 ? (
                 <StatusBlock
                   kind="empty"
@@ -277,8 +418,8 @@ export function StockReportScreen() {
                   description="Coba ubah kata kunci pencarian nama produk Anda."
                 />
               ) : (
-                <section aria-labelledby="daftar-laporan-stok" className="overflow-hidden rounded-2xl border bg-card shadow-card">
-                  <div className="border-b bg-card px-5 py-4">
+                <section aria-labelledby="daftar-laporan-stok" className="overflow-hidden rounded-2xl border bg-card shadow-card print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+                  <div className="border-b bg-card px-5 py-4 print:hidden">
                     <h2 id="daftar-laporan-stok" className="text-base font-extrabold">
                       Rincian Per Produk
                     </h2>
@@ -287,92 +428,33 @@ export function StockReportScreen() {
                     </p>
                   </div>
 
-                  {wide ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left">
-                        <caption className="sr-only">Laporan keluar masuk barang per produk</caption>
-                        <thead className="border-b bg-surface">
-                          <tr>
-                            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Produk
-                            </th>
-                            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Stok awal
-                            </th>
-                            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Masuk
-                            </th>
-                            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Keluar
-                            </th>
-                            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Rusak
-                            </th>
-                            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Penyesuaian
-                            </th>
-                            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                              Stok akhir
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                          {paged.pageItems.map((item) => {
-                            const isNegative = parseStock(item.closing) < 0n;
-                            return (
-                              <tr key={item.productId} className="transition-colors hover:bg-surface/80">
-                                <td className="px-4 py-3">
-                                  <span className="font-bold text-foreground">{item.name}</span>
-                                  <span className="ml-2 text-xs font-medium text-muted-foreground">({item.unit})</span>
-                                </td>
-                                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap">
-                                  {formatStockNumber(item.opening)}
-                                </td>
-                                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap text-success-strong">
-                                  {formatStockNumber(item.received)}
-                                </td>
-                                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap">
-                                  {formatStockNumber(item.sold)}
-                                </td>
-                                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap">
-                                  {formatStockNumber(item.damaged)}
-                                </td>
-                                <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums whitespace-nowrap">
-                                  {formatStockNumber(item.adjustment, true)}
-                                </td>
-                                <td className="px-4 py-3 text-right text-sm font-bold tabular-nums whitespace-nowrap">
-                                  <span className="inline-flex items-center justify-end gap-2">
-                                    <span className={isNegative ? 'text-destructive' : 'text-foreground'}>
-                                      {formatStockNumber(item.closing)}
-                                    </span>
-                                    {isNegative && <Badge tone="warning">Minus</Badge>}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <ul className="divide-y">
-                      {paged.pageItems.map((item) => (
-                        <StockReportCard key={item.productId} item={item} />
-                      ))}
-                    </ul>
-                  )}
+                  <div className="print:hidden">
+                    {wide ? (
+                      <StockReportTable items={paged.pageItems} />
+                    ) : (
+                      <ul className="divide-y">
+                        {paged.pageItems.map((item) => (
+                          <StockReportCard key={item.productId} item={item} />
+                        ))}
+                      </ul>
+                    )}
 
-                  <TablePagination
-                    embedded
-                    page={paged.page}
-                    pageSize={paged.pageSize}
-                    totalPages={paged.totalPages}
-                    totalItems={paged.totalItems}
-                    startIndex={paged.startIndex}
-                    endIndex={paged.endIndex}
-                    onPageChange={paged.setPage}
-                    onPageSizeChange={paged.setPageSize}
-                  />
+                    <TablePagination
+                      embedded
+                      page={paged.page}
+                      pageSize={paged.pageSize}
+                      totalPages={paged.totalPages}
+                      totalItems={paged.totalItems}
+                      startIndex={paged.startIndex}
+                      endIndex={paged.endIndex}
+                      onPageChange={paged.setPage}
+                      onPageSizeChange={paged.setPageSize}
+                    />
+                  </div>
+
+                  <div className="hidden print:block">
+                    <StockReportTable items={items} forPrint />
+                  </div>
                 </section>
               )}
             </div>
