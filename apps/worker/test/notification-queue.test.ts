@@ -6,7 +6,7 @@ import { type TextMessage, WazapError, type WhatsAppSender } from '@bakulanku/wa
 import { Queue, QueueEvents, type Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createNotificationWorker, type NotificationWorkerOptions } from '../src/jobs/notification';
+import { createNotificationWorker, isGatewayFault, type NotificationWorkerOptions } from '../src/jobs/notification';
 
 const envFile = path.resolve(import.meta.dirname, '../../../.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -67,6 +67,26 @@ describe('how long a message is tried', () => {
     const covered = (kind: 'pesanan' | 'status') => Array.from({ length: NOTIFICATION_POLICY[kind].attempts }, (_, i) => notificationBackoffMs(i + 1)).reduce((a, b) => a + b, 0);
     expect(covered('pesanan')).toBeGreaterThanOrEqual(3600 * 1000);
     expect(covered('status')).toBeGreaterThanOrEqual(3 * 3600 * 1000);
+  });
+});
+
+describe('what a failure says about the gateway', () => {
+  const refused = (status: number, code: string) => new WazapError('WAZAP refused', { status, code });
+  it('blames the gateway for a session that is down, a timeout, a server error, and a refused key', () => {
+    for (const error of [refused(409, 'SESSION_UNAVAILABLE'), refused(503, 'X'), refused(408, 'X'), refused(401, 'UNAUTHENTICATED'), refused(403, 'FORBIDDEN'), new Error('network')]) {
+      expect(isGatewayFault(error)).toBe(true);
+    }
+  });
+  it('does not blame it for a number WhatsApp does not know or a request it refuses', () => {
+    for (const error of [refused(400, 'INVALID_NUMBER'), refused(404, 'NOT_FOUND'), refused(422, 'X')]) expect(isGatewayFault(error)).toBe(false);
+  });
+  it('reports a refusal about the recipient without blaming the gateway', async () => {
+    const results: { gatewayFault: boolean; final: boolean }[] = [];
+    start(async () => { throw new WazapError('WAZAP refused', { status: 400, code: 'INVALID_NUMBER' }); }, async (r) => { results.push(r); });
+    const job = await queue.add('teks', { to: PHONE, text: TEXT }, FAST);
+    await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow();
+    await vi.waitFor(() => expect(results).toHaveLength(1));
+    expect(results[0]).toMatchObject({ gatewayFault: false, final: true });
   });
 });
 

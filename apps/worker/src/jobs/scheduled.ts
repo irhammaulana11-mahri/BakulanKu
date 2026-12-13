@@ -2,7 +2,7 @@ import { loggableError, type Database } from '@bakulanku/db';
 import { formatRupiah, orderLapsedMessage, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS } from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
-import { handleNotification } from './notification';
+import { handleNotification, isGatewayFault, type NotificationResult } from './notification';
 import type { StoreSenders } from '../store-sender';
 
 export const SCHEDULED_QUEUE = 'scheduled';
@@ -51,10 +51,17 @@ export interface ScheduledDeps {
   stores?: StoreSenders;
   webUrl: string;
   now?: () => Date;
+  /** Told how each message sent from here ended, so the admin sees the gateway even when the queue is quiet. */
+  report?: (result: NotificationResult) => Promise<void>;
 }
 
 /** Tasks are registered here as features arrive (billing reminders, trial expiry). */
-export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: string) => void = console.log): Record<string, ScheduledTask> => ({
+export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: string) => void = console.log): Record<string, ScheduledTask> => {
+  /** A failure of the report is not worth a lost reminder. */
+  const note = (error?: unknown) => {
+    void deps.report?.({ ok: error === undefined, gatewayFault: error === undefined || isGatewayFault(error), final: true }).catch(() => {});
+  };
+  return {
   bersihkan_data: {
     pattern: '30 2 * * *',
     // The database function holds the retention periods; only counts come back, never the data.
@@ -79,8 +86,10 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
           const text = orderLapsedMessage({ storeName: row.nama_toko, orderNumber: row.kode, cause: row.sebab });
           await handleNotification({ to: row.no_wa, text, storeId: row.toko_id }, deps.sender, `lapsed-${row.kode}`, deps.stores);
           told += 1;
-        } catch {
+          note();
+        } catch (error) {
           failed += 1;
+          note(error);
         }
       }
       if (rows.length) log(`Pesanan kedaluwarsa dibatalkan: ${rows.length}, pembeli dikabari ${told}, gagal ${failed}`);
@@ -106,7 +115,9 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
           const key = `bon-${row.pelanggan_id}-${row.siklus_mulai}-${row.urutan}`;
           await handleNotification({ to: row.no_wa, text: bonReminderText(row), storeId: row.toko_id }, deps.sender, key, deps.stores);
           sent += 1;
+          note();
         } catch (error) {
+          note(error);
           outcome = 'gagal';
           failed += 1;
           causes.add(error instanceof Error ? error.name : 'Error');
@@ -139,6 +150,7 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
         try {
           await deps.sender.sendText({ to: row.no_wa, text: reminderText(row, deps.webUrl), idempotencyKey: `tagihan-${row.tagihan_id}-${row.jenis}` });
         } catch (error) {
+          note(error);
           // Not recorded, so tomorrow's run tries again while the window lasts. Only the error's class is logged: its
           // message may carry the number.
           failed += 1;
@@ -146,6 +158,7 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
           continue;
         }
         sent += 1;
+        note();
         try {
           await db.execute(sql`select tandai_pengingat(${row.tagihan_id}::uuid, ${row.jenis})`);
         } catch (error) {
@@ -158,4 +171,5 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
       log(`Pengingat tagihan: ${sent} terkirim, ${failed} gagal${extra}`);
     },
   },
-});
+};
+};

@@ -28,7 +28,8 @@ const stores = createStoreSenders({
   // the active gateway when it is WAZAP, else the one in `.env`.
   wazap: () => gateways.wazap(config.WA_PROVIDER === 'wazap' ? { baseUrl: config.WA_WAZAP_URL, timeoutMs: config.WA_WAZAP_TIMEOUT_MS } : undefined),
 });
-const tasks = scheduledTasks(db, { sender, stores, webUrl: config.PUBLIC_WEB_URL });
+const report = createWaReporter({ db, redis: connection });
+const tasks = scheduledTasks(db, { sender, stores, webUrl: config.PUBLIC_WEB_URL, report });
 
 const scheduledQueue = new Queue(SCHEDULED_QUEUE, { connection });
 for (const [name, task] of Object.entries(tasks)) {
@@ -37,7 +38,7 @@ for (const [name, task] of Object.entries(tasks)) {
 
 const scheduledWorker = new Worker(SCHEDULED_QUEUE, async (job) => tasks[job.name]?.run(), { connection });
 scheduledWorker.on('failed', (job, error) => console.error(describeFailure(job?.id, error)));
-const workers = [createNotificationWorker({ connection, sender, stores, report: createWaReporter({ db, redis: connection }) }), createWaTestWorker({ connection, stores, gateways }), scheduledWorker];
+const workers = [createNotificationWorker({ connection, sender, stores, report }), createWaTestWorker({ connection, stores, gateways }), scheduledWorker];
 console.log(`Worker ready (WhatsApp: ${sender.provider})`);
 
 const shutdown = async () => {

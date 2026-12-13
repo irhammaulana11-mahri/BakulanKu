@@ -48,10 +48,17 @@ export async function handleNotification(
       await session.markFailed();
     }
     if (error instanceof Error && (error as { retryable?: unknown }).retryable === false) {
-      throw new UnrecoverableError(`${error.name}: ${error.message}`);
+      // Said apart from the gateway: a number WhatsApp does not know is no sign that the gateway is down; a refused key is.
+      throw Object.assign(new UnrecoverableError(`${error.name}: ${error.message}`), { gatewayFault: isGatewayFault(error) });
     }
     throw error;
   }
+}
+
+/** Whether a failed send says something about the gateway. A refusal that is about the recipient or the request does not. */
+export function isGatewayFault(error: unknown): boolean {
+  const { retryable, status } = (error ?? {}) as { retryable?: unknown; status?: unknown };
+  return retryable === false ? status === 401 || status === 403 : true;
 }
 
 export interface NotificationWorkerOptions {
@@ -98,7 +105,8 @@ export function createNotificationWorker({ connection, sender, stores, prefix, l
   worker.on('failed', (job, error) => {
     const lapsed = /expired|Invalid notification/.test(error.message);
     const final = !job || error.name === 'UnrecoverableError' || job.attemptsMade >= (job.opts.attempts ?? 1);
-    void note({ ok: false, orderId: job ? orderOf(job.data) : undefined, gatewayFault: !lapsed, final });
+    const faulty = !lapsed && (error as { gatewayFault?: unknown }).gatewayFault !== false;
+    void note({ ok: false, orderId: job ? orderOf(job.data) : undefined, gatewayFault: faulty, final });
   });
   return worker;
 }

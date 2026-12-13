@@ -44,4 +44,24 @@ describe('lapsed orders', () => {
     await task.run();
     expect(sent).toEqual([]);
   });
+
+  it('tells how each message ended, so the admin sees the gateway even when the queue is quiet', async () => {
+    const results: { ok: boolean; gatewayFault: boolean; final: boolean }[] = [];
+    let fail = false;
+    const task = scheduledTasks(t.app.db, {
+      sender: { provider: 'test', sendText: async () => { if (fail) throw new Error('network'); return { messageId: 'x' }; } } as never,
+      webUrl: 'https://x.id', now: () => NOW, report: async (r) => { results.push(r); },
+    }, () => {}).batalkan_pesanan_kedaluwarsa!;
+    const make = async (phone: string) => (await t.owner.db.insert(s.orders).values({
+      storeId, buyerName: 'Rina', buyerPhone: phone, source: 'web', estimatedTotal: 1000, trackingTokenHash: randomUUID(), createdAt: ago(90),
+    }).returning())[0]!;
+    await make('+6281299900011');
+    await task.run();
+    expect(results.filter((r) => r.ok)).not.toHaveLength(0);
+    results.length = 0;
+    fail = true;
+    await make('+6281299900012');
+    await task.run();
+    expect(results).toContainEqual({ ok: false, gatewayFault: true, final: true });
+  });
 });
