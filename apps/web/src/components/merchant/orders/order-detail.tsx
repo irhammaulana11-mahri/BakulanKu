@@ -9,6 +9,7 @@ import {
   CreditCard,
   MessageCircle,
   Package,
+  Phone,
   Printer,
   RefreshCw,
   ShoppingBag,
@@ -357,29 +358,51 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
       <PageHeader
         title={order.buyerName}
+        titleExtra={order.buyerPhone && order.buyerPhone !== '-' ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-bold tabular-nums text-foreground sm:text-sm">
+            <Phone aria-hidden className="size-3.5 text-primary-strong" />
+            {order.buyerPhone}
+          </span>
+        ) : undefined}
         backHref={BACK}
-        subtitle={`Pesanan #${order.number}${order.buyerPhone && order.buyerPhone !== '-' ? ` · ${order.buyerPhone}` : ''} · kode ${order.code} · via ${sourceLabel(order.source)} · ${pickupText(order)}`}
+        subtitle={(
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <span className="inline-flex items-center rounded-xl border border-primary/20 bg-primary-soft px-3 py-1 text-base font-extrabold tracking-wider tabular-nums text-primary-strong sm:text-lg">
+              {order.code}
+            </span>
+            <span className="text-xs text-muted-foreground sm:text-sm">
+              Pesanan #{order.number} · via {sourceLabel(order.source)} · {pickupText(order)}
+            </span>
+          </div>
+        )}
         action={(
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
+              size="icon"
               loading={loaded.loading}
+              aria-label="Segarkan pesanan"
+              title="Segarkan"
               onClick={() => loaded.reload()}
-              className="gap-2 border border-border bg-card text-foreground hover:bg-surface whitespace-nowrap"
+              className="border border-border bg-card text-foreground hover:bg-surface"
             >
               {!loaded.loading && <RefreshCw aria-hidden className="size-4 text-primary-strong" />}
-              Segarkan
             </Button>
             {order.source !== 'kasir' && (
               <Button
                 asChild
                 variant="ghost"
-                className="gap-2 border border-border bg-card text-foreground hover:bg-surface whitespace-nowrap"
+                className="gap-2 border border-border bg-card px-3.5 text-foreground hover:bg-surface whitespace-nowrap"
               >
-                <a href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+                <a
+                  href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Chat WhatsApp pembeli"
+                >
                   <MessageCircle aria-hidden className="size-4 text-success-strong" />
-                  Chat WhatsApp
+                  <span>Chat WhatsApp</span>
                 </a>
               </Button>
             )}
@@ -550,6 +573,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
                       <dt className="text-muted-foreground">Nama</dt>
                       <dd className="font-bold text-foreground">{order.buyerName}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-2">
+                      <dt className="text-muted-foreground">Nomor HP</dt>
+                      <dd className="font-semibold tabular-nums">{order.buyerPhone && order.buyerPhone !== '-' ? order.buyerPhone : '-'}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2">
                       <dt className="text-muted-foreground">Kanal pesanan</dt>

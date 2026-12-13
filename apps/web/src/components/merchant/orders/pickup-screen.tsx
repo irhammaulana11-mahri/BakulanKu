@@ -331,9 +331,9 @@ function PickupForm({ orderId }: { orderId?: string }) {
                 <caption className="sr-only">Daftar pesanan siap diambil</caption>
                 <thead className="border-b bg-surface">
                   <tr>
-                    <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Pembeli</th>
-                    <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
-                    <th scope="col" className="px-5 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Tagihan</th>
+                    <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Pembeli</th>
+                    <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                    <th scope="col" className="px-5 py-3 text-right text-xs font-bold text-muted-foreground">Tagihan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">

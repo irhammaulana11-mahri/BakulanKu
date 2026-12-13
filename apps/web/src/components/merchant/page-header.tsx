@@ -38,8 +38,9 @@ function inferPageIcon(title: string): LucideIcon {
 }
 
 /** Marketplace-style unified card page header with icon, title, subtitle, optional back link, and actions. */
-export function PageHeader({ title, subtitle, backHref, action, icon }: {
+export function PageHeader({ title, titleExtra, subtitle, backHref, action, icon }: {
   title: string;
+  titleExtra?: ReactNode;
   subtitle?: ReactNode;
   backHref?: string;
   action?: ReactNode;
@@ -65,13 +66,16 @@ export function PageHeader({ title, subtitle, backHref, action, icon }: {
           <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-2xl">
-            {title}
-          </h1>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h1 className="text-xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-2xl">
+              {title}
+            </h1>
+            {titleExtra}
+          </div>
           {subtitle && (
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <div className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
               {subtitle}
-            </p>
+            </div>
           )}
         </div>
       </div>

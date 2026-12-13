@@ -7,6 +7,8 @@ import { Sheet } from '@/components/ui/sheet';
 import { TextAreaField } from '@/components/ui/text-area-field';
 import { cn } from '@/lib/utils';
 
+const CANCEL_PRESETS = ['Barang habis', 'Pembeli minta dibatalkan', 'Pembeli tidak datang', 'Pesanan tidak valid'];
+
 export function CancelSheet({ open, buyerName, sending, canNoShow, onCancel, onClose }: {
   open: boolean;
   buyerName: string;
@@ -60,6 +62,27 @@ export function CancelSheet({ open, buyerName, sending, canNoShow, onCancel, onC
       )}
     >
       <div className="space-y-4">
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-muted-foreground">Alasan cepat</p>
+          <div className="flex flex-wrap gap-1.5">
+            {CANCEL_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setReason(preset);
+                  setError('');
+                }}
+                className={cn(
+                  'min-h-10 cursor-pointer rounded-lg border px-3 text-xs font-semibold transition-colors',
+                  reason === preset ? 'border-primary bg-primary-soft text-primary-strong' : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                )}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
         <TextAreaField
           label="Alasan"
           value={reason}

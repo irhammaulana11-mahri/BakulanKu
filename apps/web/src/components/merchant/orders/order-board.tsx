@@ -4,21 +4,23 @@ import { formatQuantity, formatRupiah, ORDER_STATUS_LABELS } from '@bakulanku/sh
 import {
   Check,
   CheckCircle2,
-  ChevronRight,
   ClipboardList,
   Clock,
   ExternalLink,
-  Eye,
   Hash,
+  MessageCircle,
   PackageCheck,
   Phone,
+  Play,
   RefreshCw,
+  Search,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
-import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
@@ -27,7 +29,6 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { isStep, runAction } from '@/lib/orders/actions';
 import {
@@ -35,6 +36,7 @@ import {
 } from '@/lib/orders/board';
 import { canHandOver, pickupHref } from '@/lib/orders/pickup';
 import { useLoad } from '@/lib/use-load';
+import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { FirstStepsBanner } from '../settings/first-steps';
@@ -42,6 +44,9 @@ import { FirstStepsBanner } from '../settings/first-steps';
 /** New orders appear without the merchant touching the phone. */
 const REFRESH_MS = 30_000;
 const ACTIVE = BOARD_TABS.filter((tab) => tab.id !== 'selesai').flatMap((tab) => tab.statuses);
+type ViewId = TabId | 'aktif';
+const ALL_ACTIVE_VIEW = { id: 'aktif', label: 'Semua aktif', statuses: ACTIVE, empty: 'Belum ada pesanan aktif' } as const;
+const STATUS_CHIPS = [ALL_ACTIVE_VIEW, ...BOARD_TABS];
 const FINISHED = BOARD_TABS.find((tab) => tab.id === 'selesai')!.statuses;
 
 async function fetchOrders(storeId: string, statuses: readonly Order['status'][], signal: AbortSignal) {
@@ -69,6 +74,69 @@ function initials(name: string): string {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('') || 'PB';
+}
+
+const STEP_ICONS: Partial<Record<string, LucideIcon>> = { terima: Check, siapkan: Play, siap: PackageCheck };
+
+/** Hover/focus tooltip for icon-only buttons (the native `title` stays as a touch/AT fallback). */
+function IconTip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="group/tip relative inline-flex">
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 rounded-md bg-foreground px-2 py-1 text-xs font-semibold whitespace-nowrap text-background opacity-0 shadow-md transition-opacity group-focus-within/tip:opacity-100 group-hover/tip:opacity-100"
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
+/** Direct icon shortcuts for order detail and WhatsApp chat. */
+function RowQuickActions({ order, compact = false }: { order: Order; compact?: boolean }) {
+  const hasPhone = order.source !== 'kasir' && order.buyerPhone && order.buyerPhone !== '-';
+  const sizeClass = compact ? 'size-10' : 'size-12';
+  return (
+    <>
+      {hasPhone && (
+        <IconTip label="Chat WhatsApp">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className={cn(sizeClass, 'border border-border bg-card text-success-strong hover:bg-surface')}
+          >
+            <a
+              href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Chat WhatsApp ${order.buyerName}`}
+              title="Chat WhatsApp"
+            >
+              <MessageCircle aria-hidden className="size-4" />
+            </a>
+          </Button>
+        </IconTip>
+      )}
+      <IconTip label="Lihat detail">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className={cn(sizeClass, 'border border-border bg-card text-foreground hover:bg-surface')}
+        >
+          <Link
+            href={`/pedagang/pesanan/${order.id}`}
+            aria-label={`Lihat detail pesanan ${order.buyerName}`}
+            title="Lihat detail"
+          >
+            <ExternalLink aria-hidden className="size-4 text-primary-strong" />
+          </Link>
+        </Button>
+      </IconTip>
+    </>
+  );
 }
 
 function OrderActionButton({
@@ -105,19 +173,22 @@ function OrderActionButton({
 
   const sizeClass = compact ? 'min-h-10 px-3 text-xs' : '';
   if (isStep(action.kind)) {
-    if (compact && action.kind === 'terima') {
+    const StepIcon = STEP_ICONS[action.kind];
+    if (compact && StepIcon) {
       return (
-        <Button
-          type="button"
-          size="icon"
-          aria-label={action.label}
-          title={action.label}
-          onClick={act}
-          loading={busy}
-          className="size-10"
-        >
-          {!busy && <Check aria-hidden className="size-4" />}
-        </Button>
+        <IconTip label={action.label}>
+          <Button
+            type="button"
+            size="icon"
+            aria-label={action.label}
+            title={action.label}
+            onClick={act}
+            loading={busy}
+            className="size-10"
+          >
+            {!busy && <StepIcon aria-hidden className="size-4" />}
+          </Button>
+        </IconTip>
       );
     }
     return (
@@ -151,14 +222,17 @@ function OrderCard({ order, onChanged, onPreview }: {
       >
         <span className="flex w-full items-baseline justify-between gap-2">
           <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
-          <span className="shrink-0 text-xs text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
         </span>
-        {order.buyerPhone && order.buyerPhone !== '-' && (
-          <span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
-            <Phone aria-hidden className="size-3" />
-            {order.buyerPhone}
-          </span>
-        )}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
+          <span className="rounded-md bg-primary-soft px-1.5 py-0.5 font-extrabold tracking-wide text-primary-strong">{order.code}</span>
+          {order.buyerPhone && order.buyerPhone !== '-' && (
+            <span className="inline-flex items-center gap-1">
+              <Phone aria-hidden className="size-3" />
+              {order.buyerPhone}
+            </span>
+          )}
+        </span>
         {(order.parent || order.addOns.length > 0) && (
           <span className="flex flex-wrap items-center gap-1.5">
             {order.parent && <Badge tone="neutral">Tambahan untuk {order.parent.code}</Badge>}
@@ -170,11 +244,15 @@ function OrderCard({ order, onChanged, onPreview }: {
           <Badge tone={chip.tone}>{chip.label}</Badge>
           <span className="flex items-center gap-1 font-extrabold tabular-nums">
             {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
-            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
           </span>
         </span>
       </button>
-      <OrderActionButton order={order} onChanged={onChanged} onError={setError} />
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 [&>*]:w-full">
+          <OrderActionButton order={order} onChanged={onChanged} onError={setError} />
+        </div>
+        <RowQuickActions order={order} />
+      </div>
       <FormError message={error} />
     </li>
   );
@@ -191,21 +269,22 @@ function OrderRow({ order, onChanged, onPreview }: {
 
   return (
     <>
-      <tr className="transition-colors hover:bg-surface/80">
+      <tr onClick={() => onPreview(order)} className="cursor-pointer transition-colors hover:bg-surface/80">
         <td className="px-4 py-3">
           <button
             type="button"
             onClick={() => onPreview(order)}
-            className="flex cursor-pointer items-center gap-3 rounded-lg text-left font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex cursor-pointer items-center gap-3 rounded-lg text-left font-bold focus-visible:outline-2 focus-visible:outline-ring"
           >
             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">
               {initials(order.buyerName)}
             </span>
             <span className="min-w-0">
               <span className="block">{order.buyerName}</span>
-              {order.buyerPhone && order.buyerPhone !== '-' && (
-                <span className="block text-xs font-normal tabular-nums text-muted-foreground">{order.buyerPhone}</span>
-              )}
+              <span className="block text-xs font-normal tabular-nums text-muted-foreground">
+                <span className="font-bold text-primary-strong">{order.code}</span>
+                {order.buyerPhone && order.buyerPhone !== '-' && <> · {order.buyerPhone}</>}
+              </span>
               {order.parent && (
                 <span className="block text-xs font-semibold text-primary-strong">Tambahan untuk {order.parent.code}</span>
               )}
@@ -215,8 +294,9 @@ function OrderRow({ order, onChanged, onPreview }: {
             </span>
           </button>
         </td>
-        <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
-          {sourceLabel(order.source)} · <span className="tabular-nums">{time}</span>
+        <td className="px-4 py-3 text-sm whitespace-nowrap">
+          <span className="block font-semibold text-foreground">{sourceLabel(order.source)}</span>
+          <span className="block text-xs tabular-nums text-muted-foreground">{time}</span>
         </td>
         <td className="max-w-xs px-4 py-3 text-sm text-muted-foreground">
           <span className="line-clamp-2">{itemsSummary(order.items)}</span>
@@ -227,20 +307,10 @@ function OrderRow({ order, onChanged, onPreview }: {
         <td className="px-4 py-3 text-sm font-extrabold tabular-nums whitespace-nowrap">
           {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
         </td>
-        <td className="px-4 py-3 text-right">
-          <div className="inline-flex items-center justify-end gap-2">
+        <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+          <div className="inline-flex items-center justify-end gap-1.5">
             <OrderActionButton compact order={order} onChanged={onChanged} onError={setError} />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Pratinjau pesanan ${order.buyerName}`}
-              title="Pratinjau detail"
-              onClick={() => onPreview(order)}
-              className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
-            >
-              <Eye aria-hidden className="size-4" />
-            </Button>
+            <RowQuickActions compact order={order} />
           </div>
         </td>
       </tr>
@@ -264,7 +334,7 @@ function monthKeyOf(iso: string): string {
 export function OrderBoard() {
   const { store } = useMerchantStore();
   const wide = useWide();
-  const [tab, setTab] = useState<TabId>('baru');
+  const [tab, setTab] = useState<ViewId>('baru');
   const [search, setSearch] = useState('');
   const [monthFilter, setMonthFilter] = useState<string>('');
   const [notice, setNotice] = useState('');
@@ -283,12 +353,12 @@ export function OrderBoard() {
   }
 
   const source = tab === 'selesai' ? finished : active;
-  const current = BOARD_TABS.find((t) => t.id === tab)!;
+  const current = tab === 'aktif' ? ALL_ACTIVE_VIEW : BOARD_TABS.find((t) => t.id === tab)!;
   const inTab = (orders: Order[], statuses: readonly Order['status'][]) => orders.filter((o) => statuses.includes(o.status));
 
   const filtered = useMemo(() => {
     if (!source.data) return null;
-    let base = sortForTab(tab, inTab(source.data, current.statuses));
+    let base = sortForTab(tab === 'aktif' ? 'baru' : tab, inTab(source.data, current.statuses));
     if (tab === 'selesai' && monthFilter) {
       base = base.filter((o) => monthKeyOf(o.createdAt) === monthFilter);
     }
@@ -314,14 +384,15 @@ export function OrderBoard() {
     return finished.data.filter((o) => o.status === 'selesai' && monthKeyOf(o.createdAt) === currentMonthKey).length;
   }, [finished.data, currentMonthKey]);
 
-  const countFor = (id: TabId) => {
+  const countFor = (id: ViewId) => {
     if (id === 'selesai') return finishedThisMonthCount;
     if (!active.data) return undefined;
+    if (id === 'aktif') return active.data.length;
     const target = BOARD_TABS.find((t) => t.id === id);
     return target ? inTab(active.data, target.statuses).length : undefined;
   };
 
-  function selectTab(next: TabId) {
+  function selectTab(next: ViewId) {
     setTab(next);
     paged.setPage(1);
   }
@@ -330,29 +401,31 @@ export function OrderBoard() {
     <main className="w-full space-y-6 pb-24 lg:pb-4">
       <PageHeader
         title="Pesanan"
-        subtitle={`Pantau pesanan masuk, konfirmasi harga, dan proses pengambilan di ${store.name} · ${today}.`}
+        subtitle={`${today} · ${(countFor('baru') ?? 0) > 0 ? `${countFor('baru')} perlu konfirmasi` : 'Tidak ada pesanan baru'}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {canHandOver(store) && (
-              <Button asChild variant="ghost" className="shrink-0 gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
+              <Button asChild variant={(countFor('siap') ?? 0) > 0 ? 'default' : 'ghost'} className={cn('shrink-0 gap-2 text-sm', (countFor('siap') ?? 0) === 0 && 'border border-border bg-card text-foreground hover:bg-surface')}>
                 <Link href={pickupHref()}>
-                  <Hash aria-hidden className="size-4 text-primary-strong" />
+                  <Hash aria-hidden className="size-4" />
                   Kode ambil
                 </Link>
               </Button>
             )}
             <Button
               type="button"
-              variant="default"
+              variant="ghost"
+              size="icon"
               loading={active.loading || finished.loading}
+              aria-label="Segarkan daftar pesanan"
+              title="Segarkan"
               onClick={() => {
                 active.reload();
                 finished.reload();
               }}
-              className="gap-2 text-sm"
+              className="border border-border bg-card text-foreground hover:bg-surface"
             >
-              <RefreshCw aria-hidden className="size-4" />
-              Segarkan
+              {!(active.loading || finished.loading) && <RefreshCw aria-hidden className="size-4" />}
             </Button>
           </div>
         }
@@ -360,8 +433,7 @@ export function OrderBoard() {
 
       <FirstStepsBanner />
 
-      {/* 4 KPI Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <AdminStatCard
           icon={ClipboardList}
           label="Pesanan baru"
@@ -407,55 +479,87 @@ export function OrderBoard() {
         <FormError message={`Daftar belum diperbarui. ${errorMessage(source.error)}`} />
       )}
 
-      {/* Unified E-Commerce Orders Card */}
+      {/* Orders card */}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        <div className="space-y-4 border-b bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-extrabold">Daftar Pesanan Lapak</h2>
-              <p className="text-xs text-muted-foreground">Kelola pesanan dari link toko maupun kasir dalam satu tempat</p>
-            </div>
-            <div className="overflow-x-auto pb-1">
-              <AdminTabs
-                ariaLabel="Status pesanan"
-                value={tab}
-                onChange={selectTab}
-                items={BOARD_TABS.map((t) => ({
-                  id: t.id,
-                  label: t.label,
-                  badge: countFor(t.id),
-                }))}
-              />
-            </div>
+        <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div
+            role="tablist"
+            aria-label="Status pesanan"
+            className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface/70 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {STATUS_CHIPS.map((t) => {
+              const activeTab = tab === t.id;
+              const count = countFor(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab}
+                  onClick={() => selectTab(t.id)}
+                  className={cn(
+                    'inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm',
+                    activeTab
+                      ? 'bg-card text-primary-strong shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span>{t.label}</span>
+                  {count !== undefined && count > 0 && (
+                    <span
+                      className={cn(
+                        'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums',
+                        activeTab ? 'bg-primary-soft text-primary-strong' : 'bg-chip text-foreground',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div className="lg:max-w-md">
-              <TextField
-                subtle
-                label="Cari pesanan"
-                placeholder="Nama pembeli atau nama barang..."
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+            <div className="relative sm:flex-1 lg:w-72 xl:w-80">
+              <label htmlFor="order-search" className="sr-only">Cari pesanan</label>
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="order-search"
                 type="search"
                 autoComplete="off"
+                placeholder="Cari nama, nomor HP, kode, atau barang"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   paged.setPage(1);
                 }}
+                className="h-11 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(''); paged.setPage(1); }}
+                  aria-label="Hapus pencarian"
+                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                >
+                  <X aria-hidden className="size-4" />
+                </button>
+              )}
             </div>
 
             {tab === 'selesai' && (
-              <div className="flex items-end gap-2 sm:w-auto">
-                <TextField
-                  subtle
-                  label="Bulan & tahun"
+              <div className="flex items-center gap-2 sm:w-auto">
+                <label htmlFor="order-month" className="sr-only">Bulan dan tahun</label>
+                <input
+                  id="order-month"
                   type="month"
                   value={monthFilter}
                   onChange={(e) => {
                     setMonthFilter(e.target.value);
                     paged.setPage(1);
                   }}
+                  className="h-11 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none sm:w-auto"
                 />
                 {monthFilter && (
                   <Button
@@ -465,7 +569,7 @@ export function OrderBoard() {
                       setMonthFilter('');
                       paged.setPage(1);
                     }}
-                    className="border border-border bg-card text-xs text-foreground hover:bg-surface sm:text-sm"
+                    className="h-11 border border-border bg-card text-xs text-foreground hover:bg-surface sm:text-sm"
                   >
                     Semua
                   </Button>
@@ -488,6 +592,7 @@ export function OrderBoard() {
             <StatusBlock
               kind="empty"
               title={search.trim() ? 'Tidak ada pesanan yang cocok dengan pencarian.' : current.empty}
+              description={search.trim() ? 'Coba kata kunci lain atau hapus pencarian.' : tab === 'baru' ? 'Bagikan link toko Anda agar pembeli bisa memesan.' : undefined}
             />
           </div>
         ) : wide ? (
@@ -496,12 +601,12 @@ export function OrderBoard() {
               <caption className="sr-only">Daftar pesanan lapak</caption>
               <thead className="border-b bg-surface">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Pembeli</th>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Sumber &amp; Waktu</th>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Total</th>
-                  <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Pembeli</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Sumber & waktu</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Status</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Total</th>
+                  <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -559,10 +664,9 @@ export function OrderBoard() {
         footer={
           previewOrder ? (
             <>
-              <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
-                <Link href={`/pedagang/pesanan/${previewOrder.id}`}>
+              <Button asChild variant="ghost" size="icon" className="border border-border bg-card text-foreground hover:bg-surface">
+                <Link href={`/pedagang/pesanan/${previewOrder.id}`} aria-label="Buka halaman detail pesanan" title="Buka halaman detail">
                   <ExternalLink aria-hidden className="size-4" />
-                  Lihat detail pesanan
                 </Link>
               </Button>
               <OrderActionButton
@@ -580,28 +684,42 @@ export function OrderBoard() {
         {previewOrder && (
           <div className="space-y-4">
             <FormError message={drawerError} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge tone={orderChip(previewOrder).tone}>{orderChip(previewOrder).label}</Badge>
-              <span className="text-lg font-extrabold tabular-nums text-primary-strong">
-                {formatRupiah(previewOrder.finalTotal ?? previewOrder.estimatedTotal)}
-              </span>
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary-soft px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-primary-strong">Kode booking</p>
+                <p className="text-xl font-extrabold tracking-wider tabular-nums text-primary-strong">{previewOrder.code}</p>
+              </div>
+              <Badge tone={orderChip(previewOrder).tone} className="shrink-0 bg-card">{orderChip(previewOrder).label}</Badge>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-surface/60 px-3.5 py-2.5 text-xs">
-              <span className="font-semibold text-muted-foreground">
-                Kode: <strong className="text-foreground">{previewOrder.code}</strong>
-              </span>
-              {previewOrder.buyerPhone && previewOrder.buyerPhone !== '-' && (
-                <span className="inline-flex items-center gap-1 font-bold tabular-nums text-foreground">
-                  <Phone aria-hidden className="size-3.5 text-primary-strong" />
-                  {previewOrder.buyerPhone}
-                </span>
+            <div className="flex items-center justify-between gap-3 rounded-2xl border bg-surface/60 px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate font-bold text-foreground">{previewOrder.buyerName}</p>
+                {previewOrder.buyerPhone && previewOrder.buyerPhone !== '-' && (
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-muted-foreground">
+                    <Phone aria-hidden className="size-3.5 text-primary-strong" />
+                    {previewOrder.buyerPhone}
+                  </p>
+                )}
+              </div>
+              {previewOrder.source !== 'kasir' && previewOrder.buyerPhone && previewOrder.buyerPhone !== '-' && (
+                <Button asChild variant="ghost" size="icon" className="shrink-0 border border-border bg-card text-success-strong hover:bg-surface">
+                  <a
+                    href={`https://wa.me/${previewOrder.buyerPhone.replace(/\D/g, '')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Chat WhatsApp ${previewOrder.buyerName}`}
+                    title="Chat WhatsApp"
+                  >
+                    <MessageCircle aria-hidden className="size-4" />
+                  </a>
+                </Button>
               )}
             </div>
 
             {(previewOrder.parent || previewOrder.addOns.length > 0) && (
               <section className="space-y-2 rounded-2xl border bg-surface p-4 text-sm">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <h3 className="text-sm font-bold text-foreground">
                   Tambahan pesanan
                 </h3>
                 {previewOrder.parent && (
@@ -634,8 +752,8 @@ export function OrderBoard() {
             )}
 
             <section className="rounded-2xl border bg-surface p-4">
-              <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Daftar Barang ({previewOrder.items.length})
+              <h3 className="mb-3 text-sm font-bold text-foreground">
+                Daftar barang ({previewOrder.items.length})
               </h3>
               <ul className="divide-y">
                 {previewOrder.items.map((item) => (
@@ -652,6 +770,12 @@ export function OrderBoard() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-3 flex items-center justify-between border-t pt-3">
+                <span className="text-sm font-semibold text-muted-foreground">Total</span>
+                <span className="text-lg font-extrabold tabular-nums text-foreground">
+                  {formatRupiah(previewOrder.finalTotal ?? previewOrder.estimatedTotal)}
+                </span>
+              </div>
             </section>
           </div>
         )}

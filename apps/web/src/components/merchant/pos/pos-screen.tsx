@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
+import { api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { fetchCatalog } from '@/lib/products/fetch';
@@ -86,6 +87,12 @@ export function PosScreen() {
   const { store } = useMerchantStore();
   const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal), store.storeId);
   const [tab, setTab] = useState<PosTab>('kasir');
+  // Light count for the history tab badge: today's completed sales (refreshed when switching tabs).
+  const todaySales = useLoad(
+    (signal) => api.request('listPosSales', { params: { storeId: store.storeId }, query: {}, signal }),
+    `${store.storeId}:${tab}`,
+  );
+  const todaySalesCount = todaySales.data?.items.filter((sale) => sale.status === 'selesai').length;
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState<CategoryFilter>('semua');
@@ -591,35 +598,34 @@ export function PosScreen() {
         action={<LiveStoreClock storeName={store.name} />}
       />
 
-      <div className="mb-5 overflow-x-auto pb-1">
-        <div role="tablist" aria-label="Menu kasir" className="inline-flex gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'kasir'}
-            onClick={() => setTab('kasir')}
-            className={cn(
-              'inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              tab === 'kasir' ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:bg-surface hover:text-foreground',
-            )}
-          >
-            <Calculator className="size-4" aria-hidden="true" />
-            <span>Kasir</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'histori'}
-            onClick={() => setTab('histori')}
-            className={cn(
-              'inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              tab === 'histori' ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:bg-surface hover:text-foreground',
-            )}
-          >
-            <History className="size-4" aria-hidden="true" />
-            <span>Histori Transaksi</span>
-          </button>
-        </div>
+      <div role="tablist" aria-label="Menu kasir" className="mb-5 grid grid-cols-2 border-b border-border sm:flex sm:gap-2">
+        {([
+          { id: 'kasir', label: 'Kasir', icon: Calculator, badge: undefined },
+          { id: 'histori', label: 'Histori Transaksi', icon: History, badge: todaySalesCount },
+        ] as const).map(({ id, label, icon: Icon, badge }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(id)}
+              className={cn(
+                '-mb-px inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 border-b-2 px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5',
+                active ? 'border-primary text-primary-strong' : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+              {badge !== undefined && badge > 0 && (
+                <span className={cn('inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums', active ? 'bg-primary-soft text-primary-strong' : 'bg-chip text-foreground')}>
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {tab === 'histori' ? (

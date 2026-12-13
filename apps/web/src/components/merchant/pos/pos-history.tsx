@@ -1,8 +1,9 @@
 'use client';
 
 import { POS_VOID_WINDOW_HOURS, formatRupiah } from '@bakulanku/shared';
-import { ChevronLeft, ChevronRight, Printer, ReceiptText } from 'lucide-react';
+import { Ban, CheckCircle2, ChevronLeft, ChevronRight, MoreVertical, Printer, ReceiptText, Search, X, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { AdminStatCard } from '@/components/admin/stat-card';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
@@ -12,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { ApiError, api, type ResponseOf } from '@/lib/api';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
 import { useLoad } from '@/lib/use-load';
@@ -25,22 +25,35 @@ type HistoryFilter = 'semua' | 'selesai' | 'dibatalkan';
 type HistoryPageSize = 10 | 20 | 50 | 'semua';
 
 const PAGE_SIZE_OPTIONS: { value: HistoryPageSize; label: string }[] = [
-  { value: 10, label: '10' },
-  { value: 20, label: '20' },
-  { value: 50, label: '50' },
+  { value: 10, label: '10 / halaman' },
+  { value: 20, label: '20 / halaman' },
+  { value: 50, label: '50 / halaman' },
   { value: 'semua', label: 'Semua' },
+];
+
+const STATUS_OPTIONS: { value: HistoryFilter; label: string }[] = [
+  { value: 'semua', label: 'Semua status' },
+  { value: 'selesai', label: 'Selesai' },
+  { value: 'dibatalkan', label: 'Dibatalkan' },
 ];
 
 const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 const fullDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+
+const controlClass =
+  'h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none';
+
+function itemsSummary(sale: SaleItem): string {
+  return sale.items.filter((i) => i.status === 'tersedia').map((i) => i.productName).join(', ');
+}
+
 const VOID_WINDOW_MS = POS_VOID_WINDOW_HOURS * 60 * 60 * 1000;
 const VOID_SOON_MS = 3 * 60 * 60 * 1000;
 
 /** Whether a completed till sale is still within the void window. */
 export function canTakeBack(sale: Pick<SaleItem, 'status' | 'createdAt'>, now = Date.now()): boolean {
   if (sale.status !== 'selesai') return false;
-  const createdAtMs = new Date(sale.createdAt).getTime();
-  return now - createdAtMs <= VOID_WINDOW_MS;
+  return now - new Date(sale.createdAt).getTime() <= VOID_WINDOW_MS;
 }
 
 /** The sales made at the stall on one day, newest first. The owner can take one back from here, for a mistake found later. */
@@ -58,6 +71,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const [pageSize, setPageSize] = useState<HistoryPageSize>(10);
   const [page, setPage] = useState(1);
   const [taking, setTaking] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [previewSale, setPreviewSale] = useState<SaleItem | null>(null);
   const [printError, setPrintError] = useState('');
   const [notice, setNotice] = useState('');
@@ -68,6 +82,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   );
   const sales = useMemo(() => list.data?.items ?? [], [list.data]);
   const completedCount = useMemo(() => sales.filter((s) => s.status === 'selesai').length, [sales]);
+  const cancelledCount = useMemo(() => sales.filter((s) => s.status === 'dibatalkan').length, [sales]);
   const filteredSales = useMemo(() => {
     const query = q.trim().toLowerCase();
     return sales.filter((sale) => {
@@ -85,104 +100,145 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const startIndex = (currentPage - 1) * perPage;
   const visibleSales = filteredSales.slice(startIndex, startIndex + perPage);
   const taken = sales.find((sale) => sale.id === taking);
-  const takenDeadline = taken ? new Date(new Date(taken.createdAt).getTime() + VOID_WINDOW_MS) : null;
-  const remainingMs = takenDeadline ? takenDeadline.getTime() - Date.now() : 0;
-  const voidDeadlineNotice =
-    takenDeadline && remainingMs > 0 && remainingMs < VOID_SOON_MS
-      ? ` Bisa dibatalkan sampai pukul ${clock.format(takenDeadline)}.`
-      : '';
   const now = Date.now();
+  const takenDeadline = taken ? new Date(new Date(taken.createdAt).getTime() + VOID_WINDOW_MS) : null;
+  const remainingMs = takenDeadline ? takenDeadline.getTime() - now : 0;
+  const voidDeadlineNotice = takenDeadline && remainingMs > 0 && remainingMs < VOID_SOON_MS
+    ? ` Bisa dibatalkan sampai pukul ${clock.format(takenDeadline)}.` : '';
+
+  function openPreview(sale: SaleItem) {
+    setPrintError('');
+    setMenuFor(null);
+    setPreviewSale(sale);
+  }
+
+  function SaleActions({ sale }: { sale: SaleItem }) {
+    const canVoidThis = canVoid && canTakeBack(sale, now);
+    // Past the window the menu is gone; say why, so the owner knows where the correction goes.
+    const pastWindow = canVoid && sale.status === 'selesai' && !canVoidThis;
+    return (
+      <div className="relative flex flex-wrap items-center justify-end gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => openPreview(sale)}
+          aria-label={`Lihat dan cetak struk #${sale.number}`}
+          title="Lihat & cetak struk"
+          className="gap-1.5 border border-border bg-card px-3.5 text-foreground hover:bg-surface"
+        >
+          <Printer aria-hidden className="size-4" />
+          <span className="md:sr-only">Struk</span>
+        </Button>
+        {pastWindow && (
+          <p className="w-full text-xs leading-relaxed text-muted-foreground">
+            Sudah lewat {POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.
+          </p>
+        )}
+        {canVoidThis && (
+          <>
+            <button
+              type="button"
+              aria-label={`Menu lainnya untuk #${sale.number}`}
+              aria-haspopup="menu"
+              aria-expanded={menuFor === sale.id}
+              onClick={() => setMenuFor(menuFor === sale.id ? null : sale.id)}
+              className="inline-flex size-12 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <MoreVertical aria-hidden className="size-4" />
+            </button>
+            {menuFor === sale.id && (
+              <>
+                <button type="button" aria-label="Tutup menu" onClick={() => setMenuFor(null)} className="fixed inset-0 z-20 cursor-default" />
+                <div role="menu" className="absolute top-full right-0 z-30 mt-1 w-56 rounded-xl border border-border bg-card p-1 shadow-lg">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuFor(null);
+                      setTaking(sale.id);
+                    }}
+                    className="flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-bold text-destructive hover:bg-surface"
+                  >
+                    <Ban aria-hidden className="size-4" />
+                    Batalkan transaksi
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
 
   let body;
   if (list.error) body = <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} />;
   else if (!list.data) body = <StatusBlock kind="loading" title="Memuat penjualan…" />;
-  else if (sales.length === 0) body = <StatusBlock kind="empty" title="Belum ada penjualan" description="Penjualan dari Kasir pada tanggal ini akan muncul di sini." />;
+  else if (sales.length === 0) body = <StatusBlock kind="empty" title="Belum ada transaksi di tanggal ini" description="Penjualan dari Kasir pada tanggal ini akan muncul di sini." />;
   else if (filteredSales.length === 0) body = <StatusBlock kind="empty" title="Tidak ada transaksi yang cocok" description="Ubah kata kunci pencarian atau filter status." />;
   else {
     body = (
-      <>
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {visibleSales.map((sale) => (
-            <li key={sale.id} className="flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-extrabold text-foreground">#{sale.number}</p>
-                    <span className="text-xs font-medium text-muted-foreground">{clock.format(new Date(sale.createdAt))}</span>
-                    <Badge tone={sale.status === 'dibatalkan' ? 'warning' : 'success'}>
-                      {sale.status === 'dibatalkan' ? 'Dibatalkan' : 'Selesai'}
-                    </Badge>
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        {/* Tablet & desktop: compact table */}
+        <table className="hidden w-full text-sm md:table">
+          <thead className="border-b bg-surface/60 text-left text-xs font-bold text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-4 py-3">No. struk</th>
+              <th scope="col" className="px-3 py-3">Jam</th>
+              <th scope="col" className="px-3 py-3">Barang</th>
+              <th scope="col" className="px-3 py-3">Status</th>
+              <th scope="col" className="px-3 py-3 text-right">Total</th>
+              <th scope="col" className="px-4 py-3 text-right"><span className="sr-only">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {visibleSales.map((sale) => {
+              const cancelled = sale.status === 'dibatalkan';
+              return (
+                <tr key={sale.id} className="align-middle">
+                  <td className="px-4 py-3 font-extrabold tabular-nums text-foreground">#{sale.number}</td>
+                  <td className="px-3 py-3 tabular-nums text-muted-foreground">{clock.format(new Date(sale.createdAt))}</td>
+                  <td className="max-w-xs px-3 py-3 text-muted-foreground">
+                    <span className="line-clamp-2 break-words">{itemsSummary(sale)}</span>
+                  </td>
+                  <td className="px-3 py-3">
+                    <Badge tone={cancelled ? 'warning' : 'success'}>{cancelled ? 'Dibatalkan' : 'Selesai'}</Badge>
+                  </td>
+                  <td className={cn('px-3 py-3 text-right font-extrabold tabular-nums text-foreground', cancelled && 'text-muted-foreground line-through')}>
+                    {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
+                  </td>
+                  <td className="px-4 py-3"><div className="flex justify-end"><SaleActions sale={sale} /></div></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {/* Phone: two-line cards */}
+        <ul className="divide-y md:hidden">
+          {visibleSales.map((sale) => {
+            const cancelled = sale.status === 'dibatalkan';
+            return (
+              <li key={sale.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-extrabold tabular-nums text-foreground">#{sale.number}</p>
+                      <span className="text-xs font-medium tabular-nums text-muted-foreground">{clock.format(new Date(sale.createdAt))}</span>
+                      <Badge tone={cancelled ? 'warning' : 'success'}>{cancelled ? 'Dibatalkan' : 'Selesai'}</Badge>
+                    </div>
+                    <p className="line-clamp-2 break-words text-sm text-muted-foreground">{itemsSummary(sale)}</p>
                   </div>
-                  <p className="text-sm text-muted-foreground break-words">
-                    {sale.items.filter((i) => i.status === 'tersedia').map((i) => i.productName).join(', ')}
+                  <p className={cn('shrink-0 text-base font-extrabold tabular-nums text-foreground', cancelled && 'text-muted-foreground line-through')}>
+                    {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
                   </p>
                 </div>
-                <p className="shrink-0 text-base font-extrabold tabular-nums text-foreground">
-                  {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 border-t pt-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setPrintError('');
-                    setPreviewSale(sale);
-                  }}
-                  className="flex-1 gap-1.5 border border-border bg-card text-foreground hover:bg-surface sm:flex-initial"
-                >
-                  <Printer aria-hidden className="size-4" />
-                  Cetak struk
-                </Button>
-                {canVoid && sale.status === 'selesai' && (
-                  canTakeBack(sale, now) ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setTaking(sale.id)}
-                      className="flex-1 border border-border bg-card text-destructive hover:bg-surface sm:flex-initial"
-                    >
-                      Batalkan transaksi
-                    </Button>
-                  ) : (
-                    <p className="w-full text-xs leading-relaxed text-muted-foreground">
-                      Sudah lewat {POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.
-                    </p>
-                  )
-                )}
-              </div>
-            </li>
-          ))}
+                <SaleActions sale={sale} />
+              </li>
+            );
+          })}
         </ul>
-
-        {totalPages > 1 && (
-          <nav aria-label="Halaman histori transaksi" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={currentPage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface"
-            >
-              <ChevronLeft className="size-4" aria-hidden="true" />
-              Sebelumnya
-            </Button>
-            <span className="text-xs font-bold tabular-nums text-muted-foreground">
-              Halaman {currentPage} dari {totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="gap-1.5 border border-border bg-card text-sm text-foreground hover:bg-surface"
-            >
-              Berikutnya
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Button>
-          </nav>
-        )}
-      </>
+      </div>
     );
   }
 
@@ -190,103 +246,137 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
     <div className="space-y-4">
       <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
-      <div className="space-y-4 rounded-2xl border bg-card p-4 shadow-card">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-primary-strong">
-              <ReceiptText className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground">
-                Total penjualan kasir {list.data ? `· ${completedCount} transaksi selesai` : ''}
-              </p>
-              <p className="text-xl font-extrabold tabular-nums text-foreground">
-                {list.data ? formatRupiah(list.data.total) : '—'}
-              </p>
-            </div>
-          </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <AdminStatCard
+          icon={ReceiptText}
+          label="Total penjualan"
+          value={list.data ? formatRupiah(list.data.total) : '—'}
+          hint="Penjualan kasir pada tanggal dipilih"
+          tone="primary"
+          active={statusFilter === 'semua'}
+          onClick={() => { setStatusFilter('semua'); setPage(1); }}
+        />
+        <AdminStatCard
+          icon={CheckCircle2}
+          label="Transaksi selesai"
+          value={list.data ? completedCount : '—'}
+          hint="Masuk kas & mengurangi stok"
+          tone="success"
+          active={statusFilter === 'selesai'}
+          onClick={() => { setStatusFilter('selesai'); setPage(1); }}
+        />
+        <AdminStatCard
+          icon={XCircle}
+          label="Dibatalkan"
+          value={list.data ? cancelledCount : '—'}
+          hint="Stok & kas dikembalikan"
+          tone={cancelledCount > 0 ? 'warning' : 'neutral'}
+          active={statusFilter === 'dibatalkan'}
+          onClick={() => { setStatusFilter('dibatalkan'); setPage(1); }}
+        />
+      </div>
 
-          <div className="inline-flex self-start rounded-xl border border-border bg-surface/60 p-0.5 sm:self-auto" role="radiogroup" aria-label="Filter status transaksi">
-            {([
-              { value: 'semua', label: 'Semua' },
-              { value: 'selesai', label: 'Selesai' },
-              { value: 'dibatalkan', label: 'Dibatalkan' },
-            ] as const).map((opt) => {
-              const active = statusFilter === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => { setStatusFilter(opt.value); setPage(1); }}
-                  className={cn(
-                    'min-h-12 cursor-pointer rounded-lg px-3 text-xs font-bold transition-colors',
-                    active ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border bg-card p-4 shadow-card sm:grid-cols-12">
+        <div className="relative sm:col-span-12 lg:col-span-6">
+          <label htmlFor="pos-history-search" className="sr-only">Cari transaksi</label>
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            id="pos-history-search"
+            type="search"
+            value={q}
+            onChange={(event) => { setQ(event.target.value); setPage(1); }}
+            placeholder="Cari #struk atau barang"
+            className={cn(controlClass, 'pr-10 pl-10')}
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => { setQ(''); setPage(1); }}
+              aria-label="Hapus pencarian"
+              className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          )}
         </div>
-
-        <div className="grid grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-12 sm:items-end">
-          <div className="sm:col-span-7 md:col-span-8">
-            <TextField
-              subtle
-              label="Cari transaksi"
-              type="search"
-              placeholder="Nomor struk (#1007) atau nama barang…"
-              value={q}
-              onChange={(event) => { setQ(event.target.value); setPage(1); }}
-            />
-          </div>
-          <div className="sm:col-span-5 md:col-span-4">
-            <TextField
-              subtle
-              label="Tanggal"
-              type="date"
-              value={date || list.data?.date || ''}
-              onChange={(event) => { setDate(event.target.value); setPage(1); }}
-            />
-          </div>
+        <div className="sm:col-span-6 lg:col-span-3">
+          <label htmlFor="pos-history-date" className="sr-only">Tanggal</label>
+          <input
+            id="pos-history-date"
+            type="date"
+            value={date || list.data?.date || ''}
+            onChange={(event) => { setDate(event.target.value); setPage(1); }}
+            className={controlClass}
+          />
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
-          <span className="tabular-nums">
-            {totalItems === 0
-              ? '0 transaksi'
-              : `Menampilkan ${startIndex + 1}–${Math.min(startIndex + perPage, totalItems)} dari ${totalItems} transaksi`}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold">Tampilkan:</span>
-            <div className="inline-flex rounded-xl border border-border bg-surface/60 p-0.5" role="radiogroup" aria-label="Jumlah transaksi per halaman">
-              {PAGE_SIZE_OPTIONS.map((option) => {
-                const active = pageSize === option.value;
-                return (
-                  <button
-                    key={String(option.value)}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => { setPageSize(option.value); setPage(1); }}
-                    className={cn(
-                      'min-h-12 min-w-12 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-colors',
-                      active ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        <div className="sm:col-span-6 lg:col-span-3">
+          <label htmlFor="pos-history-status" className="sr-only">Filter status transaksi</label>
+          <select
+            id="pos-history-status"
+            value={statusFilter}
+            onChange={(event) => { setStatusFilter(event.target.value as HistoryFilter); setPage(1); }}
+            className={controlClass}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
         </div>
       </div>
 
       {body}
+
+      {list.data && totalItems > 0 && (
+        <nav aria-label="Halaman histori transaksi" className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs tabular-nums text-muted-foreground">
+            Menampilkan {startIndex + 1}–{Math.min(startIndex + perPage, totalItems)} dari {totalItems} transaksi
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="pos-history-per-page" className="sr-only">Jumlah transaksi per halaman</label>
+            <select
+              id="pos-history-per-page"
+              value={String(pageSize)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setPageSize(value === 'semua' ? 'semua' : (Number(value) as HistoryPageSize));
+                setPage(1);
+              }}
+              className={cn(controlClass, 'w-auto')}
+            >
+              {PAGE_SIZE_OPTIONS.map((option) => (
+                <option key={String(option.value)} value={String(option.value)}>{option.label}</option>
+              ))}
+            </select>
+            {totalPages > 1 && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  aria-label="Halaman sebelumnya"
+                  className="border border-border bg-card px-3 text-foreground hover:bg-surface"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </Button>
+                <span className="text-xs font-bold tabular-nums text-muted-foreground">
+                  {currentPage} / {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  aria-label="Halaman berikutnya"
+                  className="border border-border bg-card px-3 text-foreground hover:bg-surface"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </Button>
+              </>
+            )}
+          </div>
+        </nav>
+      )}
 
       <PreviewDrawer
         open={previewSale !== null}
@@ -342,9 +432,8 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
           try {
             await api.request('voidPosSale', { params: { storeId: store.storeId, orderId: taken.id }, body: { reason } });
           } catch (error) {
-            if (error instanceof ApiError && error.status === 409 && error.code === 'lewat_batas_waktu') {
-              list.reload();
-            }
+            // The device clock was wrong: show the server's words and refresh, so the button goes away.
+            if (error instanceof ApiError && error.status === 409 && error.code === 'lewat_batas_waktu') list.reload();
             throw error;
           }
           setNotice(`Penjualan #${taken.number} dibatalkan.`);

@@ -73,13 +73,14 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
       onKeyDown={trapTab}
       className={cn(
         'fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[85dvh] w-full max-w-md overflow-hidden rounded-t-2xl bg-card p-0 text-card-foreground',
+        'md:inset-y-0 md:my-auto md:h-fit md:max-w-lg md:rounded-2xl md:shadow-2xl',
         'backdrop:bg-foreground/60 open:flex open:flex-col open:animate-in open:slide-in-from-bottom',
         className,
       )}
     >
       <div className="flex items-start gap-2 border-b px-4 pt-3 pb-2">
         <div className="flex-1 pt-2">
-          <h2 id={titleId} className="text-xl font-extrabold">{title}</h2>
+          <h2 id={titleId} className="text-lg font-extrabold sm:text-xl">{title}</h2>
           {description && <p id={descriptionId} className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         <button
