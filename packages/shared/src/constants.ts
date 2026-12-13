@@ -74,6 +74,11 @@ export const NOTIFICATION_JOB_OPTIONS = {
  *  - `status`: everything else about an order or the shop. A few hours.
  * Between tries the wait grows from 5 seconds to a minute, so a gateway that comes back is found within a minute.
  */
+/**
+ * A sale at the till can be taken back for this long after it was made. Later, the day's books are closed: a mistake is corrected
+ * in the cash book, not by undoing the sale. The API enforces it; the screens use it to hide the button.
+ */
+export const POS_VOID_WINDOW_HOURS = 24;
 export const NOTIFICATION_KINDS = ['kode', 'pesanan', 'status'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Asking again for the confirmation message of one order: a wait between asks, and a few asks in all. */

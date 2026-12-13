@@ -156,6 +156,23 @@ describe('taking a sale back', () => {
     h.request('POST', `${M(A.storeId)}/pos-sales/${orderId}/void`, cookie, { reason });
   const auditOf = (orderId: string) => h.t.owner.db.select().from(h.s.auditLogs).where(eq(h.s.auditLogs.objectId, orderId));
 
+  it('is only for a day after the sale: later it is refused, and the refusal is in the audit log', async () => {
+    const stockBefore = Number((await balance(noodles)).onHand);
+    const sold = (await sell([line(noodles, '1')])).json();
+    const madeAt = new Date(sold.createdAt).getTime();
+    const before = h.clock.now;
+    try {
+      h.clock.now = new Date(madeAt + 25 * 3_600_000);
+      refused(await take(sold.id), 409, 'lewat_batas_waktu');
+      expect(await auditOf(sold.id)).toMatchObject([{ action: 'kasir.dibatalkan', result: 'ditolak' }]);
+      expect(Number((await balance(noodles)).onHand)).toBe(stockBefore - 1);
+      h.clock.now = new Date(madeAt + 23 * 3_600_000);
+      expect((await take(sold.id)).statusCode).toBe(200);
+    } finally {
+      h.clock.now = before;
+    }
+  });
+
   it('gives the goods back to the shelf and the money back in the book, in one step, and says so in the audit log', async () => {
     const stockBefore = Number((await balance(noodles)).onHand);
     const sold = (await sell([line(noodles, '4')])).json();
