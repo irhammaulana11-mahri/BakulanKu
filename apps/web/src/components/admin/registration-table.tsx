@@ -4,6 +4,7 @@ import type { ResponseOf } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { GOODS_LABELS } from '@/lib/goods';
+import { RegistrationWarnings } from './registration-warnings';
 
 type Registration = ResponseOf<'listRegistrations'>['items'][number];
 type Tone = 'warning' | 'neutral' | 'success' | 'outline';
@@ -64,6 +65,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
                     </span>
                     <span>{item.storeName}</span>
                   </div>
+                  <RegistrationWarnings warnings={item.warnings} className="mt-2" />
                 </td>
                 <td className="px-4 py-3 text-sm font-medium">{item.name}</td>
                 <td className="px-4 py-3 text-sm text-muted-foreground">

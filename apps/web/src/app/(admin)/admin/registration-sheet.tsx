@@ -15,6 +15,7 @@ import { slugError, suggestSlug } from '@/lib/slug-suggest';
 import { isAccessLost } from './access';
 import { STATUS_LABELS, formatTime } from './labels';
 import type { Registration } from './registration-queue';
+import { RegistrationWarnings } from '@/components/admin/registration-warnings';
 
 /** The registration is no longer waiting: the list on screen is out of date. */
 const STALE = ['sudah_diproses', 'pendaftaran_tidak_ditemukan'];
@@ -163,6 +164,8 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
             </a>
           </Button>
         </div>
+
+        <RegistrationWarnings warnings={registration.warnings} />
 
         <dl className="divide-y rounded-2xl border bg-card px-4">
           {details.map(([label, value]) => (

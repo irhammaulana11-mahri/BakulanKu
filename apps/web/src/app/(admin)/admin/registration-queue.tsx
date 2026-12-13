@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RegistrationTable } from '@/components/admin/registration-table';
+import { RegistrationWarnings } from '@/components/admin/registration-warnings';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
 import { AdminTabs } from '@/components/admin/tabs';
@@ -169,6 +170,9 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                       ? `Diperbarui ${formatTime(summary.generatedAt)} · Pilih toko untuk memeriksa data`
                       : 'Pilih baris atau toko untuk memeriksa data dan mengambil keputusan'}
                   </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Tanda ini hanya petunjuk. Keputusan tetap di tangan Anda.
+                  </p>
                 </div>
 
                 <div className="overflow-x-auto pb-1">
@@ -312,6 +316,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                           </span>
                           <span className="block truncate text-sm text-muted-foreground">{item.name} · {item.marketName}</span>
                           <span className="block text-xs text-muted-foreground">Daftar {formatTime(item.createdAt)}</span>
+                          <RegistrationWarnings warnings={item.warnings} className="mt-2" />
                         </span>
                         <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
                       </button>

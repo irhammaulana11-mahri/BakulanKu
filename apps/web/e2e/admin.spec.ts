@@ -10,6 +10,7 @@ const registration = (n: number, storeName: string) => ({
   id: uuid(100 + n), name: 'Sri Wahyuni', phone: `+62813000000${n}`, storeName, marketName: 'Pasar Legi', customMarketCity: null, isNewMarket: false,
   goodsCategory: 'sayur_buah', referralCode: n === 1 ? 'PASAR01' : null, status: 'menunggu_verifikasi',
   otpVerifiedAt: '2026-12-07T01:05:00.000Z', createdAt: '2026-12-07T01:00:00.000Z',
+  warnings: [],
 });
 const first = registration(1, 'Sayur Bu Sri');
 const second = registration(2, 'Warung Pak Joko');
@@ -142,4 +143,25 @@ test('tells a non-admin kindly and lets them change account', async ({ page }) =
   await page.getByRole('button', { name: 'Masuk dengan nomor lain' }).click();
   await expect(page).toHaveURL(/\/admin\/masuk\?next=\/admin\/verifikasi$/);
   expect(calls.some((c) => c.key === 'GET /v1/admin/merchant-registrations')).toBe(false);
+});
+
+test('shows registration warnings as hints without blocking the queue at 360px', async ({ page }) => {
+  const warned = {
+    ...registration(5, 'Sayur Bu Sari'),
+    warnings: [
+      { code: 'nama_toko_mirip' as const, detail: 'Sayur Bu Sri' },
+      { code: 'nomor_pernah_ditolak' as const, detail: null },
+      { code: 'nomor_mirip' as const, detail: null },
+    ],
+  };
+  await mockApi(page, {
+    ...base,
+    'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [warned], nextCursor: null }),
+  });
+  await page.goto('/admin/verifikasi');
+  await expect(page.getByText('Tanda ini hanya petunjuk. Keputusan tetap di tangan Anda.')).toBeVisible();
+  await expect(page.getByText('Nama toko mirip dengan "Sayur Bu Sri". Cek apakah ini lapak yang sama.')).toBeVisible();
+  await expect(page.getByText('Nomor ini pernah ditolak sebelumnya.')).toBeVisible();
+  await expect(page.getByText('Nomor ini mirip dengan nomor lain yang sudah terdaftar.')).toBeVisible();
+  await checkScreen(page);
 });
