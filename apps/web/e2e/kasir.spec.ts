@@ -180,12 +180,13 @@ test.describe('Kasir', () => {
     }));
     await page.goto('/pedagang/kasir/riwayat');
     await expect(page.getByRole('heading', { level: 1, name: 'Penjualan kasir' })).toBeVisible();
-    await expect(page.getByText('#57')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Cetak struk' })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: '#57' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lihat dan cetak struk #57' })).toBeVisible();
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
     await checkA11y(page);
-    await page.getByRole('button', { name: 'Batalkan transaksi' }).click();
+    await page.getByRole('button', { name: 'Menu lainnya untuk #57' }).click();
+    await page.getByRole('menuitem', { name: 'Batalkan transaksi' }).click();
     await page.getByLabel('Alasan pembatalan').fill('Salah catat');
     await page.getByRole('button', { name: 'Ya, batalkan' }).click();
     await expect(page.getByText('Penjualan #57 dibatalkan.')).toBeVisible();
@@ -212,8 +213,8 @@ test.describe('Kasir', () => {
     const recentCard = page.getByRole('listitem').filter({ hasText: '#57' });
     const oldCard = page.getByRole('listitem').filter({ hasText: '#56' });
 
-    await expect(recentCard.getByRole('button', { name: 'Batalkan transaksi' })).toBeVisible();
-    await expect(oldCard.getByRole('button', { name: 'Batalkan transaksi' })).toHaveCount(0);
+    await expect(recentCard.getByRole('button', { name: 'Menu lainnya untuk #57' })).toBeVisible();
+    await expect(oldCard.getByRole('button', { name: /Menu lainnya/ })).toHaveCount(0);
     await expect(
       oldCard.getByText(`Sudah lewat ${POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.`),
     ).toBeVisible();
