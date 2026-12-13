@@ -351,6 +351,8 @@ export const publicStore = z.object({
   phone: z.string(),
   openingHours: z.object({ open: z.string(), close: z.string(), days: z.array(z.int()) }).nullable(),
   isAcceptingOrders: z.boolean(),
+  /** Prepayment (QRIS or transfer with proof) is open: the store has an account to pay into and is vouched for (see `toko_terpercaya`). */
+  acceptsPrepay: z.boolean(),
 });
 /** "Cari lapak": the public search of stalls. Nothing here is private: no phone number, no figures. */
 export const storeSearchQuery = z.object({

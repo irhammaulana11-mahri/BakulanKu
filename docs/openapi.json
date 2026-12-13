@@ -18972,6 +18972,9 @@
                     },
                     "isAcceptingOrders": {
                       "type": "boolean"
+                    },
+                    "acceptsPrepay": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -18982,7 +18985,8 @@
                     "marketName",
                     "phone",
                     "openingHours",
-                    "isAcceptingOrders"
+                    "isAcceptingOrders",
+                    "acceptsPrepay"
                   ],
                   "additionalProperties": false
                 }

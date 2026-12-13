@@ -72,13 +72,19 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
 
     'GET /v1/stores/:slug': async (request, reply) => {
       const { slug } = request.params as { slug: string };
-      const store = await read((tx) => findStore(tx, slug));
-      if (!store) return fail(reply, 404, 'toko_tidak_ditemukan', notFound);
+      const found = await read(async (tx) => {
+        const row = await findStore(tx, slug);
+        if (!row) return null;
+        const ok = (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${row.id}) as ok`)).rows[0]?.ok === true;
+        return { row, ok };
+      });
+      if (!found) return fail(reply, 404, 'toko_tidak_ditemukan', notFound);
+      const { row: store, ok: acceptsPrepay } = found;
       return {
         id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
         phone: store.phone, openingHours: store.openingHours,
         // The monthly order limit of the plan is checked when the order is placed (T17/T18).
-        isAcceptingOrders: store.acceptsOnlineOrders,
+        isAcceptingOrders: store.acceptsOnlineOrders, acceptsPrepay,
       };
     },
 

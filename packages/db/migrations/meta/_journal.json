@@ -281,6 +281,13 @@
       "when": 1797863803972,
       "tag": "0039_status_pesan_wa",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797950203972,
+      "tag": "0040_toko_baru_terbatas",
+      "breakpoints": true
     }
   ]
 }

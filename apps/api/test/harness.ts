@@ -40,13 +40,20 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
 
+  const vouch = async (storeId: string) => {
+    await t.owner.db.insert(s.orders).values({ storeId, buyerName: 'Pembeli lama', buyerPhone: '+6281200000999', source: 'web', status: 'selesai',
+      estimatedTotal: 1_000, finalTotal: 1_000, trackingTokenHash: crypto.randomUUID(), createdAt: new Date('2020-01-01T00:00:00Z') }); // long ago, so it counts toward no month
+  };
+
   const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
 
   return {
-    t, app, clock, s, sent, otpSent, waTests,
+    t, app, clock, s, sent, otpSent, waTests, vouch,
     /** A store with sample rows (see packages/db/test/fixtures), its owner signed in. */
-    async store(slug: string) {
+    async store(slug: string, options: { vouched?: boolean } = {}) {
       const store = await createStoreWithData(t.owner.db, slug, market!.id);
+      // Most suites are not about the trial of a new store, so a store starts vouched for: one handed-over order of a stranger.
+      if (options.vouched !== false) await vouch(store.storeId);
       return { ...store, cookie: await cookieFor(store.owner.id) };
     },
     /** The buyer's number is taken as confirmed, as if the buyer had tapped the button in WhatsApp (the rule itself is in order-safety.test.ts). */
