@@ -10,7 +10,7 @@ const item = {
   allowSubstitute: false, replacesItemId: null, approval: null,
 };
 const base = {
-  id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: false, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'baru', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
+  id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: false, messageStatus: null, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'baru', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
   source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: 30000, finalTotal: null, pickupCode: null,
   proofs: [], history: [{ status: 'baru', at: '2026-12-07T01:00:00.000Z' }], createdAt: '2026-12-07T01:00:00.000Z',
 };
@@ -51,4 +51,22 @@ test('the store waits for an unconfirmed order, and can block the number', async
   await page.getByRole('button', { name: 'Blokir nomor ini' }).click();
   await expect(page.getByRole('button', { name: 'Nomor sudah diblokir' })).toBeVisible();
   expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ phone: '+6281200000001', reason: 'Diblokir dari pesanan' }]);
+});
+
+test('the store sees a message that did not arrive, and sends it again', async ({ page }) => {
+  let order = apiSchema.merchantOrder.parse({
+    ...base, phoneConfirmed: true, messageStatus: 'gagal', buyerPhone: '+6281200000001', canAcceptDirectly: true, items: [{ ...item, unitContent: '1', acceptBlocker: null, availableStock: null }],
+  });
+  const calls = await mockApi(page, merchantRoutes({
+    [`GET ${storePath(`/orders/${order.id}`)}`]: () => ({ body: order }),
+    [`POST ${storePath(`/orders/${order.id}/resend-message`)}`]: () => { order = { ...order, messageStatus: null }; return { body: order }; },
+  }));
+  await page.goto(`/pedagang/pesanan/${order.id}`);
+  const box = page.getByRole('region', { name: 'Pesan belum terkirim' });
+  await expect(box).toContainText('Pesan belum sampai ke pembeli');
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  await checkA11y(page);
+  await box.getByRole('button', { name: 'Kirim ulang pesan' }).click();
+  await expect(box).toHaveCount(0);
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
 });

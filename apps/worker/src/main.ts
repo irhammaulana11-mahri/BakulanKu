@@ -9,6 +9,7 @@ import { describeFailure, SCHEDULED_QUEUE, scheduledTasks } from './jobs/schedul
 import { createPlatformSender } from './platform-sender';
 import { buildSender, resolveOutboxPath } from './sender';
 import { createStoreSenders } from './store-sender';
+import { createWaReporter } from './wa-report';
 
 const config = loadConfig();
 const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
@@ -36,7 +37,7 @@ for (const [name, task] of Object.entries(tasks)) {
 
 const scheduledWorker = new Worker(SCHEDULED_QUEUE, async (job) => tasks[job.name]?.run(), { connection });
 scheduledWorker.on('failed', (job, error) => console.error(describeFailure(job?.id, error)));
-const workers = [createNotificationWorker({ connection, sender, stores }), createWaTestWorker({ connection, stores, gateways }), scheduledWorker];
+const workers = [createNotificationWorker({ connection, sender, stores, report: createWaReporter({ db, redis: connection }) }), createWaTestWorker({ connection, stores, gateways }), scheduledWorker];
 console.log(`Worker ready (WhatsApp: ${sender.provider})`);
 
 const shutdown = async () => {

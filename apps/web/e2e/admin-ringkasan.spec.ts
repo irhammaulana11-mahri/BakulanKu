@@ -12,6 +12,7 @@ const summary = {
   stores: { total: 12, active: 10, inactive: 2, byPlan: { pemula: 7, pedagang: 4, juragan: 1 }, trialsEndingIn7Days: 3 },
   registrations: { waiting: 4, waitingForCode: 2, oldestWaitingAt: '2026-12-07T01:00:00.000Z', decidedToday: { approved: 1, rejected: 2 }, receivedToday: 5 },
   users: { total: 31 }, audit: { refusedToday: 6 },
+  whatsapp: { state: 'terputus' as const, since: '2026-12-09T03:00:00.000Z', sentToday: 12, failedToday: 3 },
 };
 const base = {
   'GET /v1/me': (() => ok(apiSchema.meResponse, { user: admin, stores: [] })) as Responder,
@@ -33,7 +34,9 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await page.goto('/admin/ringkasan');
       await expect(page.getByRole('heading', { level: 1, name: 'Dashboard Platform' })).toBeVisible();
       await expect(page.getByText(/menurut WIB/)).toBeVisible();
-      await expect(page.getByText('Perlu diperiksa', { exact: true }).locator('..')).toContainText(/^Perlu diperiksa\s*4/);
+      await expect(page.getByText('Pengiriman WhatsApp', { exact: true }).locator('..')).toContainText('Terputus');
+  await expect(page.getByText(/Hari ini: 12 terkirim, 3 gagal/)).toBeVisible();
+  await expect(page.getByText('Perlu diperiksa', { exact: true }).locator('..')).toContainText(/^Perlu diperiksa\s*4/);
       await expect(page.getByText(/Tertua sejak/)).toBeVisible();
       await expect(page.getByRole('listitem').filter({ hasText: 'Paket Juragan' })).toContainText(/^Paket Juragan\s*1\b/);
       await expect(page.locator('main').getByRole('link', { name: 'Buka antrean' })).toHaveAttribute('href', '/admin');

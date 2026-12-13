@@ -12,6 +12,8 @@ export const notificationJobSchema = z.object({
   to: phoneSchema, text: z.string().min(1).max(4096), storeId: z.uuid().optional(),
   /** What kind of message it is, and until when it is worth sending (epoch ms). Jobs made before these existed carry neither. */
   kind: z.enum(NOTIFICATION_KINDS).optional(), expiresAt: z.number().int().optional(),
+  /** The order the message is about: its outcome is noted on the order, so the merchant can see a message that did not arrive. */
+  orderId: z.uuid().optional(),
 });
 
 /**
@@ -23,7 +25,7 @@ export async function handleNotification(
 ): Promise<void> {
   const parsed = notificationJobSchema.safeParse(data);
   if (!parsed.success) throw new UnrecoverableError('Invalid notification job data');
-  const { storeId, expiresAt, to, text } = parsed.data;
+  const { storeId, expiresAt, to, text } = parsed.data; // `kind` and `orderId` are not for the provider
   const message = { to, text };
   // Too late to be of use (a code that expired, a link of an order that lapsed): not sent, and not tried again.
   if (expiresAt !== undefined && Date.now() > expiresAt) throw new UnrecoverableError('Notification expired before it could be sent');
@@ -58,9 +60,20 @@ export interface NotificationWorkerOptions {
   stores?: StoreSenders;
   prefix?: string;
   log?: (line: string) => void;
+  /** Told how each try ended, for the order's status and the admin's view of the gateway. Must not throw: a note is not worth a lost message. */
+  report?: (result: NotificationResult) => Promise<void>;
 }
 
-export function createNotificationWorker({ connection, sender, stores, prefix, log = console.error }: NotificationWorkerOptions) {
+export interface NotificationResult {
+  ok: boolean;
+  orderId?: string;
+  /** False for a message that was too late or badly made: nothing to say about the gateway. */
+  gatewayFault: boolean;
+  /** True once no more tries will follow. */
+  final: boolean;
+}
+
+export function createNotificationWorker({ connection, sender, stores, prefix, log = console.error, report }: NotificationWorkerOptions) {
   const worker = new Worker(
     NOTIFICATION_QUEUE,
     // The job id is stable across retries, so the provider can drop a repeat of a message it already took.
@@ -75,6 +88,17 @@ export function createNotificationWorker({ connection, sender, stores, prefix, l
   worker.on('failed', (job, error) => {
     const attempts = job ? `${job.attemptsMade}/${job.opts.attempts ?? 1}` : '?';
     log(`[${NOTIFICATION_QUEUE}] job ${job?.id} failed (attempt ${attempts}): ${error.name}: ${error.message}`);
+  });
+  const orderOf = (data: unknown) => {
+    const id = (data as { orderId?: unknown } | undefined)?.orderId;
+    return typeof id === 'string' ? id : undefined;
+  };
+  const note = (result: NotificationResult) => report?.(result).catch(() => log(`[${NOTIFICATION_QUEUE}] result was not noted`));
+  worker.on('completed', (job) => { void note({ ok: true, orderId: orderOf(job.data), gatewayFault: false, final: true }); });
+  worker.on('failed', (job, error) => {
+    const lapsed = /expired|Invalid notification/.test(error.message);
+    const final = !job || error.name === 'UnrecoverableError' || job.attemptsMade >= (job.opts.attempts ?? 1);
+    void note({ ok: false, orderId: job ? orderOf(job.data) : undefined, gatewayFault: !lapsed, final });
   });
   return worker;
 }

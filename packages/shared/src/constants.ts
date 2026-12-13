@@ -79,6 +79,12 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Asking again for the confirmation message of one order: a wait between asks, and a few asks in all. */
 export const CONFIRMATION_RESEND_WAIT_SECONDS = 60;
 export const CONFIRMATION_RESEND_MAX = 3;
+/**
+ * What the worker leaves in Redis about WhatsApp sending, for the admin's first page. Counts only: no number, no text.
+ * `bk:wa:gateway` holds {"state":"ok"|"terputus","since":ms}; `bk:wa:hari:<yyyy-mm-dd WIB>` is a hash with `terkirim` and `gagal`.
+ */
+export const WA_HEALTH_GATEWAY_KEY = 'bk:wa:gateway';
+export const waHealthDayKey = (date: string) => `bk:wa:hari:${date}`;
 export const NOTIFICATION_RETRY_CAP_MS = 60_000;
 export const NOTIFICATION_POLICY: Record<NotificationKind, { attempts: number; ttlSeconds: number }> = {
   kode: { attempts: 4, ttlSeconds: 120 },

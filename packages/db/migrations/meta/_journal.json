@@ -274,6 +274,13 @@
       "when": 1797777403972,
       "tag": "0038_cari_lapak",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797863803972,
+      "tag": "0039_status_pesan_wa",
+      "breakpoints": true
     }
   ]
 }

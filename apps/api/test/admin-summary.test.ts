@@ -1,11 +1,12 @@
 /** W-07c: the admin's first page. Counts only; admins only; "today" is the day in WIB; nothing about money or orders. */
-import { apiSchema } from '@bakulanku/shared';
+import { apiSchema, WA_HEALTH_GATEWAY_KEY, waHealthDayKey } from '@bakulanku/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
 import { buildApp } from '../src/app';
+import { createWaHealthReader } from '../src/notifications';
 import { createOtpService } from '../src/otp';
 import { createSession } from '../src/session';
 import { proveAdmin } from './proven-admin';
@@ -228,5 +229,25 @@ describe('startOfDayWib', () => {
   it('crosses the month and the year', () => {
     expect(startOfDayWib(new Date('2026-12-31T20:00:00Z')).toISOString()).toBe('2026-12-31T17:00:00.000Z');
     expect(startOfDayWib(new Date('2027-01-01T01:00:00Z')).toISOString()).toBe('2026-12-31T17:00:00.000Z');
+  });
+
+  it('says nothing about WhatsApp where the server does not keep it, and shows state and counts where it does', async () => {
+    expect((await summary()).whatsapp).toBeNull();
+    const redis = r.redis;
+    const prefix = r.prefix;
+    const local = await buildApp({
+      services: {
+        db: t.app.db, otp: createOtpService({ redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${prefix}otp2:`, deliver: async () => {} }),
+        now: () => clock.now, waHealth: createWaHealthReader(redis, prefix),
+      },
+      allowedOrigins: [WEB],
+    });
+    await local.ready();
+    const read = async () => apiSchema.adminSummary.parse((await local.inject({ method: 'GET', url: '/v1/admin/summary', headers: { origin: WEB, cookie: cookies.admin! }, remoteAddress: '10.7.9.9' })).json());
+    expect((await read()).whatsapp).toEqual({ state: 'belum_ada', since: null, sentToday: 0, failedToday: 0 });
+    await redis.set(`${prefix}${WA_HEALTH_GATEWAY_KEY}`, JSON.stringify({ state: 'terputus', since: Date.parse('2026-12-09T03:00:00Z') }));
+    await redis.hset(`${prefix}${waHealthDayKey('2026-12-09')}`, { terkirim: 12, gagal: 3 });
+    expect((await read()).whatsapp).toEqual({ state: 'terputus', since: '2026-12-09T03:00:00.000Z', sentToday: 12, failedToday: 3 });
+    await local.close();
   });
 });

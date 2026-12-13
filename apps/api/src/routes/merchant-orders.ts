@@ -5,7 +5,7 @@
 import { randomInt } from 'node:crypto';
 import { schema as s, type Transaction } from '@bakulanku/db';
 import {
-  acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, orderCancelledMessage, parseQuantity,
+  acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, orderCancelledMessage, orderReceivedMessage, parseQuantity,
   parseStock, paymentAcceptedMessage, paymentRefusedMessage, priceLine, readyForPickupMessage, STOCK_RESERVING_STATUSES, sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
 } from '@bakulanku/shared';
@@ -18,6 +18,7 @@ import { proofsOf } from '../order-proofs';
 import { hashSessionToken as hashToken } from '../session';
 import { trimDecimal } from '../store-time';
 import type { Handler, Services } from './auth';
+import { fail } from './errors';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 export interface MerchantOrderDeps extends StoreDeps {
@@ -97,6 +98,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
     return {
       id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: storeRow!.name,
       phoneConfirmed: order.phoneConfirmedAt !== null,
+      messageStatus: order.waMessageStatus ?? null,
       storeSlug: storeSlug?.slug ?? '',
       parent: (() => { const p = related.find((r) => r.id === order.parentOrderId); return p ? { id: p.id, code: p.code } : null; })(),
       addOns: related.filter((r) => r.parent === order.id).map((r) => ({ id: r.id, code: r.code, status: r.status, total: r.total ?? r.estimated })),
@@ -273,8 +275,8 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
   async function judgePayment(request: FastifyRequest, reply: FastifyReply, verdict: { accept: true; channel: 'qris_di_lapak' | 'transfer' } | { accept: false; reason: string }) {
     const { orderId } = request.params as { orderId: string };
     const { store, userId } = context(request);
-    let notice: ((storeName: string) => { to: string; text: string; storeId: string }) | undefined;
-    let later: { to: string; text: string; storeId: string } | undefined;
+    let notice: ((storeName: string) => { to: string; text: string; storeId: string; orderId: string }) | undefined;
+    let later: { to: string; text: string; storeId: string; orderId: string } | undefined;
     const answer = await inStore(deps, request, reply, async (tx, today) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bukti:${orderId}`}, 0))`);
       const order = await lockOrder(tx, store.storeId, orderId);
@@ -310,12 +312,12 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
         });
         await tx.update(s.orders).set({ status: 'disiapkan', updatedAt: now }).where(eq(s.orders.id, order.id));
         await audit('pesanan.bayar_diterima', { amount, channel: verdict.channel, proofs: waiting.length });
-        notice = (storeName) => ({ to: order.buyerPhone, text: paymentAcceptedMessage({ storeName, orderNumber: order.code }), storeId: store.storeId });
+        notice = (storeName) => ({ to: order.buyerPhone, text: paymentAcceptedMessage({ storeName, orderNumber: order.code }), storeId: store.storeId, orderId: order.id });
       } else {
         await tx.update(s.orderProofs).set({ status: 'ditolak', refusalReason: verdict.reason, ...decided })
           .where(and(eq(s.orderProofs.orderId, order.id), eq(s.orderProofs.status, 'menunggu')));
         await audit('pesanan.bayar_ditolak', { proofs: waiting.length });
-        notice = (storeName) => ({ to: order.buyerPhone, text: paymentRefusedMessage({ storeName, orderNumber: order.code, reason: verdict.reason, orderUrl: link(order) }), storeId: store.storeId });
+        notice = (storeName) => ({ to: order.buyerPhone, text: paymentRefusedMessage({ storeName, orderNumber: order.code, reason: verdict.reason, orderUrl: link(order) }), storeId: store.storeId, orderId: order.id });
       }
       const result = await view(tx, store, order.id);
       if (notice) later = notice(result.storeName);
@@ -336,7 +338,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
     work: (tx: Transaction, order: Order, today: string) => Promise<void>) {
     const { orderId } = request.params as { orderId: string };
     const { store } = context(request);
-    let notice: { to: string; text: string; storeId: string } | undefined;
+    let notice: { to: string; text: string; storeId: string; orderId: string } | undefined;
     const answer = await inStore(deps, request, reply, async (tx, today) => {
       const order = await lockOrder(tx, store.storeId, orderId);
       const before = order.status;
@@ -344,7 +346,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       const [after] = await tx.select().from(s.orders).where(eq(s.orders.id, orderId));
       const result = await view(tx, store, orderId);
       if (after!.status !== before && after!.status !== 'disiapkan') {
-        notice = { to: after!.buyerPhone, text: message(after!, result.storeName), storeId: store.storeId };
+        notice = { to: after!.buyerPhone, text: message(after!, result.storeName), storeId: store.storeId, orderId };
       }
       return result;
     });
@@ -367,6 +369,48 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
 
     [`GET ${M}/orders/:orderId`]: (request, reply) => inStore(deps, request, reply, (tx) =>
       view(tx, context(request).store, (request.params as { orderId: string }).orderId)),
+
+    /**
+     * The last message to the buyer did not arrive (the gateway was down for longer than we kept trying): say it again, rebuilt from the
+     * order as it now stands. Only for an order whose last message failed, so it cannot be used to send the same text over and over.
+     */
+    [`POST ${M}/orders/:orderId/resend-message`]: async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const { store } = context(request);
+      if (!deps.notify) return fail(reply, 503, 'gangguan', 'Pengiriman WhatsApp sedang tidak tersedia. Coba lagi sebentar lagi.');
+      let notice: { to: string; text: string; storeId: string; orderId: string } | undefined;
+      const answer = await inStore(deps, request, reply, async (tx) => {
+        const order = await lockOrder(tx, store.storeId, orderId);
+        if (order.waMessageStatus !== 'gagal') throw new Refused(409, 'tidak_perlu_kirim_ulang', 'Pesan terakhir ke pembeli sudah terkirim atau masih dicoba.');
+        const result = await view(tx, store, orderId);
+        let text: string | undefined;
+        if (order.status === 'baru') {
+          if (order.phoneConfirmedAt || !deps.gate || !order.idempotencyKey) throw wrongStatus();
+          text = orderReceivedMessage({
+            storeName: result.storeName, orderNumber: order.code, total: order.finalTotal ?? order.estimatedTotal, needsConfirmation: true,
+            items: result.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
+            orderUrl: deps.webUrl
+              ? `${new URL(`/pesanan/${order.id}`, deps.webUrl).href}#t=${deps.gate.tokenFor(order.storeId, order.idempotencyKey)}&c=${deps.gate.confirmTokenFor(order.storeId, order.idempotencyKey)}`
+              : undefined,
+          });
+        } else if (order.status === 'dibatalkan' || order.status === 'siap_diambil' || (['konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil'].includes(order.status) && order.finalTotal !== null)) {
+          text = message(order, result.storeName);
+        }
+        if (!text) throw new Refused(409, 'tidak_bisa_kirim_ulang', 'Pesan untuk status pesanan ini tidak bisa dikirim ulang. Hubungi pembeli lewat WhatsApp.');
+        // Cleared now, so a second tap cannot queue the same message again; the worker writes the outcome of this one.
+        await tx.update(s.orders).set({ waMessageStatus: null, waMessageAt: null }).where(eq(s.orders.id, orderId));
+        notice = { to: order.buyerPhone, text, storeId: store.storeId, orderId };
+        return { ...result, messageStatus: null };
+      });
+      if (reply.sent) return reply;
+      try {
+        await deps.notify(notice!);
+      } catch {
+        request.log.warn({ orderId }, 'order notification was not queued again');
+        return fail(reply, 503, 'gangguan', 'Pesan belum bisa dikirim. Coba lagi sebentar lagi.');
+      }
+      return answer;
+    },
 
     [`POST ${M}/orders/:orderId/payment/accept`]: (request, reply) =>
       judgePayment(request, reply, { accept: true, channel: (request.body as z.infer<typeof apiSchema.paymentAcceptBody>).channel }),

@@ -5,7 +5,7 @@ import { assertRestrictedRole, createDb } from '@bakulanku/db';
 import { Redis } from 'ioredis';
 import { buildApp } from './app';
 import { loadConfig } from './config';
-import { createNotificationQueue, createWaTestService } from './notifications';
+import { createNotificationQueue, createWaHealthReader, createWaTestService } from './notifications';
 import { createOrderGate } from './order-gate';
 import { createOtpService } from './otp';
 import { createTotpGate } from './totp';
@@ -25,7 +25,7 @@ const app = await buildApp({
   trustedProxyHops: config.TRUSTED_PROXY_HOPS, logger: true, redis,
   services: {
     db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
-    orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send,
+    orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send, waHealth: createWaHealthReader(redis),
     webUrl: config.PUBLIC_WEB_URL, waTest,
     proofs: photoDir ? createDiskProofStorage(join(photoDir, 'bukti-bayar')) : undefined,
     photos: photoDir ? createDiskPhotoStorage(photoDir) : undefined, production: config.NODE_ENV === 'production',

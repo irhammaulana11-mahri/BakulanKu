@@ -5,6 +5,8 @@
  * "Today" is the day in WIB (UTC+7, no daylight saving) at the moment of the request.
  */
 import { schema as s } from '@bakulanku/db';
+import type { apiSchema } from '@bakulanku/shared';
+import type { z } from 'zod';
 import { and, count, eq, gte, isNotNull, isNull, lt, min, type SQLWrapper } from 'drizzle-orm';
 import { asAdmin, type AdminDeps } from './admin-common';
 import type { Handler } from './auth';
@@ -19,7 +21,9 @@ export function startOfDayWib(now: Date): Date {
   return new Date(Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate()) - WIB_OFFSET);
 }
 
-export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date }): Record<string, Handler> {
+export type WaHealth = NonNullable<z.infer<typeof apiSchema.adminSummary>['whatsapp']>;
+
+export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date; waHealth?: (now: Date) => Promise<WaHealth> }): Record<string, Handler> {
   return {
     'GET /v1/admin/summary': (request, reply) => asAdmin(deps, request, reply, async (tx) => {
       const now = deps.now();
@@ -68,6 +72,7 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date }): Rec
         },
         users: { total: users!.total },
         audit: { refusedToday: refused!.total },
+        whatsapp: await deps.waHealth?.(now).catch(() => null) ?? null,
       };
     }),
   };

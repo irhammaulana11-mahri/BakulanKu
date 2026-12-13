@@ -163,11 +163,18 @@ describe('admin summary (W-07c)', () => {
     generatedAt: '2026-12-09T03:00:00.000Z', timezone: 'Asia/Jakarta',
     stores: { total: 3, active: 2, inactive: 1, byPlan: { pemula: 1, pedagang: 1, juragan: 1 }, trialsEndingIn7Days: 1 },
     registrations: { waiting: 2, waitingForCode: 1, oldestWaitingAt: null, decidedToday: { approved: 1, rejected: 0 }, receivedToday: 3 },
-    users: { total: 9 }, audit: { refusedToday: 0 },
+    users: { total: 9 }, audit: { refusedToday: 0 }, whatsapp: null,
   };
 
   it('accepts a summary of plain counts', () => {
     expect(accepts(api.adminSummary, summary)).toBe(true);
+  });
+
+  it('may carry the state of the WhatsApp gateway, as a state and counts only', () => {
+    const whatsapp = { state: 'terputus', since: '2026-12-09T03:00:00.000Z', sentToday: 12, failedToday: 3 };
+    expect(accepts(api.adminSummary, { ...summary, whatsapp })).toBe(true);
+    expect(accepts(api.adminSummary, { ...summary, whatsapp: { ...whatsapp, state: 'mati' } })).toBe(false);
+    expect(accepts(api.adminSummary, { ...summary, whatsapp: { ...whatsapp, failedToday: -1 } })).toBe(false);
   });
 
   it('only speaks WIB, and refuses a count that is not a whole number', () => {

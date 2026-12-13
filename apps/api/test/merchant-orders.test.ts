@@ -105,6 +105,41 @@ describe('accepting directly', () => {
   });
 });
 
+describe('a message that did not arrive', () => {
+  const markFailed = (order: Order) => h.t.owner.db.update(h.s.orders).set({ waMessageStatus: 'gagal', waMessageAt: new Date() }).where(eq(h.s.orders.id, order.id));
+
+  it('shows on the order, and is said again once, rebuilt from the order as it now stands', async () => {
+    const order = await place([line(noodles, '2')]);
+    ok(await act(order, 'accept'));
+    expect((await detail(order)).messageStatus).toBeNull();
+    // Nothing failed yet: nothing to send again.
+    refused(await act(order, 'resend-message'), 409, 'tidak_perlu_kirim_ulang');
+
+    await markFailed(order);
+    expect((await detail(order)).messageStatus).toBe('gagal');
+    h.sent.length = 0;
+    const again = await act(order, 'resend-message');
+    ok(again);
+    expect(again.json().messageStatus).toBeNull();
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toMatchObject({ storeId: A.storeId, orderId: order.id });
+    expect(h.sent[0]!.text).toContain('Rp7.000');
+    // The tap clears the mark, so a second tap before the outcome is known queues nothing.
+    refused(await act(order, 'resend-message'), 409, 'tidak_perlu_kirim_ulang');
+    expect(h.sent).toHaveLength(1);
+    await act(order, 'cancel', { reason: 'Bereskan stok' });
+  });
+
+  it('is for the store of the order, and not for a plain customer', async () => {
+    const order = await place([line(noodles, '1')]);
+    await markFailed(order);
+    expect((await act(order, 'resend-message', undefined, B.cookie, B)).statusCode).toBe(404);
+    const staff = await h.member(A.storeId, 'pembeli');
+    expect((await act(order, 'resend-message', undefined, staff.cookie)).statusCode).toBeGreaterThanOrEqual(403);
+    await act(order, 'cancel', { reason: 'Bereskan stok' });
+  });
+});
+
 describe('confirming the price', () => {
   it('uses the price of the day it is confirmed, on the weighed quantity', async () => {
     const order = await place([line(rice, '1'), line(noodles, '1')]);

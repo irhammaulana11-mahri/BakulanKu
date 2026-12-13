@@ -436,6 +436,29 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
               {/* Right: Buyer & Payment Summary Cards */}
               <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:col-span-5">
+                {order.messageStatus === 'gagal' && store.permissions.includes('pesanan.proses') && (
+                  <section aria-label="Pesan belum terkirim" className="space-y-3.5 rounded-2xl border border-destructive/40 bg-surface p-5 shadow-card">
+                    <div className="flex items-start gap-3">
+                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-destructive">
+                        <MessageCircle className="size-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-extrabold text-foreground">Pesan belum sampai ke pembeli</h2>
+                        <p className="mt-1 text-sm leading-relaxed text-foreground/85">
+                          WhatsApp sempat terputus, jadi pesan terakhir untuk pembeli belum terkirim. Kirim ulang, atau hubungi pembeli langsung.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button" variant="outline" loading={sending} className="w-full gap-2"
+                      onClick={() => void send(() => api.request('resendOrderMessage', { params }), () => 'Pesan dikirim ulang ke pembeli.')}
+                    >
+                      <RefreshCw aria-hidden className="size-4" />
+                      Kirim ulang pesan
+                    </Button>
+                  </section>
+                )}
+
                 {!order.phoneConfirmed && order.status === 'baru' && (
                   <section
                     aria-label="Nomor belum dikonfirmasi"

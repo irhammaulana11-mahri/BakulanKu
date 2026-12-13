@@ -22,7 +22,7 @@ export async function createHarness(options: { waSeal?: { publicKey: string; ver
   const otpSent: { to: string; text: string }[] = [];
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async (m) => { otpSent.push(m); } });
   /** WhatsApp messages the app queued. */
-  const sent: { to: string; text: string; storeId?: string }[] = [];
+  const sent: { to: string; text: string; storeId?: string; kind?: string; orderId?: string }[] = [];
   /** Test jobs for a store's WhatsApp session that were queued; one a minute per store, as in production. */
   const waTests: { storeId: string; to: string }[] = [];
   const cooling = new Map<string, number>();

@@ -6,7 +6,7 @@ import { type TextMessage, WazapError, type WhatsAppSender } from '@bakulanku/wa
 import { Queue, QueueEvents, type Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createNotificationWorker } from '../src/jobs/notification';
+import { createNotificationWorker, type NotificationWorkerOptions } from '../src/jobs/notification';
 
 const envFile = path.resolve(import.meta.dirname, '../../../.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -33,9 +33,9 @@ afterAll(async () => {
   await connection.quit();
 });
 
-function start(sendText: (message: TextMessage & { idempotencyKey?: string }) => Promise<{ messageId: string }>) {
+function start(sendText: (message: TextMessage & { idempotencyKey?: string }) => Promise<{ messageId: string }>, report?: NotificationWorkerOptions['report']) {
   const sender: WhatsAppSender = { provider: 'wazap', sendText };
-  worker = createNotificationWorker({ connection, sender, prefix, log: (line) => logs.push(line) });
+  worker = createNotificationWorker({ connection, sender, prefix, log: (line) => logs.push(line), report });
 }
 
 function expectSafeLogs() {
@@ -67,6 +67,43 @@ describe('how long a message is tried', () => {
     const covered = (kind: 'pesanan' | 'status') => Array.from({ length: NOTIFICATION_POLICY[kind].attempts }, (_, i) => notificationBackoffMs(i + 1)).reduce((a, b) => a + b, 0);
     expect(covered('pesanan')).toBeGreaterThanOrEqual(3600 * 1000);
     expect(covered('status')).toBeGreaterThanOrEqual(3 * 3600 * 1000);
+  });
+});
+
+describe('telling how a message ended', () => {
+  const ORDER = '3f2b0c1e-5d4a-4c6b-9a8e-1b2c3d4e5f60';
+  const settled = (results: unknown[], count: number) => vi.waitFor(() => expect(results).toHaveLength(count));
+
+  it('reports a sent message with its order', async () => {
+    const results: unknown[] = [];
+    start(async () => ({ messageId: 'x' }), async (r) => { results.push(r); });
+    await (await queue.add('teks', { to: PHONE, text: TEXT, orderId: ORDER }, FAST)).waitUntilFinished(events, 10_000);
+    await settled(results, 1);
+    expect(results).toEqual([{ ok: true, orderId: ORDER, gatewayFault: false, final: true }]);
+  });
+
+  it('reports each failed try, and the last one as final', async () => {
+    const results: { final: boolean; gatewayFault: boolean }[] = [];
+    start(async () => { throw new WazapError('WAZAP refused', { status: 409, code: 'SESSION_UNAVAILABLE' }); }, async (r) => { results.push(r); });
+    const job = await queue.add('teks', { to: PHONE, text: TEXT, orderId: ORDER }, FAST);
+    await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow();
+    await settled(results, 3);
+    expect(results.map((r) => [r.final, r.gatewayFault])).toEqual([[false, true], [false, true], [true, true]]);
+  });
+
+  it('does not blame the gateway for a message that was too late', async () => {
+    const results: { final: boolean; gatewayFault: boolean }[] = [];
+    start(async () => ({ messageId: 'x' }), async (r) => { results.push(r); });
+    const job = await queue.add('teks', { to: PHONE, text: TEXT, expiresAt: Date.now() - 1000 }, FAST);
+    await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow();
+    await settled(results, 1);
+    expect(results[0]).toMatchObject({ final: true, gatewayFault: false });
+  });
+
+  it('keeps sending when the report itself fails', async () => {
+    start(async () => ({ messageId: 'x' }), async () => { throw new Error('database is down'); });
+    await expect((await queue.add('teks', { to: PHONE, text: TEXT }, FAST)).waitUntilFinished(events, 10_000)).resolves.toBeDefined();
+    await vi.waitFor(() => expect(logs.join('\n')).toContain('result was not noted'));
   });
 });
 

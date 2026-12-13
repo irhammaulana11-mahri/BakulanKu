@@ -258,6 +258,12 @@ export const adminSummary = z.object({
   }),
   users: z.object({ total: count }),
   audit: z.object({ refusedToday: count.describe('Percobaan yang ditolak dan tercatat hari ini') }),
+  /** What the worker last saw of the WhatsApp gateway; null where this server does not keep it. Counts only, never a number or a text. */
+  whatsapp: z.object({
+    state: z.enum(['ok', 'terputus', 'belum_ada']).describe('terputus: percobaan kirim terakhir gagal karena gateway; belum_ada: belum ada kabar dalam 24 jam'),
+    since: dateTime.nullable().describe('Sejak kapan keadaan ini'),
+    sentToday: count, failedToday: count,
+  }).nullable(),
 });
 
 /* ---------- admin: support access to one store (rule 5) and today's order counts under it ---------- */
@@ -444,6 +450,8 @@ export const merchantOrderItem = orderItem.extend({
   availableStock: stockBalanceSchema.nullable(),
 });
 export const merchantOrder = order.omit({ qris: true, payTo: true }).extend({
+  /** The outcome of the last WhatsApp message to the buyer; null while none was tried or it is still being tried. */
+  messageStatus: z.enum(['terkirim', 'gagal']).nullable(),
   buyerPhone: z.string(), canAcceptDirectly: z.boolean(), items: z.array(merchantOrderItem),
 });
 /** "Lacak pesanan": the code and the number that ordered. Both are needed, so the code alone shows nothing. */

@@ -28,6 +28,8 @@ export interface Services {
   now?: () => Date;
   /** Puts a WhatsApp message on the notification queue. Required for routes that send one. */
   notify?: (message: OtpDelivery) => Promise<void>;
+  /** What the worker last saw of the WhatsApp gateway (counts only); for the admin's first page. */
+  waHealth?: (now: Date) => Promise<import('./admin-summary').WaHealth>;
   /** PUBLIC_WEB_URL: the base of links in messages. */
   webUrl?: string;
   /** The public key and version the store WhatsApp keys are sealed with; without it they cannot be set. */

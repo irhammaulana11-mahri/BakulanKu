@@ -32,6 +32,8 @@ export interface OtpDelivery {
   storeId?: string;
   /** How long it is worth sending and trying again; see NOTIFICATION_POLICY. Default: `status`. */
   kind?: NotificationKind;
+  /** The order the message is about: its outcome is noted on the order (merchant sees a message that did not arrive). */
+  orderId?: string;
 }
 
 export type OtpCheck =

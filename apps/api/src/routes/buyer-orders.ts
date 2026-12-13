@@ -234,7 +234,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             trackPageUrl: webUrl ? new URL('/lacak', webUrl).href : undefined,
             orderUrl: webUrl ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${trackingToken}${order.phoneConfirmed ? '' : `&c=${gate.confirmTokenFor(store.id, idempotencyKey)}`}` : undefined,
           });
-          await notify({ to: body.buyerPhone, text, storeId: store.id, kind: 'pesanan' })
+          await notify({ to: body.buyerPhone, text, storeId: store.id, kind: 'pesanan', orderId: order.id })
             .catch(() => request.log.warn({ orderId: order.id }, 'order confirmation was not queued'));
         }
         reply.status(201);
@@ -387,7 +387,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             items: made.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
             orderUrl: webUrl ? `${new URL(`/pesanan/${made.id}`, webUrl).href}#t=${trackingToken}` : undefined,
           });
-          await notify({ to: parent.buyerPhone, text: `Tambahan untuk pesanan ${parent.code}.\n\n${text}`, storeId: store.id, kind: 'pesanan' })
+          await notify({ to: parent.buyerPhone, text: `Tambahan untuk pesanan ${parent.code}.\n\n${text}`, storeId: store.id, kind: 'pesanan', orderId: made.id })
             .catch(() => request.log.warn({ orderId: made.id }, 'add-on confirmation was not queued'));
         }
         reply.status(201);
@@ -428,7 +428,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
           ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${gate.tokenFor(own.storeId, own.key)}&c=${gate.confirmTokenFor(own.storeId, own.key)}` : undefined,
       });
       try {
-        await notify({ to: own.phone, text, storeId: own.storeId, kind: 'pesanan' });
+        await notify({ to: own.phone, text, storeId: own.storeId, kind: 'pesanan', orderId });
       } catch {
         request.log.warn({ orderId }, 'order confirmation was not queued again');
         return fail(reply, 503, 'gangguan', 'Pesan belum bisa dikirim. Coba lagi sebentar lagi.');

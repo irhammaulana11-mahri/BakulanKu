@@ -360,6 +360,9 @@ export const orders = pgTable('pesanan', {
   phoneConfirmedAt: at('nomor_dikonfirmasi_pada'),
   /** The order this one adds to (migration 0035); empty for an order that stands alone. */
   parentOrderId: uuid('induk_pesanan_id'),
+  /** The outcome of the last WhatsApp message about this order (migration 0039); empty until one was tried. */
+  waMessageStatus: text('pesan_wa_status').$type<'terkirim' | 'gagal'>(),
+  waMessageAt: at('pesan_wa_pada'),
   /** The buyer did not come for it; counts toward the rule that asks such a number to pay up front. */
   noShow: boolean('tidak_diambil').notNull().default(false),
   cancelledBy: orderActor('dibatalkan_oleh'),

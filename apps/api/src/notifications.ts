@@ -1,4 +1,4 @@
-import { NOTIFICATION_POLICY, notificationJobOptions, WA_GATEWAY_TEST_COOLDOWN_SECONDS, NOTIFICATION_QUEUE, WA_TEST_JOB_OPTIONS, WA_TEST_QUEUE } from '@bakulanku/shared';
+import { NOTIFICATION_POLICY, notificationJobOptions, WA_HEALTH_GATEWAY_KEY, waHealthDayKey, WA_GATEWAY_TEST_COOLDOWN_SECONDS, NOTIFICATION_QUEUE, WA_TEST_JOB_OPTIONS, WA_TEST_QUEUE } from '@bakulanku/shared';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { OtpDelivery } from './otp';
@@ -36,5 +36,19 @@ export function createWaTestService(connection: Redis, prefix?: string): WaTestS
     allow: async (storeId) => (await connection.set(`wa-uji:${storeId}`, '1', 'EX', WA_TEST_COOLDOWN_SECONDS, 'NX')) === 'OK',
     enqueueGateway: async (job) => { await queue.add('uji-gateway', job); },
     allowGateway: async (gateway) => (await connection.set(`wa-uji-gateway:${gateway}`, '1', 'EX', WA_GATEWAY_TEST_COOLDOWN_SECONDS, 'NX')) === 'OK',
+  };
+}
+
+/** Reads what the worker noted about the gateway (see `createWaReporter` in the worker): a state and the counts of today. */
+export function createWaHealthReader(redis: Redis, prefix = '') {
+  return async (now: Date) => {
+    const raw = await redis.get(prefix + WA_HEALTH_GATEWAY_KEY);
+    const today = await redis.hgetall(prefix + waHealthDayKey(new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10)));
+    const seen = raw ? (JSON.parse(raw) as { state: 'ok' | 'terputus'; since: number }) : null;
+    return {
+      state: seen?.state ?? ('belum_ada' as const),
+      since: seen ? new Date(seen.since).toISOString() : null,
+      sentToday: Number(today.terkirim ?? 0), failedToday: Number(today.gagal ?? 0),
+    };
   };
 }

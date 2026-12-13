@@ -5,6 +5,7 @@ import {
   Activity,
   BarChart3,
   Clock,
+  MessageCircle,
   RefreshCw,
   ShieldAlert,
   Store,
@@ -22,6 +23,13 @@ import { api, type ResponseOf } from '@/lib/api';
 import { AdminStatCard } from './stat-card';
 
 type Summary = ResponseOf<'getAdminSummary'>;
+
+/** What the admin needs to know about the gateway: since when it is down, and today's counts. */
+function whatsappHint(wa: NonNullable<Summary['whatsapp']>) {
+  const counts = `Hari ini: ${wa.sentToday.toLocaleString('id-ID')} terkirim, ${wa.failedToday.toLocaleString('id-ID')} gagal`;
+  if (wa.state === 'terputus' && wa.since) return `Sejak ${formatTime(wa.since)}. Cek sesi WhatsApp. ${counts}`;
+  return counts;
+}
 
 /** Proportional SVG vertical column chart for daily registration flow on the Dashboard. */
 function RegistrationColumnChart({ reg }: { reg: Summary['registrations'] }) {
@@ -365,6 +373,15 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
           href="/admin/pengguna"
           actionLabel="Lihat pengguna"
         />
+        {data.whatsapp && (
+          <AdminStatCard
+            icon={MessageCircle}
+            label="Pengiriman WhatsApp"
+            value={data.whatsapp.state === 'ok' ? 'Lancar' : data.whatsapp.state === 'terputus' ? 'Terputus' : 'Belum ada kabar'}
+            hint={whatsappHint(data.whatsapp)}
+            tone={data.whatsapp.state === 'terputus' ? 'warning' : data.whatsapp.state === 'ok' ? 'success' : 'neutral'}
+          />
+        )}
         <AdminStatCard
           icon={ShieldAlert}
           label="Percobaan ditolak"
