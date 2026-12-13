@@ -76,6 +76,9 @@ export const NOTIFICATION_JOB_OPTIONS = {
  */
 export const NOTIFICATION_KINDS = ['kode', 'pesanan', 'status'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+/** Asking again for the confirmation message of one order: a wait between asks, and a few asks in all. */
+export const CONFIRMATION_RESEND_WAIT_SECONDS = 60;
+export const CONFIRMATION_RESEND_MAX = 3;
 export const NOTIFICATION_RETRY_CAP_MS = 60_000;
 export const NOTIFICATION_POLICY: Record<NotificationKind, { attempts: number; ttlSeconds: number }> = {
   kode: { attempts: 4, ttlSeconds: 120 },

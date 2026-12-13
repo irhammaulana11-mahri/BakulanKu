@@ -1,5 +1,6 @@
 /** What anonymous ordering needs besides the database: the tracking link secret and a per-number limit. */
 import { createHmac } from 'node:crypto';
+import { CONFIRMATION_RESEND_MAX, CONFIRMATION_RESEND_WAIT_SECONDS } from '@bakulanku/shared';
 import type { Redis } from 'ioredis';
 
 export interface OrderGateOptions {
@@ -57,6 +58,24 @@ export function createOrderGate({ redis, secret, keyPrefix = 'pesan:', maxPerHou
     },
     async lookupWasRight(phone: string): Promise<void> {
       await redis.decr(`${keyPrefix}${hmac(`lookup-phone:${phone}`)}`);
+    },
+    /**
+     * Asking for the confirmation message of an order again: one a minute, a few in all. Counted before it is sent, so parallel asks
+     * cannot slip through. `wait` is the seconds until the next ask; `remaining` how many asks are left after this one.
+     */
+    async allowResend(orderId: string): Promise<{ ok: true; remaining: number } | { ok: false; wait: number; remaining: number }> {
+      const wait = `${keyPrefix}resend-wait:${orderId}`;
+      const count = `${keyPrefix}resend-count:${orderId}`;
+      if ((await redis.set(wait, '1', 'EX', CONFIRMATION_RESEND_WAIT_SECONDS, 'NX')) !== 'OK') {
+        return { ok: false, wait: Math.max(await redis.ttl(wait), 1), remaining: Math.max(CONFIRMATION_RESEND_MAX - Number(await redis.get(count) ?? 0), 0) };
+      }
+      const results = await redis.multi().incr(count).expire(count, 3600, 'NX').exec();
+      const used = Number(results![0]![1]);
+      if (used > CONFIRMATION_RESEND_MAX) {
+        await redis.decr(count);
+        return { ok: false, wait: 3600, remaining: 0 };
+      }
+      return { ok: true, remaining: CONFIRMATION_RESEND_MAX - used };
     },
     async pickupCodeWasRight(storeId: string): Promise<void> {
       await redis.del(`${keyPrefix}code:${storeId}`);

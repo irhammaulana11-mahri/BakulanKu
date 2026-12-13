@@ -90,6 +90,44 @@ describe('confirming the buyer’s number', () => {
   });
 });
 
+describe('asking for the confirmation message again', () => {
+  const again = (orderId: string, token: string) => h.app.inject({
+    method: 'POST', url: `/v1/orders/${orderId}/resend-confirmation`, headers: { origin: WEB, 'x-order-token': token },
+  });
+
+  it('sends the same message to the number on the order, with a link that confirms it', async () => {
+    const { order, trackingToken, phone } = await made();
+    h.sent.length = 0;
+    const r = await again(order.id, trackingToken);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toEqual({ resendAfterSeconds: 60, remaining: 2 });
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toMatchObject({ storeId: A.storeId, kind: 'pesanan' });
+    expect(h.sent[0]!.text).toContain('Ya, ini pesanan saya');
+    expect(phone === undefined || h.sent[0]!.to === phone).toBe(true);
+    const confirmed = await confirm(order.id, trackingToken, confirmTokenIn(h.sent[0]!.text));
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    expect(confirmed.json().phoneConfirmed).toBe(true);
+  });
+
+  it('asks to wait a minute between asks', async () => {
+    const { order, trackingToken } = await made();
+    expect((await again(order.id, trackingToken)).statusCode).toBe(200);
+    const soon = await again(order.id, trackingToken);
+    expect([soon.statusCode, soon.json().error.code]).toEqual([429, 'terlalu_sering']);
+    expect(Number(soon.headers['retry-after'])).toBeGreaterThan(0);
+    expect(h.sent.filter((m) => m.text.includes(order.code))).toHaveLength(2);
+  });
+
+  it('is only for the one holding the order link, and only while the number is not confirmed', async () => {
+    const { order, trackingToken } = await made();
+    expect((await again(order.id, 'salah')).statusCode).toBe(404);
+    await h.confirmNumber(order.id);
+    const done = await again(order.id, trackingToken);
+    expect([done.statusCode, done.json().error.code]).toEqual([409, 'sudah_dikonfirmasi']);
+  });
+});
+
 describe('limits', () => {
   it('stops a number at 3 open orders in one store, and not in another', async () => {
     const buyerPhone = nextPhone();

@@ -20,6 +20,7 @@ test('the buyer confirms the number from the order link', async ({ page }) => {
   let order = apiSchema.order.parse({ ...base, qris: null, payTo: null, items: [item] });
   const calls = await mockBuyerApi(page, {
     [`GET /v1/orders/${order.id}`]: () => ok(apiSchema.order, order),
+    [`POST /v1/orders/${order.id}/resend-confirmation`]: () => ok(apiSchema.confirmationResent, { resendAfterSeconds: 60, remaining: 2 }),
     [`POST /v1/orders/${order.id}/confirm-phone`]: () => { order = { ...order, phoneConfirmed: true }; return ok(apiSchema.order, order); },
   });
   await page.goto(`/pesanan/${order.id}#t=${TOKEN}&c=${'b'.repeat(43)}`);
@@ -27,6 +28,9 @@ test('the buyer confirms the number from the order link', async ({ page }) => {
   await expect(panel).toContainText('batal sendiri dalam 60 menit');
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   await checkA11y(page);
+  await page.getByRole('button', { name: 'Kirim ulang pesan ke WhatsApp' }).click();
+  await expect(panel.getByRole('status')).toContainText('Pesan dikirim ulang');
+  await expect(panel.getByRole('button', { name: /Kirim ulang pesan \(\d+ detik\)/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Ya, ini pesanan saya' }).click();
   await expect(panel).toHaveCount(0);
   expect(calls.some((c) => c.key.endsWith('/confirm-phone'))).toBe(true);

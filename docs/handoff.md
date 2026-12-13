@@ -527,3 +527,8 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Web: `/cari` (kolom, filter pasar, kartu hasil dengan Buka/Tutup), kolom pencarian di hero landing, "Cari lapak" di header dan footer; `cari` masuk `RESERVED_SLUGS`.
 - Belum: saran slug otomatis dari nama + blok; urutan "buka sekarang dulu"; Antigravity belum menata ulang tampilan.
 - `e2e/lainnya.spec.ts` gagal sebagian sejak sebelum perubahan ini (target sentuh kotak hari 42px, tombol keluar); bukan dari fitur ini.
+
+## Pesan WhatsApp yang gagal: coba ulang dan kirim ulang (13 Des 2026)
+- **Tahap 1** (`e5322f4`): `NOTIFICATION_POLICY` per jenis pesan. `kode` (OTP) dicoba 2 menit; `pesanan` (konfirmasi pesanan) 1 jam; `status` 3 jam. Jeda antar coba 5, 10, 20, 40 detik, lalu 1 menit, jadi gateway yang pulih ditemukan dalam semenit. Pesan yang lewat batas umurnya tidak dikirim (`expiresAt` di data job). Tanpa perubahan skema DB.
+- **Tahap 2**: `POST /v1/orders/:orderId/resend-confirmation` (token pesanan): kirim ulang pesan konfirmasi ke nomor di pesanan (bukan nomor kiriman klien), satu per menit dan maksimal 3 per jam per pesanan, hanya selama nomor belum terkonfirmasi. Tombol "Kirim ulang pesan ke WhatsApp" di kotak "Konfirmasi pesanan Anda".
+- Belum: tombol kirim ulang untuk pedagang, kartu "Pesan gagal" di admin, dan peringatan bila sesi WAZAP putus (tahap 3, perlu catatan status pengiriman per pesanan). Job gagal dihapus dari Redis setelah 10 menit (isi pesan memuat nomor HP).

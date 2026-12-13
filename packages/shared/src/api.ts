@@ -458,6 +458,7 @@ export const foundOrders = z.object({
     total: rupiahSchema, createdAt: z.string(),
   })).max(10),
 });
+export const confirmationResent = z.object({ resendAfterSeconds: z.int(), remaining: z.int() });
 export const confirmPhoneBody = z.strictObject({ confirmToken: z.string().min(20).max(100) });
 export const orderCreated = z.object({ order, trackingToken: z.string() });
 /** Goods added to an order that is not ready yet; they become an order of their own, linked to the first. */

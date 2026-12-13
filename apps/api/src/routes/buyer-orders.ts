@@ -3,7 +3,7 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, CONFIRMATION_RESEND_WAIT_SECONDS, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
@@ -399,6 +399,41 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
         if (/too far along|cannot take an add-on/.test(message)) return fail(reply, 409, 'tidak_bisa_ditambah', 'Pesanan ini sudah tidak bisa ditambah. Buat pesanan baru.');
         throw error;
       }
+    },
+
+    // The message with the confirmation link did not arrive (the gateway was down, the phone was off): the buyer asks for it again.
+    // It goes to the number on the order, never to one the asker names, so asking cannot be used to send a message to anyone else.
+    'POST /v1/orders/:orderId/resend-confirmation': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const own = await withContext(db, buyer(request), async (tx) => {
+        const [row] = await tx.select({ storeId: s.orders.storeId, key: s.orders.idempotencyKey, phone: s.orders.buyerPhone, status: s.orders.status, confirmedAt: s.orders.phoneConfirmedAt })
+          .from(s.orders).where(eq(s.orders.id, orderId));
+        return row ? { ...row, view: await viewOrder(tx, orderId) } : null;
+      });
+      if (!own?.key || !own.view) return fail(reply, 404, 'pesanan_tidak_ditemukan', notFound);
+      if (own.confirmedAt || own.status !== 'baru') return fail(reply, 409, 'sudah_dikonfirmasi', 'Pesanan ini sudah dikonfirmasi, tidak perlu pesan lagi.');
+      if (!notify) return fail(reply, 503, 'gangguan', 'Pengiriman WhatsApp sedang tidak tersedia. Coba lagi sebentar lagi.');
+      const allowed = await gate.allowResend(orderId);
+      if (!allowed.ok) {
+        reply.header('retry-after', String(allowed.wait));
+        return fail(reply, 429, 'terlalu_sering', allowed.remaining === 0
+          ? 'Pesan sudah dikirim ulang beberapa kali. Cek WhatsApp Anda, atau hubungi pedagang.'
+          : `Tunggu ${allowed.wait} detik sebelum meminta pesan lagi.`);
+      }
+      const order = own.view;
+      const text = orderReceivedMessage({
+        storeName: order.storeName, orderNumber: order.code, total: order.finalTotal ?? order.estimatedTotal, needsConfirmation: true,
+        items: order.items.map((i) => ({ name: i.productName, quantity: i.requestedQuantity, unit: i.unit })),
+        orderUrl: webUrl
+          ? `${new URL(`/pesanan/${order.id}`, webUrl).href}#t=${gate.tokenFor(own.storeId, own.key)}&c=${gate.confirmTokenFor(own.storeId, own.key)}` : undefined,
+      });
+      try {
+        await notify({ to: own.phone, text, storeId: own.storeId, kind: 'pesanan' });
+      } catch {
+        request.log.warn({ orderId }, 'order confirmation was not queued again');
+        return fail(reply, 503, 'gangguan', 'Pesan belum bisa dikirim. Coba lagi sebentar lagi.');
+      }
+      return { resendAfterSeconds: CONFIRMATION_RESEND_WAIT_SECONDS, remaining: allowed.remaining };
     },
 
     'POST /v1/orders/:orderId/confirm-phone': async (request, reply) => {
