@@ -1,10 +1,12 @@
 'use client';
 
-import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { Calendar, ChevronLeft, ChevronRight, Printer, ReceiptText } from 'lucide-react';
+import { formatRupiah } from '@bakulanku/shared';
+import { ChevronLeft, ChevronRight, Printer, ReceiptText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { FormError } from '@/components/form-error';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
+import { PrinterStatusBar, ReceiptPrintActions, ThermalReceiptCard } from '@/components/merchant/thermal-receipt';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
@@ -12,7 +14,7 @@ import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
-import { loadPrinterSettings, printReceiptBrowser } from '@/lib/merchant/printer';
+import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
@@ -35,6 +37,12 @@ const fullDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle
 /** The sales made at the stall on one day, newest first. The owner can take one back from here, for a mistake found later. */
 export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const { store } = useMerchantStore();
+  const storeProfile = useLoad((signal) => api.request('getStore', { params: { slug: store.slug }, signal }), store.slug);
+  const storeMeta: ReceiptStoreMeta = {
+    slug: store.slug,
+    marketName: storeProfile.data?.marketName,
+    stall: storeProfile.data?.stall,
+  };
   const [date, setDate] = useState('');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState<HistoryFilter>('semua');
@@ -42,6 +50,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const [page, setPage] = useState(1);
   const [taking, setTaking] = useState<string | null>(null);
   const [previewSale, setPreviewSale] = useState<SaleItem | null>(null);
+  const [printError, setPrintError] = useState('');
   const [notice, setNotice] = useState('');
   const canVoid = store.permissions.includes('pesanan.batalkan');
   const list = useLoad(
@@ -100,7 +109,10 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setPreviewSale(sale)}
+                  onClick={() => {
+                    setPrintError('');
+                    setPreviewSale(sale);
+                  }}
                   className="flex-1 gap-1.5 border border-border bg-card text-foreground hover:bg-surface sm:flex-initial"
                 >
                   <Printer aria-hidden className="size-4" />
@@ -260,53 +272,37 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
         title={previewSale ? `Struk Penjualan #${previewSale.number}` : 'Struk'}
         subtitle={previewSale ? `${store.name} · ${fullDate.format(new Date(previewSale.createdAt))}` : undefined}
         footer={previewSale ? (
-          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="w-full space-y-2">
+            <ReceiptPrintActions
+              order={previewSale}
+              storeId={store.storeId}
+              storeName={store.name}
+              storeMeta={storeMeta}
+              onBrowserPrint={() => setNotice('Jendela cetak struk dibuka.')}
+              onBluetoothSuccess={() => setNotice('Struk dikirim ke printer Bluetooth.')}
+              onError={setPrintError}
+            />
             <Button
               type="button"
               variant="outline"
               onClick={() => setPreviewSale(null)}
-              className="border border-border bg-card text-foreground hover:bg-surface"
+              className="w-full border border-border bg-card text-foreground hover:bg-surface"
             >
               Tutup
-            </Button>
-            <Button
-              type="button"
-              onClick={() => printReceiptBrowser(previewSale, store.name, loadPrinterSettings(store.storeId))}
-            >
-              <Printer aria-hidden className="size-4" />
-              Cetak struk
             </Button>
           </div>
         ) : undefined}
       >
         {previewSale && (
-          <div className="rounded-xl border border-dashed border-border bg-surface/50 p-4 text-xs">
-            <div className="border-b border-dashed pb-3 text-center">
-              <p className="text-sm font-extrabold text-foreground">{store.name}</p>
-              <p className="mt-0.5 flex items-center justify-center gap-1 text-muted-foreground">
-                <Calendar className="size-3.5" aria-hidden="true" />
-                {fullDate.format(new Date(previewSale.createdAt))}
-              </p>
-              <p className="text-muted-foreground">Penjualan #{previewSale.number}</p>
-              {previewSale.status === 'dibatalkan' && (
-                <p className="mt-1 font-extrabold uppercase text-destructive">Dibatalkan</p>
-              )}
-            </div>
-            <ul className="divide-y divide-dashed py-2">
-              {previewSale.items.filter((i) => i.status === 'tersedia').map((item) => (
-                <li key={item.id} className="py-2">
-                  <p className="font-semibold text-foreground">{item.productName}</p>
-                  <p className="flex justify-between gap-2 tabular-nums text-muted-foreground">
-                    <span>{formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit)} × {formatRupiah(item.unitPrice)}</span>
-                    <span className="font-bold text-foreground">{formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-center justify-between border-t border-dashed pt-3 text-sm font-extrabold tabular-nums text-foreground">
-              <span>Total</span>
-              <span>{formatRupiah(previewSale.finalTotal ?? previewSale.estimatedTotal)}</span>
-            </div>
+          <div className="space-y-4">
+            <PrinterStatusBar storeId={store.storeId} />
+            <FormError message={printError} />
+            <ThermalReceiptCard
+              order={previewSale}
+              storeId={store.storeId}
+              storeName={store.name}
+              storeMeta={storeMeta}
+            />
           </div>
         )}
       </PreviewDrawer>

@@ -100,15 +100,49 @@ export async function pairBluetoothPrinter(): Promise<{ id: string; name: string
   };
 }
 
-function buildPlainTextReceipt(order: Order, storeName: string, settings: PrinterSettings): string {
+export interface ReceiptStoreMeta {
+  slug?: string;
+  marketName?: string | null;
+  stall?: string | null;
+}
+
+const receiptDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+
+function storeLocationLine(storeMeta?: ReceiptStoreMeta): string | null {
+  if (!storeMeta) return null;
+  const parts = [storeMeta.marketName, storeMeta.stall ? `Los ${storeMeta.stall}` : null].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+function receiptMetaLines(order: Order): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = [
+    { label: 'No. Struk', value: order.code ? `#${order.number} (${order.code})` : `#${order.number}` },
+  ];
+  if (order.createdAt) {
+    rows.push({ label: 'Tanggal', value: `${receiptDate.format(new Date(order.createdAt))} WIB` });
+  }
+  rows.push({ label: 'Pelanggan', value: order.buyerName });
+  if (order.buyerPhone && order.buyerPhone !== '-') {
+    rows.push({ label: 'No. WA', value: order.buyerPhone });
+  }
+  if (order.paymentMethod) {
+    rows.push({ label: 'Pembayaran', value: order.paymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil' });
+  }
+  return rows;
+}
+
+function buildPlainTextReceipt(order: Order, storeName: string, settings: PrinterSettings, storeMeta?: ReceiptStoreMeta): string {
   const width = settings.paperWidth === '80mm' ? 42 : 32;
   const line = '-'.repeat(width);
-  const rows: string[] = [
-    storeName.toUpperCase(),
-    `Struk Pesanan #${order.number}`,
-    `Pembeli: ${order.buyerName}`,
-    line,
-  ];
+  const location = storeLocationLine(storeMeta);
+  const rows: string[] = [storeName.toUpperCase()];
+  if (location) rows.push(location);
+  if (storeMeta?.slug) rows.push(`/${storeMeta.slug}`);
+  rows.push(line);
+  for (const meta of receiptMetaLines(order)) {
+    rows.push(`${meta.label}: ${meta.value}`);
+  }
+  rows.push(line);
 
   for (const item of order.items) {
     if (item.status !== 'tersedia') continue;
@@ -135,6 +169,7 @@ export async function printReceiptBluetooth(
   order: Order,
   storeName: string,
   settings: PrinterSettings,
+  storeMeta?: ReceiptStoreMeta,
 ): Promise<void> {
   const nav = navigator as BluetoothNavigator;
   if (!nav.bluetooth) {
@@ -168,7 +203,7 @@ export async function printReceiptBluetooth(
     throw new Error('Printer terhubung tetapi saluran cetak ESC/POS tidak ditemukan. Gunakan Cetak via Browser.');
   }
 
-  const text = buildPlainTextReceipt(order, storeName, settings);
+  const text = buildPlainTextReceipt(order, storeName, settings, storeMeta);
   const encoded = new TextEncoder().encode(`\x1B\x40${text}`);
   const chunkSize = 100;
   for (let offset = 0; offset < encoded.length; offset += chunkSize) {
@@ -200,14 +235,16 @@ export async function printTestBluetooth(storeName: string, settings: PrinterSet
   await printReceiptBluetooth(sampleOrder, storeName, settings);
 }
 
-export function buildReceiptWhatsAppText(order: Order, storeName: string, footerNote: string): string {
-  const lines: string[] = [
-    `*${storeName}*`,
-    `Struk Pesanan *#${order.number}*`,
-    `Pembeli: ${order.buyerName}`,
-    '',
-    '*Rincian Barang:*',
-  ];
+export function buildReceiptWhatsAppText(order: Order, storeName: string, footerNote: string, storeMeta?: ReceiptStoreMeta): string {
+  const location = storeLocationLine(storeMeta);
+  const lines: string[] = [`*${storeName}*`];
+  if (location) lines.push(location);
+  lines.push('');
+  for (const meta of receiptMetaLines(order)) {
+    lines.push(`${meta.label}: ${meta.value}`);
+  }
+  lines.push('');
+  lines.push('*Rincian Barang:*');
 
   for (const item of order.items) {
     if (item.status !== 'tersedia') continue;
@@ -243,9 +280,13 @@ function escapeHtml(value: string): string {
 }
 
 /** Prints a clean 58mm/80mm thermal receipt using an isolated hidden iframe. */
-export function printReceiptBrowser(order: Order, storeName: string, settings: PrinterSettings): void {
+export function printReceiptBrowser(order: Order, storeName: string, settings: PrinterSettings, storeMeta?: ReceiptStoreMeta): void {
   if (typeof document === 'undefined') return;
   const widthCss = settings.paperWidth === '80mm' ? '80mm' : '58mm';
+  const location = storeLocationLine(storeMeta);
+  const metaHtml = receiptMetaLines(order)
+    .map((meta) => `<div class="row"><span>${escapeHtml(meta.label)}</span><span>${escapeHtml(meta.value)}</span></div>`)
+    .join('');
   const itemsHtml = order.items
     .filter((item) => item.status === 'tersedia')
     .map((item) => {
@@ -283,8 +324,10 @@ export function printReceiptBrowser(order: Order, storeName: string, settings: P
 </head>
 <body>
   <div class="center bold">${escapeHtml(storeName)}</div>
-  <div class="center">Struk Pesanan #${escapeHtml(String(order.number))}</div>
-  <div class="center">Pembeli: ${escapeHtml(order.buyerName)}</div>
+  ${location ? `<div class="center">${escapeHtml(location)}</div>` : ''}
+  ${storeMeta?.slug ? `<div class="center">/${escapeHtml(storeMeta.slug)}</div>` : ''}
+  <div class="divider"></div>
+  ${metaHtml}
   <div class="divider"></div>
   ${itemsHtml}
   <div class="divider"></div>

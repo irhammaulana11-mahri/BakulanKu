@@ -458,19 +458,31 @@ export function OrderStatusView({
                   </ul>
                 )}
 
-                {order.canAddOn && (
-                  <div className="space-y-2">
-                    <Button asChild variant="outline" className="w-full gap-2">
-                      <a href={`/${order.storeSlug}?tambah=${order.id}&kode=${order.code}#t=${orderToken ?? ''}`}>
-                        <Plus aria-hidden className="size-4" />
-                        Tambah barang
-                      </a>
-                    </Button>
-                    <p className="text-center text-xs text-muted-foreground">
-                      Lupa barang lain? Tambahkan ke pesanan ini tanpa isi data ulang.
-                    </p>
-                  </div>
-                )}
+                {order.canAddOn && (() => {
+                  const lockedByPaymentProof = order.proofs.some((p) => p.status === 'menunggu' || p.status === 'diterima');
+                  return (
+                    <div className="space-y-2">
+                      {lockedByPaymentProof ? (
+                        <Button type="button" variant="outline" disabled className="w-full gap-2">
+                          <Plus aria-hidden className="size-4" />
+                          Tambah barang
+                        </Button>
+                      ) : (
+                        <Button asChild variant="outline" className="w-full gap-2">
+                          <a href={`/${order.storeSlug}?tambah=${order.id}&kode=${order.code}#t=${orderToken ?? ''}`}>
+                            <Plus aria-hidden className="size-4" />
+                            Tambah barang
+                          </a>
+                        </Button>
+                      )}
+                      <p className="text-center text-xs text-muted-foreground">
+                        {lockedByPaymentProof
+                          ? 'Tambahan pesanan tidak tersedia setelah bukti pembayaran dikirim.'
+                          : 'Lupa barang lain? Tambahkan ke pesanan ini tanpa isi data ulang.'}
+                      </p>
+                    </div>
+                  );
+                })()}
               </section>
             )}
             {!order.phoneConfirmed && order.status === 'baru' && (

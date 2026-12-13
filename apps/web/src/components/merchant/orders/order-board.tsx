@@ -2,6 +2,7 @@
 
 import { formatQuantity, formatRupiah, ORDER_STATUS_LABELS } from '@bakulanku/shared';
 import {
+  Check,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
@@ -10,6 +11,7 @@ import {
   Eye,
   Hash,
   PackageCheck,
+  Phone,
   RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -103,6 +105,21 @@ function OrderActionButton({
 
   const sizeClass = compact ? 'min-h-10 px-3 text-xs' : '';
   if (isStep(action.kind)) {
+    if (compact && action.kind === 'terima') {
+      return (
+        <Button
+          type="button"
+          size="icon"
+          aria-label={action.label}
+          title={action.label}
+          onClick={act}
+          loading={busy}
+          className="size-10"
+        >
+          {!busy && <Check aria-hidden className="size-4" />}
+        </Button>
+      );
+    }
     return (
       <Button type="button" onClick={act} loading={busy} className={sizeClass}>
         {action.label}
@@ -136,6 +153,12 @@ function OrderCard({ order, onChanged, onPreview }: {
           <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
           <span className="shrink-0 text-xs text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
         </span>
+        {order.buyerPhone && order.buyerPhone !== '-' && (
+          <span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+            <Phone aria-hidden className="size-3" />
+            {order.buyerPhone}
+          </span>
+        )}
         {(order.parent || order.addOns.length > 0) && (
           <span className="flex flex-wrap items-center gap-1.5">
             {order.parent && <Badge tone="neutral">Tambahan untuk {order.parent.code}</Badge>}
@@ -180,6 +203,9 @@ function OrderRow({ order, onChanged, onPreview }: {
             </span>
             <span className="min-w-0">
               <span className="block">{order.buyerName}</span>
+              {order.buyerPhone && order.buyerPhone !== '-' && (
+                <span className="block text-xs font-normal tabular-nums text-muted-foreground">{order.buyerPhone}</span>
+              )}
               {order.parent && (
                 <span className="block text-xs font-semibold text-primary-strong">Tambahan untuk {order.parent.code}</span>
               )}
@@ -269,7 +295,10 @@ export function OrderBoard() {
     const q = search.trim().toLowerCase();
     if (!q) return base;
     return base.filter((o) =>
-      o.buyerName.toLowerCase().includes(q) || itemsSummary(o.items).toLowerCase().includes(q),
+      o.buyerName.toLowerCase().includes(q)
+      || o.buyerPhone.toLowerCase().includes(q)
+      || o.code.toLowerCase().includes(q)
+      || itemsSummary(o.items).toLowerCase().includes(q),
     );
   }, [source.data, tab, current.statuses, monthFilter, search]);
 
@@ -533,7 +562,7 @@ export function OrderBoard() {
               <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
                 <Link href={`/pedagang/pesanan/${previewOrder.id}`}>
                   <ExternalLink aria-hidden className="size-4" />
-                  Buka halaman penuh
+                  Lihat detail pesanan
                 </Link>
               </Button>
               <OrderActionButton
@@ -556,6 +585,18 @@ export function OrderBoard() {
               <span className="text-lg font-extrabold tabular-nums text-primary-strong">
                 {formatRupiah(previewOrder.finalTotal ?? previewOrder.estimatedTotal)}
               </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-surface/60 px-3.5 py-2.5 text-xs">
+              <span className="font-semibold text-muted-foreground">
+                Kode: <strong className="text-foreground">{previewOrder.code}</strong>
+              </span>
+              {previewOrder.buyerPhone && previewOrder.buyerPhone !== '-' && (
+                <span className="inline-flex items-center gap-1 font-bold tabular-nums text-foreground">
+                  <Phone aria-hidden className="size-3.5 text-primary-strong" />
+                  {previewOrder.buyerPhone}
+                </span>
+              )}
             </div>
 
             {(previewOrder.parent || previewOrder.addOns.length > 0) && (

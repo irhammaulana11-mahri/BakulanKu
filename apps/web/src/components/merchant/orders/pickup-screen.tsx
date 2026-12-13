@@ -75,7 +75,9 @@ function PickupForm({ orderId }: { orderId?: string }) {
     const needle = search.trim().toLowerCase();
     if (!needle) return orders;
     return orders.filter(
-      (o) => o.buyerName.toLowerCase().includes(needle) || String(o.number).includes(needle),
+      (o) => o.buyerName.toLowerCase().includes(needle)
+        || o.code.toLowerCase().includes(needle)
+        || String(o.number).includes(needle),
     );
   }, [orders, search]);
   const opened = orders.find((o) => o.id === selectedId);
@@ -120,7 +122,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
                 <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-success-strong" />
                 <div>
                   <p className="text-sm font-extrabold text-success-strong">
-                    Pesanan #{result.number} selesai &amp; lunas
+                    Pesanan {result.code} (#{result.number}) selesai &amp; lunas
                   </p>
                   <p className="mt-0.5 text-xs text-foreground/85">
                     Stok berkurang dan penjualan otomatis dicatat ke buku kas.
@@ -165,7 +167,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
                 <div className="overflow-hidden rounded-xl border border-primary/25 bg-surface/40">
                   <div className="flex items-center justify-between gap-2 border-b border-primary/15 bg-primary-soft/60 px-4 py-2.5">
                     <span className="text-sm font-extrabold text-primary-strong">
-                      {opened.buyerName} · #{opened.number}
+                      {opened.buyerName} · {opened.code}
                     </span>
                     <span className="text-sm font-extrabold tabular-nums text-foreground">
                       {formatRupiah(opened.finalTotal ?? 0)}
@@ -346,7 +348,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
                     >
                       <td className="px-5 py-3">
                         <p className="font-bold text-foreground">{order.buyerName}</p>
-                        <p className="text-xs text-muted-foreground">#{order.number}</p>
+                        <p className="text-xs text-muted-foreground">{order.code} · #{order.number}</p>
                       </td>
                       <td className="px-5 py-3"><CompactOrderItems items={order.items} /></td>
                       <td className="px-5 py-3 text-right text-sm font-extrabold tabular-nums whitespace-nowrap">
@@ -370,7 +372,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
                     )}
                   >
                     <p className="flex items-baseline justify-between gap-2">
-                      <strong className="min-w-0 break-words">{order.buyerName} · #{order.number}</strong>
+                      <strong className="min-w-0 break-words">{order.buyerName} · {order.code}</strong>
                       <span className="shrink-0 font-extrabold tabular-nums">{formatRupiah(order.finalTotal ?? 0)}</span>
                     </p>
                     <div className="mt-1.5">

@@ -1,7 +1,7 @@
 'use client';
 
 import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { ChevronDown, CircleCheck, Minus, Plus, Printer, Trash2 } from 'lucide-react';
+import { ChevronDown, CircleCheck, Minus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useLoad } from '@/lib/use-load';
@@ -9,10 +9,12 @@ import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { ChoiceChips, FieldError, RupiahField } from '@/components/ui/form-controls';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
+import { useMerchantStore } from '@/components/merchant/merchant-store';
+import { PrinterStatusBar, ReceiptPrintActions, ThermalReceiptCard } from '@/components/merchant/thermal-receipt';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
-import { loadPrinterSettings, printReceiptBrowser } from '@/lib/merchant/printer';
+import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
 import { buildSaleBody, changeDue, hasTobacco, isWeighed, PAYMENT_LABELS, quickAmounts, type PaymentChannel, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { stepQuantity } from '@/lib/quantity-step';
 
@@ -37,11 +39,19 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
   /** The sale is booked: start a new one, and reload what is in stock. */
   onDone: () => void;
 }) {
+  const { store } = useMerchantStore();
+  const storeProfile = useLoad((signal) => api.request('getStore', { params: { slug: store.slug }, signal }), store.slug);
+  const storeMeta: ReceiptStoreMeta = {
+    slug: store.slug,
+    marketName: storeProfile.data?.marketName,
+    stall: storeProfile.data?.stall,
+  };
   const [channel, setChannel] = useState<PaymentChannel>('tunai');
   const [received, setReceived] = useState<number | null>(null);
   const [customerId, setCustomerId] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const [printError, setPrintError] = useState('');
   const [taking, setTaking] = useState(false);
   const [receipt, setReceipt] = useState<{ order: Receipt; change: number | null; channel: PaymentChannel; voided: boolean; customerName: string | null } | null>(null);
   // One key per sale: pressing "Selesai" again after a bad connection is the same sale, never a second one. Changing the sale makes a new one.
@@ -109,22 +119,20 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
         <div className="flex w-full flex-col gap-2">
           <Button size="lg" className="w-full" onClick={startNew}>Penjualan baru</Button>
           {!receipt.voided && (
-            <div className={canVoid ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'w-full'}>
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                className="w-full border border-border bg-card text-foreground hover:bg-surface"
-                onClick={() => printReceiptBrowser(receipt.order, storeName, loadPrinterSettings(storeId))}
-              >
-                <Printer aria-hidden />Cetak struk
-              </Button>
+            <>
+              <ReceiptPrintActions
+                order={receipt.order}
+                storeId={storeId}
+                storeName={storeName}
+                storeMeta={storeMeta}
+                onError={setPrintError}
+              />
               {canVoid && (
                 <Button size="lg" variant="outline" className="w-full border border-border bg-card text-destructive hover:bg-surface" onClick={() => setTaking(true)}>
                   Batalkan penjualan
                 </Button>
               )}
-            </div>
+            </>
           )}
         </div>
       ) : (
@@ -157,27 +165,20 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
             )}
           </div>
 
-          <div className="rounded-xl border border-dashed border-border bg-surface/50 p-4 text-xs">
-            <div className="border-b border-dashed pb-2.5 text-center">
-              <p className="text-sm font-extrabold text-foreground">{storeName}</p>
-              <p className="text-muted-foreground">Struk #{receipt.order.number}</p>
-            </div>
-            <ul className="divide-y divide-dashed py-2">
-              {receipt.order.items.filter((item) => item.status === 'tersedia').map((item) => (
-                <li key={item.id} className="py-1.5">
-                  <p className="font-semibold text-foreground">{item.productName}</p>
-                  <p className="flex justify-between gap-2 tabular-nums text-muted-foreground">
-                    <span>{formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit)} × {formatRupiah(item.unitPrice)}</span>
-                    <span className="font-bold text-foreground">{formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-center justify-between border-t border-dashed pt-2.5 text-sm font-extrabold tabular-nums text-foreground">
-              <span>Total</span>
-              <span>{formatRupiah(receipt.order.finalTotal ?? total)}</span>
-            </div>
-          </div>
+          <PrinterStatusBar storeId={storeId} />
+          <FormError message={printError} />
+          <ThermalReceiptCard
+            order={receipt.order}
+            storeId={storeId}
+            storeName={storeName}
+            storeMeta={storeMeta}
+            extraMeta={[
+              { label: 'Metode', value: PAYMENT_LABELS[receipt.channel] },
+              ...(receipt.change !== null && receipt.change > 0
+                ? [{ label: 'Kembalian', value: formatRupiah(receipt.change) }]
+                : []),
+            ]}
+          />
         </div>
         )
       ) : (

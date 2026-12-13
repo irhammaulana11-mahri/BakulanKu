@@ -1,6 +1,6 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import {
-  ArrowRight, Bell, Check, ClipboardList, Link2, Package, Scale, ShieldCheck, Smartphone, Wallet, type LucideIcon,
+  ArrowRight, Bell, Check, ClipboardList, Link2, Package, Scale, Search, ShieldCheck, Smartphone, Wallet, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -100,13 +100,7 @@ export default function LandingPage() {
                 <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
                   Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya langsung masuk buku kas.
                 </p>
-                <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-6 flex max-w-xl flex-col gap-2 sm:flex-row">
-                  <label className="sr-only" htmlFor="cari-lapak">Nama lapak, pasar, atau barang</label>
-                  <input id="cari-lapak" name="q" type="search" maxLength={60} autoComplete="off" placeholder="Cari lapak: nama, pasar, atau barang"
-                    className="min-h-12 min-w-0 flex-1 rounded-xl border bg-card px-4 text-base shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-                  <Button type="submit" size="lg" className="w-full sm:w-auto">Cari lapak</Button>
-                </form>
-                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Button asChild size="lg" className="w-full sm:w-auto">
                     <Link href="/daftar">
                       Daftar Gratis
@@ -125,6 +119,33 @@ export default function LandingPage() {
                 <p className="mt-3 text-sm text-muted-foreground">
                   Paket {PLAN_LABELS.pemula} gratis selamanya · Pembeli cukup buka link toko
                 </p>
+
+                <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-6 max-w-xl space-y-2">
+                  <label htmlFor="cari-lapak" className="block text-xs font-bold text-muted-foreground">
+                    Pembeli? Cari lapak langganan Anda:
+                  </label>
+                  <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5">
+                      <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                      <input
+                        id="cari-lapak"
+                        name="q"
+                        type="search"
+                        maxLength={60}
+                        autoComplete="off"
+                        placeholder="Nama lapak, pasar, atau barang…"
+                        className="min-h-11 w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="w-full shrink-0 border border-border bg-surface/70 text-foreground hover:bg-surface sm:w-auto"
+                    >
+                      Cari lapak
+                    </Button>
+                  </div>
+                </form>
               </div>
 
               <div className="lg:col-span-6">

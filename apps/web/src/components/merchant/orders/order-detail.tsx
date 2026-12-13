@@ -2,7 +2,6 @@
 
 import { canTransition, formatQuantity, formatRupiah, ORDER_STATUS_LABELS } from '@bakulanku/shared';
 import {
-  Bluetooth,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -12,7 +11,6 @@ import {
   Package,
   Printer,
   RefreshCw,
-  Settings2,
   ShoppingBag,
   Store,
   User,
@@ -31,10 +29,8 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import {
   buildReceiptWhatsAppText,
   buildWhatsAppReceiptUrl,
-  isBluetoothSupported,
   loadPrinterSettings,
-  printReceiptBluetooth,
-  printReceiptBrowser,
+  type ReceiptStoreMeta,
 } from '@/lib/merchant/printer';
 import { isStep, runAction } from '@/lib/orders/actions';
 import { nextAction, orderChip, sourceLabel, type Order, type OrderLine } from '@/lib/orders/board';
@@ -43,6 +39,7 @@ import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { PrinterStatusBar, ReceiptPrintActions, ThermalReceiptCard } from '../thermal-receipt';
 import { BlockNumberButton } from './block-number-button';
 import { PaymentProofPanel } from './payment-proof-panel';
 import { CancelSheet } from './cancel-sheet';
@@ -289,6 +286,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const { store } = useMerchantStore();
   const params = { storeId: store.storeId, orderId };
   const loaded = useLoad((signal) => api.request('getMerchantOrder', { params, signal }), orderId);
+  const storeProfile = useLoad((signal) => api.request('getStore', { params: { slug: store.slug }, signal }), store.slug);
+  const storeMeta: ReceiptStoreMeta = {
+    slug: store.slug,
+    marketName: storeProfile.data?.marketName,
+    stall: storeProfile.data?.stall,
+  };
   const order = loaded.data;
   const canConfirm = store.permissions.includes('pesanan.konfirmasi_harga');
   /** The merchant chose to change a packaged order that could be accepted as it is. */
@@ -301,7 +304,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [notice, setNotice] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
-  const [printingBt, setPrintingBt] = useState(false);
   const [printError, setPrintError] = useState('');
 
   async function send(work: () => Promise<Order>, done: (result: Order) => string) {
@@ -356,7 +358,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       <PageHeader
         title={order.buyerName}
         backHref={BACK}
-        subtitle={`Pesanan #${order.number} · kode ${order.code} · via ${sourceLabel(order.source)} · ${pickupText(order)}`}
+        subtitle={`Pesanan #${order.number}${order.buyerPhone && order.buyerPhone !== '-' ? ` · ${order.buyerPhone}` : ''} · kode ${order.code} · via ${sourceLabel(order.source)} · ${pickupText(order)}`}
         action={(
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -655,7 +657,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                               <a
                                 href={buildWhatsAppReceiptUrl(
                                   order.buyerPhone,
-                                  buildReceiptWhatsAppText(order, store.name, loadPrinterSettings(store.storeId).footerNote),
+                                  buildReceiptWhatsAppText(order, store.name, loadPrinterSettings(store.storeId).footerNote, storeMeta),
                                 )}
                                 target="_blank"
                                 rel="noreferrer"
@@ -694,46 +696,20 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         subtitle={`${store.name} · ${order.buyerName}`}
         footer={(
           <div className="w-full space-y-2">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Button
-                type="button"
-                onClick={() => {
-                  printReceiptBrowser(order, store.name, loadPrinterSettings(store.storeId));
-                  setNotice('Jendela cetak struk dibuka.');
-                }}
-                className="gap-1.5"
-              >
-                <Printer aria-hidden className="size-4" />
-                Cetak via Browser
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                loading={printingBt}
-                disabled={!isBluetoothSupported()}
-                onClick={async () => {
-                  setPrintingBt(true);
-                  setPrintError('');
-                  try {
-                    await printReceiptBluetooth(order, store.name, loadPrinterSettings(store.storeId));
-                    setNotice('Struk dikirim ke printer Bluetooth.');
-                  } catch (err) {
-                    setPrintError(err instanceof Error ? err.message : 'Gagal mencetak ke printer Bluetooth.');
-                  } finally {
-                    setPrintingBt(false);
-                  }
-                }}
-                className="gap-1.5"
-              >
-                <Bluetooth aria-hidden className="size-4" />
-                Cetak Bluetooth
-              </Button>
-            </div>
+            <ReceiptPrintActions
+              order={order}
+              storeId={store.storeId}
+              storeName={store.name}
+              storeMeta={storeMeta}
+              onBrowserPrint={() => setNotice('Jendela cetak struk dibuka.')}
+              onBluetoothSuccess={() => setNotice('Struk dikirim ke printer Bluetooth.')}
+              onError={setPrintError}
+            />
             <Button asChild variant="outline" className="w-full gap-1.5">
               <a
                 href={buildWhatsAppReceiptUrl(
                   order.buyerPhone,
-                  buildReceiptWhatsAppText(order, store.name, loadPrinterSettings(store.storeId).footerNote),
+                  buildReceiptWhatsAppText(order, store.name, loadPrinterSettings(store.storeId).footerNote, storeMeta),
                 )}
                 target="_blank"
                 rel="noreferrer"
@@ -745,74 +721,17 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           </div>
         )}
       >
-        {(() => {
-          const printer = loadPrinterSettings(store.storeId);
-          const soldItems = order.items.filter((i) => i.status === 'tersedia');
-          return (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-surface px-3.5 py-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-                  <CheckCircle2 aria-hidden className="size-3.5 text-primary-strong" />
-                  {printer.deviceName ? `Printer: ${printer.deviceName} (${printer.paperWidth})` : `Kertas ${printer.paperWidth} · Browser Print`}
-                </span>
-                <Link
-                  href="/pedagang/lainnya?tab=printer"
-                  className="inline-flex items-center gap-1 font-bold text-primary-strong underline-offset-4 hover:underline"
-                >
-                  <Settings2 aria-hidden className="size-3.5" />
-                  Atur printer
-                </Link>
-              </div>
-
-              <FormError message={printError} />
-
-              {/* Thermal Receipt Preview Card */}
-              <div className="mx-auto max-w-sm rounded-2xl border border-dashed border-border bg-card p-5 font-mono text-xs shadow-xs">
-                <div className="space-y-0.5 text-center">
-                  <p className="text-sm font-extrabold uppercase tracking-wide">{store.name}</p>
-                  <p className="text-muted-foreground">Struk Pesanan #{order.number}</p>
-                  <p className="text-muted-foreground">Pembeli: {order.buyerName}</p>
-                </div>
-
-                <div className="my-3 border-t border-dashed border-border" />
-
-                <ul className="space-y-2">
-                  {soldItems.map((line) => (
-                    <li key={line.id}>
-                      <p className="font-bold text-foreground">{line.productName}</p>
-                      <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                        <span>
-                          {formatQuantity(line.finalQuantity || line.requestedQuantity, line.unit)} × {formatRupiah(line.unitPrice)}
-                        </span>
-                        <span className="font-bold tabular-nums text-foreground">
-                          {formatRupiah(line.finalSubtotal ?? line.estimatedSubtotal)}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="my-3 border-t border-dashed border-border" />
-
-                <div className="flex items-center justify-between text-sm font-extrabold">
-                  <span>TOTAL</span>
-                  <span className="tabular-nums">{formatRupiah(order.finalTotal ?? order.estimatedTotal)}</span>
-                </div>
-
-                {order.note ? (
-                  <p className="mt-2 text-[11px] text-muted-foreground">Catatan: {order.note}</p>
-                ) : null}
-
-                {printer.footerNote.trim() ? (
-                  <>
-                    <div className="my-3 border-t border-dashed border-border" />
-                    <p className="text-center text-[11px] text-muted-foreground">{printer.footerNote.trim()}</p>
-                  </>
-                ) : null}
-              </div>
-            </div>
-          );
-        })()}
+        <div className="space-y-4">
+          <PrinterStatusBar storeId={store.storeId} />
+          <FormError message={printError} />
+          <ThermalReceiptCard
+            order={order}
+            storeId={store.storeId}
+            storeName={store.name}
+            storeMeta={storeMeta}
+            extraMeta={[{ label: 'Ambil', value: pickupText(order) }]}
+          />
+        </div>
       </PreviewDrawer>
 
       <CancelSheet open={cancelling} buyerName={order.buyerName} sending={sending} onClose={() => setCancelling(false)}

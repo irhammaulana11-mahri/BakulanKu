@@ -536,3 +536,24 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
   - Admin: kartu "Pengiriman WhatsApp" di ringkasan (Lancar / Terputus sejak kapan / Belum ada kabar, plus terkirim dan gagal hari ini WIB). Sumbernya Redis (`bk:wa:gateway`, `bk:wa:hari:<tanggal>`), diisi worker, hanya angka. Kolom `whatsapp` di `GET /v1/admin/summary` bernilai null bila server tidak menyimpannya.
   - Belum: pemantau daftar pesan gagal untuk admin (point 3 lama), dan pengingat/status lain yang dikirim worker langsung (bukan lewat antrean) belum mencatat hasil. Job gagal dihapus dari Redis setelah 10 menit (isi pesan memuat nomor HP).
   - Spec e2e `admin-ringkasan` sudah gagal sebelum perubahan ini di "Buka antrean" (href `/admin/verifikasi`); bagian kartu WhatsApp-nya lulus.
+- **Halaman Cari Lapak (`/cari`, 13 Des 2026)**:
+  - `apps/web/src/app/cari/page.tsx` & `search-stores.tsx`: mengganti `<select>` pasar menjadi `SearchDropdown`, menambahkan bar ringkasan hasil & tombol `Reset filter`, memperluas grid hasil menjadi `sm:grid-cols-2 lg:grid-cols-3` pada `max-w-6xl`, serta menyamakan tinggi kartu lapak dengan footer `Kunjungi →`.
+- **Hero Landing Page (`/`, 13 Des 2026)**:
+  - `apps/web/src/app/page.tsx`: menempatkan `Daftar Gratis →` dan `Sudah punya toko? Masuk` sebagai CTA utama di atas, lalu memindahkan bar pencarian lapak (`Cari lapak`) ke bawahnya dalam bingkai terpadu dengan tombol sekunder.
+- **Status Pesanan Pembeli (`/pesanan/[orderId]`, 13 Des 2026)**:
+  - `apps/web/src/components/buyer/order-status-view.tsx`: menonaktifkan tombol `Tambah barang` (beserta keterangan penjelas) ketika pesanan sudah memiliki bukti pembayaran berstatus `menunggu` atau `diterima`.
+- **Header Struk & Data Pelanggan pada Struk (`/pedagang/pesanan/[orderId]`, 13 Des 2026)**:
+  - `apps/web/src/lib/merchant/printer.ts` & `apps/web/src/components/merchant/orders/order-detail.tsx`: melengkapi header struk dengan nama pasar, los/lapak, dan link toko (`ReceiptStoreMeta`), serta memisahkan blok data transaksi & pelanggan rata kiri (`No. Struk`, `Tanggal`, `Pelanggan`, `No. WA`, `Pembayaran`, `Ambil`) di pratinjau struk, cetak browser, Bluetooth ESC/POS, dan teks WhatsApp.
+- **Daftar Pesanan Pedagang (`/pedagang/pesanan`, 13 Des 2026)**:
+  - `apps/web/src/components/merchant/orders/order-board.tsx`: menampilkan nomor telepon pembeli (`buyerPhone`) di kartu mobile/tablet, baris tabel desktop, dan `PreviewDrawer`; menambahkan tombol **Lihat detail** langsung di baris/kartu pesanan serta pencarian berdasarkan nomor telepon dan kode pesanan.
+- **Penyesuaian Daftar & Detail Pesanan Pedagang (13 Des 2026)**:
+  - `apps/web/src/components/merchant/orders/order-board.tsx`: menghilangkan tombol `Lihat detail` di baris tabel dan kartu, serta mengubah tombol aksi `Terima` pada baris tabel menjadi tombol ikon (`Check`).
+  - `apps/web/src/components/merchant/orders/order-detail.tsx`: menampilkan nomor telepon pembeli di subjudul header tepat di samping nomor pesanan.
+- **Ambil Pesanan (`/pedagang/pesanan/ambil`, 13 Des 2026)**:
+  - `apps/web/src/components/merchant/orders/pickup-screen.tsx`: menampilkan kode pesanan pembeli (`order.code`, misal `BK-...`) pada daftar pesanan siap ambil, header verifikasi, notifikasi selesai, serta mendukung pencarian berdasarkan `order.code`.
+- **Penyeragaman Cetak Struk Kasir & Pesanan (13 Des 2026)**:
+  - `apps/web/src/components/merchant/thermal-receipt.tsx`: mengekstrak `PrinterStatusBar`, `ThermalReceiptCard`, dan `ReceiptPrintActions` (Cetak via Browser + Cetak Bluetooth + Atur printer) agar dipakai bersama.
+  - `order-detail.tsx`, `pos-checkout.tsx`, dan `pos-history.tsx`: kini menggunakan pratinjau struk thermal lengkap (header toko + info transaksi & pelanggan rata kiri) serta opsi cetak Browser & Bluetooth yang identik.
+- **Keamanan Pesanan di `/pedagang/lainnya` (13 Des 2026)**:
+  - `apps/web/src/components/merchant/settings/more-screen.tsx`: memisahkan **Keamanan pesanan** (`BlockedNumbersSection`) menjadi tab tersendiri (`Keamanan`, `?tab=keamanan`) agar tab `Toko & Jam Buka` lebih fokus dan rapi.
+  - `apps/web/src/components/merchant/settings/blocked-numbers.tsx`: menambahkan badge jumlah nomor diblokir, form 2 kolom responsif, empty state dengan ikon `ShieldCheck`, pencarian cepat saat > 5 nomor, tanggal blokir (`formatOrderDateTime`), tombol `Buka blokir` yang jelas, serta dialog konfirmasi (`ConfirmDialog`).

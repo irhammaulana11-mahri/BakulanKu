@@ -13,6 +13,7 @@ import {
   PackagePlus,
   Printer,
   Receipt,
+  ShieldBan,
   Store,
   Users,
   type LucideIcon,
@@ -33,7 +34,7 @@ import { StaffSection } from './staff';
 import { StallsSection } from './stalls';
 import { WaSettingsSection } from './wa-settings';
 
-type MoreTab = 'toko' | 'pembayaran' | 'whatsapp' | 'printer' | 'karyawan' | 'langganan' | 'fitur';
+type MoreTab = 'toko' | 'keamanan' | 'pembayaran' | 'whatsapp' | 'printer' | 'karyawan' | 'langganan' | 'fitur';
 
 interface FeatureShortcut {
   href: string;
@@ -61,6 +62,7 @@ export function MoreScreen() {
     { id: 'printer' as const, label: 'Printer', icon: Printer },
     ...(canStaff ? [{ id: 'karyawan' as const, label: 'Karyawan', icon: Users }] : []),
     ...(canBilling ? [{ id: 'langganan' as const, label: 'Langganan', icon: Crown }] : []),
+    ...(canSettings ? [{ id: 'keamanan' as const, label: 'Keamanan', icon: ShieldBan }] : []),
     { id: 'fitur', label: 'Fitur & Panduan', icon: LayoutGrid },
   ];
 
@@ -126,14 +128,15 @@ export function MoreScreen() {
                   <SettingsForm />
                 </section>
               )}
-              {canSettings && (
-                <section aria-labelledby="diblokir" className="flex flex-col gap-2 lg:col-span-7">
-                  <h2 id="diblokir" className="text-base font-extrabold">Keamanan pesanan</h2>
-                  <BlockedNumbersSection />
-                </section>
-              )}
             </div>
           </div>
+        )}
+
+        {activeTab === 'keamanan' && canSettings && (
+          <section aria-labelledby="diblokir" className="flex flex-col gap-2">
+            <h2 id="diblokir" className="text-base font-extrabold">Keamanan pesanan</h2>
+            <BlockedNumbersSection />
+          </section>
         )}
 
         {activeTab === 'pembayaran' && canSettings && (
