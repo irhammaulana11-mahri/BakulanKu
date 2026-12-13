@@ -451,7 +451,7 @@ export const merchantOrderItem = orderItem.extend({
 });
 export const merchantOrder = order.omit({ qris: true, payTo: true }).extend({
   /** The outcome of the last WhatsApp message to the buyer; null while none was tried or it is still being tried. */
-  messageStatus: z.enum(['terkirim', 'gagal']).nullable(),
+  messageStatus: z.enum(['terkirim', 'gagal']).nullable().default(null),
   buyerPhone: z.string(), canAcceptDirectly: z.boolean(), items: z.array(merchantOrderItem),
 });
 /** "Lacak pesanan": the code and the number that ordered. Both are needed, so the code alone shows nothing. */
