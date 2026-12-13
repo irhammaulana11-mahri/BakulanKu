@@ -159,6 +159,13 @@ export const platformSettingsBody = z.strictObject({
 export const adminRegistrationQuery = z.object({
   status: z.enum(REGISTRATION_STATUSES).default('menunggu_verifikasi'), ...page,
 });
+/** What the admin should look at twice. A hint only: nothing is refused or approved by it, and no address or device is shown. */
+export const REGISTRATION_WARNINGS = ['nama_toko_mirip', 'nomor_pernah_ditolak', 'nomor_mirip'] as const;
+export const registrationWarning = z.object({
+  code: z.enum(REGISTRATION_WARNINGS),
+  /** For `nama_toko_mirip`: the name of the store (or the other application) that is alike. Otherwise null. */
+  detail: z.string().nullable(),
+});
 export const adminRegistrationList = list(z.object({
   id, name: z.string(), phone: z.string(), storeName: z.string(),
   /** The listed market's name, or the name the applicant typed when `isNewMarket`. */
@@ -169,6 +176,7 @@ export const adminRegistrationList = list(z.object({
   isNewMarket: z.boolean(),
   goodsCategory: z.enum(GOODS_CATEGORIES), referralCode: z.string().nullable(),
   status: z.enum(REGISTRATION_STATUSES), otpVerifiedAt: dateTime.nullable(), createdAt: dateTime,
+  warnings: z.array(registrationWarning),
 }));
 /* ---------- admin: stores and users (W-07a). Read only; no store finance data, ever (rule 5). ---------- */
 /** A phone number as the admin sees it: only the first four and last three digits, e.g. "0812*****890". */

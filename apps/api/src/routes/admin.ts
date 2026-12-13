@@ -54,6 +54,34 @@ async function asAdmin<T>(deps: AdminDeps, request: FastifyRequest, reply: Fasti
   }
 }
 
+/**
+ * Hints for the admin on each waiting application: a store name much like one in the same market (or like another application),
+ * a number that was turned down before, a number that ends like another account's or application's. Hints only, never a decision.
+ */
+async function registrationWarnings(tx: Transaction, ids: string[]) {
+  const found = new Map<string, { code: (typeof apiSchema.REGISTRATION_WARNINGS)[number]; detail: string | null }[]>();
+  if (ids.length === 0) return found;
+  const { rows } = await tx.execute<{ id: string; similar_store: string | null; similar_application: string | null; rejected: number; alike: boolean }>(sql`
+    select r.id,
+      (select t.nama from toko t where (r.pasar_id is null or t.pasar_id = r.pasar_id)
+          and similarity(lower(t.nama), lower(r.nama_toko)) > case when r.pasar_id is null then 0.85 else 0.6 end limit 1) as similar_store,
+      (select x.nama_toko from pendaftaran_pedagang x where x.id <> r.id and x.no_wa <> r.no_wa and x.status <> 'ditolak'
+          and similarity(lower(x.nama_toko), lower(r.nama_toko)) > 0.6 limit 1) as similar_application,
+      (select count(*)::int from pendaftaran_pedagang x where x.id <> r.id and x.no_wa = r.no_wa and x.status = 'ditolak') as rejected,
+      (exists (select 1 from pengguna u where u.no_wa <> r.no_wa and right(u.no_wa, 8) = right(r.no_wa, 8))
+        or exists (select 1 from pendaftaran_pedagang x where x.id <> r.id and x.no_wa <> r.no_wa and right(x.no_wa, 8) = right(r.no_wa, 8))) as alike
+    from pendaftaran_pedagang r where r.id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+  for (const row of rows) {
+    const list: { code: (typeof apiSchema.REGISTRATION_WARNINGS)[number]; detail: string | null }[] = [];
+    const similar = row.similar_store ?? row.similar_application;
+    if (similar) list.push({ code: 'nama_toko_mirip', detail: similar });
+    if (row.rejected > 0) list.push({ code: 'nomor_pernah_ditolak', detail: null });
+    if (row.alike) list.push({ code: 'nomor_mirip', detail: null });
+    found.set(row.id, list);
+  }
+  return found;
+}
+
 export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
   const link = (path: string) => new URL(path, deps.webUrl).href;
 
@@ -76,8 +104,10 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
         otpVerifiedAt: r.otpVerifiedAt, createdAt: r.createdAt,
       }).from(r).leftJoin(s.markets, eq(s.markets.id, r.marketId)).where(and(...conditions))
         .orderBy(asc(r.createdAt), asc(r.id)).limit(query.limit + 1);
-      const items = rows.slice(0, query.limit).map(({ marketName, proposedMarketName, proposedMarketCity, ...row }) => ({
-        ...row, marketName: marketName ?? proposedMarketName ?? '', customMarketCity: proposedMarketCity,
+      const page = rows.slice(0, query.limit);
+      const warnings = await registrationWarnings(tx, page.map((row) => row.id));
+      const items = page.map(({ marketName, proposedMarketName, proposedMarketCity, ...row }) => ({
+        ...row, warnings: warnings.get(row.id) ?? [], marketName: marketName ?? proposedMarketName ?? '', customMarketCity: proposedMarketCity,
         isNewMarket: marketName === null,
         otpVerifiedAt: row.otpVerifiedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(),
       }));

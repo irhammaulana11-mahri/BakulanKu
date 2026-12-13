@@ -145,7 +145,7 @@ describe('the queue', () => {
     expect(items.find((i) => i.id === second.id)).toEqual({
       id: second.id, name: 'Pak Darto', phone: e164(second.phone), storeName: 'Ikan Pak Darto', marketName: 'Pasar Wage',
       goodsCategory: 'daging_ikan', referralCode: null, status: 'menunggu_verifikasi',
-      otpVerifiedAt: clock.now.toISOString(), createdAt: expect.any(String), customMarketCity: null, isNewMarket: false,
+      otpVerifiedAt: clock.now.toISOString(), createdAt: expect.any(String), customMarketCity: null, isNewMarket: false, warnings: [],
     });
     expect(items.find((i) => i.id === first.id)).toMatchObject({ referralCode: 'WAGE01' });
 
@@ -445,5 +445,40 @@ describe('a market that is not listed', () => {
     expect((await reject(id, 'Pasar tidak dikenal')).statusCode).toBe(204);
     expect(await marketsNamed('Pasar Depok')).toEqual([]);
     expect(await marketCount()).toBe(before);
+  });
+});
+
+describe('hints on the queue', () => {
+  const apply = async (extra: Partial<typeof s.merchantRegistrations.$inferInsert>) => (await t.owner.db.insert(s.merchantRegistrations).values({
+    name: 'Calon', phone: `+62812660${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}`, storeName: 'Toko Calon', marketId: market.id, goodsCategory: 'sembako',
+    status: 'menunggu_verifikasi', otpVerifiedAt: clock.now, ...extra,
+  }).returning())[0]!;
+  const warningsOf = async (id: string) => {
+    const res = await app.inject({ method: 'GET', url: `${A}?limit=50`, headers: { cookie: cookies.admin!, origin: WEB } });
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json().items as { id: string; warnings: { code: string; detail: string | null }[] }[]).find((i) => i.id === id)?.warnings;
+  };
+
+  it('names an application with nothing to note by an empty list', async () => {
+    expect(await warningsOf((await apply({ storeName: 'Zzyzx Qwerty' })).id)).toEqual([]);
+  });
+
+  it('flags a store name much like one already in the same market, and says which', async () => {
+    const found = await warningsOf((await apply({ storeName: 'Lapak Lama' })).id);
+    expect(found).toContainEqual({ code: 'nama_toko_mirip', detail: 'lapak-lama' });
+  });
+
+  it('flags a number that was turned down before, and a number that ends like another account’s', async () => {
+    const phone = '+6281233340001';
+    await apply({ phone, storeName: 'Toko Lain A', status: 'ditolak', rejectionReason: 'Tidak dikenal' });
+    const again = await apply({ phone, storeName: 'Toko Lain B' });
+    expect((await warningsOf(again.id))?.map((w) => w.code)).toContain('nomor_pernah_ditolak');
+    const alike = await apply({ phone: '+6285533340001', storeName: 'Toko Lain C' });
+    expect((await warningsOf(alike.id))?.map((w) => w.code)).toContain('nomor_mirip');
+  });
+
+  it('shows no phone number or address in a hint', async () => {
+    const found = await warningsOf((await apply({ storeName: 'Lapak Lama' })).id);
+    expect(JSON.stringify(found)).not.toMatch(/\+62|\d{6}/);
   });
 });
