@@ -15,12 +15,12 @@ test('the landing page box opens the search with the words typed, and a result o
     'GET /v1/search/stores': () => ok(apiSchema.storeSearchResult, { items: [item], nextCursor: null }),
   });
   await page.goto('/');
-  await page.getByLabel('Nama lapak, pasar, atau barang').fill('bu siti');
+  await page.getByRole('searchbox', { name: /Cari lapak langganan/ }).fill('bu siti');
   await page.getByRole('button', { name: 'Cari lapak' }).first().click();
   await expect(page).toHaveURL(/\/cari\?q=bu\+siti|\/cari\?q=bu%20siti/);
   const results = page.getByRole('list', { name: 'Hasil pencarian lapak' });
   await expect(results).toContainText('Sayur Segar Bu Siti');
-  await expect(results).toContainText('Buka sekarang');
+  await expect(results).toContainText('Menerima pesanan online');
   await expect(results).toContainText('Los B-12');
   await checkScreen(page);
   expect(calls.some((c) => c.key === 'GET /v1/search/stores' && c.url.search.includes('bu'))).toBe(true);

@@ -134,11 +134,12 @@ export default function LandingPage() {
                         maxLength={60}
                         autoComplete="off"
                         placeholder="Nama lapak, pasar, atau barang…"
-                        className="min-h-11 w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
+                        className="min-h-12 w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
                       />
                     </div>
                     <Button
                       type="submit"
+                      size="lg"
                       variant="outline"
                       className="w-full shrink-0 border border-border bg-surface/70 text-foreground hover:bg-surface sm:w-auto"
                     >
