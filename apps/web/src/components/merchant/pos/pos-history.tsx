@@ -1,6 +1,6 @@
 'use client';
 
-import { formatRupiah } from '@bakulanku/shared';
+import { POS_VOID_WINDOW_HOURS, formatRupiah } from '@bakulanku/shared';
 import { ChevronLeft, ChevronRight, Printer, ReceiptText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -13,7 +13,7 @@ import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
-import { api, type ResponseOf } from '@/lib/api';
+import { ApiError, api, type ResponseOf } from '@/lib/api';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
@@ -33,6 +33,15 @@ const PAGE_SIZE_OPTIONS: { value: HistoryPageSize; label: string }[] = [
 
 const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 const fullDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+const VOID_WINDOW_MS = POS_VOID_WINDOW_HOURS * 60 * 60 * 1000;
+const VOID_SOON_MS = 3 * 60 * 60 * 1000;
+
+/** Whether a completed till sale is still within the void window. */
+export function canTakeBack(sale: Pick<SaleItem, 'status' | 'createdAt'>, now = Date.now()): boolean {
+  if (sale.status !== 'selesai') return false;
+  const createdAtMs = new Date(sale.createdAt).getTime();
+  return now - createdAtMs <= VOID_WINDOW_MS;
+}
 
 /** The sales made at the stall on one day, newest first. The owner can take one back from here, for a mistake found later. */
 export function PosHistory({ embedded = false }: { embedded?: boolean }) {
@@ -76,6 +85,13 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const startIndex = (currentPage - 1) * perPage;
   const visibleSales = filteredSales.slice(startIndex, startIndex + perPage);
   const taken = sales.find((sale) => sale.id === taking);
+  const takenDeadline = taken ? new Date(new Date(taken.createdAt).getTime() + VOID_WINDOW_MS) : null;
+  const remainingMs = takenDeadline ? takenDeadline.getTime() - Date.now() : 0;
+  const voidDeadlineNotice =
+    takenDeadline && remainingMs > 0 && remainingMs < VOID_SOON_MS
+      ? ` Bisa dibatalkan sampai pukul ${clock.format(takenDeadline)}.`
+      : '';
+  const now = Date.now();
 
   let body;
   if (list.error) body = <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} />;
@@ -119,14 +135,20 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
                   Cetak struk
                 </Button>
                 {canVoid && sale.status === 'selesai' && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setTaking(sale.id)}
-                    className="flex-1 border border-border bg-card text-destructive hover:bg-surface sm:flex-initial"
-                  >
-                    Batalkan transaksi
-                  </Button>
+                  canTakeBack(sale, now) ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setTaking(sale.id)}
+                      className="flex-1 border border-border bg-card text-destructive hover:bg-surface sm:flex-initial"
+                    >
+                      Batalkan transaksi
+                    </Button>
+                  ) : (
+                    <p className="w-full text-xs leading-relaxed text-muted-foreground">
+                      Sudah lewat {POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.
+                    </p>
+                  )
                 )}
               </div>
             </li>
@@ -311,13 +333,20 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
         open={taking !== null}
         onOpenChange={(open) => !open && setTaking(null)}
         title={taken ? `Batalkan penjualan #${taken.number}?` : 'Batalkan penjualan?'}
-        description="Barangnya kembali ke stok. Uangnya dibalik di buku kas, atau bonnya dikurangi bila ini bon. Tercatat di riwayat aktivitas."
+        description={`Barangnya kembali ke stok. Uangnya dibalik di buku kas, atau bonnya dikurangi bila ini bon. Tercatat di riwayat aktivitas.${voidDeadlineNotice}`}
         label="Alasan pembatalan"
         placeholder="Contoh: Pembeli batal, barang dikembalikan"
         submitLabel="Ya, batalkan"
         onSubmitReason={async (reason) => {
           if (!taken) return;
-          await api.request('voidPosSale', { params: { storeId: store.storeId, orderId: taken.id }, body: { reason } });
+          try {
+            await api.request('voidPosSale', { params: { storeId: store.storeId, orderId: taken.id }, body: { reason } });
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 409 && error.code === 'lewat_batas_waktu') {
+              list.reload();
+            }
+            throw error;
+          }
           setNotice(`Penjualan #${taken.number} dibatalkan.`);
           list.reload();
         }}

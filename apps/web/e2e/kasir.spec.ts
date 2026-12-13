@@ -1,4 +1,4 @@
-import { apiSchema } from '@bakulanku/shared';
+import { POS_VOID_WINDOW_HOURS, apiSchema } from '@bakulanku/shared';
 import { expect, test } from '@playwright/test';
 import { PRODUCT, SCREENSHOTS, checkA11y, fail, merchantRoutes, mockApi, products, scrollWidth, smallTargets, storePath } from './support/merchant';
 
@@ -8,7 +8,7 @@ const sale = (body: { items: { productId: string; unitId: string; quantity: stri
   body: apiSchema.merchantOrder.parse({
     id: SALE_ID, number: '57', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'selesai', storeName: 'Lapak', buyerName: 'Pembeli di lapak', buyerPhone: '-', source: 'kasir',
     paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: total, finalTotal: total, pickupCode: null, proofs: [],
-    canAcceptDirectly: false, history: [], createdAt: '2026-12-12T03:00:00.000Z',
+    canAcceptDirectly: false, history: [], createdAt: new Date().toISOString(),
     items: body.items.map((item, index) => ({
       id: `00000000-0000-4000-8000-0000000000b${index}`, productId: item.productId, unitId: item.unitId, productName: 'x', unit: 'pcs',
       requestedQuantity: item.quantity, finalQuantity: item.quantity, unitPrice: 1, estimatedSubtotal: 1, finalSubtotal: 1, status: 'tersedia',
@@ -191,6 +191,36 @@ test.describe('Kasir', () => {
     await expect(page.getByText('Penjualan #57 dibatalkan.')).toBeVisible();
     await expect(page.getByRole('list').getByText('Dibatalkan', { exact: true })).toBeVisible();
     expect(voidBody).toEqual({ reason: 'Salah catat' });
+  });
+
+  test('hides the void button after the void window and shows the cash book note instead', async ({ page }) => {
+    const item = [{ productId: PRODUCT.kopi, unitId: '00000000-0000-4000-8000-000000000501', quantity: '1' }];
+    const recent = {
+      ...sale({ items: item }, 1500).body,
+      createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    };
+    const old = {
+      ...sale({ items: item }, 2000).body,
+      id: '00000000-0000-4000-8000-000000000a02',
+      number: '56',
+      createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+    const listed = apiSchema.posSaleList.parse({ date: '2026-12-12', total: 3500, items: [recent, old] });
+    await mockApi(page, merchantRoutes({ [`GET ${storePath('/pos-sales')}`]: () => listed }));
+
+    await page.goto('/pedagang/kasir/riwayat');
+    const recentCard = page.getByRole('listitem').filter({ hasText: '#57' });
+    const oldCard = page.getByRole('listitem').filter({ hasText: '#56' });
+
+    await expect(recentCard.getByRole('button', { name: 'Batalkan transaksi' })).toBeVisible();
+    await expect(oldCard.getByRole('button', { name: 'Batalkan transaksi' })).toHaveCount(0);
+    await expect(
+      oldCard.getByText(`Sudah lewat ${POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.`),
+    ).toBeVisible();
+
+    expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+    expect(await smallTargets(page)).toEqual([]);
+    await checkA11y(page);
   });
 
   test('prints a receipt page with the lines and the total, and nothing about a buyer', async ({ page }) => {

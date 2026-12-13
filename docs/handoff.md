@@ -557,3 +557,7 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - **Keamanan Pesanan di `/pedagang/lainnya` (13 Des 2026)**:
   - `apps/web/src/components/merchant/settings/more-screen.tsx`: memisahkan **Keamanan pesanan** (`BlockedNumbersSection`) menjadi tab tersendiri (`Keamanan`, `?tab=keamanan`) agar tab `Toko & Jam Buka` lebih fokus dan rapi.
   - `apps/web/src/components/merchant/settings/blocked-numbers.tsx`: menambahkan badge jumlah nomor diblokir, form 2 kolom responsif, empty state dengan ikon `ShieldCheck`, pencarian cepat saat > 5 nomor, tanggal blokir (`formatOrderDateTime`), tombol `Buka blokir` yang jelas, serta dialog konfirmasi (`ConfirmDialog`).
+
+## Batas waktu batal penjualan Kasir (13 Des 2026)
+- `apps/web/src/components/merchant/pos/pos-history.tsx`: menambahkan `canTakeBack(sale, now)` memakai `POS_VOID_WINDOW_HOURS` dari `@bakulanku/shared`. Tombol `Batalkan transaksi` hanya tampil untuk penjualan `selesai` yang masih dalam batas waktu; lewat batas waktu, tampil keterangan `Sudah lewat {POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.`. Dialog batal menampilkan batas pukul `HH.MM` bila sisa waktu < 3 jam, dan bila API menjawab 409 `lewat_batas_waktu`, pesan server ditampilkan apa adanya lalu daftar dimuat ulang.
+- `apps/web/e2e/kasir.spec.ts`: memperbarui helper `sale` memakai waktu sekarang agar tes histori tetap valid, serta menambah skenario e2e untuk penjualan baru (tombol tampil) vs penjualan 3 hari lalu (tombol hilang, keterangan tampil).
