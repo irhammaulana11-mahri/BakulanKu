@@ -600,3 +600,9 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Selama belum terpercaya: tidak muncul di "Cari lapak" (`cari_lapak` diperbarui) dan tidak bisa menerima bayar di muka (`toko_bisa_bayar_di_muka` diperbarui, API 409 `bayar_di_muka_belum_tersedia`). Tautan toko, bayar saat ambil, dan Kasir tetap normal.
 - `GET /v1/stores/:slug` punya field baru `acceptsPrepay`; layar pembeli menyembunyikan pilihan "Bayar di muka" bila false.
 - Harness tes: `h.store(slug)` otomatis terpercaya; `h.store(slug, { vouched: false })` untuk toko baru. Tes: `new-store-trial.test.ts`.
+
+## Bukti pendaftaran pedagang (13 Des 2026, migrasi 0041)
+- Pendaftaran baru wajib mengirim **los/blok** (`stall`), satu **foto lapak** (`POST /v1/merchant-registrations/:id/photo`, JPEG/PNG/WebP maks 5 MB, dikirim sebelum kode OTP diperiksa; `verify` menolak 409 `foto_belum_ada` tanpa foto, kode tidak terpakai), dan boleh mengirim **titik lokasi** (`location: { latitude, longitude }`, keduanya atau tidak sama sekali).
+- Foto disimpan privat di disk yang sama dengan bukti bayar (`proofs`), hanya dibaca admin (`GET /v1/admin/merchant-registrations/:id/photo`), dan **dihapus saat pendaftaran ditolak**. Saat disetujui, los dan titik pindah ke toko (`toko.los`, `toko.lintang/bujur`).
+- Antrean admin: `stall`, `location`, `hasPhoto`, dan petunjuk baru `perangkat_sama` (alamat yang sama dalam 24 jam; yang disimpan hanya hash HMAC `jejak_perangkat`, tidak pernah alamat IP) dan `tanpa_titik_lokasi`.
+- Tes: `admin.test.ts` ("evidence of a new merchant"), `registration.test.ts` ("the photo of the stall"), helper `test/stall-photo.ts`.

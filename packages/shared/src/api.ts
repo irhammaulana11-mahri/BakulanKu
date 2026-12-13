@@ -115,6 +115,10 @@ export const marketList = z.object({ items: z.array(z.object({ id, name: z.strin
 const registrationFields = {
   name, phone: phoneSchema, storeName: name,
   goodsCategory: z.enum(GOODS_CATEGORIES), referralCode: z.string().trim().max(20).optional(),
+  /** The stall: a row, block or number inside the market, as the applicant writes it. */
+  stall: z.string().trim().min(1).max(40),
+  /** A point on the map from the phone. Both numbers or none: a person who refuses the location still signs up, and the admin sees that. */
+  location: z.strictObject({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).optional(),
 };
 /** The name or city of a market the applicant types because it is not listed: 2 to 80 characters once trimmed. */
 const typedMarketText = z.string().trim().min(2).max(80);
@@ -124,6 +128,11 @@ export const registrationByCustomMarket = z.strictObject({
   ...registrationFields, customMarketName: typedMarketText, customMarketCity: typedMarketText,
 });
 export const registrationBody = z.union([registrationByMarketId, registrationByCustomMarket]);
+/** The one photo of the stall (JPEG, PNG or WebP, at most 5 MB), sent before the code is checked. Stays private to the admin. */
+export const stallPhotoBody = z.strictObject({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  data: z.string().min(100).max(Math.ceil((PROOF_MAX_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Foto tidak terbaca'),
+});
 export const registrationCreated = otpSent.extend({ registrationId: id });
 export const registrationVerifyBody = z.strictObject({ code: otpCode });
 export const registrationStatus = z.object({
@@ -160,7 +169,7 @@ export const adminRegistrationQuery = z.object({
   status: z.enum(REGISTRATION_STATUSES).default('menunggu_verifikasi'), ...page,
 });
 /** What the admin should look at twice. A hint only: nothing is refused or approved by it, and no address or device is shown. */
-export const REGISTRATION_WARNINGS = ['nama_toko_mirip', 'nomor_pernah_ditolak', 'nomor_mirip'] as const;
+export const REGISTRATION_WARNINGS = ['nama_toko_mirip', 'nomor_pernah_ditolak', 'nomor_mirip', 'perangkat_sama', 'tanpa_titik_lokasi'] as const;
 export const registrationWarning = z.object({
   code: z.enum(REGISTRATION_WARNINGS),
   /** For `nama_toko_mirip`: the name of the store (or the other application) that is alike. Otherwise null. */
@@ -177,6 +186,10 @@ export const adminRegistrationList = list(z.object({
   goodsCategory: z.enum(GOODS_CATEGORIES), referralCode: z.string().nullable(),
   status: z.enum(REGISTRATION_STATUSES), otpVerifiedAt: dateTime.nullable(), createdAt: dateTime,
   warnings: z.array(registrationWarning),
+  /** Evidence given at sign-up. `null` for an application made before it was asked. */
+  stall: z.string().nullable(),
+  location: z.object({ latitude: z.number(), longitude: z.number() }).nullable(),
+  hasPhoto: z.boolean(),
 }));
 /* ---------- admin: stores and users (W-07a). Read only; no store finance data, ever (rule 5). ---------- */
 /** A phone number as the admin sees it: only the first four and last three digits, e.g. "0812*****890". */

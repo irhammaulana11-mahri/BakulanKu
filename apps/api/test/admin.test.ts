@@ -1,4 +1,5 @@
 /** T09: the admin's registration queue, approve and reject, the onboarding link by WhatsApp; admins only. */
+import { rm } from 'node:fs/promises';
 import { Writable } from 'node:stream';
 import { TRIAL_DAYS } from '@bakulanku/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -11,6 +12,7 @@ import { createOtpService, type OtpDelivery } from '../src/otp';
 import { createSession } from '../src/session';
 import { proveAdmin } from './proven-admin';
 import { createTestRedis } from './redis';
+import { photoBody, tempStorage } from './stall-photo';
 
 const WEB = 'https://bakulanku.test';
 const R = '/v1/merchant-registrations';
@@ -25,6 +27,7 @@ const phones: string[] = [];
 let log = '';
 let market: { id: string };
 let adminId: string;
+let photoDisk: Awaited<ReturnType<typeof tempStorage>>;
 const cookies: Record<string, string> = {};
 
 const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
@@ -38,7 +41,7 @@ beforeAll(async () => {
   const logStream = new Writable({ write(chunk, _encoding, done) { log += chunk; done(); } });
   app = await buildApp({
     services: {
-      db: t.app.db, otp, now: () => clock.now, webUrl: WEB, notify: async (message) => { outbox.push(message); },
+      db: t.app.db, otp, now: () => clock.now, webUrl: WEB, proofs: (photoDisk = await tempStorage()).storage, notify: async (message) => { outbox.push(message); },
     },
     allowedOrigins: [WEB], logger: true, logStream,
   });
@@ -60,6 +63,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app?.close();
+  if (photoDisk) await rm(photoDisk.dir, { recursive: true, force: true });
   await t?.drop();
   await r.close();
 });
@@ -83,12 +87,13 @@ const codeFor = (phone: string, kind: RegExp) =>
 /** Signs up through the public API; verified unless told otherwise. */
 async function signUp(overrides: Record<string, unknown> = {}, verify = true) {
   const body = {
-    name: 'Bu Yati', phone: newPhone(), storeName: 'Sembako Bu Yati', marketId: market.id, goodsCategory: 'sembako',
-    ...overrides,
+    name: 'Bu Yati', phone: newPhone(), storeName: 'Sembako Bu Yati', marketId: market.id, goodsCategory: 'sembako', stall: 'B-12',
+    location: { latitude: -7.4297, longitude: 109.2475 }, ...overrides,
   };
   const created = await inject('POST', R, '', body);
   expect(created.statusCode).toBe(201);
   const id = created.json().registrationId as string;
+  expect((await inject('POST', `${R}/${id}/photo`, '', photoBody())).statusCode).toBe(204);
   if (verify) {
     const checked = await inject('POST', `${R}/${id}/verify`, '', { code: codeFor(body.phone, /pendaftaran/i) });
     expect(checked.statusCode).toBe(200);
@@ -145,7 +150,7 @@ describe('the queue', () => {
     expect(items.find((i) => i.id === second.id)).toEqual({
       id: second.id, name: 'Pak Darto', phone: e164(second.phone), storeName: 'Ikan Pak Darto', marketName: 'Pasar Wage',
       goodsCategory: 'daging_ikan', referralCode: null, status: 'menunggu_verifikasi',
-      otpVerifiedAt: clock.now.toISOString(), createdAt: expect.any(String), customMarketCity: null, isNewMarket: false, warnings: [],
+      otpVerifiedAt: clock.now.toISOString(), createdAt: expect.any(String), customMarketCity: null, isNewMarket: false, warnings: [], stall: 'B-12', location: { latitude: -7.4297, longitude: 109.2475 }, hasPhoto: true,
     });
     expect(items.find((i) => i.id === first.id)).toMatchObject({ referralCode: 'WAGE01' });
 
@@ -451,7 +456,7 @@ describe('a market that is not listed', () => {
 describe('hints on the queue', () => {
   const apply = async (extra: Partial<typeof s.merchantRegistrations.$inferInsert>) => (await t.owner.db.insert(s.merchantRegistrations).values({
     name: 'Calon', phone: `+62812660${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}`, storeName: 'Toko Calon', marketId: market.id, goodsCategory: 'sembako',
-    status: 'menunggu_verifikasi', otpVerifiedAt: clock.now, ...extra,
+    status: 'menunggu_verifikasi', otpVerifiedAt: clock.now, stall: 'A-1', latitude: '-7.429700', longitude: '109.247500', stallPhotoType: 'image/jpeg', ...extra,
   }).returning())[0]!;
   const warningsOf = async (id: string) => {
     const res = await app.inject({ method: 'GET', url: `${A}?limit=50`, headers: { cookie: cookies.admin!, origin: WEB } });
@@ -480,5 +485,69 @@ describe('hints on the queue', () => {
   it('shows no phone number or address in a hint', async () => {
     const found = await warningsOf((await apply({ storeName: 'Lapak Lama' })).id);
     expect(JSON.stringify(found)).not.toMatch(/\+62|\d{6}/);
+  });
+});
+
+describe('evidence of a new merchant', () => {
+  const queueItem = async (id: string) => ((await queue('?limit=50')).json().items as { id: string; warnings: { code: string }[]; location: unknown; hasPhoto: boolean; stall: string | null }[]).find((i) => i.id === id);
+  const photoOf = (id: string, cookie = cookies.admin!) => inject('GET', `${A}/${id}/photo`, cookie);
+
+  it('is asked at sign-up: the stall is needed, the point is not, and the photo comes before the code', async () => {
+    const withoutStall = await inject('POST', R, '', { name: 'Bu Yati', phone: newPhone(), storeName: 'Toko Tanpa Los', marketId: market.id, goodsCategory: 'sembako' });
+    expect(withoutStall.statusCode).toBe(400);
+    const half = await inject('POST', R, '', { name: 'Bu Yati', phone: newPhone(), storeName: 'Toko Setengah', marketId: market.id, goodsCategory: 'sembako', stall: 'A-3', location: { latitude: -7.4 } });
+    expect(half.statusCode).toBe(400);
+    const created = await inject('POST', R, '', { name: 'Bu Yati', phone: newPhone(), storeName: 'Toko Belum Foto', marketId: market.id, goodsCategory: 'sembako', stall: 'A-3' });
+    expect(created.statusCode).toBe(201);
+    const refused = await inject('POST', `${R}/${created.json().registrationId}/verify`, '', { code: '123456' });
+    expect([refused.statusCode, refused.json().error.code]).toEqual([409, 'foto_belum_ada']);
+  });
+
+  it('shows the admin the stall, the point and the photo, and notes an application without a point', async () => {
+    const full = await signUp({ storeName: 'Toko Lengkap Bukti' });
+    const item = await queueItem(full.id);
+    expect(item).toMatchObject({ stall: 'B-12', hasPhoto: true, location: { latitude: -7.4297, longitude: 109.2475 } });
+    expect(item!.warnings.map((w) => w.code)).not.toContain('tanpa_titik_lokasi');
+    const noPoint = await signUp({ storeName: 'Toko Tanpa Titik', location: undefined });
+    expect((await queueItem(noPoint.id))!.warnings.map((w) => w.code)).toContain('tanpa_titik_lokasi');
+    const photo = await photoOf(full.id);
+    expect(photo.statusCode).toBe(200);
+    expect(photo.headers['content-type']).toBe('image/jpeg');
+    expect(photo.headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('keeps the photo from everyone but the admin', async () => {
+    const one = await signUp({ storeName: 'Toko Foto Rahasia' });
+    for (const who of ['owner', 'staff', 'buyer', 'nobody']) expect((await photoOf(one.id, cookies[who]!)).statusCode).toBe(403);
+    expect((await inject('GET', `${A}/${one.id}/photo`, '')).statusCode).toBeGreaterThanOrEqual(401);
+  });
+
+  it('removes the photo when the application is turned down, and not when it is approved', async () => {
+    const turned = await signUp({ storeName: 'Toko Ditolak Foto' });
+    expect((await reject(turned.id, 'Foto tidak jelas')).statusCode).toBe(204);
+    expect((await row(turned.id)).stallPhotoType).toBeNull();
+    expect((await photoOf(turned.id)).statusCode).toBe(404);
+    const kept = await signUp({ storeName: 'Toko Disetujui Foto', stall: 'Los 7, blok C' });
+    expect((await approve(kept.id, 'toko-disetujui-foto')).statusCode).toBe(200);
+    expect((await photoOf(kept.id)).statusCode).toBe(200);
+    const [made] = await storesWithSlug('toko-disetujui-foto');
+    expect(made).toMatchObject({ stall: 'Los 7, blok C', latitude: '-7.429700', longitude: '109.247500' });
+  });
+
+  it('notes several applications from one address, and never keeps or shows the address', async () => {
+    const send = (name: string, ip: string) => app.inject({ method: 'POST', url: R, remoteAddress: ip, headers: { origin: WEB },
+      payload: { name: 'Bu Yati', phone: newPhone(), storeName: name, marketId: market.id, goodsCategory: 'sembako', stall: 'D-4' } });
+    const first = (await send('Warung Kembar Satu', '10.99.0.7')).json().registrationId as string;
+    const second = (await send('Warung Kembar Dua', '10.99.0.7')).json().registrationId as string;
+    const other = (await send('Warung Orang Lain', '10.99.0.8')).json().registrationId as string;
+    for (const id of [first, second, other]) {
+      await t.owner.db.update(s.merchantRegistrations).set({ status: 'menunggu_verifikasi', otpVerifiedAt: clock.now, stallPhotoType: 'image/jpeg' }).where(eq(s.merchantRegistrations.id, id));
+    }
+    expect((await queueItem(first))!.warnings.map((w) => w.code)).toContain('perangkat_sama');
+    expect((await queueItem(second))!.warnings.map((w) => w.code)).toContain('perangkat_sama');
+    expect((await queueItem(other))!.warnings.map((w) => w.code)).not.toContain('perangkat_sama');
+    const kept = JSON.stringify(await row(first));
+    expect(kept).not.toContain('10.99.0.7');
+    expect(JSON.stringify((await queue('?limit=50')).json())).not.toContain('10.99.0.7');
   });
 });

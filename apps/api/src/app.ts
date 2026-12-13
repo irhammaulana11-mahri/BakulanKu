@@ -171,9 +171,9 @@ export async function buildApp(options: AppOptions = {}) {
   }
   const handlers: Record<string, Handler> = services ? {
     ...authHandlers(services),
-    ...registrationHandlers({ db: services.db, otp: services.otp, now: services.now ?? (() => new Date()) }),
+    ...registrationHandlers({ db: services.db, otp: services.otp, now: services.now ?? (() => new Date()), proofs: services.proofs, deviceSecret: services.deviceSecret }),
     ...adminHandlers({
-      db: services.db, now: services.now ?? (() => new Date()), webUrl: services.webUrl ?? 'http://localhost:3000',
+      db: services.db, now: services.now ?? (() => new Date()), webUrl: services.webUrl ?? 'http://localhost:3000', proofs: services.proofs,
       notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
     }),
     ...adminStoresHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

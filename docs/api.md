@@ -49,6 +49,7 @@
 | `GET /v1/markets` | Daftar pasar | publik |
 | `POST /v1/merchant-registrations` | Daftar sebagai pedagang | publik |
 | `POST /v1/merchant-registrations/{registrationId}/otp` | Kirim ulang OTP | publik |
+| `POST /v1/merchant-registrations/{registrationId}/photo` | Kirim satu foto lapak (JPEG, PNG atau WebP, maksimal 5 MB; hanya dilihat admin) | publik |
 | `POST /v1/merchant-registrations/{registrationId}/verify` | Verifikasi nomor pendaftar | publik |
 | `GET /v1/merchant-registrations/{registrationId}` | Status pendaftaran | publik |
 
@@ -60,6 +61,7 @@
 | `GET /v1/admin/totp` | Apakah kode authenticator sudah dimasukkan | admin |
 | `POST /v1/admin/totp/verify` | Masukkan kode authenticator (berlaku selama sesi admin: paling lama 8 jam) | admin |
 | `GET /v1/admin/merchant-registrations` | Antrean verifikasi pedagang | admin |
+| `GET /v1/admin/merchant-registrations/{registrationId}/photo` | Foto lapak dari pendaftar (tidak pernah publik) | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |
 | `GET /v1/admin/stores` | Daftar toko, bisa dicari dan disaring | admin |

@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import { refusalFor } from '../db-errors';
 import type { OtpDelivery } from '../otp';
 import type { Handler } from './auth';
+import type { ProofStorage } from '../proof-storage';
 import { Refused, fail } from './errors';
 
 const A = '/v1/admin/merchant-registrations';
@@ -26,6 +27,8 @@ export interface AdminDeps {
   notify: (message: OtpDelivery) => Promise<void>;
   /** PUBLIC_WEB_URL: the base of links in messages. */
   webUrl: string;
+  /** The private disk with the photos of stalls; reading and removing them. */
+  proofs?: ProofStorage;
 }
 
 const idOf = (request: FastifyRequest) => (request.params as { registrationId: string }).registrationId;
@@ -61,13 +64,16 @@ async function asAdmin<T>(deps: AdminDeps, request: FastifyRequest, reply: Fasti
 async function registrationWarnings(tx: Transaction, ids: string[]) {
   const found = new Map<string, { code: (typeof apiSchema.REGISTRATION_WARNINGS)[number]; detail: string | null }[]>();
   if (ids.length === 0) return found;
-  const { rows } = await tx.execute<{ id: string; similar_store: string | null; similar_application: string | null; rejected: number; alike: boolean }>(sql`
+  const { rows } = await tx.execute<{ id: string; similar_store: string | null; similar_application: string | null; rejected: number; same_device: boolean; no_point: boolean; alike: boolean }>(sql`
     select r.id,
       (select t.nama from toko t where (r.pasar_id is null or t.pasar_id = r.pasar_id)
           and similarity(lower(t.nama), lower(r.nama_toko)) > case when r.pasar_id is null then 0.85 else 0.6 end limit 1) as similar_store,
       (select x.nama_toko from pendaftaran_pedagang x where x.id <> r.id and x.no_wa <> r.no_wa and x.status <> 'ditolak'
           and similarity(lower(x.nama_toko), lower(r.nama_toko)) > 0.6 limit 1) as similar_application,
       (select count(*)::int from pendaftaran_pedagang x where x.id <> r.id and x.no_wa = r.no_wa and x.status = 'ditolak') as rejected,
+      (r.jejak_perangkat is not null and exists (select 1 from pendaftaran_pedagang x where x.id <> r.id and x.no_wa <> r.no_wa
+          and x.jejak_perangkat = r.jejak_perangkat and x.dibuat_pada > r.dibuat_pada - interval '24 hours' and x.dibuat_pada < r.dibuat_pada + interval '24 hours')) as same_device,
+      (r.lintang is null) as no_point,
       (exists (select 1 from pengguna u where u.no_wa <> r.no_wa and right(u.no_wa, 8) = right(r.no_wa, 8))
         or exists (select 1 from pendaftaran_pedagang x where x.id <> r.id and x.no_wa <> r.no_wa and right(x.no_wa, 8) = right(r.no_wa, 8))) as alike
     from pendaftaran_pedagang r where r.id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
@@ -77,6 +83,8 @@ async function registrationWarnings(tx: Transaction, ids: string[]) {
     if (similar) list.push({ code: 'nama_toko_mirip', detail: similar });
     if (row.rejected > 0) list.push({ code: 'nomor_pernah_ditolak', detail: null });
     if (row.alike) list.push({ code: 'nomor_mirip', detail: null });
+    if (row.same_device) list.push({ code: 'perangkat_sama', detail: null });
+    if (row.no_point) list.push({ code: 'tanpa_titik_lokasi', detail: null });
     found.set(row.id, list);
   }
   return found;
@@ -101,18 +109,31 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
         id: r.id, name: r.name, phone: r.phone, storeName: r.storeName, marketName: s.markets.name,
         proposedMarketName: r.proposedMarketName, proposedMarketCity: r.proposedMarketCity,
         goodsCategory: r.goodsCategory, referralCode: r.referralCode, status: r.status,
-        otpVerifiedAt: r.otpVerifiedAt, createdAt: r.createdAt,
+        otpVerifiedAt: r.otpVerifiedAt, createdAt: r.createdAt, stall: r.stall, latitude: r.latitude, longitude: r.longitude,
+        stallPhotoType: r.stallPhotoType,
       }).from(r).leftJoin(s.markets, eq(s.markets.id, r.marketId)).where(and(...conditions))
         .orderBy(asc(r.createdAt), asc(r.id)).limit(query.limit + 1);
       const page = rows.slice(0, query.limit);
       const warnings = await registrationWarnings(tx, page.map((row) => row.id));
-      const items = page.map(({ marketName, proposedMarketName, proposedMarketCity, ...row }) => ({
-        ...row, warnings: warnings.get(row.id) ?? [], marketName: marketName ?? proposedMarketName ?? '', customMarketCity: proposedMarketCity,
+      const items = page.map(({ marketName, proposedMarketName, proposedMarketCity, latitude, longitude, stallPhotoType, ...row }) => ({
+        ...row, warnings: warnings.get(row.id) ?? [],
+        location: latitude !== null && longitude !== null ? { latitude: Number(latitude), longitude: Number(longitude) } : null,
+        hasPhoto: stallPhotoType !== null, marketName: marketName ?? proposedMarketName ?? '', customMarketCity: proposedMarketCity,
         isNewMarket: marketName === null,
         otpVerifiedAt: row.otpVerifiedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(),
       }));
       return { items, nextCursor: rows.length > query.limit ? items.at(-1)!.id : null };
     }),
+
+    [`GET ${A}/:registrationId/photo`]: async (request, reply) => {
+      if (!deps.proofs) return fail(reply, 503, 'foto_belum_aktif', 'Foto belum bisa dibaca di server ini. Hubungi pengelola server.');
+      const id = idOf(request);
+      const type = await withContext(deps.db, { userId: adminOf(request) }, async (tx) => (await tx.select({ type: r.stallPhotoType }).from(r).where(eq(r.id, id)))[0]?.type);
+      const bytes = type ? await deps.proofs.load({ storeId: id, id, type: type as 'image/jpeg' }) : null;
+      if (!type || !bytes) return fail(reply, 404, 'foto_tidak_ada', 'Foto lapak tidak ditemukan.');
+      return reply.header('content-type', type).header('content-disposition', 'inline').header('content-security-policy', "default-src 'none'; sandbox")
+        .header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(bytes);
+    },
 
     [`POST ${A}/:registrationId/approve`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
       const { slug } = request.body as z.infer<typeof apiSchema.approveBody>;
@@ -136,14 +157,17 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
       const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
       const id = idOf(request);
       const adminId = adminOf(request);
+      const photoType = (await tx.select({ type: r.stallPhotoType }).from(r).where(eq(r.id, id)))[0]?.type;
       const [rejected] = await tx.update(r)
-        .set({ status: 'ditolak', rejectionReason: reason, processedBy: adminId, processedAt: deps.now() })
+        .set({ status: 'ditolak', rejectionReason: reason, processedBy: adminId, processedAt: deps.now(), stallPhotoType: null })
         .where(and(eq(r.id, id), eq(r.status, 'menunggu_verifikasi'))).returning();
       if (!rejected) throw await notWaiting(tx, id);
       await tx.insert(s.auditLogs).values({
         actorUserId: adminId, actorRole: 'admin_platform', action: 'pendaftaran.ditolak', category: 'akun',
         objectType: 'pendaftaran_pedagang', objectId: id, reason,
       });
+      // The photo is only for deciding: a turned-down application keeps none (after the row is committed the file is a leftover at worst).
+      if (deps.proofs && photoType) await deps.proofs.remove({ storeId: id, id, type: photoType as 'image/jpeg' });
       await deps.notify({
         to: rejected.phone,
         text: registrationRejectedMessage({ storeName: rejected.storeName, reason, link: link(SIGN_UP_PATH) }),

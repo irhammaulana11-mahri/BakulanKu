@@ -288,6 +288,13 @@
       "when": 1797950203972,
       "tag": "0040_toko_baru_terbatas",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798036603972,
+      "tag": "0041_bukti_pendaftaran",
+      "breakpoints": true
     }
   ]
 }

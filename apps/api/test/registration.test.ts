@@ -1,4 +1,5 @@
 /** T07: merchant registration — markets, sign up, resend code, verify the number, status. */
+import { rm } from 'node:fs/promises';
 import { Writable } from 'node:stream';
 import { OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
@@ -9,6 +10,7 @@ import { createTestDatabase, type TestDatabase } from '../../../packages/db/test
 import { buildApp } from '../src/app';
 import { createOtpService, type OtpDelivery } from '../src/otp';
 import { createTestRedis } from './redis';
+import { photoBody, tempStorage } from './stall-photo';
 
 const WEB = 'https://bakulanku.test';
 const R = '/v1/merchant-registrations';
@@ -31,7 +33,7 @@ beforeAll(async () => {
   });
   const logStream = new Writable({ write(chunk, _encoding, done) { log += chunk; done(); } });
   app = await buildApp({
-    services: { db: t.app.db, otp, now: () => clock.now }, allowedOrigins: [WEB], logger: true, logStream,
+    services: { db: t.app.db, otp, now: () => clock.now, proofs: (store = await tempStorage()).storage }, allowedOrigins: [WEB], logger: true, logStream,
   });
   await app.ready();
   pasarWage = (await t.owner.db.insert(s.markets)
@@ -40,6 +42,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app?.close();
+  if (store) await rm(store.dir, { recursive: true, force: true });
   await t?.drop();
   await r.close();
 });
@@ -52,6 +55,7 @@ const newPhone = () => {
 };
 const e164 = (local: string) => `+62${local.slice(1)}`;
 // A fresh address per request: the per-IP limit has its own test.
+let store: Awaited<ReturnType<typeof tempStorage>>;
 let ipSeq = 0;
 const nextIp = () => `10.7.${Math.floor(++ipSeq / 200)}.${(ipSeq % 200) + 1}`;
 
@@ -60,11 +64,13 @@ const post = (url: string, payload?: object, remoteAddress = nextIp()) =>
 const get = (url: string) => app.inject({ method: 'GET', url, remoteAddress: nextIp() });
 
 const form = (overrides: Record<string, unknown> = {}) => ({
-  name: 'Bu Yati', phone: newPhone(), storeName: 'Sembako Bu Yati', marketId: pasarWage.id, goodsCategory: 'sembako',
+  name: 'Bu Yati', phone: newPhone(), storeName: 'Sembako Bu Yati', marketId: pasarWage.id, goodsCategory: 'sembako', stall: 'B-12',
   ...overrides,
 });
-async function register(body: Record<string, unknown> = form()) {
+async function register(body: Record<string, unknown> = form(), withPhoto = true) {
   const response = await post(R, body);
+  // The photo of the stall comes before the code is checked, as the sign-up screen does it.
+  if (response.statusCode === 201 && withPhoto) expect((await post(`${R}/${response.json().registrationId}/photo`, photoBody())).statusCode).toBe(204);
   return { body, response, id: response.json().registrationId as string, phone: body.phone as string };
 }
 const messagesTo = (phone: string) => outbox.filter((m) => m.to === e164(phone));
@@ -239,6 +245,7 @@ describe('the code', () => {
     const phone = newPhone();
     await t.owner.db.insert(s.merchantRegistrations).values({
       id, name: 'Pak Darto', phone: e164(phone), storeName: 'Ikan Pak Darto', marketId: pasarWage.id, goodsCategory: 'daging_ikan',
+      stall: 'C-1', stallPhotoType: 'image/jpeg',
     });
     const response = await verify(id, '123456');
     expect(response.statusCode).toBe(400);
@@ -366,5 +373,44 @@ describe('a market that is not listed', () => {
     expect(messagesTo(body.phone as string)).toEqual([]);
     expect(await rowsFor(body.phone as string)).toEqual([]);
     expect(await marketCount()).toBe(before);
+  });
+});
+
+describe('the photo of the stall', () => {
+  const photo = (id: string, payload: object = photoBody()) => post(`${R}/${id}/photo`, payload);
+
+  it('is needed before the code counts: the code is not spent without it', async () => {
+    const { id, phone } = await register(form(), false);
+    const early = await verify(id, codeFor(phone));
+    expect([early.statusCode, early.json().error.code]).toEqual([409, 'foto_belum_ada']);
+    expect((await row(id))!.status).toBe('menunggu_otp');
+    expect((await photo(id)).statusCode).toBe(204);
+    expect((await verify(id, codeFor(phone))).statusCode).toBe(200);
+  });
+
+  it('may be replaced before the code, and is then closed', async () => {
+    const { id, phone } = await register(form(), false);
+    expect((await photo(id)).statusCode).toBe(204);
+    expect((await photo(id, photoBody(Buffer.concat([Buffer.from('RIFF'), Buffer.from([0, 0, 0, 0]), Buffer.from('WEBP'), Buffer.alloc(200)]), 'image/webp'))).statusCode).toBe(204);
+    expect((await row(id))!.stallPhotoType).toBe('image/webp');
+    expect((await verify(id, codeFor(phone))).statusCode).toBe(200);
+    const late = await photo(id);
+    expect([late.statusCode, late.json().error.code]).toEqual([409, 'sudah_terverifikasi']);
+  });
+
+  it('must be a real picture: not a PDF, not text that says it is a picture, not too big', async () => {
+    const { id } = await register(form(), false);
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.4 '), Buffer.alloc(300)]);
+    expect((await photo(id, photoBody(pdf, 'image/jpeg'))).statusCode).toBe(400);
+    expect((await photo(id, photoBody(Buffer.from('bukan foto '.repeat(40))))).statusCode).toBe(400);
+    expect((await photo(id, photoBody(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(5 * 1024 * 1024)])))).statusCode).toBe(400);
+    expect((await row(id))!.stallPhotoType).toBeNull();
+  });
+
+  it('cannot be put on another registration, and keeps the point and the stall as given', async () => {
+    expect((await photo(crypto.randomUUID())).statusCode).toBe(404);
+    const { id } = await register(form({ stall: ' Los 12 ', location: { latitude: -7.4297, longitude: 109.2475 } }), false);
+    expect(await row(id)).toMatchObject({ stall: 'Los 12', latitude: '-7.429700', longitude: '109.247500' });
+    expect((await row(id))!.deviceTrace).toMatch(/^[0-9a-f]{32}$/);
   });
 });

@@ -118,6 +118,9 @@ export const stores = pgTable('toko', {
   name: text('nama').notNull(),
   marketId: uuid('pasar_id').references(() => markets.id),
   stall: text('los'),
+  /** A point on the map (migration 0041), carried over from the application; null when none was given. */
+  latitude: numeric('lintang', { precision: 9, scale: 6 }),
+  longitude: numeric('bujur', { precision: 9, scale: 6 }),
   goodsCategory: goodsCategory('jenis_dagangan').notNull(),
   status: storeStatus('status').notNull().default('aktif'),
   phone: text('no_wa').notNull(),
@@ -214,6 +217,12 @@ export const merchantRegistrations = pgTable('pendaftaran_pedagang', {
   proposedMarketCity: text('kota_pasar_usulan'),
   goodsCategory: goodsCategory('jenis_dagangan').notNull(),
   referralCode: text('kode_referral'),
+  /** Evidence (migration 0041): the stall, a point on the map, the type of the one photo of the stall (the file is private) and a hash of the device. */
+  stall: text('los'),
+  latitude: numeric('lintang', { precision: 9, scale: 6 }),
+  longitude: numeric('bujur', { precision: 9, scale: 6 }),
+  stallPhotoType: text('foto_lapak_tipe'),
+  deviceTrace: text('jejak_perangkat'),
   status: registrationStatus('status').notNull().default('menunggu_otp'),
   otpVerifiedAt: at('otp_terverifikasi_pada'),
   processedBy: uuid('diproses_oleh').references(() => users.id),

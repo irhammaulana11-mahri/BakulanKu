@@ -6,9 +6,9 @@
  * A number that already waits for the admin is refused when its code is checked, not at sign-up: only the
  * owner of the number learns it, and sign-up answers the same for every number.
  */
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
-import type { apiSchema } from '@bakulanku/shared';
+import { PROOF_MAX_BYTES, type apiSchema } from '@bakulanku/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -17,6 +17,7 @@ import { OtpRateLimitedError, type OtpService } from '../otp';
 import type { Handler } from './auth';
 import { Refused, fail } from './errors';
 import { codeNotSentYet, codeRefused } from './otp-replies';
+import { sniffProofType, type ProofStorage } from '../proof-storage';
 
 const R = '/v1/merchant-registrations';
 const r = s.merchantRegistrations;
@@ -25,6 +26,10 @@ export interface RegistrationDeps {
   db: Database;
   otp: OtpService;
   now: () => Date;
+  /** Where the photo of the stall goes (the same private disk as proofs of payment). Without it, sign-up is closed: the photo is required. */
+  proofs?: ProofStorage;
+  /** Keys the hash of the address that signed up, so the address itself is never kept. */
+  deviceSecret?: string;
 }
 
 type Registration = typeof r.$inferSelect;
@@ -52,6 +57,10 @@ async function asRegistration<T>(deps: RegistrationDeps, reply: FastifyReply, re
   }
 }
 
+/** One hash per address and day-agnostic: the admin sees that several applications came from one place, never the address. */
+const traceOf = (secret: string, ip: string) => createHmac('sha256', secret).update(`perangkat:${ip}`).digest('hex').slice(0, 32);
+const photoKey = (id: string, type: 'image/jpeg' | 'image/png' | 'image/webp') => ({ storeId: id, id, type });
+
 const idOf = (request: FastifyRequest) => (request.params as { registrationId: string }).registrationId;
 
 export function registrationHandlers(deps: RegistrationDeps): Record<string, Handler> {
@@ -77,7 +86,9 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
         }
         await tx.insert(r).values({
           id: registrationId, name: body.name, phone: body.phone, storeName: body.storeName, ...market,
-          goodsCategory: body.goodsCategory, referralCode: body.referralCode || null,
+          goodsCategory: body.goodsCategory, referralCode: body.referralCode || null, stall: body.stall,
+          latitude: body.location?.latitude.toFixed(6), longitude: body.location?.longitude.toFixed(6),
+          deviceTrace: traceOf(deps.deviceSecret ?? 'dev-only-device-secret', request.ip),
         });
         // Last: when the code cannot be sent (too soon, queue down) the registration is rolled back.
         const sent = await deps.otp.request('pendaftaran', body.phone);
@@ -95,12 +106,44 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
         return deps.otp.request('pendaftaran', registration.phone);
       }),
 
+    [`POST ${R}/:registrationId/photo`]: async (request, reply) => {
+      if (!deps.proofs) return fail(reply, 503, 'foto_belum_aktif', 'Foto belum bisa disimpan di server ini. Hubungi pengelola server.');
+      const proofs = deps.proofs;
+      const body = request.body as z.infer<typeof apiSchema.stallPhotoBody>;
+      const bytes = Buffer.from(body.data, 'base64');
+      if (bytes.toString('base64') !== body.data) return fail(reply, 400, 'foto_tidak_valid', 'Foto tidak terbaca. Pilih foto lain.');
+      if (bytes.length > PROOF_MAX_BYTES) return fail(reply, 400, 'foto_terlalu_besar', 'Foto terlalu besar. Maksimal 5 MB.');
+      const type = sniffProofType(bytes);
+      if (!type || type === 'application/pdf' || type !== body.contentType) return fail(reply, 400, 'foto_tidak_valid', 'Berkas harus berupa foto JPEG, PNG, atau WebP yang utuh.');
+      const id = idOf(request);
+      let saved: ReturnType<typeof photoKey> | undefined;
+      let replaced: ReturnType<typeof photoKey> | undefined;
+      try {
+        await asRegistration(deps, reply, id, async (tx) => {
+          const registration = await findRegistration(tx, id);
+          if (registration.status !== 'menunggu_otp') throw new Refused(409, 'sudah_terverifikasi', 'Pendaftaran ini sudah masuk antrean, foto tidak bisa diganti lagi.');
+          if (registration.stallPhotoType) replaced = photoKey(id, registration.stallPhotoType as 'image/jpeg');
+          saved = photoKey(id, type);
+          await proofs.save(saved, bytes);
+          await tx.update(r).set({ stallPhotoType: type }).where(eq(r.id, id));
+        });
+        if (reply.sent) { if (saved) await proofs.remove(saved); return reply; }
+        if (replaced && replaced.type !== type) await proofs.remove(replaced);
+        return reply.status(204).send();
+      } catch (error) {
+        if (saved) await proofs.remove(saved);
+        throw error;
+      }
+    },
+
     [`POST ${R}/:registrationId/verify`]: (request, reply) =>
       asRegistration(deps, reply, idOf(request), async (tx) => {
         const { code } = request.body as z.infer<typeof apiSchema.registrationVerifyBody>;
         const registration = await findRegistration(tx, idOf(request));
         // A repeat after a lost answer: the number is already proven, so just tell where it stands.
         if (registration.status !== 'menunggu_otp') return statusOf(registration);
+        // Before the code is spent: a sign-up with no photo of the stall does not reach the admin.
+        if (!registration.stallPhotoType) throw new Refused(409, 'foto_belum_ada', 'Foto lapak belum dikirim. Kirim satu foto lapak Anda dulu.');
         const check = await deps.otp.verify('pendaftaran', registration.phone, code);
         if (!check.ok) return codeRefused(reply, check);
         // The database refuses a second registration waiting for the admin on the same number.

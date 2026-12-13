@@ -26,7 +26,7 @@ const app = await buildApp({
   services: {
     db, otp, totp: createTotpGate({ redis, secret: config.TOTP_ENCRYPTION_KEY }), ping: () => redis.ping(),
     orders: createOrderGate({ redis, secret: config.ORDER_SECRET }), notify: notifications.send, waHealth: createWaHealthReader(redis), waFailures: createWaFailuresReader(redis),
-    webUrl: config.PUBLIC_WEB_URL, waTest,
+    webUrl: config.PUBLIC_WEB_URL, waTest, deviceSecret: config.ORDER_SECRET,
     proofs: photoDir ? createDiskProofStorage(join(photoDir, 'bukti-bayar')) : undefined,
     photos: photoDir ? createDiskPhotoStorage(photoDir) : undefined, production: config.NODE_ENV === 'production',
     waSeal: config.WA_SEAL_PUBLIC_KEY ? { publicKey: config.WA_SEAL_PUBLIC_KEY, version: config.WA_SEAL_KEY_VERSION } : undefined,

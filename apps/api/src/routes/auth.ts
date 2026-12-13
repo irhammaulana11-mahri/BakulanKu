@@ -44,6 +44,8 @@ export interface Services {
   photos?: PhotoStorage;
   /** Where proof of a plan transfer is kept (private); without it the proof routes answer 503. */
   proofs?: ProofStorage;
+  /** Keys the hash of the address a merchant signed up from (see `routes/registration.ts`). */
+  deviceSecret?: string;
 }
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
