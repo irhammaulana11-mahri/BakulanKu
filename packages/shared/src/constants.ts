@@ -89,6 +89,9 @@ export const CONFIRMATION_RESEND_MAX = 3;
  * `bk:wa:gateway` holds {"state":"ok"|"terputus","since":ms}; `bk:wa:hari:<yyyy-mm-dd WIB>` is a hash with `terkirim` and `gagal`.
  */
 export const WA_HEALTH_GATEWAY_KEY = 'bk:wa:gateway';
+/** The last messages that did not reach the gateway, newest first: when, what kind, which store, why. No number, no text. */
+export const WA_HEALTH_FAILURES_KEY = 'bk:wa:gagal';
+export const WA_HEALTH_FAILURES_KEPT = 50;
 export const waHealthDayKey = (date: string) => `bk:wa:hari:${date}`;
 export const NOTIFICATION_RETRY_CAP_MS = 60_000;
 export const NOTIFICATION_POLICY: Record<NotificationKind, { attempts: number; ttlSeconds: number }> = {

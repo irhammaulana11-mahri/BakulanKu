@@ -84,6 +84,7 @@
 | `POST /v1/admin/stores/{targetStoreId}/invoices/{invoiceId}/cancel` | Batalkan tagihan yang belum dibayar | admin |
 | `GET /v1/admin/audit` | Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal | admin |
 | `GET /v1/admin/summary` | Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB) | admin |
+| `GET /v1/admin/whatsapp-failures` | Pesan WhatsApp yang terakhir gagal terkirim (waktu, jenis, toko, kode alasan; tanpa nomor dan isi) | admin |
 
 ## Pengaturan platform
 

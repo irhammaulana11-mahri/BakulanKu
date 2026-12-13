@@ -4,7 +4,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Database } from '@bakulanku/db';
-import { WA_HEALTH_GATEWAY_KEY, waHealthDayKey } from '@bakulanku/shared';
+import { WA_HEALTH_FAILURES_KEPT, WA_HEALTH_FAILURES_KEY, WA_HEALTH_GATEWAY_KEY, waHealthDayKey } from '@bakulanku/shared';
 import type { Redis } from 'ioredis';
 import type { NotificationResult } from './jobs/notification';
 
@@ -26,6 +26,12 @@ export function createWaReporter({ db, redis, now = () => new Date(), prefix = '
       // `since` is when it went from one state to the other, not the time of the last try.
       const since = before?.state === state ? before.since : at.getTime();
       await redis.set(prefix + WA_HEALTH_GATEWAY_KEY, JSON.stringify({ state, since }), 'EX', 24 * 3600);
+    }
+    // A message that was given up on is listed for the admin: when, what kind, which store, why. Never a number or a text.
+    if (!result.ok && result.final) {
+      const entry = JSON.stringify({ at: at.getTime(), kind: result.kind ?? null, storeId: result.storeId ?? null, reason: result.reason ?? 'ERROR' });
+      await redis.multi().lpush(prefix + WA_HEALTH_FAILURES_KEY, entry).ltrim(prefix + WA_HEALTH_FAILURES_KEY, 0, WA_HEALTH_FAILURES_KEPT - 1)
+        .expire(prefix + WA_HEALTH_FAILURES_KEY, 3 * 24 * 3600).exec();
     }
     // Noted on the order only when no more tries follow: a message still being tried is not "not delivered" yet.
     if (result.orderId && result.final) await db.execute(sql`select catat_pesan_wa_pesanan(${result.orderId}, ${result.ok})`);

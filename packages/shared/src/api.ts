@@ -266,6 +266,13 @@ export const adminSummary = z.object({
   }).nullable(),
 });
 
+/** The last messages the gateway did not take, newest first. When, what kind, which store, and a code for why; never a number or a text. */
+export const adminWaFailures = z.object({
+  items: z.array(z.object({
+    at: dateTime, kind: z.string().nullable(), storeName: z.string().nullable(), reason: z.string(),
+  })),
+});
+
 /* ---------- admin: support access to one store (rule 5) and today's order counts under it ---------- */
 /**
  * Opening an access is audit-logged (category `akses_support`), refused attempts too. It lasts at most 8 hours (database check).

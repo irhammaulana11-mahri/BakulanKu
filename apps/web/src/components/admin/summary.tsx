@@ -20,6 +20,7 @@ import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
+import { useLoad } from '@/lib/use-load';
 import { AdminStatCard } from './stat-card';
 
 type Summary = ResponseOf<'getAdminSummary'>;
@@ -29,6 +30,45 @@ function whatsappHint(wa: NonNullable<Summary['whatsapp']>) {
   const counts = `Hari ini: ${wa.sentToday.toLocaleString('id-ID')} terkirim, ${wa.failedToday.toLocaleString('id-ID')} gagal`;
   if (wa.state === 'terputus' && wa.since) return `Sejak ${formatTime(wa.since)}. Cek sesi WhatsApp. ${counts}`;
   return counts;
+}
+
+const FAILURE_REASONS: Record<string, string> = {
+  SESSION_UNAVAILABLE: 'Sesi WhatsApp tidak tersambung',
+  EXPIRED: 'Terlambat, jadi tidak dikirim',
+  UNAUTHENTICATED: 'Kunci gateway ditolak',
+  INVALID_NUMBER: 'Nomor tidak dikenal WhatsApp',
+};
+const FAILURE_KINDS: Record<string, string> = { kode: 'Kode masuk', pesanan: 'Pesanan', status: 'Kabar lain' };
+
+/** The last messages the gateway did not take: when, what, which store, and why. No number and no text, so nothing private is shown. */
+function WhatsappFailures() {
+  const list = useLoad((signal) => api.request('getAdminWaFailures', { signal }), 'wa-failures');
+  const items = list.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="wa-gagal" className="rounded-2xl border bg-card p-5 shadow-card">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="wa-gagal" className="text-lg font-extrabold">Pesan WhatsApp yang gagal terkirim</h2>
+        <Button type="button" variant="outline" onClick={list.reload} loading={list.loading} className="gap-1.5">
+          <RefreshCw aria-hidden className="size-4" />
+          Muat ulang
+        </Button>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">Yang terakhir saja. Nomor dan isi pesan tidak disimpan di daftar ini.</p>
+      <ul className="mt-3 divide-y">
+        {items.slice(0, 10).map((item, index) => (
+          <li key={`${item.at}-${index}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
+            <span className="font-semibold text-foreground">
+              {item.storeName ?? 'Platform'} <span className="font-normal text-muted-foreground">· {(item.kind && FAILURE_KINDS[item.kind]) ?? 'Pesan'}</span>
+            </span>
+            <span className="text-muted-foreground">
+              {FAILURE_REASONS[item.reason] ?? `Ditolak gateway (${item.reason})`} · {formatTime(item.at)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** Proportional SVG vertical column chart for daily registration flow on the Dashboard. */
@@ -423,6 +463,8 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
           <StoreHealthWidget stores={stores} />
         </div>
       </div>
+
+      {data.whatsapp && <WhatsappFailures />}
 
       <p className="text-xs text-muted-foreground">Data keuangan toko tidak ditampilkan di sini.</p>
     </div>

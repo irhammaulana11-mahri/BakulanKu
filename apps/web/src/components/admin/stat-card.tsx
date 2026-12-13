@@ -54,7 +54,7 @@ export function AdminStatCard({
   return (
     <div
       className={cn(
-        'flex flex-col justify-between rounded-2xl border bg-card p-3.5 shadow-card transition-all duration-150 hover:shadow-sm sm:p-5',
+        'flex min-w-0 flex-col justify-between rounded-2xl border bg-card p-3.5 shadow-card transition-all duration-150 hover:shadow-sm sm:p-5',
         active && 'border-primary/50 ring-1 ring-primary/25',
       )}
     >
@@ -73,7 +73,7 @@ export function AdminStatCard({
 
       {(hint || (href && actionLabel)) && (
         <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5 sm:mt-3.5">
-          <span className="truncate text-[11px] text-muted-foreground sm:text-xs">{hint ?? ''}</span>
+          <span className="min-w-0 break-words text-[11px] text-muted-foreground sm:text-xs">{hint ?? ''}</span>
           {href && actionLabel && (
             <Link
               href={href}

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WA_HEALTH_GATEWAY_KEY, waHealthDayKey } from '@bakulanku/shared';
+import { WA_HEALTH_FAILURES_KEY, WA_HEALTH_GATEWAY_KEY, waHealthDayKey } from '@bakulanku/shared';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData } from '../../../packages/db/test/fixtures';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
@@ -62,5 +62,17 @@ describe('noting how a message ended', () => {
     // Two from the test above (one each), one more of each here; the late message counts for nothing.
     expect(day).toEqual({ terkirim: '2', gagal: '2' });
     expect(JSON.stringify([...(await redis.keys(`${prefix}*`))])).not.toMatch(/\+?62\d{8,}/);
+  });
+
+  it('lists a message that was given up on with its kind, store and a code, newest first and not for one still being tried', async () => {
+    const report = createWaReporter({ db: t.app.db, redis, prefix, now: () => NOW });
+    const before = await redis.llen(prefix + WA_HEALTH_FAILURES_KEY);
+    await report({ ok: false, gatewayFault: true, final: false, kind: 'pesanan', storeId, reason: 'SESSION_UNAVAILABLE' });
+    expect(await redis.llen(prefix + WA_HEALTH_FAILURES_KEY)).toBe(before);
+    await report({ ok: false, gatewayFault: true, final: true, kind: 'pesanan', storeId, reason: 'SESSION_UNAVAILABLE' });
+    await report({ ok: false, gatewayFault: false, final: true, kind: 'kode', reason: 'INVALID_NUMBER' });
+    const [newest, older] = (await redis.lrange(prefix + WA_HEALTH_FAILURES_KEY, 0, 1)).map((x) => JSON.parse(x));
+    expect(newest).toEqual({ at: NOW.getTime(), kind: 'kode', storeId: null, reason: 'INVALID_NUMBER' });
+    expect(older).toEqual({ at: NOW.getTime(), kind: 'pesanan', storeId, reason: 'SESSION_UNAVAILABLE' });
   });
 });

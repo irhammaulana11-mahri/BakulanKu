@@ -7,7 +7,7 @@
 import { schema as s } from '@bakulanku/db';
 import type { apiSchema } from '@bakulanku/shared';
 import type { z } from 'zod';
-import { and, count, eq, gte, isNotNull, isNull, lt, min, type SQLWrapper } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, min, type SQLWrapper } from 'drizzle-orm';
 import { asAdmin, type AdminDeps } from './admin-common';
 import type { Handler } from './auth';
 
@@ -23,8 +23,19 @@ export function startOfDayWib(now: Date): Date {
 
 export type WaHealth = NonNullable<z.infer<typeof apiSchema.adminSummary>['whatsapp']>;
 
-export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date; waHealth?: (now: Date) => Promise<WaHealth> }): Record<string, Handler> {
+export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date; waHealth?: (now: Date) => Promise<WaHealth>; waFailures?: () => Promise<{ at: number; kind: string | null; storeId: string | null; reason: string }[]> }): Record<string, Handler> {
   return {
+    'GET /v1/admin/whatsapp-failures': (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const seen = (await deps.waFailures?.().catch(() => [])) ?? [];
+      const ids = [...new Set(seen.flatMap((f) => (f.storeId ? [f.storeId] : [])))];
+      const names = ids.length ? await tx.select({ id: s.stores.id, name: s.stores.name }).from(s.stores).where(inArray(s.stores.id, ids)) : [];
+      return {
+        items: seen.map((f) => ({
+          at: new Date(f.at).toISOString(), kind: f.kind, reason: f.reason, storeName: names.find((n) => n.id === f.storeId)?.name ?? null,
+        })),
+      };
+    }),
+
     'GET /v1/admin/summary': (request, reply) => asAdmin(deps, request, reply, async (tx) => {
       const now = deps.now();
       const dayStart = startOfDayWib(now);

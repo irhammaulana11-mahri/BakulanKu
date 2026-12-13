@@ -78,6 +78,17 @@ export interface NotificationResult {
   gatewayFault: boolean;
   /** True once no more tries will follow. */
   final: boolean;
+  /** For the admin's list of failures: what kind of message, for which store, and why it failed (a code, never a text). */
+  kind?: string;
+  storeId?: string;
+  reason?: string;
+}
+
+/** A short code for a failure: the gateway's own code where it gave one. It never carries the message, which may hold a number. */
+export function failureReason(error: unknown): string {
+  const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
+  if (error instanceof Error && /expired/.test(error.message)) return 'EXPIRED';
+  return typeof code === 'string' ? code : typeof name === 'string' ? name : 'ERROR';
 }
 
 export function createNotificationWorker({ connection, sender, stores, prefix, log = console.error, report }: NotificationWorkerOptions) {
@@ -96,17 +107,21 @@ export function createNotificationWorker({ connection, sender, stores, prefix, l
     const attempts = job ? `${job.attemptsMade}/${job.opts.attempts ?? 1}` : '?';
     log(`[${NOTIFICATION_QUEUE}] job ${job?.id} failed (attempt ${attempts}): ${error.name}: ${error.message}`);
   });
-  const orderOf = (data: unknown) => {
-    const id = (data as { orderId?: unknown } | undefined)?.orderId;
-    return typeof id === 'string' ? id : undefined;
+  const field = (data: unknown, key: 'orderId' | 'storeId' | 'kind') => {
+    const value = (data as Record<string, unknown> | undefined)?.[key];
+    return typeof value === 'string' ? value : undefined;
   };
+  const orderOf = (data: unknown) => field(data, 'orderId');
   const note = (result: NotificationResult) => report?.(result).catch(() => log(`[${NOTIFICATION_QUEUE}] result was not noted`));
   worker.on('completed', (job) => { void note({ ok: true, orderId: orderOf(job.data), gatewayFault: false, final: true }); });
   worker.on('failed', (job, error) => {
     const lapsed = /expired|Invalid notification/.test(error.message);
     const final = !job || error.name === 'UnrecoverableError' || job.attemptsMade >= (job.opts.attempts ?? 1);
     const faulty = !lapsed && (error as { gatewayFault?: unknown }).gatewayFault !== false;
-    void note({ ok: false, orderId: job ? orderOf(job.data) : undefined, gatewayFault: faulty, final });
+    void note({
+      ok: false, orderId: job ? orderOf(job.data) : undefined, gatewayFault: faulty, final,
+      kind: field(job?.data, 'kind'), storeId: field(job?.data, 'storeId'), reason: failureReason(error),
+    });
   });
   return worker;
 }

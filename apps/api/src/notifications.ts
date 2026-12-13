@@ -1,4 +1,4 @@
-import { NOTIFICATION_POLICY, notificationJobOptions, WA_HEALTH_GATEWAY_KEY, waHealthDayKey, WA_GATEWAY_TEST_COOLDOWN_SECONDS, NOTIFICATION_QUEUE, WA_TEST_JOB_OPTIONS, WA_TEST_QUEUE } from '@bakulanku/shared';
+import { NOTIFICATION_POLICY, notificationJobOptions, WA_HEALTH_FAILURES_KEY, WA_HEALTH_GATEWAY_KEY, waHealthDayKey, WA_GATEWAY_TEST_COOLDOWN_SECONDS, NOTIFICATION_QUEUE, WA_TEST_JOB_OPTIONS, WA_TEST_QUEUE } from '@bakulanku/shared';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { OtpDelivery } from './otp';
@@ -51,4 +51,12 @@ export function createWaHealthReader(redis: Redis, prefix = '') {
       sentToday: Number(today.terkirim ?? 0), failedToday: Number(today.gagal ?? 0),
     };
   };
+}
+
+/** Reads the list of messages the worker gave up on. Each entry is a time, a kind, a store id and a code. */
+export function createWaFailuresReader(redis: Redis, prefix = '') {
+  return async (): Promise<{ at: number; kind: string | null; storeId: string | null; reason: string }[]> =>
+    (await redis.lrange(prefix + WA_HEALTH_FAILURES_KEY, 0, -1)).flatMap((raw) => {
+      try { return [JSON.parse(raw)]; } catch { return []; }
+    });
 }

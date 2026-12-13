@@ -30,6 +30,8 @@ export interface Services {
   notify?: (message: OtpDelivery) => Promise<void>;
   /** What the worker last saw of the WhatsApp gateway (counts only); for the admin's first page. */
   waHealth?: (now: Date) => Promise<import('./admin-summary').WaHealth>;
+  /** The messages the worker gave up on, newest first (ids and codes only). */
+  waFailures?: () => Promise<{ at: number; kind: string | null; storeId: string | null; reason: string }[]>;
   /** PUBLIC_WEB_URL: the base of links in messages. */
   webUrl?: string;
   /** The public key and version the store WhatsApp keys are sealed with; without it they cannot be set. */

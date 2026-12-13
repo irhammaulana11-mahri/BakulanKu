@@ -146,6 +146,8 @@ export const contract: RouteContract[] = [
   /* admin: summary (W-07c). Counts only: no finance, and no order counts (RLS: orders open to an admin only via akses_support). */
   { method: 'GET', url: '/v1/admin/summary', tag: 'Admin', summary: 'Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB)', auth: 'admin',
     success: ok(s.adminSummary) },
+  { method: 'GET', url: '/v1/admin/whatsapp-failures', tag: 'Admin', summary: 'Pesan WhatsApp yang terakhir gagal terkirim (waktu, jenis, toko, kode alasan; tanpa nomor dan isi)', auth: 'admin',
+    success: ok(s.adminWaFailures) },
 
   /* platform settings */
   { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Kontak bantuan dan profil footer (publik)', auth: 'public',

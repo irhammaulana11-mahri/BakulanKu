@@ -250,4 +250,32 @@ describe('startOfDayWib', () => {
     expect((await read()).whatsapp).toEqual({ state: 'terputus', since: '2026-12-09T03:00:00.000Z', sentToday: 12, failedToday: 3 });
     await local.close();
   });
+
+  it('lists the last messages that did not go out, with the store name and a code, and only to an admin', async () => {
+    const storeId = (await t.owner.db.select({ id: s.stores.id }).from(s.stores).limit(1))[0]!.id;
+    const storeName = (await t.owner.db.select({ name: s.stores.name }).from(s.stores).where(eq(s.stores.id, storeId)))[0]!.name;
+    const local = await buildApp({
+      services: {
+        db: t.app.db, otp: createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: `${r.prefix}otp3:`, deliver: async () => {} }),
+        now: () => clock.now,
+        waFailures: async () => [
+          { at: Date.parse('2026-12-09T04:00:00Z'), kind: 'pesanan', storeId, reason: 'SESSION_UNAVAILABLE' },
+          { at: Date.parse('2026-12-09T03:00:00Z'), kind: null, storeId: null, reason: 'EXPIRED' },
+        ],
+      },
+      allowedOrigins: [WEB],
+    });
+    await local.ready();
+    const call = (cookie?: string) => local.inject({ method: 'GET', url: '/v1/admin/whatsapp-failures', headers: { origin: WEB, ...(cookie ? { cookie } : {}) }, remoteAddress: '10.7.9.10' });
+    expect((await call()).statusCode).toBe(401);
+    const res = await call(cookies.admin);
+    expect(res.statusCode, res.body).toBe(200);
+    const { items } = apiSchema.adminWaFailures.parse(res.json());
+    expect(items).toEqual([
+      { at: '2026-12-09T04:00:00.000Z', kind: 'pesanan', storeName, reason: 'SESSION_UNAVAILABLE' },
+      { at: '2026-12-09T03:00:00.000Z', kind: null, storeName: null, reason: 'EXPIRED' },
+    ]);
+    expect(res.body).not.toMatch(/\+62|phone|text/i);
+    await local.close();
+  });
 });

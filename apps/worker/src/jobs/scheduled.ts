@@ -2,7 +2,7 @@ import { loggableError, type Database } from '@bakulanku/db';
 import { formatRupiah, orderLapsedMessage, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS } from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
-import { handleNotification, isGatewayFault, type NotificationResult } from './notification';
+import { failureReason, handleNotification, isGatewayFault, type NotificationResult } from './notification';
 import type { StoreSenders } from '../store-sender';
 
 export const SCHEDULED_QUEUE = 'scheduled';
@@ -58,8 +58,11 @@ export interface ScheduledDeps {
 /** Tasks are registered here as features arrive (billing reminders, trial expiry). */
 export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: string) => void = console.log): Record<string, ScheduledTask> => {
   /** A failure of the report is not worth a lost reminder. */
-  const note = (error?: unknown) => {
-    void deps.report?.({ ok: error === undefined, gatewayFault: error === undefined || isGatewayFault(error), final: true }).catch(() => {});
+  const note = (error?: unknown, storeId?: string, kind = 'status') => {
+    void deps.report?.({
+      ok: error === undefined, gatewayFault: error === undefined || isGatewayFault(error), final: true,
+      ...(error === undefined ? {} : { kind, storeId, reason: failureReason(error) }),
+    }).catch(() => {});
   };
   return {
   bersihkan_data: {
@@ -89,7 +92,7 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
           note();
         } catch (error) {
           failed += 1;
-          note(error);
+          note(error, row.toko_id, 'pesanan');
         }
       }
       if (rows.length) log(`Pesanan kedaluwarsa dibatalkan: ${rows.length}, pembeli dikabari ${told}, gagal ${failed}`);
@@ -117,7 +120,7 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
           sent += 1;
           note();
         } catch (error) {
-          note(error);
+          note(error, row.toko_id);
           outcome = 'gagal';
           failed += 1;
           causes.add(error instanceof Error ? error.name : 'Error');

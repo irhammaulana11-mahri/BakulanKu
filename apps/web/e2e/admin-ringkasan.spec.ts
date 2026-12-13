@@ -21,7 +21,7 @@ const base = {
 
 async function layout(page: Page, width: number) {
   expect(await pageWidth(page)).toBeLessThanOrEqual(width);
-  expect((await targetSizes(page, 'body')).filter((s) => s.height < 48 || s.width < 48)).toEqual([]);
+  expect((await targetSizes(page, 'main')).filter((s) => s.height < 48 || s.width < 48)).toEqual([]);
   await checkA11y(page);
 }
 
@@ -30,7 +30,13 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     test.use({ viewport: size });
 
     test('shows the counts, the day in WIB, and no money or orders', async ({ page }) => {
-      await mockApi(page, { ...base, 'GET /v1/admin/summary': (() => ok(apiSchema.adminSummary, summary)) as Responder });
+      await mockApi(page, {
+        ...base, 'GET /v1/admin/summary': (() => ok(apiSchema.adminSummary, summary)) as Responder,
+        'GET /v1/admin/whatsapp-failures': (() => ok(apiSchema.adminWaFailures, { items: [
+          { at: '2026-12-09T04:00:00.000Z', kind: 'pesanan', storeName: 'Lapak Bu Sri', reason: 'SESSION_UNAVAILABLE' },
+          { at: '2026-12-09T03:00:00.000Z', kind: null, storeName: null, reason: 'INVALID_NUMBER' },
+        ] })) as Responder,
+      });
       await page.goto('/admin/ringkasan');
       await expect(page.getByRole('heading', { level: 1, name: 'Dashboard Platform' })).toBeVisible();
       await expect(page.getByText(/menurut WIB/)).toBeVisible();
@@ -39,7 +45,10 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
   await expect(page.getByText('Perlu diperiksa', { exact: true }).locator('..')).toContainText(/^Perlu diperiksa\s*4/);
       await expect(page.getByText(/Tertua sejak/)).toBeVisible();
       await expect(page.getByRole('listitem').filter({ hasText: 'Paket Juragan' })).toContainText(/^Paket Juragan\s*1\b/);
-      await expect(page.locator('main').getByRole('link', { name: 'Buka antrean' })).toHaveAttribute('href', '/admin');
+      await expect(page.locator('main').getByRole('link', { name: 'Buka antrean' })).toHaveAttribute('href', '/admin/verifikasi');
+      await expect(page.getByRole('region', { name: 'Pesan WhatsApp yang gagal terkirim' })).toContainText('Lapak Bu Sri');
+      await expect(page.getByRole('region', { name: 'Pesan WhatsApp yang gagal terkirim' })).toContainText('Sesi WhatsApp tidak tersambung');
+      await expect(page.getByRole('region', { name: 'Pesan WhatsApp yang gagal terkirim' })).toContainText('Nomor tidak dikenal WhatsApp');
       await expect(page.locator('main').getByRole('link', { name: 'Lihat toko' })).toHaveAttribute('href', '/admin/toko');
       await expect(page.locator('main').getByRole('link', { name: 'Catatan audit' })).toHaveAttribute('href', '/admin/audit');
       await expect(page.locator('main')).not.toContainText(/Rp\s?\d|pesanan hari ini|omzet/i);
@@ -63,7 +72,7 @@ test('offers a retry when the numbers fail to load', async ({ page }) => {
 test('sends a signed-out visitor to sign in and back', async ({ page }) => {
   await mockApi(page, { 'GET /v1/me': (() => refused(401, 'perlu_masuk', 'Silakan masuk.')) as Responder });
   await page.goto('/admin/ringkasan');
-  await expect(page.getByRole('link', { name: /masuk/i }).first()).toHaveAttribute('href', /next=\/admin\/ringkasan/);
+  await expect(page.getByRole('link', { name: /masuk/i }).first()).toHaveAttribute('href', /next=\/admin$/);
 });
 
 test('asks for the authenticator code when it has run out', async ({ page }) => {

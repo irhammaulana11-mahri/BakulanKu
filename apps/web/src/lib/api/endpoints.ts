@@ -93,6 +93,7 @@ export const endpoints = {
   getAdminStoreOrdersToday: { method: 'GET', path: '/v1/admin/stores/:targetStoreId/orders-today', params: s.params.adminStoreId, response: s.adminStoreOrdersToday },
 
   /* admin: summary (W-07c) */
+  getAdminWaFailures: { method: 'GET', path: '/v1/admin/whatsapp-failures', response: s.adminWaFailures },
   getAdminSummary: { method: 'GET', path: '/v1/admin/summary', response: s.adminSummary },
 
   /* admin second factor */
