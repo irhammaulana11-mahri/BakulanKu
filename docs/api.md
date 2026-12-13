@@ -200,6 +200,7 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/products/{productId}/stock-movements` | Riwayat keluar masuk stok | `stok.lihat` |
+| `GET /v1/merchant/stores/{storeId}/stock/report` | Laporan keluar masuk barang satu periode (maksimal 366 hari): stok awal, masuk, keluar, rusak, penyesuaian, stok akhir per produk | `stok.lihat` |
 | `POST /v1/merchant/stores/{storeId}/stock-adjustments` | Barang masuk, rusak, atau hitung ulang satu produk (diaudit) | `stok.opname` |
 | `GET /v1/merchant/stores/{storeId}/stock-takes` | Daftar stok opname | `stok.opname` |
 | `POST /v1/merchant/stores/{storeId}/stock-takes` | Mulai stok opname: semua barang berstok dicatat jumlah di buku saat ini | `stok.opname` |

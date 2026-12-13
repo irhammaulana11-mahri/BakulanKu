@@ -6,21 +6,24 @@ export const FEATURES = [
   'qris', 'customer_credit', 'profit_report', 'excel_export',
   'employees', 'multi_stall', 'priority_support',
   'master_catalog', 'basic_stock', 'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
+  'stock_report',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /**
- * Pemula has every feature of Pedagang (PO decision, 12 Des 2026). What differs is the number of transactions a month
+ * Pemula has every feature of Pedagang but the stock report (PO decisions, 12 and 13 Des 2026). What differs is the number of transactions a month
  * (`ordersPerMonth`, online orders and Kasir sales together) and the 100 active products.
  */
-const PEDAGANG: readonly Feature[] = [
+const PEMULA: readonly Feature[] = [
   'online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos', 'master_catalog', 'basic_stock',
   'qris', 'customer_credit', 'profit_report', 'employees',
   'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
 ];
+/** The stock in and out report is a paid one (PO decision, 13 Des 2026): from Pedagang up, not on Pemula. */
+const PEDAGANG: readonly Feature[] = [...PEMULA, 'stock_report'];
 
 const PLAN_FEATURES: Record<Plan, readonly Feature[]> = {
-  pemula: PEDAGANG,
+  pemula: PEMULA,
   pedagang: PEDAGANG,
   juragan: [...PEDAGANG, 'excel_export', 'multi_stall', 'priority_support'],
 };

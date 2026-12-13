@@ -277,6 +277,8 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: `${M}/products/:productId/stock-movements`, tag: 'Stok', summary: 'Riwayat keluar masuk stok',
     auth: 'session', permission: 'stok.lihat', feature: 'basic_stock', params: s.params.storeProduct,
     query: s.stockMovementQuery, success: ok(s.stockMovementList) },
+  { method: 'GET', url: `${M}/stock/report`, tag: 'Stok', summary: 'Laporan keluar masuk barang satu periode (maksimal 366 hari): stok awal, masuk, keluar, rusak, penyesuaian, stok akhir per produk',
+    auth: 'session', permission: 'stok.lihat', feature: 'stock_report', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.stockReport) },
   { method: 'POST', url: `${M}/stock-adjustments`, tag: 'Stok',
     summary: 'Barang masuk, rusak, atau hitung ulang satu produk (diaudit)', auth: 'session', permission: 'stok.opname',
     feature: 'basic_stock', params: s.params.storeId, headers: s.headers.idempotency, body: s.stockAdjustmentBody,

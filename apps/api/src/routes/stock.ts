@@ -64,8 +64,57 @@ function sameRequest(existing: typeof s.stockMovements.$inferSelect, body: Adjus
   return body.kind === 'penyesuaian' || parseStock(existing.quantity) === changeFor(body, 0n);
 }
 
+const dayNumber = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`) / 86_400_000;
+
+/** Per product, what the shelf held at the start of the period, what moved in it, and what it held at the end. */
+export async function stockReport(tx: Transaction, storeId: string, timezone: string, from: string, to: string) {
+  if (from > to) throw new Refused(400, 'rentang_tanggal', 'Tanggal awal tidak boleh sesudah tanggal akhir.');
+  if (dayNumber(to) - dayNumber(from) + 1 > apiSchema.CASH_REPORT_MAX_DAYS) {
+    throw new Refused(400, 'rentang_terlalu_panjang', `Laporan paling lama ${apiSchema.CASH_REPORT_MAX_DAYS} hari. Pilih periode yang lebih pendek.`);
+  }
+  const day = sql`(${s.stockMovements.createdAt} at time zone ${timezone})::date`;
+  const inPeriod = sql`${day} between ${from}::date and ${to}::date`;
+  const total = (condition: ReturnType<typeof sql>) => sql<string>`coalesce(sum(${s.stockMovements.quantity}) filter (where ${condition}), 0)::text`;
+  const rows = await tx.select({
+    productId: s.products.id, name: s.products.name, unit: s.productUnits.name,
+    opening: total(sql`${day} < ${from}::date`),
+    received: total(sql`${inPeriod} and ${s.stockMovements.kind} = 'masuk'`),
+    out: total(sql`${inPeriod} and ${s.stockMovements.kind} = 'keluar'`),
+    damaged: total(sql`${inPeriod} and ${s.stockMovements.kind} = 'rusak'`),
+    adjustment: total(sql`${inPeriod} and ${s.stockMovements.kind} = 'penyesuaian'`),
+  }).from(s.stockMovements)
+    .innerJoin(s.products, and(eq(s.products.id, s.stockMovements.productId), eq(s.products.storeId, s.stockMovements.storeId)))
+    .innerJoin(s.productUnits, and(eq(s.productUnits.productId, s.products.id), eq(s.productUnits.isBase, true)))
+    .where(and(eq(s.stockMovements.storeId, storeId), sql`${day} <= ${to}::date`))
+    .groupBy(s.products.id, s.products.name, s.productUnits.name)
+    .orderBy(s.products.name, s.products.id);
+  const thousandths = (value: string) => parseStock(value);
+  return {
+    from, to,
+    items: rows.flatMap((row) => {
+      const [opening, received, out, damaged, adjustment] = [row.opening, row.received, row.out, row.damaged, row.adjustment].map(thousandths) as [bigint, bigint, bigint, bigint, bigint];
+      // A product that did not move and held nothing is not in the report.
+      if (opening === 0n && received === 0n && out === 0n && damaged === 0n && adjustment === 0n) return [];
+      const show = (n: bigint) => formatStock(n);
+      return [{
+        productId: row.productId, name: row.name, unit: row.unit, opening: show(opening), received: show(received),
+        // Out and damaged are stored as negative quantities; the report shows how much left.
+        sold: show(-out), damaged: show(-damaged), adjustment: show(adjustment), closing: show(opening + received + out + damaged + adjustment),
+      }];
+    }),
+  };
+}
+
 export function stockHandlers(deps: StoreDeps): Record<string, Handler> {
   return {
+    [`GET ${M}/stock/report`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
+      const query = request.query as z.infer<typeof apiSchema.cashReportQuery>;
+      const { store } = context(request);
+      const [row] = await tx.select({ timezone: s.stores.timezone }).from(s.stores).where(eq(s.stores.id, store.storeId));
+      const to = query.to ?? today;
+      return stockReport(tx, store.storeId, row!.timezone, query.from ?? `${to.slice(0, 8)}01`, to);
+    }),
+
     [`GET ${M}/products/:productId/stock-movements`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
       const { productId } = request.params as { productId: string };
       const query = request.query as z.infer<typeof apiSchema.stockMovementQuery>;

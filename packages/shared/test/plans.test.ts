@@ -20,6 +20,8 @@ const TABLE: Record<Feature, Record<Plan, boolean>> = {
   purchasing: { pemula: true, pedagang: true, juragan: true },
   low_stock_alert: { pemula: true, pedagang: true, juragan: true },
   stock_opname: { pemula: true, pedagang: true, juragan: true },
+  // The stock in and out report is paid: Pedagang and Juragan only (PO, 13 Des 2026).
+  stock_report: { pemula: false, pedagang: true, juragan: true },
   employees: { pemula: true, pedagang: true, juragan: true },
   multi_stall: { pemula: false, pedagang: false, juragan: true },
   priority_support: { pemula: false, pedagang: false, juragan: true },

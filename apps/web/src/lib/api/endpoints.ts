@@ -148,6 +148,7 @@ export const endpoints = {
     method: 'GET', path: `${M}/orders`, params: s.params.storeId, query: s.orderQuery, response: s.merchantOrderList,
   },
   getMerchantOrder: { method: 'GET', path: `${M}/orders/:orderId`, params: s.params.storeOrder, response: s.merchantOrder },
+  getStockReport: { method: 'GET', path: `${M}/stock/report`, params: s.params.storeId, query: s.cashReportQuery, response: s.stockReport },
   resendOrderMessage: { method: 'POST', path: `${M}/orders/:orderId/resend-message`, params: s.params.storeOrder, response: s.merchantOrder },
   acceptOrder: { method: 'POST', path: `${M}/orders/:orderId/accept`, params: s.params.storeOrder, response: s.merchantOrder },
   getMerchantOrderProof: { method: 'GET', path: `${M}/orders/:orderId/proof/:proofId`, params: s.params.storeOrderProof },

@@ -579,3 +579,8 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
   - `orders/cancel-sheet.tsx`: alasan cepat (chip) sebelum kolom alasan.
   - `ui/sheet.tsx`: di tablet/desktop (md+) tampil sebagai modal di tengah, di HP tetap sheet bawah (berlaku untuk semua pemakai `Sheet`).
   - `orders/pickup-screen.tsx`: judul kolom tanpa huruf kapital.
+
+## Laporan keluar masuk barang: kontrak API (13 Des 2026)
+- `GET /v1/merchant/stores/:storeId/stock/report?from&to` (izin `stok.lihat`, fitur baru `stock_report`: **hanya Pedagang dan Juragan**, Pemula ditolak 403 `fitur_paket`; keputusan PO 13 Des 2026). Periode paling lama 366 hari, hari menurut zona waktu toko; tanpa `from`/`to` = bulan berjalan sampai hari ini.
+- Per produk (satuan dasar): `opening` (stok awal), `received` (masuk), `sold` (keluar, termasuk penjualan Kasir dan pesanan), `damaged` (rusak), `adjustment` (penyesuaian bertanda: stok opname, koreksi hitung, penjualan Kasir yang dibatalkan), `closing`. Selalu `opening + received - sold - damaged + adjustment = closing`. Produk yang tidak bergerak dan tidak punya stok tidak muncul. Hanya jumlah, tanpa nilai modal.
+- Tanpa perubahan skema. Layar belum ada: tugas BK-FE (Antigravity), kontrak sudah beku (`docs/openapi.json`, `apps/web/src/lib/api/endpoints.ts` `getStockReport` sudah ada). Ekspor Excel untuk laporan ini belum ada (`excel_export` hanya Juragan).

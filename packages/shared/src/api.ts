@@ -609,6 +609,19 @@ export const stockMovement = z.object({
   orderNumber: z.string().nullable(), recordedByName: z.string().nullable(), createdAt: dateTime,
 });
 export const stockMovementList = list(stockMovement);
+/**
+ * The stock report of a period (at most `CASH_REPORT_MAX_DAYS` days, days of the store's own timezone): per product what the shelf held
+ * at the start, what came in, what left by sale, what was written off as damaged, the signed corrections (stock counts, a sale taken back),
+ * and what it held at the end. Quantities in the base unit. Quantities only: the cost of goods is not shown to those who may see stock.
+ */
+export const stockReport = z.object({
+  from: date, to: date,
+  items: z.array(z.object({
+    productId: id, name: z.string(), unit: z.string(),
+    opening: stockBalanceSchema, received: stockBalanceSchema, sold: stockBalanceSchema, damaged: stockBalanceSchema,
+    adjustment: stockBalanceSchema, closing: stockBalanceSchema,
+  })),
+});
 const stockChange = { productId: id, reason };
 /** Quantities in base units. Sales take stock out by themselves, so `keluar` is not accepted. */
 export const stockAdjustmentBody = z.discriminatedUnion('kind', [
