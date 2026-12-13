@@ -62,6 +62,8 @@ describe('lapsed orders', () => {
     fail = true;
     await make('+6281299900012');
     await task.run();
-    expect(results).toContainEqual({ ok: false, gatewayFault: true, final: true });
+    expect(results).toContainEqual(expect.objectContaining({ ok: false, gatewayFault: true, final: true, kind: 'pesanan', reason: 'Error' }));
+    // Only a code, never the text or the number.
+    expect(JSON.stringify(results)).not.toMatch(/\+62|network/);
   });
 });
