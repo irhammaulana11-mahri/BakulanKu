@@ -1,5 +1,6 @@
 'use client';
 
+import { canUse } from '@bakulanku/shared';
 import {
   BookOpen,
   Calculator,
@@ -11,6 +12,7 @@ import {
   LayoutGrid,
   MessageSquare,
   PackagePlus,
+  PackageSearch,
   Printer,
   Receipt,
   ShieldBan,
@@ -22,6 +24,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
 import { useMerchantStore } from '../merchant-store';
+import { storePlan } from '@/lib/merchant/access';
 import { PageHeader } from '../page-header';
 import { BankAccountSection } from './bank-account';
 import { BillingSection } from './billing';
@@ -85,6 +88,9 @@ export function MoreScreen() {
       : []),
     ...(store.permissions.includes('stok.opname')
       ? [{ href: '/pedagang/opname', label: 'Stok opname', description: 'Sesuaikan stok fisik di rak.', icon: ClipboardCheck }]
+      : []),
+    ...(store.permissions.includes('stok.lihat') && canUse('stock_report', storePlan(store))
+      ? [{ href: '/pedagang/laporan-stok', label: 'Laporan stok', description: 'Lihat keluar masuk barang per periode.', icon: PackageSearch }]
       : []),
     ...STATIC_LINKS,
   ];

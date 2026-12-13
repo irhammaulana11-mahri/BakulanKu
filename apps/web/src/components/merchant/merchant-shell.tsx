@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Package,
+  PackageSearch,
   ReceiptText,
   Scale,
   Settings,
@@ -43,6 +44,7 @@ const QUICK_LINKS = [
   { href: '/pedagang/bon', label: 'Bon pelanggan', icon: ReceiptText },
   { href: '/pedagang/kulakan', label: 'Kulakan', icon: Truck },
   { href: '/pedagang/opname', label: 'Stok opname', icon: ClipboardCheck },
+  { href: '/pedagang/laporan-stok', label: 'Laporan stok', icon: PackageSearch },
   { href: '/pedagang/mulai', label: 'Panduan mulai', icon: BookOpen },
 ] as const;
 
