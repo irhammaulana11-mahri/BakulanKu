@@ -36,7 +36,7 @@ chown -R -h root:root "$release"
 rm -rf "$release/apps/web/.next/cache"
 install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$release/apps/web/.next/cache"
 
-"$SRC_DIR/deploy/backup.sh"
+BK_BACKUP_KIND=sebelum_migrasi "$SRC_DIR/deploy/backup.sh"
 # The old release keeps running during the migration. Only the table owner's address goes along.
 ( load_env "$ETC_DIR/migrate.env"; cd "$release/packages/db" && as_build env HOME="$BUILD_HOME" node --import tsx src/migrate.ts )
 
@@ -45,7 +45,10 @@ mv -T "$APP_DIR.new" "$APP_DIR"
 trap - EXIT
 systemctl enable --quiet bakulanku-api bakulanku-web bakulanku-worker
 systemctl restart bakulanku-api bakulanku-web bakulanku-worker
-systemctl enable --quiet --now bakulanku-backup.timer bakulanku-check.timer
+# Units added after the first setup (the admin's backup menu) are installed here too.
+install -m 644 "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.service "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --quiet --now bakulanku-backup.timer bakulanku-check.timer bakulanku-backup-request.timer
 for _ in $(seq 30); do
   curl -fsS -o /dev/null "http://127.0.0.1:$API_PORT/health/ready" 2>/dev/null \
     && curl -fsS -o /dev/null "http://127.0.0.1:$WEB_PORT/" 2>/dev/null && break

@@ -1,0 +1,7 @@
+[Unit]
+Description=BakulanKu backup asked for by an admin
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+ExecStart=/opt/bakulanku/src/deploy/backup-request.sh

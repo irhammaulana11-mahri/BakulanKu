@@ -151,6 +151,11 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/admin/audit', tag: 'Admin', summary: 'Catatan audit, bisa disaring menurut kategori, hasil, toko, dan tanggal', auth: 'admin',
     query: s.adminAuditQuery, success: ok(s.adminAuditList) },
 
+  /* admin: database backups. History written by the server scripts; a request is carried out by the server, not the app. No download. */
+  { method: 'GET', url: '/v1/admin/backups', tag: 'Admin', summary: 'Riwayat pencadangan database (60 terakhir)', auth: 'admin', success: ok(s.databaseBackupList) },
+  { method: 'POST', url: '/v1/admin/backups', tag: 'Admin', summary: 'Minta pencadangan sekarang (satu per waktu, diaudit); dikerjakan oleh server', auth: 'admin',
+    success: created(s.databaseBackup), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+
   /* admin: summary (W-07c). Counts only: no finance, and no order counts (RLS: orders open to an admin only via akses_support). */
   { method: 'GET', url: '/v1/admin/summary', tag: 'Admin', summary: 'Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB)', auth: 'admin',
     success: ok(s.adminSummary) },

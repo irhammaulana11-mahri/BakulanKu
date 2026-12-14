@@ -21,7 +21,10 @@ export interface Refusal {
 /** The one sentence for a stall name that another stall already carries (migration 0044). */
 export const NAME_TAKEN = 'Nama toko ini sudah dipakai lapak lain. Tambahkan ciri khas, misalnya nama Anda atau nomor los.';
 
+export const BACKUP_BUSY = 'Pencadangan sedang diminta atau berjalan. Tunggu sampai selesai.';
+
 const BY_CONSTRAINT: Record<string, Refusal> = {
+  cadangan_database_satu_terbuka: { status: 409, code: 'cadangan_berjalan', message: BACKUP_BUSY },
   toko_nama_unik: { status: 409, code: 'nama_toko_dipakai', message: NAME_TAKEN },
   toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
   pendaftaran_aktif_per_nomor: {

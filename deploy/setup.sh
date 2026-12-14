@@ -95,7 +95,7 @@ umask 022
 sed "s|@NODE@|$node_path|g" systemd/bakulanku-api.service > /etc/systemd/system/bakulanku-api.service
 sed "s|@NODE@|$node_path|g" systemd/bakulanku-web.service > /etc/systemd/system/bakulanku-web.service
 sed "s|@NODE@|$node_path|g" systemd/bakulanku-worker.service > /etc/systemd/system/bakulanku-worker.service
-install -m 644 systemd/*.timer systemd/bakulanku-backup.service systemd/bakulanku-check.service /etc/systemd/system/
+install -m 644 systemd/*.timer systemd/bakulanku-backup.service systemd/bakulanku-backup-request.service systemd/bakulanku-check.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl reload nginx
 

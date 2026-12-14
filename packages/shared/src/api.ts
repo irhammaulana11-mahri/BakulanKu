@@ -263,6 +263,19 @@ export const adminAuditList = list(adminAuditEntry);
  * so a platform-wide count needs a database change that the Product Owner has not approved) and anything about money.
  */
 const count = z.int().min(0);
+/* ---------- admin: database backups (the menu shows history and can ask for one more; the dump never leaves through the app) ---------- */
+export const databaseBackup = z.object({
+  id, kind: z.enum(['harian', 'manual', 'sebelum_migrasi']), status: z.enum(['diminta', 'berjalan', 'berhasil', 'gagal']),
+  requestedAt: dateTime, startedAt: dateTime.nullable(), finishedAt: dateTime.nullable(),
+  sizeBytes: z.int().min(0).nullable(), fileName: z.string().nullable(), error: z.string().nullable(),
+});
+export const databaseBackupList = z.object({
+  items: z.array(databaseBackup).max(60),
+  /** Finish time of the newest good backup, or null when there has never been one. */
+  lastSuccessAt: dateTime.nullable(),
+  /** True when there is no good backup in the last 36 hours (the daily one is missing). */
+  stale: z.boolean(),
+});
 export const adminSummary = z.object({
   generatedAt: dateTime,
   timezone: z.literal('Asia/Jakarta'),

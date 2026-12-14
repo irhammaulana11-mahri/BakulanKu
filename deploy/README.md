@@ -17,6 +17,12 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 | `/srv/data/bakulanku/foto` | foto produk (`<toko>/<id>.jpg` atau `.webp`), ditulis API; `PHOTO_DIR` di `app.env` |
 | `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari; `backup/foto` menyalin foto yang belum ada (foto tidak pernah berubah, jadi salinan itu lengkap) |
 
+## Pencadangan dari menu admin
+Menu **Pencadangan** di panel admin menampilkan riwayat (harian, sebelum migrasi, atas permintaan) dan tombol "Cadangkan sekarang". Aplikasi
+hanya mencatat permintaan di tabel `cadangan_database`; `bakulanku-backup-request.timer` (tiap menit) menjalankan `backup-request.sh`, yang
+membuat dump sebagai root lewat `backup.sh`. File dump **tidak** bisa diunduh lewat web (isinya data semua toko); ambil dari
+`/srv/data/bakulanku/backup/db` lewat server. Server yang sudah terpasang cukup menjalankan `update.sh` (memasang unit baru).
+
 ## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
 Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /opt/bakulanku/src/deploy/add-worker-role.sh`.
 Skrip membuat role `bakulanku_worker`, user `bakulanku-worker`, `worker.env`, dan memasang ulang unit worker. Pengembangan dengan volume

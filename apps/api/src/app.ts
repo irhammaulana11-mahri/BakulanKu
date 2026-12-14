@@ -23,6 +23,7 @@ import { stallHandlers } from './routes/stalls';
 import { stockTakeHandlers } from './routes/stock-takes';
 import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
+import { adminBackupHandlers } from './routes/admin-backups';
 import { adminSummaryHandlers } from './routes/admin-summary';
 import { adminSupportHandlers } from './routes/admin-support';
 import { adminLoginHandlers } from './routes/admin-login';
@@ -181,6 +182,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...adminSupportHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSubscriptionHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminBillingHandlers({ db: services.db, now: services.now ?? (() => new Date()), totp: services.totp }),
+    ...adminBackupHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSummaryHandlers({ db: services.db, now: services.now ?? (() => new Date()), waHealth: services.waHealth, waFailures: services.waFailures }),
     ...(services.totp && adminLoginHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),
     ...(services.totp && adminTotpHandlers({ db: services.db, totp: services.totp, now: services.now ?? (() => new Date()) })),

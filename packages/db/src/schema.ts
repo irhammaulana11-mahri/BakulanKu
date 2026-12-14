@@ -784,6 +784,25 @@ export const supportAccessGrants = pgTable('akses_support', {
   check('akses_maks_8_jam', sql`${t.expiresAt} <= ${t.createdAt} + interval '8 hours'`),
 ]);
 
+/** The admin's backup menu. The server scripts write the rows (as the owner); the app reads them and adds a request ('diminta'). */
+export const databaseBackups = pgTable('cadangan_database', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('jenis', { enum: ['harian', 'manual', 'sebelum_migrasi'] }).notNull(),
+  status: text('status', { enum: ['diminta', 'berjalan', 'berhasil', 'gagal'] }).notNull(),
+  requestedAt: at('diminta_pada').notNull().defaultNow(),
+  requestedBy: uuid('diminta_oleh').references(() => users.id),
+  startedAt: at('mulai_pada'),
+  finishedAt: at('selesai_pada'),
+  sizeBytes: bigint('ukuran_bytes', { mode: 'number' }),
+  fileName: text('nama_berkas'),
+  error: text('galat'),
+}, (t) => [
+  check('cadangan_database_jenis', sql`${t.kind} IN ('harian', 'manual', 'sebelum_migrasi')`),
+  check('cadangan_database_status', sql`${t.status} IN ('diminta', 'berjalan', 'berhasil', 'gagal')`),
+  uniqueIndex('cadangan_database_satu_terbuka').on(sql`(true)`).where(sql`${t.status} IN ('diminta', 'berjalan')`),
+  index('cadangan_database_waktu').on(t.requestedAt.desc()),
+]);
+
 /** Append-only, kept at least 5 years. */
 export const auditLogs = pgTable('audit_log', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
