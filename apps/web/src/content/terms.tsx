@@ -233,9 +233,13 @@ export const termsPage: InfoPageContent = {
           </Item>
           <Item>Catatan kas membantu, tetapi pedagang tetap memeriksa uangnya sendiri.</Item>
           <Item>
-            Kerugian yang timbul dari transaksi antara pembeli dan pedagang menjadi tanggung jawab pembeli dan pedagang.
-            BakulanKu adalah alat bantu dan tidak menanggung kerugian pengguna layanan. Hak Anda sebagai konsumen menurut
-            hukum tidak dikurangi oleh syarat ini.
+            Kerugian yang timbul dari jual beli antara pembeli dan pedagang, seperti mutu, harga, ketersediaan, pengambilan,
+            dan pembayaran, menjadi tanggung jawab pembeli dan pedagang. BakulanKu adalah alat bantu, bukan penjual.
+          </Item>
+          <Item>
+            Bila kerugian berasal dari kesalahan sistem BakulanKu sendiri, termasuk kebocoran data pribadi, kami bertanggung
+            jawab sesuai hukum yang berlaku. Hak Anda sebagai konsumen dan sebagai pemilik data pribadi tidak dikurangi oleh
+            syarat ini.
           </Item>
         </List>
       ),

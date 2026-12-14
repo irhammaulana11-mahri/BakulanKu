@@ -10,7 +10,7 @@
 
 **Risiko.** UU No. 27/2022 tentang Pelindungan Data Pribadi mewajibkan pengendali data memberi tahu subjek data tentang penggunaan datanya (Pasal 21) dan, bila data dikirim ke luar wilayah Indonesia, memastikan negara tujuan setara pelindungannya atau ada jaminan yang memadai/persetujuan (Pasal 56). Menghapus paragraf tidak menghapus pengirimannya; halaman jadi diam soal hal yang terjadi. Ini juga bertentangan dengan semangat aturan 16 (klaim jujur) bila pengguna mengira semua lalu lintas data tetap di Indonesia. Halaman memang hanya menyatakan data *disimpan* di pusat data Indonesia (benar), tetapi tidak menyebut jalur di atas.
 
-**Saran (butuh persetujuan PO).** Kembalikan satu paragraf pendek dan jujur di bagian "Penyedia layanan di luar BakulanKu", mis.: "Alamat IP Anda melewati jaringan Cloudflare, dan pesan WhatsApp lewat jaringan WhatsApp. Keduanya dapat memprosesnya di luar Indonesia. Data pesanan, buku kas, dan akun tetap disimpan di server di Indonesia." Tidak perlu dasar hukum yang panjang; advokat yang menentukan apakah persetujuan eksplisit diperlukan.
+**Saran (butuh persetujuan PO).** (Sudah dikerjakan 15 Des 2026.) Kembalikan satu paragraf pendek dan jujur di bagian "Penyedia layanan di luar BakulanKu", mis.: "Alamat IP Anda melewati jaringan Cloudflare, dan pesan WhatsApp lewat jaringan WhatsApp. Keduanya dapat memprosesnya di luar Indonesia. Data pesanan, buku kas, dan akun tetap disimpan di server di Indonesia." Tidak perlu dasar hukum yang panjang; advokat yang menentukan apakah persetujuan eksplisit diperlukan.
 
 ## 2. Klausul "kerugian ditanggung pengguna"
 

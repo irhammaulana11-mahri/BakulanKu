@@ -179,6 +179,10 @@ export const privacyPage: InfoPageContent = {
               HP Anda, termasuk alamat IP, melewati jaringan ini.
             </Item>
           </List>
+          <P>
+            Jaringan Cloudflare dan WhatsApp dapat memproses data di luar Indonesia. Data pesanan, buku kas, dan akun Anda
+            tetap disimpan di server di Indonesia.
+          </P>
           <P>Selain pihak di atas, kami tidak membagikan data pribadi Anda, kecuali bila diwajibkan hukum.</P>
         </>
       ),
