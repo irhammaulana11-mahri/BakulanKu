@@ -35,14 +35,17 @@ async function order(page: Page, buyer: { name: string; number: string }, add: (
   await page.goto(`/${SLUG}`);
   await expect(page.getByRole('heading', { level: 1, name: STORE })).toBeVisible();
   await add(page);
-  await page.getByRole('button', { name: /Lihat keranjang/ }).click();
-  if (swappable) await page.getByRole('switch', { name: 'Boleh diganti merek lain' }).check();
+  await page.getByRole('button', { name: /Keranjang ·/ }).click();
+  if (swappable) await page.getByRole('checkbox', { name: /Boleh diganti merek lain/ }).check();
   await page.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
   await page.getByLabel('Nama Anda').fill(buyer.name);
   await page.getByLabel('Nomor WhatsApp').fill(buyer.number);
   await page.getByRole('button', { name: 'Kirim pesanan' }).click();
-  await page.getByRole('link', { name: 'Lihat status pesanan' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /#/ })).toBeVisible();
+  // The store cannot accept the order until the buyer taps "Ya, ini pesanan saya" in the link sent to the number.
+  const link = await whatsApp(`+62${buyer.number.slice(1)}`, /(https?:\/\/\S+\/pesanan\/\S+)/);
+  await page.goto(link);
+  await page.getByRole('button', { name: 'Ya, ini pesanan saya' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /BK-[A-Z0-9]+/ })).toBeVisible();
 }
 
 const goodsCard = (page: Page, name: string) => page.getByRole('article').filter({ hasText: name });
@@ -50,26 +53,28 @@ const goodsCard = (page: Page, name: string) => page.getByRole('article').filter
 /** The merchant's newest order from this buyer, opened from the board. */
 async function openOrder(page: Page, tab: RegExp, buyer: string) {
   await page.goto('/pedagang/pesanan');
-  await page.getByRole('button', { name: tab }).click();
-  await page.getByRole('listitem').filter({ hasText: buyer }).getByRole('link').first().click();
+  await page.getByRole('tab', { name: tab }).click();
+  await page.getByRole('listitem').filter({ hasText: buyer }).locator('a[href^="/pedagang/pesanan/"]').first().click();
 }
 
 /** Accepted order → being prepared → ready → handed over against the code on the buyer's phone. */
 async function prepareAndHandOver(buyerPage: Page, buyer: string) {
   await openOrder(merchant, /Disiapkan/, buyer);
-  await merchant.getByRole('button', { name: 'Mulai siapkan' }).click();
-  await merchant.getByRole('button', { name: 'Tandai siap' }).click();
+  await merchant.getByRole('button', { name: 'Mulai siapkan' }).first().click();
+  await merchant.getByRole('button', { name: 'Tandai siap' }).first().click();
   await expect(merchant.getByText('Minta kode ambil 4 angka dari pembeli')).toBeVisible();
 
   await buyerPage.reload();
   const code = (await buyerPage.getByText(/^\d{4}$/).textContent())!;
 
   await merchant.goto('/pedagang/pesanan/ambil');
-  await merchant.getByLabel('Kode dari HP pembeli').fill(code);
+  await merchant.getByLabel('Kode ambil (4 angka)').fill(code);
   await merchant.getByRole('radio', { name: 'Tunai' }).check();
   await merchant.getByRole('button', { name: 'Sudah dibayar, serahkan' }).click();
   await expect(merchant.getByRole('button', { name: 'Kode berikutnya' })).toBeVisible();
 }
+
+const STALL_PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 
 test('a merchant signs up and the admin approves the stall', async () => {
   await merchant.goto('/daftar');
@@ -78,8 +83,12 @@ test('a merchant signs up and the admin approves the stall', async () => {
   await merchant.getByLabel('Nama toko').fill(STORE);
   await merchant.getByLabel('Pasar').selectOption({ label: 'Pasar Uji (Purwokerto)' });
   await merchant.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
-  await merchant.getByRole('button', { name: 'Kirim kode ke WhatsApp' }).click();
-  await expect(merchant.getByText('Langkah 2 dari 3')).toBeVisible();
+  await merchant.getByLabel('Los atau blok').fill('B-12');
+  await merchant.getByRole('button', { name: 'Lanjut ke foto lapak' }).click();
+  await expect(merchant.getByText('Langkah 2 dari 4')).toBeVisible();
+  await merchant.getByLabel('Foto lapak').setInputFiles({ name: 'lapak.png', mimeType: 'image/png', buffer: STALL_PHOTO });
+  await merchant.getByRole('button', { name: 'Kirim foto & lanjut' }).click();
+  await expect(merchant.getByText('Langkah 3 dari 4')).toBeVisible();
   await merchant.getByLabel('Kode 6 angka').fill(await whatsApp(MERCHANT, /Kode pendaftaran BakulanKu: (\d{6})/));
   await merchant.getByRole('button', { name: 'Verifikasi' }).click();
   await expect(merchant.getByRole('heading', { name: 'Menunggu verifikasi' })).toBeVisible();
@@ -87,13 +96,14 @@ test('a merchant signs up and the admin approves the stall', async () => {
   // The admin signs in with e-mail, password and authenticator code on its own page: no phone number, no WhatsApp code.
   await admin.goto('/admin/masuk');
   await admin.getByLabel('Surel').fill(ADMIN_EMAIL);
-  await admin.getByLabel('Kata sandi').fill(ADMIN_PASSWORD);
+  await admin.getByRole('textbox', { name: 'Kata sandi' }).or(admin.locator('input[type=password]')).first().fill(ADMIN_PASSWORD);
   await admin.getByLabel('Kode authenticator').fill(authenticatorCode(ADMIN_TOTP_KEY));
   await admin.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(admin).toHaveURL(/\/admin$/);
+  await admin.goto('/admin/verifikasi');
   await admin.getByRole('button', { name: new RegExp(STORE) }).click();
-  await admin.getByLabel('Link toko').fill(SLUG);
-  await admin.getByRole('button', { name: 'Setujui', exact: true }).click();
+  await admin.getByRole('textbox', { name: 'Link toko' }).fill(SLUG);
+  await admin.getByRole('dialog').getByRole('button', { name: 'Setujui' }).click();
   await expect(admin.getByText(`${STORE} disetujui.`)).toBeVisible();
   await whatsApp(MERCHANT, /\/pedagang/);
 });
@@ -133,8 +143,8 @@ test('packaged goods: one tap to accept, then hand over', async ({ browser }) =>
   });
 
   await merchant.goto('/pedagang/pesanan');
-  await merchant.getByRole('listitem').filter({ hasText: 'Pak Joko' }).getByRole('button', { name: 'Terima' }).click();
-  await expect(merchant.getByRole('button', { name: /Disiapkan 1/ })).toBeVisible();
+  await merchant.getByRole('listitem').filter({ hasText: 'Pak Joko' }).getByRole('button', { name: 'Terima', exact: true }).click();
+  await expect(merchant.getByRole('tab', { name: /Disiapkan 1/ })).toBeVisible();
   await prepareAndHandOver(buyer, 'Pak Joko');
 });
 
@@ -151,7 +161,7 @@ test('substitute: the merchant offers another brand and the buyer agrees', async
   const picker = merchant.getByRole('dialog', { name: 'Pilih pengganti' });
   await picker.getByRole('button', { name: /Sabun Baru/ }).click();
   await merchant.getByRole('button', { name: 'Kirim tawaran ke Bu Narti' }).click();
-  await expect(merchant.getByText('Menunggu jawaban pembeli', { exact: true })).toBeVisible();
+  await expect(merchant.getByText('Menunggu jawaban pembeli', { exact: true }).first()).toBeVisible();
 
   await buyer.reload();
   await buyer.getByRole('button', { name: 'Setuju ganti' }).click();
@@ -173,12 +183,12 @@ test('the cash book shows the three sales, and an expense can be recorded and vo
   await expect(sheet).toBeHidden();
   await expect(merchant.getByText('Rp36.500').first()).toBeVisible();
 
-  await merchant.getByRole('radio', { name: 'Pengeluaran' }).check();
+  await merchant.getByRole('tab', { name: /Pengeluaran/ }).click();
   await merchant.getByRole('button', { name: 'Batalkan' }).click();
   await sheet.getByLabel('Alasan pembatalan').fill('Salah catat');
   await sheet.getByRole('button', { name: 'Ya, batalkan pengeluaran' }).click();
   // Voiding is a sensitive action (rule 4): the owner confirms with a real code sent through the worker (W-17d).
-  const confirm = merchant.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+  const confirm = merchant.locator('dialog[open]', { hasText: 'Verifikasi Keamanan' });
   await confirm.getByLabel('Kode 6 angka').fill(await whatsApp(MERCHANT, /Kode konfirmasi aksi di BakulanKu: (\d{6})/));
   await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
   await expect(merchant.getByText('Dibatalkan')).toBeVisible();
