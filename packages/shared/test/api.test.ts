@@ -164,6 +164,7 @@ describe('admin summary (W-07c)', () => {
     stores: { total: 3, active: 2, inactive: 1, byPlan: { pemula: 1, pedagang: 1, juragan: 1 }, trialsEndingIn7Days: 1 },
     registrations: { waiting: 2, waitingForCode: 1, oldestWaitingAt: null, decidedToday: { approved: 1, rejected: 0 }, receivedToday: 3 },
     users: { total: 9 }, audit: { refusedToday: 0 }, whatsapp: null,
+    dailyActivity: [{ date: '2026-12-09', transactions: 5, activeStores: 2 }],
   };
 
   it('accepts a summary of plain counts', () => {

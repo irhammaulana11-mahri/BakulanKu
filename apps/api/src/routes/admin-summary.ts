@@ -7,7 +7,7 @@
 import { schema as s } from '@bakulanku/db';
 import type { apiSchema } from '@bakulanku/shared';
 import type { z } from 'zod';
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, min, type SQLWrapper } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, min, sql, type SQLWrapper } from 'drizzle-orm';
 import { asAdmin, type AdminDeps } from './admin-common';
 import type { Handler } from './auth';
 
@@ -19,6 +19,11 @@ const WEEK = 7 * 24 * HOUR;
 export function startOfDayWib(now: Date): Date {
   const wib = new Date(now.getTime() + WIB_OFFSET);
   return new Date(Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate()) - WIB_OFFSET);
+}
+
+function wibDateIso(instant: Date): string {
+  const wib = new Date(instant.getTime() + WIB_OFFSET);
+  return wib.toISOString().slice(0, 10);
 }
 
 export type WaHealth = NonNullable<z.infer<typeof apiSchema.adminSummary>['whatsapp']>;
@@ -40,6 +45,7 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date; waHeal
       const now = deps.now();
       const dayStart = startOfDayWib(now);
       const dayEnd = new Date(dayStart.getTime() + 24 * HOUR);
+      const seriesStart = new Date(dayStart.getTime() - 6 * 24 * HOUR);
       const soon = new Date(now.getTime() + WEEK);
       const rg = s.merchantRegistrations;
       const today = (column: SQLWrapper) => and(gte(column, dayStart), lt(column, dayEnd));
@@ -60,6 +66,19 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date; waHeal
       const [users] = await tx.select({ total: count() }).from(s.users);
       const [refused] = await tx.select({ total: count() }).from(s.auditLogs)
         .where(and(eq(s.auditLogs.result, 'ditolak'), today(s.auditLogs.at)));
+      const dailyRows = await tx.execute<{ day: string; transactions: number; active_stores: number }>(
+        sql`SELECT day, transactions, active_stores FROM admin_daily_platform_activity(${seriesStart}, ${dayEnd})`,
+      );
+      const byDay = new Map(dailyRows.rows.map((row) => [row.day, row]));
+      const dailyActivity = Array.from({ length: 7 }, (_, index) => {
+        const dayIso = wibDateIso(new Date(seriesStart.getTime() + index * 24 * HOUR));
+        const row = byDay.get(dayIso);
+        return {
+          date: dayIso,
+          transactions: Number(row?.transactions ?? 0),
+          activeStores: Number(row?.active_stores ?? 0),
+        };
+      });
 
       const planCount = (plan: 'pemula' | 'pedagang' | 'juragan') =>
         plans.filter((row) => (row.plan ?? 'pemula') === plan).reduce((sum, row) => sum + row.total, 0);
@@ -84,6 +103,7 @@ export function adminSummaryHandlers(deps: AdminDeps & { now: () => Date; waHeal
         users: { total: users!.total },
         audit: { refusedToday: refused!.total },
         whatsapp: await deps.waHealth?.(now).catch(() => null) ?? null,
+        dailyActivity,
       };
     }),
   };

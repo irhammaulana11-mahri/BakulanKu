@@ -6,11 +6,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
-import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
 import { formatTime } from '@/app/(admin)/admin/labels';
+import { useAdminRefresh } from './admin-shell';
 import { link, usePagedList } from './directory';
 import { AdminStatCard } from './stat-card';
 import { TablePagination, useClientPagination } from './table-pagination';
@@ -74,6 +73,12 @@ export function AuditLog({ storeId, onAccessLost }: { storeId?: string; onAccess
   const okCount = list.items.filter((e) => e.result === 'berhasil').length;
   const failCount = list.items.filter((e) => e.result === 'ditolak').length;
 
+  useAdminRefresh({
+    onRefresh: list.reload,
+    loading: list.loading,
+    note: 'Tanggal menurut WIB. Nominal uang, nomor HP, dan alasan catatan keuangan tidak ditampilkan.',
+  });
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -91,33 +96,76 @@ export function AuditLog({ storeId, onAccessLost }: { storeId?: string; onAccess
       )}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
         <div className="border-b bg-card p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <SearchDropdown
-              label="Kategori"
-              value={category}
-              onChange={(val) => { setCategory(val); paged.setPage(1); }}
-              placeholder="Semua"
-              searchPlaceholder="Cari kategori…"
-              options={[
-                { value: '', label: 'Semua' },
-                ...AUDIT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABEL[value] })),
-              ]}
-            />
-            <SearchDropdown
-              label="Hasil"
-              value={result}
-              onChange={(val) => { setResult(val); paged.setPage(1); }}
-              placeholder="Semua"
-              searchPlaceholder="Cari hasil…"
-              options={[
-                { value: '', label: 'Semua' },
-                ...AUDIT_RESULTS.map((value) => ({ value, label: RESULT_LABEL[value] })),
-              ]}
-            />
-            <TextField subtle label="Dari tanggal" type="date" value={from} onChange={(event) => { setFrom(event.target.value); paged.setPage(1); }} />
-            <TextField subtle label="Sampai tanggal" type="date" value={to} error={rangeError} onChange={(event) => { setTo(event.target.value); paged.setPage(1); }} />
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label htmlFor="audit-category" className="sr-only">Kategori</label>
+              <select
+                id="audit-category"
+                title="Saring catatan audit berdasarkan kategori"
+                value={category}
+                onChange={(event) => {
+                  setCategory(event.target.value);
+                  paged.setPage(1);
+                }}
+                className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+              >
+                <option value="">Semua kategori</option>
+                {AUDIT_CATEGORIES.map((value) => (
+                  <option key={value} value={value}>{CATEGORY_LABEL[value]}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="audit-result" className="sr-only">Hasil</label>
+              <select
+                id="audit-result"
+                title="Saring catatan audit berdasarkan hasil aksi"
+                value={result}
+                onChange={(event) => {
+                  setResult(event.target.value);
+                  paged.setPage(1);
+                }}
+                className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+              >
+                <option value="">Semua hasil</option>
+                {AUDIT_RESULTS.map((value) => (
+                  <option key={value} value={value}>{RESULT_LABEL[value]}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="audit-from" className="sr-only">Dari tanggal</label>
+              <input
+                id="audit-from"
+                type="date"
+                title="Dari tanggal (WIB)"
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.target.value);
+                  paged.setPage(1);
+                }}
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="audit-to" className="sr-only">Sampai tanggal</label>
+              <input
+                id="audit-to"
+                type="date"
+                title="Sampai tanggal (WIB)"
+                aria-invalid={rangeError ? true : undefined}
+                value={to}
+                onChange={(event) => {
+                  setTo(event.target.value);
+                  paged.setPage(1);
+                }}
+                className={`h-12 w-full rounded-xl border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none ${rangeError ? 'border-danger' : 'border-border'}`}
+              />
+            </div>
           </div>
-          <p className="mt-2.5 text-xs text-muted-foreground">Tanggal menurut WIB. Nominal uang, nomor HP, dan alasan catatan keuangan tidak ditampilkan.</p>
+          {rangeError && (
+            <p role="alert" className="mt-2 text-xs font-medium text-danger">{rangeError}</p>
+          )}
         </div>
 
         {wide ? paged.pageItems.length > 0 && (
@@ -126,7 +174,7 @@ export function AuditLog({ storeId, onAccessLost }: { storeId?: string; onAccess
               <caption className="sr-only">Catatan audit</caption>
               <thead className="border-b bg-surface"><tr>
                 {['Waktu', 'Pelaku', 'Tindakan', 'Kategori', 'Hasil', 'Toko', 'Keterangan'].map((name) => (
-                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
+                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">{name}</th>
                 ))}
               </tr></thead>
               <tbody className="divide-y">

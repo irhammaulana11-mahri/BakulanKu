@@ -10,6 +10,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
 import { AuditLog } from '@/components/admin/audit-log';
 import { AdminSummary } from '@/components/admin/summary';
+import { AdminProfilePanel } from '@/components/admin/admin-profile-panel';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
 import { ADMIN_LOGIN } from '@/lib/login';
 import { PlanRequestQueue } from '@/components/admin/plan-request-queue';
@@ -59,6 +60,12 @@ const SECTIONS = {
     menu: 'Pengaturan',
     title: 'Pengaturan Platform',
     description: 'Atur profil publik footer, harga paket langganan, rekening penerima, dan WhatsApp gateway.',
+  },
+  profile: {
+    href: '/admin/profil',
+    menu: 'Profil Saya',
+    title: 'Profil Saya',
+    description: 'Ubah nama tampilan akun admin Anda di BakulanKu.',
   },
 } as const;
 type Section = keyof typeof SECTIONS;
@@ -148,6 +155,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
       />
     );
   } else if (gate.state === 'needs-code') content = <TotpForm onVerified={check} onAccessLost={accessLost} />;
+  else if (section === 'profile') content = <AdminProfilePanel />;
   else if (section === 'settings') content = <SettingsForm onAccessLost={accessLost} />;
   else if (section === 'planRequests') content = <PlanRequestQueue onAccessLost={accessLost} />;
   else if (section === 'stores') {
@@ -161,7 +169,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
   }
   else content = <RegistrationQueue onAccessLost={accessLost} />;
 
-  const isWideContent = gate.state === 'admin';
+  const isWideContent = gate.state === 'admin' || gate.state === 'failed';
   return (
     <AdminShell
       sections={SECTIONS}
@@ -169,6 +177,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
       title={SECTIONS[section].menu}
       breadcrumbDetail={detailId ? 'Detail' : undefined}
       showMenu={gate.state === 'admin'}
+      showPageHeader={gate.state !== 'failed'}
       canLogout={gate.state === 'admin' || gate.state === 'needs-code'}
       leaving={leaving}
       logoutError={logoutError}

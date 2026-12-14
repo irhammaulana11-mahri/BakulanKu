@@ -33,6 +33,7 @@ export const endpoints = {
   logout: { method: 'POST', path: '/v1/auth/logout' },
   logoutAll: { method: 'POST', path: '/v1/auth/logout-all' },
   getMe: { method: 'GET', path: '/v1/me', response: s.meResponse },
+  updateMe: { method: 'PATCH', path: '/v1/me', body: s.userProfileBody, response: s.userSchema },
 
   /* merchant registration */
   listMarkets: { method: 'GET', path: '/v1/markets', response: s.marketList },
@@ -248,6 +249,10 @@ export const endpoints = {
   getSettings: { method: 'GET', path: `${M}/settings`, params: s.params.storeId, response: s.storeSettings },
   updateSettings: {
     method: 'PATCH', path: `${M}/settings`, params: s.params.storeId, body: s.storeSettingsBody, response: s.storeSettings,
+  },
+  getStoreProfile: { method: 'GET', path: `${M}/profile`, params: s.params.storeId, response: s.storeProfile },
+  updateStoreProfile: {
+    method: 'PATCH', path: `${M}/profile`, params: s.params.storeId, body: s.storeProfileBody, response: s.storeProfile,
   },
   listDailyPrices: {
     method: 'GET', path: `${M}/daily-prices`, params: s.params.storeId, query: s.dateQuery, response: s.dailyPriceList,

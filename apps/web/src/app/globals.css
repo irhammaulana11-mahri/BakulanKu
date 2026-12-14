@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Brand tokens (PRD section 8). Components use the semantic names, never hex. */
 :root {
   --terracotta: #b5562e;
@@ -17,6 +19,8 @@
   --olive-soft: #e3e8d3;
   --olive-dark: #3f4a26;
   --sand-deep: #ede4d3;
+  --sidebar: #2b2118;
+  --sidebar-foreground: #f6f1e7;
 
   /* shadcn/ui theme */
   --background: var(--sand);
@@ -40,6 +44,44 @@
   --input: var(--line);
   --ring: var(--terracotta-dark);
   --radius: 0.75rem;
+}
+
+:root.dark {
+  --terracotta: #c86439;
+  --terracotta-dark: #f0956c;
+  --earth: #f4ede3;
+  --earth-soft: #c7b8a3;
+  --sand: #14100d;
+  --surface: #1d1712;
+  --line: #3a2e24;
+  --olive: #6f8246;
+  --terracotta-soft: #3b2419;
+  --olive-soft: #252e19;
+  --olive-dark: #b6cc86;
+  --sand-deep: #31261e;
+  --sidebar: #1a130e;
+  --sidebar-foreground: #f4ede3;
+
+  --background: var(--sand);
+  --foreground: var(--earth);
+  --card: #241c16;
+  --card-foreground: var(--earth);
+  --popover: #241c16;
+  --popover-foreground: var(--earth);
+  --primary: var(--terracotta);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface);
+  --secondary-foreground: var(--earth);
+  --muted: var(--surface);
+  --muted-foreground: var(--earth-soft);
+  --accent: var(--surface);
+  --accent-foreground: var(--terracotta-dark);
+  --destructive: #f0956c;
+  --success: var(--olive);
+  --success-foreground: #ffffff;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--terracotta-dark);
 }
 
 @theme inline {
@@ -66,6 +108,8 @@
   --color-primary-soft: var(--terracotta-soft);
   --color-chip: var(--sand-deep);
   --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

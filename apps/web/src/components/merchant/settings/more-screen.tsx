@@ -107,7 +107,7 @@ export function MoreScreen() {
         <div
           role="tablist"
           aria-label="Menu pengaturan toko"
-          className="inline-flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1 sm:w-auto"
+          className="flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
         >
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = id === activeTab;

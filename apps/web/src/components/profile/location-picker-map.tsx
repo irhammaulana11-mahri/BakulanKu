@@ -1,0 +1,97 @@
+'use client';
+
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useRef } from 'react';
+
+interface Props {
+  latitude: number | null;
+  longitude: number | null;
+  onChange: (lat: number, lng: number) => void;
+}
+
+const DEFAULT_CENTER: [number, number] = [-7.2575, 112.7521];
+
+function pickerPin(): L.DivIcon {
+  return L.divIcon({
+    className: 'bakulanku-picker-pin',
+    iconSize: [34, 34],
+    iconAnchor: [17, 34],
+    html: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 2px 4px rgba(43,33,24,0.3));">
+      <path d="M12 2C7.86 2 4.5 5.36 4.5 9.5C4.5 14.9 12 22 12 22C12 22 19.5 14.9 19.5 9.5C19.5 5.36 16.14 2 12 2Z" fill="#B5562E" stroke="#FFFFFF" stroke-width="1.8"/>
+      <circle cx="12" cy="9.5" r="3" fill="#FFFFFF"/>
+    </svg>`,
+  });
+}
+
+/** Interactive OpenStreetMap picker: click anywhere on the map to set the stall coordinates. */
+export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
+
+    const hasCoords = latitude !== null && longitude !== null;
+    const map = L.map(el, {
+      center: hasCoords ? [latitude, longitude] : DEFAULT_CENTER,
+      zoom: hasCoords ? 16 : 6,
+      zoomControl: true,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps',
+      maxZoom: 20,
+    }).addTo(map);
+
+    map.on('click', (event: L.LeafletMouseEvent) => {
+      const lat = Number(event.latlng.lat.toFixed(6));
+      const lng = Number(event.latlng.lng.toFixed(6));
+      onChangeRef.current(lat, lng);
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (latitude !== null && longitude !== null) {
+      if (!markerRef.current) {
+        markerRef.current = L.marker([latitude, longitude], { icon: pickerPin(), draggable: true }).addTo(map);
+        markerRef.current.on('dragend', () => {
+          const pos = markerRef.current?.getLatLng();
+          if (pos) onChangeRef.current(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
+        });
+      } else {
+        markerRef.current.setLatLng([latitude, longitude]);
+      }
+      map.setView([latitude, longitude], Math.max(map.getZoom(), 16), { animate: true });
+    } else if (markerRef.current) {
+      markerRef.current.remove();
+      markerRef.current = null;
+    }
+  }, [latitude, longitude]);
+
+  return (
+    <div className="relative h-64 w-full overflow-hidden rounded-xl border bg-surface sm:h-72">
+      <div ref={containerRef} className="z-0 h-full w-full" aria-label="Peta pilih titik lokasi lapak" />
+      <p className="pointer-events-none absolute bottom-2 left-2 z-[400] rounded-lg border border-border bg-card/90 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-xs backdrop-blur-xs">
+        Ketuk peta atau geser pin untuk menentukan titik lapak
+      </p>
+    </div>
+  );
+}

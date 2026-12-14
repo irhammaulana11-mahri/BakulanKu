@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Info, X } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Info, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +17,7 @@ export function NoticeBadge({
   className,
 }: {
   message?: string | null;
-  tone?: 'success' | 'info';
+  tone?: 'success' | 'info' | 'error';
   onDismiss?: () => void;
   inline?: boolean;
   autoHideMs?: number;
@@ -47,7 +47,8 @@ export function NoticeBadge({
   if (!message || dismissedMsg === message) return null;
 
   const isSuccess = tone === 'success';
-  const Icon = isSuccess ? CheckCircle2 : Info;
+  const isError = tone === 'error';
+  const Icon = isError ? CircleAlert : isSuccess ? CheckCircle2 : Info;
 
   return (
     <div
@@ -59,13 +60,15 @@ export function NoticeBadge({
       )}
     >
       <span
-        role="status"
+        role={isError ? 'alert' : 'status'}
         aria-live="polite"
         className={cn(
           'pointer-events-auto inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-lg sm:text-sm',
-          isSuccess
-            ? 'border-success/25 bg-success-soft text-success-strong'
-            : 'border-primary/25 bg-primary-soft text-primary-strong',
+          isError
+            ? 'border-destructive/35 bg-card text-destructive'
+            : isSuccess
+              ? 'border-success/25 bg-success-soft text-success-strong'
+              : 'border-primary/25 bg-primary-soft text-primary-strong',
         )}
       >
         <Icon aria-hidden className="size-4 shrink-0" />

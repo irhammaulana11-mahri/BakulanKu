@@ -1,12 +1,8 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '@/components/placeholder';
+import { AccountProfileScreen } from '@/components/profile/account-profile-screen';
 
-export const metadata: Metadata = { title: 'Akun' };
+export const metadata: Metadata = { title: 'Profil Akun' };
 
 export default function Page() {
-  return <Placeholder
-      title="Akun"
-      note="Halaman akun belum tersedia."
-      back={{ href: '/', label: 'Kembali ke halaman awal' }}
-    />;
+  return <AccountProfileScreen />;
 }

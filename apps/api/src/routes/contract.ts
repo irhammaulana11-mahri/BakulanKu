@@ -55,6 +55,8 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: '/v1/auth/logout-all', tag: 'Auth', summary: 'Akhiri sesi di semua perangkat', auth: 'session',
     success: noContent },
   { method: 'GET', url: '/v1/me', tag: 'Auth', summary: 'Profil, toko, dan izin pengguna', auth: 'session', success: ok(s.meResponse) },
+  { method: 'PATCH', url: '/v1/me', tag: 'Auth', summary: 'Ubah nama profil pengguna (tanpa nomor HP)', auth: 'session',
+    body: s.userProfileBody, success: ok(s.userSchema) },
 
   /* merchant registration */
   { method: 'GET', url: '/v1/markets', tag: 'Pendaftaran', summary: 'Daftar pasar', auth: 'public', success: ok(s.marketList) },
@@ -294,6 +296,10 @@ export const contract: RouteContract[] = [
     permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.storeSettings) },
   { method: 'PATCH', url: `${M}/settings`, tag: 'Pengaturan toko', summary: 'Ubah pesanan online, terima otomatis, dan jam buka', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, body: s.storeSettingsBody, success: ok(s.storeSettings) },
+  { method: 'GET', url: `${M}/profile`, tag: 'Pengaturan toko', summary: 'Profil lapak, pasar, los, dan titik koordinat peta', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.storeProfile) },
+  { method: 'PATCH', url: `${M}/profile`, tag: 'Pengaturan toko', summary: 'Ubah nama lapak, pasar, los, kategori, dan titik koordinat (tanpa nomor HP)', auth: 'session',
+    permission: 'toko.pengaturan', params: s.params.storeId, body: s.storeProfileBody, success: ok(s.storeProfile) },
   { method: 'GET', url: `${M}/bank-account`, tag: 'Pengaturan toko', summary: 'Rekening toko (nomor hanya empat angka terakhir)', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.bankAccount) },
   { method: 'PUT', url: `${M}/bank-account`, tag: 'Pengaturan toko',

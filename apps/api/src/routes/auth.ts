@@ -154,5 +154,21 @@ export function authHandlers({ db, otp, now }: Services): Record<string, Handler
       const user = request.session.user;
       return { user: toUser(user), stores: await storesOf(db, user.id, now ?? (() => new Date())) };
     },
+
+    'PATCH /v1/me': async (request, reply) => {
+      if (!request.session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+      const body = request.body as z.infer<typeof apiSchema.userProfileBody>;
+      const userId = request.session.user.id;
+      const [updated] = await withContext(db, { userId }, (tx) =>
+        tx.update(s.users).set({ name: body.name }).where(eq(s.users.id, userId)).returning({
+          id: s.users.id,
+          name: s.users.name,
+          phone: s.users.phone,
+          isPlatformAdmin: s.users.isPlatformAdmin,
+        }),
+      );
+      if (!updated) return fail(reply, 404, 'tidak_ditemukan', 'Pengguna tidak ditemukan.');
+      return updated;
+    },
   };
 }

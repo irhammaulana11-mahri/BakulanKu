@@ -647,7 +647,11 @@ export function PosScreen() {
         action={<LiveStoreClock storeName={store.name} />}
       />
 
-      <div role="tablist" aria-label="Menu kasir" className="mb-5 grid grid-cols-2 border-b border-border sm:flex sm:gap-2">
+      <div
+        role="tablist"
+        aria-label="Menu kasir"
+        className="mb-5 flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
+      >
         {([
           { id: 'kasir', label: 'Kasir', icon: Calculator, badge: undefined },
           { id: 'histori', label: 'Histori Transaksi', icon: History, badge: todaySalesCount },
@@ -661,14 +665,22 @@ export function PosScreen() {
               aria-selected={active}
               onClick={() => setTab(id)}
               className={cn(
-                '-mb-px inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 border-b-2 px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5',
-                active ? 'border-primary text-primary-strong' : 'border-transparent text-muted-foreground hover:text-foreground',
+                'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:text-sm',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                active
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:bg-surface hover:text-foreground',
               )}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span>{label}</span>
               {badge !== undefined && badge > 0 && (
-                <span className={cn('inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums', active ? 'bg-primary-soft text-primary-strong' : 'bg-chip text-foreground')}>
+                <span
+                  className={cn(
+                    'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums',
+                    active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-chip text-foreground',
+                  )}
+                >
                   {badge}
                 </span>
               )}

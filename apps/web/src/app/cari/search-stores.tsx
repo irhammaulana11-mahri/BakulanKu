@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowRight, Clock, MapPin, RotateCcw, Search, Store } from 'lucide-react';
+import { ArrowRight, Clock, LayoutGrid, Map as MapIcon, MapPin, RotateCcw, Search, Store } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -12,6 +13,17 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
+import { cn } from '@/lib/utils';
+
+const StoresMap = dynamic(
+  () => import('@/components/cari/stores-map').then((m) => m.StoresMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[360px] w-full animate-pulse rounded-2xl border bg-surface sm:h-[440px] lg:h-[560px]" />
+    ),
+  },
+);
 
 type Result = ResponseOf<'searchStores'>;
 type Item = Result['items'][number];
@@ -24,6 +36,8 @@ export function SearchStores() {
   const [more, setMore] = useState<Item[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [selectedSlug, setSelectedSlug] = useState<string>();
   const markets = useLoad((signal) => api.request('listMarkets', { signal }), 'markets');
   const found = useLoad((signal) => api.request('searchStores', {
     query: { ...(q ? { q } : {}), ...(marketId ? { marketId } : {}) }, signal,
@@ -97,22 +111,69 @@ export function SearchStores() {
       </Card>
 
       {found.data && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground sm:text-sm">
-          <p>
-            Menampilkan <strong className="tabular-nums text-foreground">{items.length}</strong> lapak
-            {q ? <> untuk <strong className="text-foreground">&ldquo;{q}&rdquo;</strong></> : null}
-            {selectedMarket ? <> di <strong className="text-foreground">{selectedMarket.name}</strong></> : null}
-          </p>
-          {hasFilter && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={resetFilter}
-              className="gap-1.5 text-xs font-bold text-primary-strong hover:bg-surface"
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground sm:text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <p>
+              Menampilkan <strong className="tabular-nums text-foreground">{items.length}</strong> lapak
+              {q ? <> untuk <strong className="text-foreground">&ldquo;{q}&rdquo;</strong></> : null}
+              {selectedMarket ? <> di <strong className="text-foreground">{selectedMarket.name}</strong></> : null}
+            </p>
+            {hasFilter && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={resetFilter}
+                className="gap-1.5 text-xs font-bold text-primary-strong hover:bg-surface"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                Reset filter
+              </Button>
+            )}
+          </div>
+
+          {items.length > 0 && (
+            <div
+              role="tablist"
+              aria-label="Mode tampilan lapak"
+              className="inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1"
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              Reset filter
-            </Button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+                className={cn(
+                  'inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors',
+                  viewMode === 'list'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:bg-surface hover:text-foreground',
+                )}
+              >
+                <LayoutGrid className="size-3.5" aria-hidden="true" />
+                Daftar
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'map'}
+                onClick={() => {
+                  setViewMode('map');
+                  if (!selectedSlug) {
+                    const firstPin = items.find((i) => i.latitude !== null && i.longitude !== null);
+                    if (firstPin) setSelectedSlug(firstPin.slug);
+                  }
+                }}
+                className={cn(
+                  'inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors',
+                  viewMode === 'map'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:bg-surface hover:text-foreground',
+                )}
+              >
+                <MapIcon className="size-3.5" aria-hidden="true" />
+                Peta
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -139,6 +200,31 @@ export function SearchStores() {
                 </div>
               )}
             </Card>
+          ) : viewMode === 'map' ? (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="order-1 lg:order-2 lg:col-span-7">
+                <StoresMap
+                  items={items}
+                  selectedSlug={selectedSlug}
+                  onSelect={setSelectedSlug}
+                />
+              </div>
+              <ul
+                aria-label="Hasil pencarian lapak"
+                className="order-2 space-y-3 lg:order-1 lg:col-span-5 lg:max-h-[560px] lg:overflow-y-auto lg:pr-1"
+              >
+                {items.map((item) => (
+                  <li key={item.slug}>
+                    <StoreCard
+                      item={item}
+                      mapMode
+                      selected={selectedSlug === item.slug}
+                      onFocusPin={() => setSelectedSlug(item.slug)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : (
             <ul aria-label="Hasil pencarian lapak" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => <li key={item.slug}><StoreCard item={item} /></li>)}
@@ -161,16 +247,24 @@ export function SearchStores() {
   );
 }
 
-function StoreCard({ item }: { item: Item }) {
+function StoreCard({
+  item,
+  mapMode = false,
+  selected = false,
+  onFocusPin,
+}: {
+  item: Item;
+  mapMode?: boolean;
+  selected?: boolean;
+  onFocusPin?: () => void;
+}) {
   const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? `Los ${item.stall}` : null]
     .filter(Boolean)
     .join(' · ');
+  const hasCoords = item.latitude !== null && item.longitude !== null;
 
-  return (
-    <Link
-      href={`/${item.slug}`}
-      className="group flex h-full flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card transition-all hover:border-primary/40 hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
+  const content = (
+    <>
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
@@ -209,13 +303,59 @@ function StoreCard({ item }: { item: Item }) {
 
       <div className="flex items-center justify-between gap-2 border-t pt-3 text-xs">
         <span className="text-muted-foreground">
-          {item.isAcceptingOrders ? 'Menerima pesanan online' : 'Tidak menerima pesanan online'}
+          {mapMode && !hasCoords
+            ? 'Belum ada titik peta'
+            : item.isAcceptingOrders
+              ? 'Menerima pesanan online'
+              : 'Tidak menerima pesanan online'}
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-bold text-primary-strong transition-transform group-hover:translate-x-0.5">
-          Kunjungi
-          <ArrowRight className="size-3.5" aria-hidden="true" />
-        </span>
+        {mapMode ? (
+          <Link
+            href={`/${item.slug}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 font-bold text-primary-strong underline-offset-4 hover:underline"
+          >
+            Kunjungi
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        ) : (
+          <span className="inline-flex shrink-0 items-center gap-1 font-bold text-primary-strong transition-transform group-hover:translate-x-0.5">
+            Kunjungi
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </span>
+        )}
       </div>
+    </>
+  );
+
+  if (mapMode) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onFocusPin?.()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onFocusPin?.();
+          }
+        }}
+        className={cn(
+          'flex h-full cursor-pointer flex-col justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card transition-all hover:border-primary/40 hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          selected && 'border-primary ring-1 ring-primary/25',
+        )}
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={`/${item.slug}`}
+      className="group flex h-full flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card transition-all hover:border-primary/40 hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {content}
     </Link>
   );
 }

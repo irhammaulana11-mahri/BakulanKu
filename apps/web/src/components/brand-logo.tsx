@@ -30,8 +30,8 @@ export function BrandLogo({
 }) {
   const iconSize = size === 'lg' ? 36 : 30;
   const textClass = size === 'lg' ? 'text-2xl' : 'text-lg';
-  const primaryText = tone === 'dark' ? 'text-background' : 'text-foreground';
-  const accentText = tone === 'dark' ? 'text-primary-soft' : 'text-primary-strong';
+  const primaryText = tone === 'dark' ? 'text-sidebar-foreground' : 'text-foreground';
+  const accentText = tone === 'dark' ? 'text-primary-soft dark:text-primary-strong' : 'text-primary-strong';
 
   return (
     <span className="inline-flex items-center gap-2.5">

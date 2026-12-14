@@ -11,16 +11,18 @@ import {
   Lock,
   MessageCircle,
   Phone,
-  RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Store as StoreIcon,
   User as UserIcon,
   Users,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { useAdminRefresh } from './admin-shell';
 import { AdminStatCard } from './stat-card';
 import { SubscriptionPanel } from './subscription-panel';
 import { SupportAccessPanel } from './support-access';
@@ -29,7 +31,6 @@ import { AdminTabs } from './tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
@@ -135,6 +136,11 @@ export function StoreDirectory({ onAccessLost }: Props) {
   const activeCount = list.items.filter((s) => s.status === 'aktif').length;
   const paidCount = list.items.filter((s) => s.plan !== 'pemula').length;
 
+  useAdminRefresh({
+    onRefresh: list.reload,
+    loading: list.loading,
+  });
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -144,35 +150,77 @@ export function StoreDirectory({ onAccessLost }: Props) {
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        <div className="grid items-end gap-3 border-b bg-card p-4 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
-          <TextField subtle label="Cari toko" placeholder="Nama, link toko, atau nomor HP pemilik" type="search" autoComplete="off"
-            value={search.text} onChange={(event) => { search.setText(event.target.value); paged.setPage(1); }} />
-          <SearchDropdown
-            label="Status"
-            value={status}
-            onChange={(val) => { setStatus(val); paged.setPage(1); }}
-            placeholder="Semua"
-            searchPlaceholder="Cari status…"
-            options={[
-              { value: '', label: 'Semua' },
-              ...STORE_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] })),
-            ]}
-          />
-          <SearchDropdown
-            label="Paket"
-            value={plan}
-            onChange={(val) => { setPlan(val); paged.setPage(1); }}
-            placeholder="Semua"
-            searchPlaceholder="Cari paket…"
-            options={[
-              { value: '', label: 'Semua' },
-              ...(Object.keys(PLAN_LABELS) as Plan[]).map((value) => ({ value, label: PLAN_LABELS[value] })),
-            ]}
-          />
-          <Button type="button" variant="ghost" loading={list.loading} onClick={list.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
-            <RefreshCw aria-hidden className="size-4" />
-            Segarkan
-          </Button>
+        <div className="flex flex-col gap-2.5 border-b bg-card p-4 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:max-w-sm">
+            <label htmlFor="admin-store-search" className="sr-only">Cari toko</label>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              id="admin-store-search"
+              type="search"
+              autoComplete="off"
+              placeholder="Cari nama, link toko, atau nomor HP pemilik…"
+              title="Cari toko berdasarkan nama toko, link toko, atau nomor HP pemilik"
+              value={search.text}
+              onChange={(event) => {
+                search.setText(event.target.value);
+                paged.setPage(1);
+              }}
+              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            />
+            {search.text && (
+              <button
+                type="button"
+                onClick={() => {
+                  search.setText('');
+                  paged.setPage(1);
+                }}
+                aria-label="Hapus pencarian"
+                className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
+            <div className="sm:w-40">
+              <label htmlFor="admin-store-status" className="sr-only">Status toko</label>
+              <select
+                id="admin-store-status"
+                title="Saring toko berdasarkan status"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  paged.setPage(1);
+                }}
+                className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+              >
+                <option value="">Semua status</option>
+                {STORE_STATUSES.map((value) => (
+                  <option key={value} value={value}>{STATUS_LABEL[value]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:w-40">
+              <label htmlFor="admin-store-plan" className="sr-only">Paket toko</label>
+              <select
+                id="admin-store-plan"
+                title="Saring toko berdasarkan paket"
+                value={plan}
+                onChange={(event) => {
+                  setPlan(event.target.value);
+                  paged.setPage(1);
+                }}
+                className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+              >
+                <option value="">Semua paket</option>
+                {(Object.keys(PLAN_LABELS) as Plan[]).map((value) => (
+                  <option key={value} value={value}>{PLAN_LABELS[value]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
         {wide ? paged.pageItems.length > 0 && (
@@ -181,9 +229,9 @@ export function StoreDirectory({ onAccessLost }: Props) {
               <caption className="sr-only">Daftar toko</caption>
               <thead className="border-b bg-surface"><tr>
                 {['Toko', 'Pemilik', 'Pasar', 'Paket', 'Status', 'Daftar'].map((name) => (
-                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{name}</th>
+                  <th key={name} scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">{name}</th>
                 ))}
-                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
               </tr></thead>
               <tbody className="divide-y">
                 {paged.pageItems.map((store) => (
@@ -289,6 +337,11 @@ export function UserDirectory({ onAccessLost }: Props) {
   const adminCount = list.items.filter((u) => u.isPlatformAdmin).length;
   const withStoreCount = list.items.filter((u) => u.storeCount > 0).length;
 
+  useAdminRefresh({
+    onRefresh: list.reload,
+    loading: list.loading,
+  });
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -298,15 +351,37 @@ export function UserDirectory({ onAccessLost }: Props) {
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card p-4">
-          <div className="w-full lg:max-w-md">
-            <TextField subtle label="Cari pengguna" placeholder="Nama atau nomor HP" type="search" autoComplete="off"
-              value={search.text} onChange={(event) => { search.setText(event.target.value); paged.setPage(1); }} />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card p-4">
+          <div className="relative w-full sm:max-w-sm">
+            <label htmlFor="admin-user-search" className="sr-only">Cari pengguna</label>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              id="admin-user-search"
+              type="search"
+              autoComplete="off"
+              placeholder="Cari nama atau nomor HP…"
+              title="Cari pengguna berdasarkan nama atau nomor HP"
+              value={search.text}
+              onChange={(event) => {
+                search.setText(event.target.value);
+                paged.setPage(1);
+              }}
+              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            />
+            {search.text && (
+              <button
+                type="button"
+                onClick={() => {
+                  search.setText('');
+                  paged.setPage(1);
+                }}
+                aria-label="Hapus pencarian"
+                className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            )}
           </div>
-          <Button type="button" variant="ghost" loading={list.loading} onClick={list.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
-            <RefreshCw aria-hidden className="size-4" />
-            Segarkan
-          </Button>
         </div>
 
         {wide ? paged.pageItems.length > 0 && (
@@ -318,7 +393,7 @@ export function UserDirectory({ onAccessLost }: Props) {
                   <th
                     key={name}
                     scope="col"
-                    className={`px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground ${name === 'Aksi' ? 'text-right' : ''}`}
+                    className={`px-4 py-3 text-xs font-bold text-muted-foreground ${name === 'Aksi' ? 'text-right' : ''}`}
                   >
                     {name}
                   </th>

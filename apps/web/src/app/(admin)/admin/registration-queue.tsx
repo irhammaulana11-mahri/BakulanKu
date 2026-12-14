@@ -5,11 +5,13 @@ import {
   CheckCircle2,
   ChevronRight,
   KeyRound,
-  RefreshCw,
+  Search,
   UserCheck,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAdminRefresh } from '@/components/admin/admin-shell';
 import { RegistrationTable } from '@/components/admin/registration-table';
 import { RegistrationWarnings } from '@/components/admin/registration-warnings';
 import { AdminStatCard } from '@/components/admin/stat-card';
@@ -18,11 +20,8 @@ import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
 import { GOODS_LABELS } from '@/lib/goods';
 import { isAccessLost } from './access';
@@ -97,6 +96,17 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
     if (!loading && error === undefined && items.length === 0 && cursor) void load(status);
   }, [loading, error, items.length, cursor, load, status]);
 
+  useAdminRefresh({
+    onRefresh: () => {
+      void load(status);
+      loadSummary();
+    },
+    loading,
+    note: summary
+      ? `Diperbarui ${formatTime(summary.generatedAt)} · Tanda ini hanya petunjuk, keputusan tetap di tangan Anda`
+      : 'Tanda ini hanya petunjuk. Keputusan tetap di tangan Anda.',
+  });
+
   const stats = summary?.registrations;
   const filteredItems = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -157,86 +167,79 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
       )}
 
       {/* Unified Queue Card */}
-      <section aria-labelledby="queue-heading" className="space-y-4">
+      <section aria-label="Daftar Pendaftaran Pedagang" className="space-y-4">
         <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
         {(() => {
           const tableHeader = (
-            <div className="space-y-3 border-b bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 id="queue-heading" className="text-lg font-extrabold">Daftar Pendaftaran Pedagang</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {summary
-                      ? `Diperbarui ${formatTime(summary.generatedAt)} · Pilih toko untuk memeriksa data`
-                      : 'Pilih baris atau toko untuk memeriksa data dan mengambil keputusan'}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Tanda ini hanya petunjuk. Keputusan tetap di tangan Anda.
-                  </p>
-                </div>
-
-                <div className="overflow-x-auto pb-1">
-                  <AdminTabs
-                    ariaLabel="Saring menurut status"
-                    value={status}
-                    onChange={(next) => {
-                      setNotice('');
-                      setStatus(next);
+            <div className="flex flex-col gap-3 border-b bg-card p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:min-w-0 lg:flex-1">
+                <div className="relative w-full sm:max-w-sm">
+                  <label htmlFor="registration-search" className="sr-only">Cari pendaftaran</label>
+                  <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id="registration-search"
+                    type="search"
+                    autoComplete="off"
+                    placeholder="Cari nama toko, pendaftar, atau pasar…"
+                    title="Cari pendaftaran berdasarkan nama toko, nama pendaftar, nama pasar, atau blok lapak"
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
                       paged.setPage(1);
                     }}
-                    items={FILTERS.map((filter) => ({
-                      id: filter,
-                      label: STATUS_LABELS[filter],
-                      badge: filterBadge(filter),
-                    }))}
+                    className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                   />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('');
+                        paged.setPage(1);
+                      }}
+                      aria-label="Hapus pencarian"
+                      className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                    >
+                      <X aria-hidden className="size-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="sm:w-48">
+                  <label htmlFor="registration-goods-filter" className="sr-only">Kategori dagangan</label>
+                  <select
+                    id="registration-goods-filter"
+                    title="Saring pendaftaran berdasarkan kategori dagangan"
+                    value={goodsFilter}
+                    onChange={(event) => {
+                      setGoodsFilter(event.target.value);
+                      paged.setPage(1);
+                    }}
+                    className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+                  >
+                    <option value="semua">Semua dagangan</option>
+                    {Object.entries(GOODS_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-12">
-                  <div className="sm:col-span-7 md:col-span-8">
-                    <TextField
-                      subtle
-                      label="Cari pendaftaran"
-                      type="search"
-                      placeholder="Nama toko, pendaftar, atau pasar…"
-                      value={search}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
-                        paged.setPage(1);
-                      }}
-                    />
-                  </div>
-                  <div className="sm:col-span-5 md:col-span-4">
-                    <SearchDropdown
-                      label="Kategori dagangan"
-                      value={goodsFilter}
-                      onChange={(val) => {
-                        setGoodsFilter(val);
-                        paged.setPage(1);
-                      }}
-                      searchPlaceholder="Cari kategori…"
-                      options={[
-                        { value: 'semua', label: 'Semua dagangan' },
-                        ...Object.entries(GOODS_LABELS).map(([value, label]) => ({ value, label })),
-                      ]}
-                    />
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  loading={loading}
-                  onClick={() => {
-                    void load(status);
-                    loadSummary();
+
+              <div className="overflow-x-auto pb-1 lg:pb-0">
+                <AdminTabs
+                  ariaLabel="Saring menurut status"
+                  value={status}
+                  onChange={(next) => {
+                    setNotice('');
+                    setStatus(next);
+                    paged.setPage(1);
                   }}
-                  className="w-full shrink-0 gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface sm:w-auto"
-                >
-                  <RefreshCw aria-hidden className="size-4" />
-                  Segarkan
-                </Button>
+                  items={FILTERS.map((filter) => ({
+                    id: filter,
+                    label: STATUS_LABELS[filter],
+                    badge: filterBadge(filter),
+                  }))}
+                />
               </div>
             </div>
           );

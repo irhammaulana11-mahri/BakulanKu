@@ -93,6 +93,7 @@ export const otpVerifyBody = z.strictObject({ phone: phoneSchema, code: otpCode 
 export const reauthBody = z.strictObject({ code: otpCode });
 export const reauthDone = z.object({ reauthUntil: dateTime });
 export const userSchema = z.object({ id, name: z.string(), phone: z.string(), isPlatformAdmin: z.boolean() });
+export const userProfileBody = z.strictObject({ name });
 export const sessionResponse = z.object({ user: userSchema });
 export const meResponse = z.object({
   user: userSchema,
@@ -285,6 +286,11 @@ export const adminSummary = z.object({
     since: dateTime.nullable().describe('Sejak kapan keadaan ini'),
     sentToday: count, failedToday: count,
   }).nullable(),
+  dailyActivity: z.array(z.object({
+    date,
+    transactions: count,
+    activeStores: count,
+  })).describe('Aktivitas 7 hari terakhir (WIB): jumlah transaksi dan toko aktif bertransaksi, tanpa nominal uang'),
 });
 
 /** The last messages the gateway did not take, newest first. When, what kind, which store, and a code for why; never a number or a text. */
@@ -382,6 +388,7 @@ export const storeSearchQuery = z.object({
 export const storeSearchResult = z.object({
   items: z.array(z.object({
     slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(), city: z.string().nullable(),
+    latitude: z.number().nullable(), longitude: z.number().nullable(),
     isOpen: z.boolean().nullable().describe('Kosong bila lapak belum mengisi jam buka'), isAcceptingOrders: z.boolean(),
     categories: z.array(z.string()).max(3),
   })),
@@ -774,6 +781,33 @@ export const storeSettings = z.object({
 export const storeSettingsBody = z.strictObject({
   acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), searchable: z.boolean(), openingHours: openingHoursInput.nullable(),
 }).partial();
+
+export const storeProfile = z.object({
+  id,
+  slug: z.string(),
+  name: z.string(),
+  marketId: id.nullable(),
+  marketName: z.string().nullable(),
+  marketCity: z.string().nullable(),
+  stall: z.string().nullable(),
+  goodsCategory: z.enum(GOODS_CATEGORIES),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  phone: z.string(),
+});
+export const storeProfileBody = z.strictObject({
+  name: name.optional(),
+  marketId: id.optional(),
+  stall: z.string().trim().min(1).max(40).nullable().optional(),
+  goodsCategory: z.enum(GOODS_CATEGORIES).optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+}).refine(
+  (v) => (v.latitude === undefined && v.longitude === undefined)
+    || (v.latitude === null && v.longitude === null)
+    || (typeof v.latitude === 'number' && typeof v.longitude === 'number'),
+  'Koordinat lintang dan bujur harus diisi keduanya atau dikosongkan keduanya.',
+);
 
 /**
  * The store's own bank account (W-07d, stage 3a). The number is never sent back whole: the owner sees the last four digits

@@ -2,9 +2,7 @@
 
 import { PLAN_LABELS, type Plan } from '@bakulanku/shared';
 import {
-  Activity,
   BarChart3,
-  Clock,
   MessageCircle,
   RefreshCw,
   ShieldAlert,
@@ -21,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
+import { useAdminRefresh } from './admin-shell';
 import { AdminStatCard } from './stat-card';
 
 type Summary = ResponseOf<'getAdminSummary'>;
@@ -256,55 +255,166 @@ function PlanDistributionChart({ byPlan, total }: { byPlan: Record<Plan, number>
   );
 }
 
-/** Horizontal progress-bar breakdown comparing registration activity. */
-function ActivityBarChart({
+function shortDayLabel(isoDate: string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/** 7-day WIB column chart for daily platform counts (transactions or active stores). */
+function DailySeriesChart({
+  headingId,
   title,
   subtitle,
-  headingId,
-  bars,
+  unitLabel,
+  series,
+  fillClass,
 }: {
+  headingId: string;
   title: string;
   subtitle: string;
-  headingId: string;
-  bars: { label: string; value: number; barClass: string }[];
+  unitLabel: string;
+  series: { date: string; value: number }[];
+  fillClass: string;
 }) {
-  const max = Math.max(1, ...bars.map((b) => b.value));
+  const max = Math.max(1, ...series.map((s) => s.value));
+  const total = series.reduce((sum, s) => sum + s.value, 0);
+  const chartHeight = 140;
+  const topPad = 24;
+  const barWidth = 32;
+  const gap = 36;
+  const startX = 58;
+
   return (
-    <section aria-labelledby={headingId} className="rounded-2xl border bg-card p-5 shadow-card">
-      <div className="flex items-center gap-2.5">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-success-soft text-success-strong">
-          <Activity aria-hidden className="size-4" />
-        </span>
-        <div>
-          <h2 id={headingId} className="text-lg font-extrabold">{title}</h2>
-          <p className="text-xs text-muted-foreground">{subtitle}</p>
+    <section aria-labelledby={headingId} className="flex h-full flex-col justify-between rounded-2xl border bg-card p-5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+            <BarChart3 aria-hidden className="size-4" />
+          </span>
+          <div>
+            <h2 id={headingId} className="text-lg font-extrabold">{title}</h2>
+            <p className="text-xs text-muted-foreground">{subtitle}</p>
+          </div>
         </div>
+        <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+          7 hari: <strong className="tabular-nums text-foreground">{total.toLocaleString('id-ID')} {unitLabel}</strong>
+        </span>
       </div>
-      <ul className="mt-5 space-y-3.5">
-        {bars.map(({ label, value, barClass }) => {
-          const widthPct = value === 0 ? 0 : Math.max(6, Math.round((value / max) * 100));
-          return (
-            <li key={label} className="space-y-1.5">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-foreground">{label}</span>
-                <span className="font-extrabold tabular-nums">{value.toLocaleString('id-ID')}</span>
-              </div>
-              <progress
-                aria-label={label}
-                value={widthPct}
-                max={100}
-                className={`block h-2.5 w-full appearance-none overflow-hidden rounded-full bg-surface [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-surface [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-all [&::-webkit-progress-value]:duration-300 [&::-moz-progress-bar]:rounded-full ${
-                  barClass === 'bg-success'
-                    ? '[&::-webkit-progress-value]:bg-success [&::-moz-progress-bar]:bg-success'
-                    : barClass === 'bg-danger'
-                      ? '[&::-webkit-progress-value]:bg-danger [&::-moz-progress-bar]:bg-danger'
-                      : '[&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary'
-                }`}
-              />
-            </li>
-          );
-        })}
-      </ul>
+
+      <div className="mt-4 overflow-x-auto">
+        <svg
+          viewBox="0 0 540 204"
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label={title}
+          className="mx-auto h-52 w-full max-w-[540px]"
+        >
+          {[0, 0.5, 1].map((ratio) => {
+            const y = topPad + chartHeight * (1 - ratio);
+            const tickVal = Math.round(max * ratio);
+            return (
+              <g key={ratio}>
+                <line
+                  x1="36"
+                  y1={y}
+                  x2="520"
+                  y2={y}
+                  className="stroke-border"
+                  strokeDasharray={ratio === 0 ? undefined : '4 4'}
+                  strokeWidth="1"
+                />
+                <text
+                  x="28"
+                  y={y + 4}
+                  textAnchor="end"
+                  className="fill-muted-foreground text-[11px] font-medium tabular-nums"
+                >
+                  {tickVal}
+                </text>
+              </g>
+            );
+          })}
+
+          {series.map((point, idx) => {
+            const x = startX + idx * (barWidth + gap);
+            const h = point.value === 0 ? 4 : Math.max(10, Math.round((point.value / max) * (chartHeight - 8)));
+            const y = topPad + chartHeight - h;
+            return (
+              <g key={point.date}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={barWidth}
+                  height={h}
+                  rx="6"
+                  className={`${fillClass} transition-all duration-300`}
+                />
+                <text
+                  x={x + barWidth / 2}
+                  y={y - 7}
+                  textAnchor="middle"
+                  className="fill-foreground text-xs font-extrabold tabular-nums"
+                >
+                  {point.value.toLocaleString('id-ID')}
+                </text>
+                <text
+                  x={x + barWidth / 2}
+                  y={topPad + chartHeight + 20}
+                  textAnchor="middle"
+                  className="fill-muted-foreground text-[11px] font-semibold"
+                >
+                  {shortDayLabel(point.date)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </section>
+  );
+}
+
+/** WhatsApp gateway health summary card paired with StoreHealthWidget. */
+function WhatsappHealthWidget({ whatsapp }: { whatsapp: NonNullable<Summary['whatsapp']> }) {
+  const statusText = whatsapp.state === 'ok' ? 'Lancar' : whatsapp.state === 'terputus' ? 'Terputus' : 'Belum ada kabar';
+  const badgeTone = whatsapp.state === 'terputus' ? 'bg-primary-soft text-primary-strong' : whatsapp.state === 'ok' ? 'bg-success-soft text-success-strong' : 'bg-chip text-foreground';
+  return (
+    <section aria-labelledby="widget-wa-health" className="flex h-full flex-col justify-between rounded-2xl border bg-card p-5 shadow-card">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+              <MessageCircle aria-hidden className="size-4" />
+            </span>
+            <div>
+              <h2 id="widget-wa-health" className="text-lg font-extrabold">Pengiriman WhatsApp</h2>
+              <p className="text-xs text-muted-foreground">{whatsappHint(whatsapp)}</p>
+            </div>
+          </div>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${badgeTone}`}>
+            {statusText}
+          </span>
+        </div>
+        <ul className="mt-5 space-y-3">
+          <li className="flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3">
+            <span className="text-sm font-semibold text-foreground">Terkirim hari ini</span>
+            <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-sm font-extrabold tabular-nums text-success-strong">
+              {whatsapp.sentToday.toLocaleString('id-ID')}
+            </span>
+          </li>
+          <li className="flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3">
+            <span className="text-sm font-semibold text-foreground">Gagal hari ini</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-sm font-extrabold tabular-nums ${whatsapp.failedToday > 0 ? 'bg-primary-soft text-primary-strong' : 'bg-chip text-foreground'}`}>
+              {whatsapp.failedToday.toLocaleString('id-ID')}
+            </span>
+          </li>
+        </ul>
+      </div>
+      <div className="mt-4 border-t pt-3 text-right">
+        <Link href="/admin/whatsapp" className="inline-flex min-h-12 items-center text-xs font-bold text-primary-strong underline-offset-4 hover:underline">
+          Pengaturan WhatsApp →
+        </Link>
+      </div>
     </section>
   );
 }
@@ -364,6 +474,11 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
     }
   }, [onAccessLost]);
   useEffect(() => void load(), [load]);
+  useAdminRefresh({
+    onRefresh: load,
+    loading,
+    note: data ? `Angka per ${formatTime(data.generatedAt)} · "Hari ini" menurut WIB` : undefined,
+  });
 
   if (!data) {
     if (error !== undefined) return <ErrorBlock error={error} onRetry={load} retrying={loading} />;
@@ -373,19 +488,9 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
-        <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock aria-hidden className="size-4 text-primary-strong" />
-          <span>Angka per {formatTime(data.generatedAt)} · &quot;Hari ini&quot; menurut WIB</span>
-        </p>
-        <Button type="button" variant="outline" onClick={load} loading={loading} className="gap-2 text-sm">
-          <RefreshCw aria-hidden className="size-4" />
-          Muat ulang
-        </Button>
-      </div>
 
-      {/* KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* KPI Strip: 4 balanced cards */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <AdminStatCard
           icon={UserCheck}
           label="Perlu diperiksa"
@@ -413,15 +518,6 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
           href="/admin/pengguna"
           actionLabel="Lihat pengguna"
         />
-        {data.whatsapp && (
-          <AdminStatCard
-            icon={MessageCircle}
-            label="Pengiriman WhatsApp"
-            value={data.whatsapp.state === 'ok' ? 'Lancar' : data.whatsapp.state === 'terputus' ? 'Terputus' : 'Belum ada kabar'}
-            hint={whatsappHint(data.whatsapp)}
-            tone={data.whatsapp.state === 'terputus' ? 'warning' : data.whatsapp.state === 'ok' ? 'success' : 'neutral'}
-          />
-        )}
         <AdminStatCard
           icon={ShieldAlert}
           label="Percobaan ditolak"
@@ -443,25 +539,40 @@ export function AdminSummary({ onAccessLost }: { onAccessLost: (error: unknown) 
         </div>
       </div>
 
-      {/* Visual Charts Row 2 (Horizontal Breakdown + Store Health) */}
+      {/* Visual Charts Row 2: Daily Transactions & Daily Active Stores */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <ActivityBarChart
-            headingId="chart-aktivitas"
-            title="Rincian Aktivitas Pendaftaran"
-            subtitle="Perbandingan proporsi setiap tahap pendaftaran pedagang"
-            bars={[
-              { label: 'Menunggu diperiksa', value: reg.waiting, barClass: 'bg-primary' },
-              { label: 'Belum isi kode OTP', value: reg.waitingForCode, barClass: 'bg-chip' },
-              { label: 'Masuk hari ini', value: reg.receivedToday, barClass: 'bg-primary-strong' },
-              { label: 'Disetujui hari ini', value: reg.decidedToday.approved, barClass: 'bg-success' },
-              { label: 'Ditolak hari ini', value: reg.decidedToday.rejected, barClass: 'bg-destructive' },
-            ]}
+        <div className="lg:col-span-6">
+          <DailySeriesChart
+            headingId="chart-transaksi-harian"
+            title="Grafik Aktivitas Transaksi Harian"
+            subtitle="Jumlah pesanan masuk 7 hari terakhir (WIB, tanpa nominal uang)"
+            unitLabel="transaksi"
+            fillClass="fill-primary"
+            series={data.dailyActivity.map((d) => ({ date: d.date, value: d.transactions }))}
           />
         </div>
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
+          <DailySeriesChart
+            headingId="chart-toko-aktif-harian"
+            title="Grafik Toko Aktif Harian"
+            subtitle="Jumlah toko yang menerima pesanan 7 hari terakhir (WIB)"
+            unitLabel="toko"
+            fillClass="fill-success"
+            series={data.dailyActivity.map((d) => ({ date: d.date, value: d.activeStores }))}
+          />
+        </div>
+      </div>
+
+      {/* Row 3: Store Health + WhatsApp Health */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className={data.whatsapp ? 'lg:col-span-6' : 'lg:col-span-12'}>
           <StoreHealthWidget stores={stores} />
         </div>
+        {data.whatsapp && (
+          <div className="lg:col-span-6">
+            <WhatsappHealthWidget whatsapp={data.whatsapp} />
+          </div>
+        )}
       </div>
 
       {data.whatsapp && <WhatsappFailures />}

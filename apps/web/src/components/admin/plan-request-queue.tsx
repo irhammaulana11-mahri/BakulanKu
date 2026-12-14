@@ -1,9 +1,10 @@
 'use client';
 
 import { PLAN_LABELS, formatRupiah } from '@bakulanku/shared';
-import { Banknote, CheckCircle2, ChevronRight, Clock, Crown, ExternalLink, Eye, FileText, RefreshCw, Wallet, XCircle } from 'lucide-react';
+import { Banknote, CheckCircle2, ChevronRight, Clock, Crown, ExternalLink, Eye, FileText, Search, Wallet, X, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { formatTime } from '@/app/(admin)/admin/labels';
+import { useAdminRefresh } from '@/components/admin/admin-shell';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
 import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
@@ -14,10 +15,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextAreaField } from '@/components/ui/text-area-field';
-import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { REQUEST_STATUS_LABELS, adminProofUrl } from '@/lib/billing/plan-request';
 import { ConfirmDialog } from './confirm-dialog';
@@ -127,6 +126,14 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
     );
   }
 
+  useAdminRefresh({
+    onRefresh: () => void load(),
+    loading,
+    note: lastUpdated
+      ? `Diperbarui ${formatTime(lastUpdated)} · Pilih permohonan untuk memeriksa bukti transfer`
+      : undefined,
+  });
+
   const tabs: AdminTabItem<Filter>[] = [
     { id: 'menunggu_review', label: 'Perlu diperiksa', badge: pending > 0 ? pending : undefined },
     { id: 'disetujui', label: 'Disetujui' },
@@ -137,72 +144,69 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
   const headClass = 'px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground';
 
   const queueHeader = (
-    <div className="space-y-3 border-b bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="plan-queue-heading" className="text-lg font-extrabold">Daftar Permohonan Paket</h2>
-          <p className="text-xs text-muted-foreground">
-            {lastUpdated
-              ? `Diperbarui ${formatTime(lastUpdated)} · Pilih permohonan untuk memeriksa bukti transfer`
-              : 'Pilih permohonan untuk memeriksa bukti transfer dan mengambil keputusan'}
-          </p>
-        </div>
-        <div className="overflow-x-auto pb-1">
-          <AdminTabs
-            ariaLabel="Status permohonan"
-            value={filter}
-            onChange={(next) => {
-              setNotice('');
-              setFilter(next);
+    <div className="flex flex-col gap-3 border-b bg-card p-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:min-w-0 lg:flex-1">
+        <div className="relative w-full sm:max-w-sm">
+          <label htmlFor="plan-request-search" className="sr-only">Cari permohonan</label>
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            id="plan-request-search"
+            type="search"
+            autoComplete="off"
+            placeholder="Cari nama toko atau paket…"
+            title="Cari permohonan berdasarkan nama toko atau nama paket"
+            value={q}
+            onChange={(event) => {
+              setQ(event.target.value);
               paged.setPage(1);
             }}
-            items={tabs}
+            className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
+          {q && (
+            <button
+              type="button"
+              onClick={() => {
+                setQ('');
+                paged.setPage(1);
+              }}
+              aria-label="Hapus pencarian"
+              className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          )}
+        </div>
+
+        <div className="sm:w-44">
+          <label htmlFor="plan-request-filter" className="sr-only">Paket</label>
+          <select
+            id="plan-request-filter"
+            title="Saring permohonan berdasarkan paket"
+            value={planFilter}
+            onChange={(event) => {
+              setPlanFilter(event.target.value);
+              paged.setPage(1);
+            }}
+            className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+          >
+            <option value="semua">Semua paket</option>
+            <option value="pedagang">{PLAN_LABELS.pedagang}</option>
+            <option value="juragan">{PLAN_LABELS.juragan}</option>
+          </select>
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-7 md:col-span-8">
-            <TextField
-              subtle
-              label="Cari permohonan"
-              type="search"
-              placeholder="Nama toko atau nama paket…"
-              value={q}
-              onChange={(event) => {
-                setQ(event.target.value);
-                paged.setPage(1);
-              }}
-            />
-          </div>
-          <div className="sm:col-span-5 md:col-span-4">
-            <SearchDropdown
-              label="Paket"
-              value={planFilter}
-              onChange={(val) => {
-                setPlanFilter(val);
-                paged.setPage(1);
-              }}
-              searchPlaceholder="Cari paket…"
-              options={[
-                { value: 'semua', label: 'Semua paket' },
-                { value: 'pedagang', label: PLAN_LABELS.pedagang },
-                { value: 'juragan', label: PLAN_LABELS.juragan },
-              ]}
-            />
-          </div>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          loading={loading}
-          onClick={() => void load()}
-          className="w-full shrink-0 gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface sm:w-auto"
-        >
-          <RefreshCw aria-hidden className="size-4" />
-          Segarkan
-        </Button>
+      <div className="overflow-x-auto pb-1 lg:pb-0">
+        <AdminTabs
+          ariaLabel="Status permohonan"
+          value={filter}
+          onChange={(next) => {
+            setNotice('');
+            setFilter(next);
+            paged.setPage(1);
+          }}
+          items={tabs}
+        />
       </div>
     </div>
   );
@@ -269,7 +273,7 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
       </div>
 
       {/* Unified Queue Card */}
-      <section aria-labelledby="plan-queue-heading" className="space-y-4">
+      <section aria-label="Daftar Permohonan Paket" className="space-y-4">
         <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
         {wide ? (

@@ -295,6 +295,20 @@
       "when": 1798036603972,
       "tag": "0041_bukti_pendaftaran",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798123003972,
+      "tag": "0042_admin_daily_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798209403972,
+      "tag": "0043_toko_location_grant",
+      "breakpoints": true
     }
   ]
 }

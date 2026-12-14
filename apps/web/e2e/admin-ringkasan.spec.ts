@@ -13,6 +13,15 @@ const summary = {
   registrations: { waiting: 4, waitingForCode: 2, oldestWaitingAt: '2026-12-07T01:00:00.000Z', decidedToday: { approved: 1, rejected: 2 }, receivedToday: 5 },
   users: { total: 31 }, audit: { refusedToday: 6 },
   whatsapp: { state: 'terputus' as const, since: '2026-12-09T03:00:00.000Z', sentToday: 12, failedToday: 3 },
+  dailyActivity: [
+    { date: '2026-12-03', transactions: 12, activeStores: 5 },
+    { date: '2026-12-04', transactions: 18, activeStores: 6 },
+    { date: '2026-12-05', transactions: 15, activeStores: 6 },
+    { date: '2026-12-06', transactions: 22, activeStores: 8 },
+    { date: '2026-12-07', transactions: 19, activeStores: 7 },
+    { date: '2026-12-08', transactions: 25, activeStores: 9 },
+    { date: '2026-12-09', transactions: 28, activeStores: 10 },
+  ],
 };
 const base = {
   'GET /v1/me': (() => ok(apiSchema.meResponse, { user: admin, stores: [] })) as Responder,

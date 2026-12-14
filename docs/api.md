@@ -41,6 +41,7 @@
 | `POST /v1/auth/logout` | Akhiri sesi | login |
 | `POST /v1/auth/logout-all` | Akhiri sesi di semua perangkat | login |
 | `GET /v1/me` | Profil, toko, dan izin pengguna | login |
+| `PATCH /v1/me` | Ubah nama profil pengguna (tanpa nomor HP) | login |
 
 ## Pendaftaran
 
@@ -153,6 +154,8 @@
 | `DELETE /v1/merchant/stores/{storeId}/blocked-numbers/{blockedId}` | Buka blokir nomor (diaudit) | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan dan jam buka | `toko.pengaturan` |
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/profile` | Profil lapak, pasar, los, dan titik koordinat peta | `toko.pengaturan` |
+| `PATCH /v1/merchant/stores/{storeId}/profile` | Ubah nama lapak, pasar, los, kategori, dan titik koordinat (tanpa nomor HP) | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
 | `GET /v1/merchant/stores/{storeId}/qris` | QRIS statis milik toko (kodenya juga terlihat pembeli yang memesan) | `toko.pengaturan` |

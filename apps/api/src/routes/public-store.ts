@@ -56,16 +56,32 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
     'GET /v1/search/stores': async (request) => {
       const query = request.query as z.infer<typeof apiSchema.storeSearchQuery>;
       const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
-      const rows = await read(async (tx) => (await tx.execute<{
-        slug: string; nama: string; los: string | null; nama_pasar: string | null; kota: string | null;
-        jam_buka: { open: string; close: string; days: number[] } | null; zona_waktu: string; terima_pesanan_online: boolean; kategori: string[];
-      }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset})`)).rows);
+      const { rows, coords } = await read(async (tx) => {
+        const found = (await tx.execute<{
+          slug: string; nama: string; los: string | null; nama_pasar: string | null; kota: string | null;
+          jam_buka: { open: string; close: string; days: number[] } | null; zona_waktu: string; terima_pesanan_online: boolean; kategori: string[];
+        }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset})`)).rows;
+        const slugs = found.slice(0, SEARCH_PAGE).map((r) => r.slug);
+        const coordRows = slugs.length > 0
+          ? await tx.select({ slug: s.stores.slug, latitude: s.stores.latitude, longitude: s.stores.longitude })
+              .from(s.stores).where(and(inArray(s.stores.slug, slugs), eq(s.stores.status, 'aktif')))
+          : [];
+        return {
+          rows: found,
+          coords: new Map(coordRows.map((c) => [c.slug, c])),
+        };
+      });
       const now = deps.now();
       return {
-        items: rows.slice(0, SEARCH_PAGE).map((r) => ({
-          slug: r.slug, name: r.nama, stall: r.los, marketName: r.nama_pasar, city: r.kota,
-          isOpen: isOpenAt(r.jam_buka, r.zona_waktu, now), isAcceptingOrders: r.terima_pesanan_online, categories: r.kategori,
-        })),
+        items: rows.slice(0, SEARCH_PAGE).map((r) => {
+          const coord = coords.get(r.slug);
+          return {
+            slug: r.slug, name: r.nama, stall: r.los, marketName: r.nama_pasar, city: r.kota,
+            latitude: coord?.latitude != null ? Number(coord.latitude) : null,
+            longitude: coord?.longitude != null ? Number(coord.longitude) : null,
+            isOpen: isOpenAt(r.jam_buka, r.zona_waktu, now), isAcceptingOrders: r.terima_pesanan_online, categories: r.kategori,
+          };
+        }),
         nextCursor: rows.length > SEARCH_PAGE ? String(offset + SEARCH_PAGE) : null,
       };
     },
