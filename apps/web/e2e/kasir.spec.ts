@@ -1,4 +1,4 @@
-import { POS_VOID_WINDOW_HOURS, apiSchema } from '@bakulanku/shared';
+import { apiSchema } from '@bakulanku/shared';
 import { expect, test } from '@playwright/test';
 import { PRODUCT, SCREENSHOTS, checkA11y, fail, merchantRoutes, mockApi, products, scrollWidth, smallTargets, storePath } from './support/merchant';
 
@@ -43,7 +43,7 @@ test.describe('Kasir', () => {
     await page.screenshot({ path: `${SCREENSHOTS}/kasir-bayar-360.png` });
     await page.getByRole('button', { name: /Selesai/ }).click();
     await expect(page.getByRole('heading', { name: 'Penjualan #57 selesai' })).toBeVisible();
-    await expect(page.getByText('Kembalian Rp3.500')).toBeVisible();
+    await expect(page.getByText('Kembalian Rp3.500').first()).toBeVisible();
 
     const post = calls.find((c) => c.method === 'POST')!;
     expect(post.body).toEqual({ items: [{ productId: PRODUCT.kopi, unitId: expect.any(String), quantity: '1' }], paymentChannel: 'tunai' });
@@ -57,8 +57,9 @@ test.describe('Kasir', () => {
     const calls = await mockApi(page, merchantRoutes(route((r) => sale(r.postDataJSON(), 30000))));
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Cabai rawit/ }).click();
-    await page.getByLabel(/Berat/).fill('0,5');
-    await page.getByRole('button', { name: 'Tambah ke penjualan' }).click();
+    for (let i = 0; i < 5; i += 1) {
+      await page.getByRole('button', { name: 'Kurangi Cabai rawit' }).click();
+    }
     await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp30.000');
     await page.getByRole('button', { name: /1 jenis barang/ }).click();
     await page.getByRole('radio', { name: 'QRIS' }).check();
@@ -157,7 +158,6 @@ test.describe('Kasir', () => {
     await mockApi(page, merchantRoutes({ [`GET ${storePath('/customers')}`]: () => customers }));
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Sabun Lifebuoy/ }).click();
-    await page.getByRole('button', { name: 'Tambah ke penjualan' }).click();
     await page.getByRole('button', { name: /1 jenis barang/ }).click();
     await page.getByRole('radio', { name: 'Bon' }).check();
     await page.getByLabel('Bon atas nama').click();
@@ -185,12 +185,11 @@ test.describe('Kasir', () => {
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
     await checkA11y(page);
-    await page.getByRole('button', { name: 'Menu lainnya untuk #57' }).click();
-    await page.getByRole('menuitem', { name: 'Batalkan transaksi' }).click();
+    await page.getByRole('button', { name: 'Batalkan transaksi #57' }).click();
     await page.getByLabel('Alasan pembatalan').fill('Salah catat');
     await page.getByRole('button', { name: 'Ya, batalkan' }).click();
     await expect(page.getByText('Penjualan #57 dibatalkan.')).toBeVisible();
-    await expect(page.getByRole('list').getByText('Dibatalkan', { exact: true })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: '#57' }).getByText('Dibatalkan', { exact: true })).toBeVisible();
     expect(voidBody).toEqual({ reason: 'Salah catat' });
   });
 
@@ -198,7 +197,7 @@ test.describe('Kasir', () => {
     const item = [{ productId: PRODUCT.kopi, unitId: '00000000-0000-4000-8000-000000000501', quantity: '1' }];
     const recent = {
       ...sale({ items: item }, 1500).body,
-      createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      createdAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
     };
     const old = {
       ...sale({ items: item }, 2000).body,
@@ -213,11 +212,9 @@ test.describe('Kasir', () => {
     const recentCard = page.getByRole('listitem').filter({ hasText: '#57' });
     const oldCard = page.getByRole('listitem').filter({ hasText: '#56' });
 
-    await expect(recentCard.getByRole('button', { name: 'Menu lainnya untuk #57' })).toBeVisible();
-    await expect(oldCard.getByRole('button', { name: /Menu lainnya/ })).toHaveCount(0);
-    await expect(
-      oldCard.getByText(`Sudah lewat ${POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.`),
-    ).toBeVisible();
+    await expect(recentCard.getByRole('button', { name: 'Batalkan transaksi #57' })).toBeEnabled();
+    await expect(oldCard.getByRole('button', { name: 'Batalkan transaksi #56' })).toBeDisabled();
+    await expect(oldCard.getByRole('button', { name: 'Batalkan transaksi #56' })).toHaveAttribute('title', /Batas pembatalan/);
 
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);

@@ -119,7 +119,7 @@ export function MoreScreen() {
                 aria-selected={active}
                 onClick={() => setPreferredTab(id)}
                 className={cn(
-                  'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:text-sm',
+                  'inline-flex min-h-12 min-w-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:text-sm',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   active
                     ? 'bg-primary text-primary-foreground shadow-xs'

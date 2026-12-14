@@ -98,7 +98,7 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
     await expect(page.getByText('Menunggu total harga').first()).toBeVisible();
     await expect(page.getByText('1 renceng · Rp14.000 / renceng')).toBeVisible();
     await expect(page.getByText('Kopi ABC Susu')).toBeVisible();
-    await expect(page.getByText('Total kalau pengganti disetujui')).toBeVisible();
+    await expect(page.getByText('Total bila setuju ganti')).toBeVisible();
     await expect(page.getByText('Rp31.500').first()).toBeVisible();
 
     // Timeline reflects history entries.
@@ -194,7 +194,7 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
     const dialog = page.locator('dialog[open]');
     await dialog.getByRole('radio', { name: 'Salah pesan barang' }).check();
     await checkScreen(page, 'dialog[open]');
-    await dialog.getByRole('button', { name: 'Ya, batalkan pesanan' }).click();
+    await dialog.getByRole('button', { name: 'Ya, batalkan' }).click();
 
     await expect(page.getByText('Dibatalkan').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Batalkan pesanan' })).toHaveCount(0);

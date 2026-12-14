@@ -186,7 +186,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
                               type="button"
                               aria-pressed={checked}
                               onClick={() => setCheckedItems((prev) => ({ ...prev, [key]: !checked }))}
-                              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-surface"
+                              className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-surface"
                             >
                               <span className="flex min-w-0 items-center gap-2.5">
                                 <span
@@ -313,7 +313,7 @@ function PickupForm({ orderId }: { orderId?: string }) {
                   placeholder="Cari nama pembeli atau nomor pesanan…"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="min-h-10 w-full rounded-xl border border-border bg-surface/50 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+                  className="min-h-12 w-full rounded-xl border border-border bg-surface/50 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
                 />
               </div>
             )}

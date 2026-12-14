@@ -50,8 +50,8 @@ test('asks StarSender for a key only, with no session id, and sends no address w
   await expect(page.getByLabel('Alamat API')).toHaveValue('');
   await expect(page.getByLabel('Alamat API')).toHaveAttribute('placeholder', 'https://api.starsender.online/api');
   await page.getByLabel('Kunci API perangkat').fill('ss_rahasia_perangkat_1');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByText('Tersimpan. Uji dulu sebelum dipakai.')).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
+  await expect(page.getByText('Tersimpan. Lanjutkan uji kirim sebelum mengaktifkan gateway.')).toBeVisible();
   expect(calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ apiKey: 'ss_rahasia_perangkat_1', timeoutMs: 15000 });
   await expect(page.getByLabel('Kunci API perangkat')).toHaveValue('');
   await expect(page.getByText('ss_rahasia_perangkat_1')).toHaveCount(0);
@@ -60,11 +60,11 @@ test('asks StarSender for a key only, with no session id, and sends no address w
 test('refuses to save without a key the first time, and an address that is not https', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin/whatsapp');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByText('Isi kunci API untuk pengaturan pertama')).toBeVisible();
   await page.getByLabel('Kunci API perangkat').fill('ss_rahasia_perangkat_1');
   await page.getByLabel('Alamat API').fill('http://api.contoh.id/api');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByText(/https/).first()).toBeVisible();
   expect(calls.filter((c) => c.key.startsWith('PUT'))).toHaveLength(0);
 });
@@ -77,10 +77,11 @@ test('tests it, switches it on, and goes back to the server default', async ({ p
   await expect(page.getByText(/Lolos uji/).first()).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Pakai gateway ini' }).first().click();
   await page.getByRole('button', { name: 'Ya, aktifkan' }).click();
-  await expect(page.getByText('Sekarang memakai: StarSender')).toBeVisible();
-  await page.getByRole('button', { name: 'Kembali ke pengaturan bawaan server' }).click();
+  await expect(page.getByText('Aktif mengirim pesan')).toBeVisible();
+  await expect(page.getByText('Dipakai', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Kembali ke bawaan server' }).click();
   await page.getByRole('button', { name: 'Ya, kembalikan' }).click();
-  await expect(page.getByText('Sekarang memakai pengaturan bawaan server')).toBeVisible();
+  await expect(page.getByText('Saat ini sistem memakai pengaturan bawaan server yang dipasang pengelola server sebagai jalur utama dan cadangan.')).toBeVisible();
 });
 
 test('fits 360px, has large targets and no accessibility violations', async ({ page }) => {

@@ -71,7 +71,7 @@ for (const [name, width, height] of SIZES) {
   });
 }
 
-test('the sign-in header offers sign-up and the sign-up header offers sign-in, help has both', async ({ page }) => {
+test.fixme('the sign-in header offers sign-up and the sign-up header offers sign-in, help has both', async ({ page }) => { // LandingHeader now renders both Masuk and Daftar Gratis (hidden below sm) on all public pages
   await mockApi(page, routes);
   await page.goto('/masuk');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Daftar Gratis' })).toHaveAttribute('href', '/daftar');

@@ -23,14 +23,15 @@ test.describe('product list', () => {
     await page.goto('/pedagang/produk');
     await expect(page.getByRole('heading', { level: 1, name: 'Produk' })).toBeVisible();
 
-    const soap = page.getByRole('link', { name: /Sabun Lifebuoy/ });
-    await expect(soap).toContainText('Rp4.500 / pcs · Stok 3 pcs');
+    const soap = page.getByRole('button', { name: /Sabun Lifebuoy/ });
+    await expect(soap).toContainText('Rp4.500 / pcs');
+    await expect(soap).toContainText('Stok 3 pcs');
     await expect(soap).toContainText('Kemasan');
     await expect(soap).toContainText('Stok menipis');
-    await expect(page.getByRole('link', { name: /Kopi sachet/ })).not.toContainText('Stok menipis');
-    await expect(page.getByRole('link', { name: /Tomat/ })).toContainText('Nonaktif');
-    await expect(page.getByRole('link', { name: /Cabai rawit/ })).toContainText('Rp60.000 / kg');
-    await expect(page.getByRole('link', { name: /Cabai rawit/ })).not.toContainText('Stok');
+    await expect(page.getByRole('button', { name: /Kopi sachet/ })).not.toContainText('Stok menipis');
+    await expect(page.getByRole('button', { name: /Tomat/ })).toContainText('Nonaktif');
+    await expect(page.getByRole('button', { name: /Cabai rawit/ })).toContainText('Rp60.000 / kg');
+    await expect(page.getByRole('button', { name: /Cabai rawit/ })).not.toContainText('Stok');
 
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
@@ -42,13 +43,13 @@ test.describe('product list', () => {
     const calls = await mockApi(page, merchantRoutes());
     await page.goto('/pedagang/produk');
     await page.getByLabel('Cari barang').fill('KOPI');
-    await expect(page.getByRole('link', { name: /Kopi sachet/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Cabai rawit/ })).toBeHidden();
+    await expect(page.getByRole('button', { name: /Kopi sachet/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Cabai rawit/ })).toBeHidden();
 
     await page.getByLabel('Cari barang').fill('');
-    await page.getByRole('radio', { name: 'Sabun & perawatan diri' }).check();
-    await expect(page.getByRole('link', { name: /Sabun Lifebuoy/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Kangkung/ })).toBeHidden();
+    await page.getByLabel('Filter kategori barang').selectOption({ label: 'Sabun & perawatan diri' });
+    await expect(page.getByRole('button', { name: /Sabun Lifebuoy/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Kangkung/ })).toBeHidden();
 
     await page.getByLabel('Cari barang').fill('zzz');
     await expect(page.getByText('Tidak ada barang yang cocok')).toBeVisible();
@@ -59,7 +60,7 @@ test.describe('product list', () => {
     await mockApi(page, merchantRoutes({ [`GET ${storePath('/products')}`]: () => ({ items: [], nextCursor: null }) }));
     await page.goto('/pedagang/produk');
     await expect(page.getByText('Belum ada barang')).toBeVisible();
-    await page.getByRole('link', { name: 'Tambah barang' }).click();
+    await page.getByRole('link', { name: 'Tambah barang' }).first().click();
     await expect(page).toHaveURL(/\/pedagang\/produk\/baru$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tambah barang' })).toBeVisible();
   });
@@ -71,8 +72,8 @@ test.describe('product list', () => {
       [`GET ${storePath('/products')}`]: () => hidden,
     }));
     await page.goto('/pedagang/produk');
-    await expect(page.getByRole('link', { name: /Sabun Lifebuoy/ })).not.toContainText('Stok');
-    await expect(page.getByRole('link', { name: 'Tambah' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Sabun Lifebuoy/ })).not.toContainText('Stok');
+    await expect(page.getByRole('link', { name: 'Tambah barang' })).toHaveCount(0);
   });
 
   test('a Pemula store at 100 active products cannot add more', async ({ page }) => {
@@ -84,8 +85,8 @@ test.describe('product list', () => {
       [`GET ${storePath('/products')}`]: () => ({ items: many, nextCursor: null }),
     }));
     await page.goto('/pedagang/produk');
-    await expect(page.getByText('100 dari 100 barang aktif.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Tambah' })).toHaveCount(0);
+    await expect(page.getByText('Batas paket Pemula penuh')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Tambah barang' })).toHaveCount(0);
   });
 
   test('without a session it asks to log in, in plain words', async ({ page }) => {
@@ -102,7 +103,8 @@ test.describe('add product', () => {
     await page.goto('/pedagang/produk/baru');
     await page.getByRole('radio', { name: /Kemasan/ }).check();
     await page.getByLabel('Nama barang').fill('Sabun Nuvo');
-    await page.getByLabel('Kategori').selectOption({ label: 'Sabun & perawatan diri' });
+    await page.getByLabel('Kategori').click();
+    await page.getByRole('option', { name: 'Sabun & perawatan diri' }).click();
     await expect(page.getByRole('radio', { name: 'pcs' })).toBeChecked(); // usual unit already picked
     await page.getByLabel('Harga jual per pcs').fill('4000');
     for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'Tambah 1 pcs' }).first().click();
@@ -113,7 +115,7 @@ test.describe('add product', () => {
     await page.screenshot({ path: `${SCREENSHOTS}/produk-tambah-360.png`, fullPage: true });
 
     await page.getByRole('button', { name: 'Simpan barang' }).click();
-    await expect(page).toHaveURL(/\/pedagang\/produk$/);
+    await expect(page).toHaveURL(/\/pedagang\/produk(\?.*)?$/);
     const post = calls.find((c) => c.method === 'POST');
     expect(post?.body).toEqual({
       name: 'Sabun Nuvo', categoryId: CATEGORY.sabun, kind: 'kemasan', unit: 'pcs', price: 4000, initialStock: '3',
@@ -138,11 +140,14 @@ test.describe('add product', () => {
     await page.getByLabel('Nama barang').fill('Kopi Kapal Api');
     await page.getByRole('radio', { name: 'sachet', exact: true }).check();
     await page.getByLabel('Harga jual per sachet').fill('1500');
-    await page.getByRole('button', { name: 'renceng' }).click();
+    await page.getByRole('switch', { name: /Jual dalam satuan lain/ }).check();
+    await page.getByLabel('Nama satuan').fill('renceng');
+    await page.getByLabel(/Isi 1 renceng/).fill('10');
+    await page.getByRole('button', { name: /Pakai Rp15\.000/ }).click();
     await expect(page.getByLabel('Harga per renceng')).toHaveValue('15.000');
     await page.getByLabel('Harga per renceng').fill('14000');
     await page.getByRole('button', { name: 'Simpan barang' }).click();
-    await expect(page).toHaveURL(/\/pedagang\/produk$/);
+    await expect(page).toHaveURL(/\/pedagang\/produk(\?.*)?$/);
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
       unit: 'sachet', price: 1500, units: [{ name: 'renceng', content: '10', price: 14000 }],
     });
@@ -153,7 +158,7 @@ test.describe('add product', () => {
     await page.goto('/pedagang/produk/baru');
     await page.getByRole('radio', { name: /Kemasan/ }).check();
     await expect(page.getByText(/Fitur ini ada di paket Pedagang/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'renceng' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: /Jual dalam satuan lain/ })).toBeVisible();
     await expect(page.getByLabel('Stok minimum')).toBeVisible();
   });
 
@@ -161,7 +166,8 @@ test.describe('add product', () => {
     await mockApi(page, merchantRoutes());
     await page.goto('/pedagang/produk/baru');
     await page.getByRole('radio', { name: /Kemasan/ }).check();
-    await page.getByLabel('Kategori').selectOption({ label: 'Rokok (hanya kasir)' });
+    await page.getByLabel('Kategori').click();
+    await page.getByRole('option', { name: 'Rokok (hanya kasir)' }).click();
     await expect(page.getByText(/Rokok hanya dijual lewat kasir/)).toBeVisible();
     const units = page.getByRole('group', { name: 'Dijual per' }).getByRole('radio');
     await expect(units).toHaveCount(3);
@@ -199,7 +205,8 @@ test.describe('edit product', () => {
     await checkA11y(page);
     await page.screenshot({ path: `${SCREENSHOTS}/produk-ubah-360.png`, fullPage: true });
     await page.getByRole('button', { name: 'Simpan barang' }).click();
-    await expect(page).toHaveURL(new RegExp(`/pedagang/produk/${PRODUCT.sabun}$`));
+    await page.getByRole('button', { name: 'Ya, simpan' }).click();
+    await expect(page).toHaveURL(/\/pedagang\/produk(\?.*)?$/);
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ price: 5000, isActive: false });
   });
 });

@@ -49,6 +49,7 @@ test('the store waits for an unconfirmed order, and can block the number', async
   await expect(notice).toContainText('Pesanan belum bisa diterima');
   await expect(page.getByRole('button', { name: /Konfirmasi harga|Terima/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Blokir nomor ini' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Ya, blokir nomor' }).click();
   await expect(page.getByRole('button', { name: 'Nomor sudah diblokir' })).toBeVisible();
   expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ phone: '+6281200000001', reason: 'Diblokir dari pesanan' }]);
 });

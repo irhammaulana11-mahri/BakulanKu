@@ -21,7 +21,7 @@ test('the list shows each purchase, and a tap opens its lines', async ({ page })
   await page.goto('/pedagang/kulakan');
   await expect(page.getByRole('heading', { name: 'Kulakan' })).toBeVisible();
   await expect(page.getByText(/1 barang · Pak Haji/)).toBeVisible();
-  await page.getByRole('button', { name: /Rp\s?48\.000/ }).click();
+  await page.getByRole('button', { name: /^Rp\s?48\.000/ }).click();
   await expect(page.getByRole('dialog').getByText('Kopi sachet')).toBeVisible();
   await expect(page.getByRole('dialog').getByText('Pasar subuh')).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
@@ -74,7 +74,7 @@ test('the owner cancels with a reason; a refusal is shown and the sheet stays', 
     },
   }));
   await page.goto('/pedagang/kulakan');
-  await page.getByRole('button', { name: /Rp\s?48\.000/ }).click();
+  await page.getByRole('button', { name: /^Rp\s?48\.000/ }).click();
   await page.getByRole('button', { name: 'Batalkan kulakan' }).click();
   await page.getByLabel('Alasan pembatalan').fill('Barang tidak jadi dikirim');
   await page.getByRole('button', { name: 'Ya, batalkan kulakan' }).click();
@@ -85,7 +85,7 @@ test('the owner cancels with a reason; a refusal is shown and the sheet stays', 
 test('an employee with the grant records but cannot cancel; without it sees no access; Pemula has the screen too', async ({ page }) => {
   await mockApi(page, ownerRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'kulakan.catat']) }));
   await page.goto('/pedagang/kulakan');
-  await page.getByRole('button', { name: /Rp\s?48\.000/ }).click();
+  await page.getByRole('button', { name: /^Rp\s?48\.000/ }).click();
   await expect(page.getByRole('dialog').getByText('Kopi sachet')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Batalkan kulakan' })).toHaveCount(0);
 

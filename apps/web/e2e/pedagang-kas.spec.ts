@@ -169,10 +169,10 @@ test.describe('merchant cash book & expenses (T26)', () => {
     expect(keys[0]).toBe(keys[1]);
 
     // Switch to Expenses tab and void the newly added expense.
-    await page.getByRole('radio', { name: 'Pengeluaran' }).check();
+    await page.getByRole('tab', { name: /Pengeluaran/ }).click();
     await expect(page.getByText('Retribusi harian')).toBeVisible();
     const newRow = page.locator('li', { hasText: 'Retribusi harian' });
-    await newRow.getByRole('button', { name: 'Batalkan' }).click();
+    await newRow.getByRole('button', { name: /Batalkan/ }).click();
     const voidDialog = page.locator('dialog[open]');
     await expect(voidDialog).toContainText('Retribusi Rp5.000');
     await voidDialog.getByLabel('Alasan pembatalan').fill('Salah input nominal');
@@ -275,16 +275,16 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await form.getByLabel('Alasan koreksi').fill('Salah catat nominal');
     await form.getByRole('button', { name: 'Buat transaksi pembalik' }).click();
 
-    const confirm = page.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+    const confirm = page.locator('dialog[open]', { hasText: 'Verifikasi Keamanan' });
     await expect(confirm.getByLabel('Kode 6 angka')).toBeVisible();
-    await checkScreen(page, 'dialog[open]:has-text("Konfirmasi dulu")');
+    await checkScreen(page, 'dialog[open]:has-text("Verifikasi Keamanan")');
     await confirm.getByLabel('Kode 6 angka').fill('000000');
     await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
     await expect(confirm.getByText('Kode salah. Masih bisa coba 4 kali lagi.')).toBeVisible();
     await confirm.getByLabel('Kode 6 angka').fill('123456');
     await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Konfirmasi dulu' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Verifikasi Keamanan' })).toBeHidden();
     await expect(form).toBeHidden();
     expect(codeRequests).toHaveLength(1);
     expect(reverseKeys).toHaveLength(2);
@@ -304,9 +304,9 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await form.getByLabel('Alasan koreksi').fill('Salah catat nominal');
     await form.getByRole('button', { name: 'Buat transaksi pembalik' }).click();
 
-    const confirm = page.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+    const confirm = page.locator('dialog[open]', { hasText: 'Verifikasi Keamanan' });
     await confirm.getByRole('button', { name: 'Batal' }).click();
-    await expect(page.getByRole('heading', { name: 'Konfirmasi dulu' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Verifikasi Keamanan' })).toBeHidden();
     await expect(form).toContainText('Konfirmasi dulu dengan kode WhatsApp');
     expect(tries).toBe(1);
   });
@@ -341,7 +341,7 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await page.goto('/pedagang/kas');
     await expect(page.getByRole('button', { name: 'Catat pengeluaran' })).toBeVisible();
     await expect(page.getByText('Beli kantong plastik & es')).toBeVisible();
-    await expect(page.getByText('Uang masuk')).toHaveCount(0);
+    await expect(page.getByText('Uang masuk', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Batalkan' })).toHaveCount(0);
     expect(calls.some((c) => c.key.includes('/cash/'))).toBe(false);
     await checkScreen(page);

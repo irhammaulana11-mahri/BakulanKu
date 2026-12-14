@@ -151,7 +151,7 @@ function AdjustStockForm({ storeId, product, purchasing, onCancel, onSaved }: {
         />
         {purchasing && (
           <p className="text-sm text-muted-foreground">
-            Barang datang? Catat lewat <Link href="/pedagang/kulakan" className="font-bold text-primary-strong underline">Kulakan</Link>, supaya modalnya ikut terhitung.
+            Barang datang? Catat lewat <Link href="/pedagang/kulakan" className="inline-flex min-h-12 min-w-12 items-center font-bold text-primary-strong underline">Kulakan</Link>, supaya modalnya ikut terhitung.
           </p>
         )}
         <AmountField
@@ -176,8 +176,8 @@ function AdjustStockForm({ storeId, product, purchasing, onCancel, onSaved }: {
                   onClick={() => setDraft({ ...draft, reason })}
                   className={
                     active
-                      ? 'rounded-full border border-primary bg-primary-soft px-3.5 py-1.5 text-xs font-bold text-primary-strong transition-colors'
-                      : 'rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-card'
+                      ? 'inline-flex min-h-12 min-w-12 items-center justify-center rounded-full border border-primary bg-primary-soft px-3.5 py-1.5 text-xs font-bold text-primary-strong transition-colors'
+                      : 'inline-flex min-h-12 min-w-12 items-center justify-center rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-card'
                   }
                 >
                   {reason}

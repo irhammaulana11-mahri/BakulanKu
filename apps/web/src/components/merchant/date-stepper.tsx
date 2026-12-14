@@ -56,13 +56,13 @@ export function DateStepperFilter({
           aria-label="Hari sebelumnya"
           title="Hari sebelumnya"
           onClick={() => onChange(hasValue ? shiftIsoDate(activeDate, -1) : today)}
-          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ChevronLeft aria-hidden className="size-4" />
         </button>
 
         <div className="relative flex min-w-0 flex-1 items-center justify-center sm:flex-initial">
-          <span className="inline-flex min-h-11 items-center truncate rounded-full px-3 text-center text-sm font-bold text-foreground">
+          <span className="inline-flex min-h-12 min-w-12 items-center truncate rounded-full px-3 text-center text-sm font-bold text-foreground">
             {label}
           </span>
           <input
@@ -84,7 +84,7 @@ export function DateStepperFilter({
           title="Hari berikutnya"
           disabled={!hasValue || activeDate >= today}
           onClick={() => onChange(shiftIsoDate(activeDate, 1))}
-          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronRight aria-hidden className="size-4" />
         </button>
@@ -96,7 +96,7 @@ export function DateStepperFilter({
           aria-label="Reset filter tanggal"
           title="Reset filter tanggal"
           onClick={() => onChange('')}
-          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <X aria-hidden className="size-4" />
         </button>

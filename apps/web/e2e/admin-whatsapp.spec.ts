@@ -26,6 +26,16 @@ function routes(initial: Wazap = EMPTY) {
     'GET /v1/me': () => ok(apiSchema.meResponse, { user: { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true }, stores: [] }),
     'GET /v1/admin/totp': () => ok(apiSchema.totpState, { verified: true }),
     'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [], nextCursor: null }),
+    'GET /v1/admin/settings': () => ok(apiSchema.platformSettings, { supportPhone: null, appName: null, description: null, picEmail: null, updatedAt: '2026-12-07T05:00:00.000Z' }),
+    'GET /v1/admin/platform/prices': () => ok(apiSchema.planPriceList, {
+      items: [
+        { plan: 'pedagang', cycle: 'bulanan', amount: 29000, updatedAt: null },
+        { plan: 'pedagang', cycle: 'tahunan', amount: null, updatedAt: null },
+        { plan: 'juragan', cycle: 'bulanan', amount: 59000, updatedAt: null },
+        { plan: 'juragan', cycle: 'tahunan', amount: null, updatedAt: null },
+      ],
+    }),
+    'GET /v1/admin/platform/bank-account': () => ok(apiSchema.platformBankAccount, { configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null }),
     'GET /v1/admin/wa-gateways': () => answer(wazap),
     'PUT /v1/admin/wa-gateways/wazap': (request) => {
       const body = request.postDataJSON();
@@ -52,10 +62,14 @@ async function fillFirstSetup(page: import('@playwright/test').Page) {
 test('opens from the admin menu and shows the server default while no gateway is active', async ({ page }) => {
   await mockApi(page, routes());
   await page.goto('/admin');
-  await page.getByRole('link', { name: 'Pengaturan WhatsApp' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan WhatsApp' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Pengaturan WhatsApp' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('Sekarang memakai pengaturan bawaan server')).toBeVisible();
+  await page.getByRole('button', { name: 'Buka menu admin' }).click();
+  await page.getByRole('link', { name: 'Pengaturan', exact: true }).click();
+  await page.getByRole('tab', { name: 'WhatsApp Gateway' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan Platform' })).toBeVisible();
+  await page.getByRole('button', { name: 'Buka menu admin' }).click();
+  await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Tutup menu' }).click();
+  await expect(page.getByText('Saat ini sistem memakai pengaturan bawaan server yang dipasang pengelola server sebagai jalur utama dan cadangan.')).toBeVisible();
   await expect(page.getByLabel('Alamat API')).toHaveValue('https://api-wazap.bolinggo.org/api/v1');
   await expect(page.getByText('Belum tersedia', { exact: true })).toBeVisible();
   await checkScreen(page);
@@ -64,16 +78,16 @@ test('opens from the admin menu and shows the server default while no gateway is
 
 test('saves the first setup, tests it, switches it on, and goes back to the server default', async ({ page }) => {
   const calls = await mockApi(page, routes());
-  await page.goto('/admin/whatsapp');
+  await page.goto('/admin/pengaturan?tab=whatsapp');
   await fillFirstSetup(page);
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByText('Tersimpan. Uji dulu sebelum dipakai.')).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
+  await expect(page.getByText('Tersimpan. Lanjutkan uji kirim sebelum mengaktifkan gateway.')).toBeVisible();
   expect(calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({
     baseUrl: 'https://api-wazap.bolinggo.org/api/v1', sessionId: 'sesi-1', apiKey: 'wzp_rahasia_12345', timeoutMs: 15000,
   });
   // The key field is emptied after saving, and the page never shows it again.
   await expect(page.getByLabel('Kunci API')).toHaveValue('');
-  await expect(page.getByText('Sudah tersimpan dan tidak bisa ditampilkan lagi')).toBeVisible();
+  await expect(page.getByText(/Sudah tersimpan dan tidak dapat ditampilkan lagi/)).toBeVisible();
 
   const use = page.getByRole('button', { name: 'Pakai gateway ini' }).first();
   await expect(use).toBeDisabled();
@@ -82,29 +96,29 @@ test('saves the first setup, tests it, switches it on, and goes back to the serv
   await expect(use).toBeEnabled();
   await use.click();
   await page.getByRole('button', { name: 'Ya, aktifkan' }).click();
-  await expect(page.getByText('Sekarang memakai: Wazap')).toBeVisible();
-  await expect(page.getByText('Dipakai sekarang')).toBeVisible();
+  await expect(page.getByText('Aktif mengirim pesan')).toBeVisible();
+  await expect(page.getByText('Dipakai', { exact: true }).first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Kembali ke pengaturan bawaan server' }).click();
+  await page.getByRole('button', { name: 'Kembali ke bawaan server' }).click();
   await page.getByRole('button', { name: 'Ya, kembalikan' }).click();
-  await expect(page.getByText('Sekarang memakai pengaturan bawaan server')).toBeVisible();
+  await expect(page.getByText('Saat ini sistem memakai pengaturan bawaan server yang dipasang pengelola server sebagai jalur utama dan cadangan.')).toBeVisible();
 });
 
 test('leaves the key out of the request when it is already stored and the field is empty', async ({ page }) => {
   const calls = await mockApi(page, routes(FILLED));
-  await page.goto('/admin/whatsapp');
+  await page.goto('/admin/pengaturan?tab=whatsapp');
   await page.getByLabel('ID sesi').fill('sesi-2');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByText('Tersimpan. Uji dulu sebelum dipakai.')).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
+  await expect(page.getByText('Tersimpan. Lanjutkan uji kirim sebelum mengaktifkan gateway.')).toBeVisible();
   expect(calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ baseUrl: FILLED.baseUrl, sessionId: 'sesi-2', timeoutMs: 15000 });
 });
 
 test('explains a wrong address, a missing key and a bad session without sending anything', async ({ page }) => {
   const calls = await mockApi(page, routes());
-  await page.goto('/admin/whatsapp');
+  await page.goto('/admin/pengaturan?tab=whatsapp');
   await page.getByLabel('Alamat API').fill('http://10.0.0.5/api');
   await page.getByLabel('ID sesi').fill('sesi lain!');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByText('Alamat harus diawali https://')).toBeVisible();
   await expect(page.getByText('ID sesi 1 sampai 64 karakter')).toBeVisible();
   await expect(page.getByText('Isi kunci API untuk pengaturan pertama')).toBeVisible();
@@ -130,9 +144,9 @@ test('shows the server\'s refusal and asks to sign in again when the session end
   const table = routes(FILLED);
   table['PUT /v1/admin/wa-gateways/wazap'] = () => refused(503, 'wa_lapak_belum_aktif', 'Kunci gateway belum bisa disimpan di server ini.');
   await mockApi(page, table);
-  await page.goto('/admin/whatsapp');
+  await page.goto('/admin/pengaturan?tab=whatsapp');
   await page.getByLabel('Kunci API').fill('wzp_kunci_baru_123');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByText('Kunci gateway belum bisa disimpan di server ini.')).toBeVisible();
 
   table['POST /v1/admin/wa-gateways/wazap/test'] = () => refused(401, 'belum_masuk', 'Silakan masuk dulu.');

@@ -143,7 +143,7 @@ test('the store page links to the audit log of that store', async ({ page }) => 
   };
   await mockApi(page, { ...base, [`GET /v1/admin/stores/${store.id}`]: (() => ok(apiSchema.adminStore, detail)) as Responder });
   await page.goto(`/admin/toko/${store.id}`);
-  await expect(page.getByRole('link', { name: 'Lihat catatan audit toko ini' })).toHaveAttribute('href', `/admin/audit?storeId=${store.id}`);
+  await expect(page.getByRole('link', { name: 'Catatan audit' })).toHaveAttribute('href', `/admin/audit?storeId=${store.id}`);
 });
 
 test('asks for the authenticator code again when it has run out', async ({ page }) => {

@@ -11,7 +11,7 @@ const merchant = { ...admin, id: uuid(2), name: 'Pedagang', isPlatformAdmin: fal
 async function signIn(page: import('@playwright/test').Page, path: string) {
   await page.goto(path);
   await page.getByLabel('Surel').fill('admin@contoh.id');
-  await page.getByLabel('Kata sandi').fill('kuda-hijau-menyeberang-jalan');
+  await page.getByRole('textbox', { name: 'Kata sandi' }).fill('kuda-hijau-menyeberang-jalan');
   await page.getByLabel('Kode authenticator').fill('222222');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
 }
@@ -46,14 +46,14 @@ test('has no phone number or WhatsApp code on it, and says nothing specific when
   await expect(page.getByText('Isi surel, kata sandi, dan kode 6 angka')).toBeVisible();
   expect(sent).toBeUndefined();
   await page.getByLabel('Surel').fill('Admin@Contoh.id');
-  await page.getByLabel('Kata sandi').fill('kuda-hijau-menyeberang-jalan');
+  await page.getByRole('textbox', { name: 'Kata sandi' }).fill('kuda-hijau-menyeberang-jalan');
   await page.getByLabel('Kode authenticator').fill('ab12');
   await expect(page.getByLabel('Kode authenticator')).toHaveValue('12');
   await page.getByLabel('Kode authenticator').fill('123456');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page.getByText(/Surel, kata sandi, atau kode salah/)).toBeVisible();
   expect(sent).toEqual({ email: 'Admin@Contoh.id', password: 'kuda-hijau-menyeberang-jalan', code: '123456' });
-  await expect(page.getByLabel('Kata sandi')).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Kata sandi' })).toHaveValue('');
   await expect(page.getByLabel('Kode authenticator')).toHaveValue('');
 });
 

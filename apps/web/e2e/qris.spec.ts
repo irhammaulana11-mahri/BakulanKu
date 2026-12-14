@@ -26,34 +26,37 @@ test('the owner pastes a QRIS, is shown its name, saves it, and can remove it', 
     [`DELETE ${storePath('/qris')}`]: () => { current = EMPTY; return { status: 204 }; },
   }));
   await page.goto('/pedagang/lainnya');
+  await page.getByRole('tab', { name: 'Pembayaran' }).click();
   const section = page.getByRole('region', { name: 'QRIS toko' });
-  await expect(section.getByText('QRIS belum diisi.')).toBeVisible();
-  await section.getByRole('button', { name: 'Isi QRIS' }).click();
+  await expect(section.getByText(/Belum ada QRIS statis yang terpasang/)).toBeVisible();
+  await section.getByRole('button', { name: 'Pasang QRIS' }).click();
 
-  await section.getByLabel('Atau tempel kode QRIS').fill(qris({ initiation: '12' }));
-  await expect(section.getByText(/QRIS dengan nominal tertentu/)).toBeVisible();
-  await section.getByLabel('Atau tempel kode QRIS').fill('bukan qris');
-  await expect(section.getByText(/tidak terbaca/)).toBeVisible();
-  await section.getByLabel('Atau tempel kode QRIS').fill(qris());
-  await expect(section.getByText('Nama di QRIS ini: WARUNG BU SRI. Pastikan ini nama toko Anda.')).toBeVisible();
-  await section.getByRole('button', { name: 'Simpan QRIS' }).click();
+  const drawer = page.getByRole('dialog', { name: /QRIS toko/i });
+  await drawer.getByLabel('Atau tempel kode QRIS').fill(qris({ initiation: '12' }));
+  await expect(drawer.getByText(/QRIS dengan nominal tertentu/)).toBeVisible();
+  await drawer.getByLabel('Atau tempel kode QRIS').fill('bukan qris');
+  await expect(drawer.getByText(/tidak terbaca/)).toBeVisible();
+  await drawer.getByLabel('Atau tempel kode QRIS').fill(qris());
+  await expect(drawer.getByText('Nama merchant terbaca: WARUNG BU SRI. Pastikan sesuai dengan toko Anda.')).toBeVisible();
+  await drawer.getByRole('button', { name: 'Simpan QRIS' }).click();
 
-  await expect(section.getByRole('status').filter({ hasText: 'QRIS disimpan.' })).toBeVisible();
+  await expect(section.getByRole('status').filter({ hasText: 'QRIS toko disimpan.' })).toBeVisible();
   expect(sent).toEqual({ payload: qris() });
   await expect(section.getByRole('img', { name: 'QRIS WARUNG BU SRI' })).toBeVisible();
-  await expect(section.getByText(/Belum ada konfirmasi otomatis/)).toBeVisible();
+  await expect(section.getByText(/Belum tersedia konfirmasi pembayaran otomatis/)).toBeVisible();
 
   await section.getByRole('button', { name: 'Hapus QRIS' }).click();
-  await section.getByRole('button', { name: 'Ya, hapus' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Ya, hapus QRIS' }).click();
   await expect(section.getByText('QRIS dihapus. Pembeli tidak lagi melihatnya.')).toBeVisible();
 });
 
 test('an employee sees the QRIS but has no buttons to change it', async ({ page }) => {
   await mockMerchant(page, merchantRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'toko.pengaturan']), [`GET ${storePath('/qris')}`]: () => EMPTY }));
   await page.goto('/pedagang/lainnya');
-  await expect(page.getByRole('heading', { name: 'Lainnya' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pengaturan & Lainnya' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Pembayaran' }).click();
   const section = page.getByRole('region', { name: 'QRIS toko' });
-  await expect(section.getByText('QRIS belum diisi.')).toBeVisible();
+  await expect(section.getByText(/Belum ada QRIS statis yang terpasang/)).toBeVisible();
   await expect(section.getByRole('button')).toHaveCount(0);
 });
 
@@ -67,20 +70,20 @@ test('a buyer whose order has no QRIS to show does not see the card', async ({ p
   await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
   await page.goto(`/pesanan/${id}#t=token-rahasia-pembeli`);
   await expect(page.getByText('Rp39.000').first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Mau bayar pakai QRIS?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'QRIS Toko' })).toHaveCount(0);
 });
 
 test('a buyer with a settled order sees the store QRIS and the amount to type, without a claim of automatic confirmation', async ({ page }) => {
   const id = uuid(501);
   const order = apiSchema.order.parse({
     id, number: 'BK-1', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, status: 'siap_diambil', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
-    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: 39000, pickupCode: '7391', qris: { payload: qris(), merchantName: 'WARUNG BU SRI' },
+    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: 39000, pickupCode: '7391', qris: { payload: qris(), merchantName: 'WARUNG BU SRI' }, payTo: null, proofs: [],
     items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }, { status: 'siap_diambil', at: '2026-12-08T02:30:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
   });
   await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
   await page.goto(`/pesanan/${id}#t=token-rahasia-pembeli`);
-  const card = page.getByRole('heading', { name: 'Mau bayar pakai QRIS?' }).locator('..');
+  const card = page.getByRole('heading', { name: 'QRIS Toko' }).locator('..');
   await expect(card.getByRole('img', { name: 'QRIS WARUNG BU SRI' })).toBeVisible();
   await expect(card.getByText(/ketik nominal Rp39\.000/)).toBeVisible();
-  await expect(card.getByText(/Pedagang yang memastikan uang masuk/)).toBeVisible();
+  await expect(card.getByText(/Ini QRIS milik pedagang/)).toBeVisible();
 });

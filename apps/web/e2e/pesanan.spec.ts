@@ -68,7 +68,7 @@ test('a packaged order is accepted with one tap from the board', async ({ page }
   }));
   await page.goto('/pedagang/pesanan');
 
-  await expect(page.getByRole('button', { name: /Baru 2/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab', { name: /Baru 2/ })).toHaveAttribute('aria-selected', 'true');
   await expect(card(page, 'Bu Sri')).toContainText('Cabai rawit 0,5 kg, Kangkung 2 ikat');
   await expect(card(page, 'Bu Sri')).toContainText('Perlu konfirmasi harga');
   await expect(card(page, 'Mbak Rina')).toContainText('Rp15.000');
@@ -77,7 +77,7 @@ test('a packaged order is accepted with one tap from the board', async ({ page }
   await checkA11y(page);
   await page.screenshot({ path: `${SCREENSHOTS}/pesanan-papan-360.png`, fullPage: true });
 
-  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima' }).click();
+  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima', exact: true }).click();
   await expect(card(page, 'Mbak Rina')).toHaveCount(0);
   expect(posts(calls)).toHaveLength(1);
 
@@ -94,7 +94,7 @@ test('weighing changes the total, a sold-out line drops out, and only amounts ar
   await card(page, 'Bu Sri').getByRole('link', { name: 'Konfirmasi harga', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Bu Sri' })).toBeVisible();
-  await expect(page.getByText('cabai yang merah saja')).toBeVisible();
+  await expect(page.getByText('cabai yang merah saja').first()).toBeVisible();
   const total = page.getByTestId('total-final');
   await expect(total).toHaveText('Rp36.000');
 
@@ -190,8 +190,8 @@ test('prepares, marks ready, and never shows the pickup code', async ({ page }) 
     },
   }));
   await page.goto(`/pedagang/pesanan/${current.id}`);
-  await page.getByRole('button', { name: 'Mulai siapkan' }).click();
-  await page.getByRole('button', { name: 'Tandai siap' }).click();
+  await page.getByRole('button', { name: 'Mulai siapkan' }).first().click();
+  await page.getByRole('button', { name: 'Tandai siap' }).first().click();
   await expect(page.getByText('Minta kode ambil 4 angka dari pembeli')).toBeVisible();
   expect(posts(calls).map((c) => c.body)).toEqual([{ status: 'disiapkan' }, { status: 'siap_diambil' }]);
 });
@@ -208,7 +208,7 @@ test('the owner cancels with a reason', async ({ page }) => {
   expect(posts(calls)).toHaveLength(0);
   await sheet.getByLabel('Alasan').fill('Lapak tutup lebih awal');
   await sheet.getByRole('button', { name: 'Ya, batalkan pesanan' }).click();
-  await expect.poll(() => posts(calls).map((c) => c.body)).toEqual([{ reason: 'Lapak tutup lebih awal' }]);
+  await expect.poll(() => posts(calls).map((c) => c.body)).toEqual([{ noShow: false, reason: 'Lapak tutup lebih awal' }]);
 });
 
 test('a refusal from the server is shown as it is written', async ({ page }) => {
@@ -217,14 +217,14 @@ test('a refusal from the server is shown as it is written', async ({ page }) => 
     [`POST ${storePath(`/orders/${id(802)}/accept`)}`]: () => fail(409, 'stok_kurang', 'Stok tidak cukup. Pakai Konfirmasi harga.'),
   }));
   await page.goto('/pedagang/pesanan');
-  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima' }).click();
+  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Stok tidak cukup' })).toBeVisible();
 });
 
 test('staff without the permissions see the order but no buttons to act on it', async ({ page }) => {
   await mockApi(page, orderRoutes([weighed()], { 'GET /v1/me': () => staff(['pesanan.lihat']) }));
   await page.goto(`/pedagang/pesanan/${id(801)}`);
-  await expect(page.getByText('Cabai rawit')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Daftar barang pesanan' }).getByText('Cabai rawit')).toBeVisible();
   await expect(page.getByRole('button', { name: /Kirim|Terima|Batalkan/ })).toHaveCount(0);
 });
 
@@ -268,7 +268,7 @@ test('a tap that fails without signal does not reload the whole board', async ({
   await page.goto('/pedagang/pesanan');
   await expect(card(page, 'Mbak Rina')).toBeVisible();
   const loaded = calls.length;
-  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima' }).click();
+  await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Server sedang bermasalah' })).toBeVisible();
   expect(calls.length).toBe(loaded + 1);
 });

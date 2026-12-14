@@ -25,7 +25,9 @@ test('an owner with two stalls switches between them from Lainnya, and the choic
   await expect(page.getByRole('button', { name: /Lapak Satu/ })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /Lapak Dua/ }).click();
   await expect(page.getByRole('button', { name: /Lapak Dua/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: 'Langganan' }).click();
   await expect(page.getByText('Langganan diatur dari lapak utama Anda')).toBeVisible();
+  await page.getByRole('tab', { name: 'Toko & Jam Buka' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: /Lapak Dua/ })).toHaveAttribute('aria-pressed', 'true');
 });

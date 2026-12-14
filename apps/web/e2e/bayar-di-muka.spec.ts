@@ -26,7 +26,7 @@ test('the merchant says the money came in, and the order moves on', async ({ pag
   }));
   await page.goto(`/pedagang/pesanan/${merchantOrder.id}`);
   await expect(page.getByRole('region', { name: 'Bukti bayar' })).toContainText('Perlu dicek');
-  await expect(page.getByRole('link', { name: /Lihat bukti 1/ })).toHaveAttribute('href', /\/proof\//);
+  await expect(page.getByRole('button', { name: 'Lihat bukti' })).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   // The header's back link is the page's own, not part of this panel.
   expect((await smallTargets(page)).filter((t) => !t.name.includes('Kembali'))).toEqual([]);

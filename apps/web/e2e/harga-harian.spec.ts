@@ -21,7 +21,8 @@ test('updates 5 prices without typing and saves them at once', async ({ page }) 
   await page.goto('/pedagang/produk/harga');
   await expect(page.getByRole('heading', { level: 1, name: 'Harga hari ini' })).toBeVisible();
   await expect(page.getByText('Senin, 7 Desember')).toBeVisible();
-  await expect(page.getByText('1 dari 5 harga sudah dicek hari ini')).toBeVisible();
+  await expect(page.getByText('Sudah dicek', { exact: true }).locator('..')).toContainText('1');
+  await expect(page.getByText('dari 5 barang hari ini')).toBeVisible();
 
   const row = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
   await expect(row('Bawang merah')).toContainText('Kemarin Rp36.000 · per kg');
@@ -39,7 +40,8 @@ test('updates 5 prices without typing and saves them at once', async ({ page }) 
   await expect(row('Bawang merah')).toContainText('Naik');
   await expect(row('Tomat')).toContainText('Sama');
   await expect(row('Kangkung')).toContainText('Turun');
-  await expect(page.getByText('5 dari 5 harga sudah dicek hari ini')).toBeVisible();
+  await expect(page.getByText('Sudah dicek', { exact: true }).locator('..')).toContainText('5');
+  await expect(page.getByText('dari 5 barang hari ini')).toBeVisible();
 
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   expect(await smallTargets(page, 'body')).toEqual([]);
@@ -47,7 +49,7 @@ test('updates 5 prices without typing and saves them at once', async ({ page }) 
   await page.screenshot({ path: `${SCREENSHOTS}/harga-hari-ini-360.png`, fullPage: true });
 
   await page.getByRole('button', { name: 'Simpan 5 harga' }).click();
-  await expect(page.getByText('5 harga tersimpan')).toBeVisible();
+  await expect(page.getByText('5 harga hari ini tersimpan.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Belum ada perubahan' })).toBeDisabled();
   expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
     items: [
@@ -66,14 +68,14 @@ test('a price can still be typed', async ({ page }) => {
   await page.getByLabel('Harga Wortel hari ini, per kg').fill('15500');
   await expect(page.getByLabel('Harga Wortel hari ini, per kg')).toHaveValue('15.500');
   await page.getByRole('button', { name: 'Simpan 1 harga' }).click();
-  await expect(page.getByText('1 harga tersimpan')).toBeVisible();
+  await expect(page.getByText('1 harga hari ini tersimpan.')).toBeVisible();
   expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ items: [{ productId: id(205), price: 15500 }] });
 });
 
 test('staff without permission to change prices only see them', async ({ page }) => {
   await mockApi(page, merchantRoutes({ 'GET /v1/me': () => staff(['produk.lihat']) }));
   await page.goto('/pedagang/produk/harga');
-  await expect(page.getByText('Anda hanya bisa melihat harga.')).toBeVisible();
+  await expect(page.getByText('Hanya lihat. Minta pemilik lapak memberi izin ubah harga.')).toBeVisible();
   await expect(page.getByRole('button', { name: /naikkan harga/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Simpan/ })).toHaveCount(0);
 });

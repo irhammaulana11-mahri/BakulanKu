@@ -86,7 +86,7 @@ test('help answers open with a tap and the support number is a placeholder', asy
   await question.click();
   await expect(page.getByText(/Buka link toko/)).toBeVisible();
   await page.screenshot({ path: `${SCREENSHOTS}/bantuan-terbuka-360.png` });
-  await expect(page.getByText('«[belum ditentukan: nomor WhatsApp bantuan]»').first()).toBeVisible();
+  await expect(page.getByText('«[belum ditentukan: jam layanan bantuan]»').first()).toBeVisible();
 });
 
 test('landing page footer links to the information pages', async ({ page }) => {

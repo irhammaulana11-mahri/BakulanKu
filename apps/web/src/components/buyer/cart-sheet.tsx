@@ -5,7 +5,7 @@ import {
   formatRupiah,
   type Quantity,
 } from '@bakulanku/shared';
-import { ArrowLeft, CircleCheck, MessageCircle, Minus, Plus, Store, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, CircleCheck, MessageCircle, Minus, Plus, Store, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
@@ -56,7 +56,7 @@ const EMPTY_FORM: CheckoutFormValues = {
 };
 
 const stepButtonClass =
-  'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring';
+  'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring';
 
 export function CartSheet({
   open,
@@ -321,7 +321,7 @@ export function CartSheet({
                             onRemove(line.productId, line.unitId);
                           }}
                           aria-label={`Hapus ${line.productName}`}
-                          className="-mt-1 -mr-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+                          className="-mt-1 -mr-1 inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-surface hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           <Trash2 aria-hidden className="size-4" />
                         </button>
@@ -375,15 +375,28 @@ export function CartSheet({
                               <strong className="block font-semibold text-foreground">Boleh diganti merek lain</strong>
                               Jika habis, pedagang boleh tawarkan pengganti.
                             </span>
-                            <input
-                              type="checkbox"
-                              checked={line.allowSubstitute}
-                              onChange={(event) => {
-                                idempotencyKeyRef.current = null;
-                                onToggleSubstitute(line.productId, line.unitId, event.target.checked);
-                              }}
-                              className="size-5 shrink-0 cursor-pointer accent-primary"
-                            />
+                            <span className="relative inline-flex size-12 shrink-0 items-center justify-center">
+                              <input
+                                type="checkbox"
+                                checked={line.allowSubstitute}
+                                onChange={(event) => {
+                                  idempotencyKeyRef.current = null;
+                                  onToggleSubstitute(line.productId, line.unitId, event.target.checked);
+                                }}
+                                className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                              />
+                              <span
+                                aria-hidden
+                                className={cn(
+                                  'inline-flex size-5 items-center justify-center rounded border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
+                                  line.allowSubstitute
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-muted-foreground bg-card',
+                                )}
+                              >
+                                {line.allowSubstitute && <Check className="size-3.5" />}
+                              </span>
+                            </span>
                           </label>
                         </>
                       )}
@@ -460,7 +473,7 @@ export function CartSheet({
                   <label
                     key={value}
                     className={cn(
-                      'relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-sm transition-colors',
+                      'relative flex min-h-13 cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-sm transition-colors',
                       'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
                       selected
                         ? 'border-primary bg-primary-soft/80 font-bold text-primary-strong'

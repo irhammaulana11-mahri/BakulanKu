@@ -31,16 +31,19 @@ const NONE = { appName: null, description: null, picEmail: null };
 test('opens from the admin menu and saves a number in +62 form', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin');
+  await page.getByRole('button', { name: 'Buka menu admin' }).click();
   await page.getByRole('link', { name: 'Pengaturan', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan Platform' })).toBeVisible();
+  await page.getByRole('button', { name: 'Buka menu admin' }).click();
   await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Tutup menu' }).click();
   await expect(page.getByLabel(FIELD)).toHaveValue('+6281234567890');
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/admin-pengaturan-360.png`, fullPage: true });
 
   await page.getByLabel(FIELD).fill('0813-1111 2222');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByText('Tersimpan.')).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
+  await expect(page.getByText('Profil & footer tersimpan.')).toBeVisible();
   await expect(page.getByLabel(FIELD)).toHaveValue('+6281311112222');
   expect(calls.at(-1)?.body).toEqual({ supportPhone: '+6281311112222', ...NONE });
 });
@@ -49,8 +52,8 @@ test('removes the number when the field is emptied', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByText('Tersimpan.')).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
+  await expect(page.getByText('Profil & footer tersimpan.')).toBeVisible();
   expect(calls.at(-1)?.body).toEqual({ supportPhone: null, ...NONE });
 });
 
@@ -58,7 +61,7 @@ test('explains a wrong number without sending it', async ({ page }) => {
   const calls = await mockApi(page, routes());
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('021 555 1234');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByText('Nomor WhatsApp tidak valid')).toBeVisible();
   expect(calls.filter((call) => call.key.startsWith('PUT'))).toHaveLength(0);
 });
@@ -67,7 +70,7 @@ test('asks to sign in again when the session ended while saving', async ({ page 
   await mockApi(page, routes(() => refused(401, 'belum_masuk', 'Silakan masuk dulu.')));
   await page.goto('/admin/pengaturan');
   await page.getByLabel(FIELD).fill('081311112222');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/admin/masuk?next=/admin/pengaturan');
 });
 
@@ -84,8 +87,8 @@ test('saves the app name, the description and the PIC e-mail with the number, an
   await page.getByLabel('Nama aplikasi').fill('  BakulanKu  ');
   await page.getByLabel('Deskripsi singkat').fill('Digitalisasi lapak pasar untuk UMKM.');
   await page.getByLabel('Email PIC').fill('Pic@Contoh.id');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
-  await expect(page.getByText('Tersimpan.')).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
+  await expect(page.getByText('Profil & footer tersimpan.')).toBeVisible();
   expect(calls.at(-1)?.body).toEqual({
     supportPhone: '+6281234567890', appName: 'BakulanKu', description: 'Digitalisasi lapak pasar untuk UMKM.', picEmail: 'pic@contoh.id',
   });
@@ -99,7 +102,7 @@ test('explains a wrong e-mail, a one-letter name and a too short description wit
   await page.getByLabel('Nama aplikasi').fill('B');
   await page.getByLabel('Deskripsi singkat').fill('pendek');
   await page.getByLabel('Email PIC').fill('bukan-email');
-  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan pengaturan', exact: true }).click();
   await expect(page.getByText('Nama aplikasi 2 sampai 60 huruf')).toBeVisible();
   await expect(page.getByText('Deskripsi 10 sampai 200 huruf')).toBeVisible();
   await expect(page.getByText('Alamat email tidak valid')).toBeVisible();

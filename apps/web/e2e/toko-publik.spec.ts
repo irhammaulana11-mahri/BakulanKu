@@ -129,11 +129,11 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await kopiCard.getByRole('button', { name: /renceng/ }).click();
 
     // Category filter & search.
-    await page.getByRole('radio', { name: 'Sayur & buah' }).check();
+    await page.getByRole('button', { name: 'Sayur & buah' }).click();
     await expect(page.getByText('Cabai Rawit Merah')).toBeVisible();
     await expect(page.getByText('Kopi Kapal Api')).toBeHidden();
 
-    await page.getByRole('radio', { name: 'Semua' }).check();
+    await page.getByRole('button', { name: 'Semua' }).click();
     await page.getByLabel('Cari barang').fill('cabai');
     await expect(page.getByText('Cabai Rawit Merah')).toBeVisible();
     await expect(page.getByText('Kangkung Segar')).toBeHidden();
@@ -161,26 +161,26 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await expect(kopiCard.getByText('Harga grosir')).toBeVisible();
 
     // Sticky cart bar shows 2 items and Rp54.000 (15.000 + 39.000).
-    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    await page.getByRole('button', { name: /Keranjang ·/ }).click();
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByRole('heading', { name: 'Keranjang belanja' })).toBeVisible();
     await expect(dialog).toContainText('Rp54.000');
 
     // Allow substitute only for Kopi Kapal Api.
     const kopiRow = dialog.locator('li', { hasText: 'Kopi Kapal Api' });
-    await kopiRow.getByRole('switch', { name: 'Boleh diganti merek lain' }).check();
+    await kopiRow.getByRole('checkbox', { name: /Boleh diganti merek lain/ }).check();
     await checkScreen(page, 'dialog[open]');
     await page.screenshot({ path: `${SCREENSHOTS}/toko-keranjang-360.png`, fullPage: true });
 
     // Reload the page: cart items, quantities, and substitute permission survive.
     await page.reload();
-    await expect(page.getByRole('button', { name: /Lihat keranjang/ })).toContainText('2 barang');
-    await expect(page.getByRole('button', { name: /Lihat keranjang/ })).toContainText('Rp54.000');
-    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    await expect(page.getByRole('button', { name: /Keranjang ·/ })).toContainText('2 barang');
+    await expect(page.getByRole('button', { name: /Keranjang ·/ })).toContainText('Rp54.000');
+    await page.getByRole('button', { name: /Keranjang ·/ }).click();
     const reloadedKopi = page.locator('dialog[open] li', { hasText: 'Kopi Kapal Api' });
-    await expect(reloadedKopi.getByRole('switch', { name: 'Boleh diganti merek lain' })).toBeChecked();
+    await expect(reloadedKopi.getByRole('checkbox', { name: /Boleh diganti merek lain/ })).toBeChecked();
     const reloadedCabai = page.locator('dialog[open] li', { hasText: 'Cabai Rawit Merah' });
-    await expect(reloadedCabai.getByRole('switch', { name: 'Boleh diganti merek lain' })).not.toBeChecked();
+    await expect(reloadedCabai.getByRole('checkbox', { name: /Boleh diganti merek lain/ })).not.toBeChecked();
   });
 
   test('validates guest checkout, reuses Idempotency-Key on retry, and clears cart on success', async ({ page }) => {
@@ -270,9 +270,9 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await kopiCard.getByRole('button', { name: 'Tambah 1 renceng' }).click();
     await kopiCard.getByRole('button', { name: 'Tambah 1 renceng' }).click();
 
-    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    await page.getByRole('button', { name: /Keranjang ·/ }).click();
     const dialog = page.locator('dialog[open]');
-    await dialog.locator('li', { hasText: 'Kopi Kapal Api' }).getByRole('switch', { name: 'Boleh diganti merek lain' }).check();
+    await dialog.locator('li', { hasText: 'Kopi Kapal Api' }).getByRole('checkbox', { name: /Boleh diganti merek lain/ }).check();
     await dialog.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
 
     // Submitting empty form shows plain Indonesian errors without calling API.
@@ -322,7 +322,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     expect(orderTokenSeen).toBe('rahasia-token-tidak-boleh-dibocorkan');
 
     await page.goto(`/${SLUG}`);
-    await expect(page.getByRole('button', { name: /Lihat keranjang/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Keranjang ·/ })).toHaveCount(0);
   });
 
   test('disables ordering and offers WhatsApp link when store is not accepting online orders', async ({ page }) => {
@@ -375,7 +375,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
 
     await page.goto(`/${SLUG}`);
     await page.locator('article', { hasText: 'Cabai Rawit Merah' }).getByRole('button', { name: '¼ kg' }).click();
-    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    await page.getByRole('button', { name: /Keranjang ·/ }).click();
     const dialog = page.locator('dialog[open]');
     await dialog.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
 

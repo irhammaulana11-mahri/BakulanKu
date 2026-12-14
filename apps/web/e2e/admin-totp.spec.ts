@@ -24,7 +24,7 @@ test('asks the admin for the authenticator code before showing anything', async 
       return { status: 204 };
     },
   });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   const field = page.getByLabel('Kode dari aplikasi authenticator');
   await expect(field).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Menu admin' })).toBeHidden();
@@ -52,7 +52,7 @@ test('asks again when the twelve hours run out while the page is open', async ({
       ? queue(undefined as never, undefined as never)
       : refused(403, 'perlu_totp', 'Masukkan kode dari aplikasi authenticator dulu.')),
   });
-  await page.goto('/admin');
+  await page.goto('/admin/verifikasi');
   await expect(page.getByText('Belum ada pendaftaran di sini.')).toBeVisible();
   verified = false;
   await page.getByRole('tab', { name: /Ditolak/ }).click();

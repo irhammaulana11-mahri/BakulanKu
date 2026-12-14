@@ -516,14 +516,14 @@ export function OrderBoard() {
                   setSearch(e.target.value);
                   paged.setPage(1);
                 }}
-                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => { setSearch(''); paged.setPage(1); }}
                   aria-label="Hapus pencarian"
-                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
                   <X aria-hidden className="size-4" />
                 </button>

@@ -78,7 +78,7 @@ test.describe('Lacak pesanan', () => {
     const card = page.getByRole('region', { name: 'Cari pesanan lewat WhatsApp' }).or(page.locator('[aria-label="Cari pesanan lewat WhatsApp"]'));
     await card.getByLabel('Nomor WhatsApp untuk kode').fill('081234567890');
     await card.getByRole('button', { name: 'Kirim kode' }).click();
-    await expect(card).toContainText('Jangan berikan kode ini');
+    await expect(card).toContainText('Jangan bagikan kode ini kepada siapa pun.');
     await card.getByLabel('Kode 6 angka').fill('123456');
     await card.getByRole('button', { name: 'Lihat pesanan' }).click();
     await expect(card).toContainText('Lapak Bu Siti · BK-7K3M9Q');

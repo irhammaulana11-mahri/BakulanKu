@@ -158,7 +158,7 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, com
       <p role="status" className="text-xs font-semibold text-success-strong empty:hidden">{notice}</p>
       {compact ? (
         <>
-          <div className="flex items-center justify-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
             <span>Belum terima kode?</span>
             <button
               type="button"
@@ -168,7 +168,7 @@ export function OtpStep({ phone, resendAfterSeconds, submitLabel, backLabel, com
                 startWait(sent.resendAfterSeconds);
                 setNotice('Kode baru sudah dikirim.');
               })}
-              className="cursor-pointer font-bold text-primary-strong hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+              className="inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center px-2 font-bold text-primary-strong hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
             >
               {busy === 'resend'
                 ? 'Mengirim ulang…'

@@ -173,7 +173,7 @@ export function FirstSteps() {
             <div className="pt-1">
               <Link
                 href="/pedagang/lainnya"
-                className="inline-flex min-h-10 items-center text-sm font-bold text-primary-strong underline-offset-4 hover:underline"
+                className="inline-flex min-h-12 items-center text-sm font-bold text-primary-strong underline-offset-4 hover:underline"
               >
                 Atur QRIS &amp; rekening di Pengaturan →
               </Link>

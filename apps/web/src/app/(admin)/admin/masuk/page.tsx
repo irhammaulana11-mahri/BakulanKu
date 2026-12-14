@@ -53,7 +53,7 @@ export default function AdminLoginPage() {
 
         <Link
           href="/"
-          className="hidden min-h-11 items-center gap-1.5 text-xs font-semibold text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline lg:inline-flex"
+          className="hidden min-h-12 items-center gap-1.5 text-xs font-semibold text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline lg:inline-flex"
         >
           <ArrowLeft aria-hidden className="size-3.5" />
           Kembali ke beranda
@@ -80,7 +80,7 @@ export default function AdminLoginPage() {
             <p>Setiap akses dan aktivitas admin tercatat di log audit.</p>
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary-strong underline-offset-4 hover:underline"
+              className="inline-flex min-h-12 items-center gap-1 font-semibold text-primary-strong underline-offset-4 hover:underline"
             >
               <ArrowLeft aria-hidden className="size-3.5" />
               Kembali ke beranda

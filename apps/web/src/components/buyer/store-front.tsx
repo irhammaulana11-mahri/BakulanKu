@@ -275,7 +275,7 @@ export function StoreFront({ slug }: { slug: string }) {
                   placeholder="Cari cabai, kopi, beras..."
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="min-h-11 w-full rounded-xl border border-border bg-surface/50 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+                  className="min-h-12 w-full rounded-xl border border-border bg-surface/50 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
                 />
               </div>
 
@@ -294,7 +294,7 @@ export function StoreFront({ slug }: { slug: string }) {
                         aria-pressed={active}
                         onClick={() => setCategoryId(cat.value)}
                         className={cn(
-                          'shrink-0 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors',
+                          'inline-flex min-h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-colors',
                           'focus-visible:outline-2 focus-visible:outline-ring',
                           active
                             ? 'border-primary bg-primary-soft/80 text-primary-strong'

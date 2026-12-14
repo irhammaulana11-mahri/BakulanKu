@@ -188,7 +188,7 @@ export function QrScanDrawer({
               <ImageUp aria-hidden className="size-4" />
               Pilih gambar
             </Button>
-            <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => void scanFromFile(e)} />
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void scanFromFile(e)} />
           </div>
         )}
       </div>

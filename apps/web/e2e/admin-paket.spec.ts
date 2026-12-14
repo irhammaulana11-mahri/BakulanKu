@@ -45,9 +45,9 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
         [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, lapsed)) as Responder,
       });
       await page.goto(`/admin/toko/${store.id}`);
-      // The summary row above the panel says it too, instead of the stored plan.
-      await expect(page.getByText('Pemula (masa berlaku habis)', { exact: true })).toHaveCount(2);
-      const panel = page.getByRole('region', { name: 'Paket dan tagihan' });
+      await expect(page.getByText('Pemula (masa berlaku habis)', { exact: true })).toBeVisible();
+      await page.getByRole('tab', { name: 'Paket & Tagihan' }).click();
+      const panel = page.getByRole('region', { name: 'Paket Langganan' });
       await expect(panel.getByText('Pedagang (Bulanan)', { exact: true })).toBeVisible();
       await expect(panel.getByText('Pemula (masa berlaku habis)')).toBeVisible();
       await expect(panel.getByText('(masa coba)')).toHaveCount(0);
@@ -57,14 +57,16 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     test('shows the plan that is paid for and the one that applies, and the invoices', async ({ page }) => {
       await mockApi(page, { ...common, [`GET ${base}/subscription`]: (() => ok(apiSchema.adminSubscription, subscription)) as Responder });
       await page.goto(`/admin/toko/${store.id}`);
-      const panel = page.getByRole('region', { name: 'Paket dan tagihan' });
-      await expect(panel.getByText('Pemula (Bulanan)', { exact: true })).toBeVisible();
-      await expect(panel.getByText('Pedagang (masa coba)')).toBeVisible();
-      await expect(panel.getByText('Tanpa batas')).toBeVisible();
-      await expect(panel.getByText('Rp29.000')).toHaveCount(2);
-      await expect(panel.getByText('Lunas', { exact: true })).toBeVisible();
-      await expect(panel.getByText('Belum dibayar')).toBeVisible();
-      await expect(panel.getByText('Pembayaran langganan tidak bisa dilakukan lewat aplikasi')).toBeVisible();
+      await page.getByRole('tab', { name: 'Paket & Tagihan' }).click();
+      const planPanel = page.getByRole('region', { name: 'Paket Langganan' });
+      const invoicePanel = page.getByRole('region', { name: 'Tagihan' });
+      await expect(planPanel.getByText('Pemula (Bulanan)', { exact: true })).toBeVisible();
+      await expect(planPanel.getByText('Pedagang (masa coba)')).toBeVisible();
+      await expect(planPanel.getByText('Tanpa batas')).toBeVisible();
+      await expect(invoicePanel.getByText('Rp29.000')).toHaveCount(2);
+      await expect(invoicePanel.getByText('Lunas', { exact: true })).toBeVisible();
+      await expect(invoicePanel.getByText('Belum dibayar')).toBeVisible();
+      await expect(planPanel.getByText('Pembayaran langganan tidak dilakukan otomatis lewat aplikasi')).toBeVisible();
       await layout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-paket-${size.width}.png`, fullPage: true });
     });
@@ -80,21 +82,23 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
         }) as Responder,
       });
       await page.goto(`/admin/toko/${store.id}`);
+      await page.getByRole('tab', { name: 'Paket & Tagihan' }).click();
       await page.getByRole('button', { name: 'Ubah paket' }).click();
       const sheet = page.locator('dialog[open]');
       await expect(sheet.getByText('Paket Pemula (Bulanan) menjadi Pemula (Bulanan)')).toHaveCount(0);
-      await sheet.getByLabel('Paket', { exact: true }).selectOption('pedagang');
+      await sheet.getByLabel('Paket', { exact: true }).click();
+      await sheet.getByRole('listbox', { name: 'Paket' }).getByRole('option', { name: 'Pedagang' }).click();
       await expect(sheet.getByText('Paket Pemula (Bulanan) menjadi Pedagang (Bulanan).')).toBeVisible();
       await sheet.getByLabel('Berlaku sampai tanggal').fill('2027-01-31');
       await expect(sheet.getByLabel('Nomor tiket')).toHaveValue(/^TKT-\d{8}-\d{4}$/);
       await sheet.getByLabel('Nomor tiket').fill('');
-      await sheet.getByRole('button', { name: 'Simpan perubahan paket' }).click();
+      await sheet.getByRole('button', { name: 'Simpan perubahan' }).click();
       await expect(sheet.getByText('Isi nomor tiket')).toBeVisible();
       await expect(sheet.getByText('Tulis alasan, minimal 5 huruf')).toBeVisible();
       await sheet.getByLabel('Nomor tiket').fill('TKT-2001');
       await sheet.getByLabel('Alasan').fill('Pedagang sudah transfer, belum ada tagihan');
       await layout(page, size.width);
-      await sheet.getByRole('button', { name: 'Simpan perubahan paket' }).click();
+      await sheet.getByRole('button', { name: 'Simpan perubahan' }).click();
 
       await expect(sheet).toBeHidden();
       await expect(page.getByText('Paket toko sudah diubah dan tercatat di audit.')).toBeVisible();
@@ -116,13 +120,14 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
         [`POST ${base}/subscription/change`]: (() => ok(apiSchema.adminSubscription, { ...subscription, trialEndsAt: '2027-02-10T16:59:59.000Z' })) as Responder,
       });
       await page.goto(`/admin/toko/${store.id}`);
+      await page.getByRole('tab', { name: 'Paket & Tagihan' }).click();
       await page.getByRole('button', { name: 'Ubah paket' }).click();
       const sheet = page.locator('dialog[open]');
       await expect(sheet.getByLabel('Masa coba sampai tanggal')).toHaveValue('2026-12-31');
       await sheet.getByLabel('Masa coba sampai tanggal').fill('2027-02-10');
       await sheet.getByLabel('Nomor tiket').fill('TKT-2003');
       await sheet.getByLabel('Alasan').fill('Perpanjang masa coba sebulan');
-      await sheet.getByRole('button', { name: 'Simpan perubahan paket' }).click();
+      await sheet.getByRole('button', { name: 'Simpan perubahan' }).click();
       await expect(sheet).toBeHidden();
       expect(calls.find((c) => c.key === `POST ${base}/subscription/change`)?.body).toEqual({
         plan: 'pemula', cycle: 'bulanan', trialEndsAt: '2027-02-10T16:59:59.000Z', ticketNumber: 'TKT-2003', reason: 'Perpanjang masa coba sebulan',
@@ -136,11 +141,12 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
         [`POST ${base}/subscription/change`]: (() => refused(400, 'tidak_ada_perubahan', 'Tidak ada yang berubah dari pengaturan paket sekarang.')) as Responder,
       });
       await page.goto(`/admin/toko/${store.id}`);
+      await page.getByRole('tab', { name: 'Paket & Tagihan' }).click();
       await page.getByRole('button', { name: 'Ubah paket' }).click();
       const sheet = page.locator('dialog[open]');
       await sheet.getByLabel('Nomor tiket').fill('TKT-2002');
       await sheet.getByLabel('Alasan').fill('Cek saja, tidak ada yang berubah');
-      await sheet.getByRole('button', { name: 'Simpan perubahan paket' }).click();
+      await sheet.getByRole('button', { name: 'Simpan perubahan' }).click();
       await expect(sheet.getByText('Tidak ada yang berubah dari pengaturan paket sekarang.')).toBeVisible();
       await expect(sheet.getByLabel('Alasan')).toHaveValue('Cek saja, tidak ada yang berubah');
     });
@@ -156,8 +162,9 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
         }) as Responder,
       });
       await page.goto(`/admin/toko/${store.id}`);
-      const panel = page.getByRole('region', { name: 'Paket dan tagihan' });
-      await panel.getByRole('button', { name: 'Coba lagi' }).click();
+      await page.getByRole('tab', { name: 'Paket & Tagihan' }).click();
+      await page.getByRole('button', { name: 'Coba lagi' }).click();
+      const panel = page.getByRole('region', { name: 'Tagihan' });
       await expect(panel.getByText('Belum ada tagihan untuk toko ini.')).toBeVisible();
     });
   });

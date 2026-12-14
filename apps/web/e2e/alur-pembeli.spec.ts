@@ -127,7 +127,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
 
     // Cart survives reload before checkout.
     await page.reload();
-    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    await page.getByRole('button', { name: /Keranjang/ }).click();
     const dialog = page.locator('dialog[open]');
     await dialog.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
     await dialog.getByLabel('Nama Anda').fill('Pak Budi');
@@ -242,9 +242,9 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     await kopiCard.getByRole('button', { name: /renceng/ }).click();
     await kopiCard.getByRole('button', { name: 'Tambah ke keranjang' }).click();
 
-    await page.getByRole('button', { name: /Lihat keranjang/ }).click();
+    await page.getByRole('button', { name: /Keranjang/ }).click();
     const dialog = page.locator('dialog[open]');
-    await dialog.locator('li', { hasText: 'Kopi Kapal Api' }).getByRole('switch', { name: 'Boleh diganti merek lain' }).check();
+    await dialog.locator('li', { hasText: 'Kopi Kapal Api' }).getByRole('checkbox', { name: 'Boleh diganti merek lain' }).check();
     await dialog.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
     await dialog.getByLabel('Nama Anda').fill('Bu Rina');
     await dialog.getByLabel('Nomor WhatsApp').fill('081234567890');

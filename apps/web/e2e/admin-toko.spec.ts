@@ -50,21 +50,22 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       seen.length = 0;
       await mockApi(page, routes);
       await page.goto('/admin/toko');
-      await expect(page.getByRole('heading', { level: 1, name: 'Toko' })).toBeVisible();
-      await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
-      await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Manajemen Toko' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Sayur Bu Sri/ }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /Buah Segar/ }).first()).toBeVisible();
       if (wide) await expect(page.getByRole('table', { name: 'Daftar toko' })).toBeVisible();
       else await expect(page.getByRole('table')).toHaveCount(0);
       await layout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-toko-${size.width}.png`, fullPage: true });
 
       await page.getByLabel('Cari toko').fill('sri');
-      await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeHidden();
+      await expect(page.getByRole('button', { name: /Buah Segar/ }).first()).toBeHidden();
       expect(seen.some((s) => s.includes('q=sri'))).toBe(true);
 
-      await page.getByRole('link', { name: /Sayur Bu Sri/ }).first().click();
+      await page.getByRole('button', { name: /Sayur Bu Sri/ }).first().click();
+      await page.getByRole('dialog').getByRole('link', { name: 'Buka penuh' }).click();
       await expect(page.getByRole('heading', { level: 2, name: 'Sayur Bu Sri' })).toBeVisible();
-      await expect(page.getByText('14 produk')).toBeVisible();
+      await expect(page.getByText('Produk', { exact: true }).locator('..')).toContainText('14');
       await expect(page.getByText('0813*****001')).toBeVisible();
       await expect(page.getByText('Data keuangan toko tidak ditampilkan')).toBeVisible();
       await layout(page, size.width);
@@ -74,10 +75,11 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
     test('lists users and shows the stores of one', async ({ page }) => {
       await mockApi(page, routes);
       await page.goto('/admin/pengguna');
-      await expect(page.getByRole('link', { name: /Sri Wahyuni/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Sri Wahyuni/ }).first()).toBeVisible();
       await layout(page, size.width);
-      await page.getByRole('link', { name: /Sri Wahyuni/ }).click();
-      await expect(page.getByRole('link', { name: 'Sayur Bu Sri' })).toBeVisible();
+      await page.getByRole('button', { name: /Sri Wahyuni/ }).first().click();
+      await page.getByRole('dialog').getByRole('link', { name: 'Buka penuh' }).click();
+      await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
       await expect(page.getByText('Pemilik', { exact: true })).toBeVisible();
       await layout(page, size.width);
     });
@@ -102,21 +104,21 @@ test.describe('lists in other states', () => {
       }) as Responder,
     });
     await page.goto('/admin/toko');
-    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeHidden();
-    await page.getByRole('button', { name: 'Muat lagi' }).click();
-    await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Muat lagi' })).toBeHidden();
+    await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Buah Segar/ })).toBeHidden();
+    await page.getByRole('button', { name: 'Muat lagi dari server' }).click();
+    await expect(page.getByRole('button', { name: /Buah Segar/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Muat lagi dari server' })).toBeHidden();
 
-    await page.getByLabel('Status').selectOption('nonaktif');
-    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeHidden();
-    await expect(page.getByRole('link', { name: /Buah Segar/ })).toBeVisible();
+    await page.getByLabel('Status toko').selectOption('nonaktif');
+    await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeHidden();
+    await expect(page.getByRole('button', { name: /Buah Segar/ })).toBeVisible();
     const last = calls.at(-1)!;
     expect(last).toContain('status=nonaktif');
     expect(last).not.toContain('cursor=');
 
-    await page.getByLabel('Paket').selectOption('juragan');
+    await page.getByLabel('Paket toko').selectOption('juragan');
     await expect.poll(() => calls.at(-1)).toContain('plan=juragan');
   });
 
@@ -153,7 +155,7 @@ test.describe('lists in other states', () => {
     });
     await page.goto('/admin/toko');
     await page.getByRole('button', { name: 'Coba lagi' }).click();
-    await expect(page.getByRole('link', { name: /Sayur Bu Sri/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
   });
 
   test('asks to sign in again when the session has ended, and returns to the same detail', async ({ page }) => {

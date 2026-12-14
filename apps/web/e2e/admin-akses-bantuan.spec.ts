@@ -48,6 +48,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
         [`GET ${base}/orders-today`]: (() => ok(apiSchema.adminStoreOrdersToday, orders)) as Responder,
       });
       await page.goto(`/admin/toko/${store.id}`);
+      await page.getByRole('tab', { name: 'Akses Support' }).click();
       await expect(page.getByRole('heading', { name: 'Akses bantuan' })).toBeVisible();
       // No counts before an access exists.
       await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toHaveCount(0);
@@ -64,7 +65,8 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
 
       await page.getByLabel('Nomor tiket').fill(' TKT-1042 ');
       await page.getByLabel('Alasan').fill('Pedagang tidak bisa masuk');
-      await page.getByLabel('Lama akses').selectOption('2');
+      await page.getByLabel('Lama akses').click();
+      await page.getByRole('listbox', { name: 'Lama akses' }).getByRole('option', { name: '2 jam' }).click();
       await page.getByRole('button', { name: 'Buka akses bantuan' }).click();
 
       await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toBeVisible();
@@ -88,6 +90,7 @@ test('shows the counts straight away when an access already lasts', async ({ pag
     [`GET ${base}/orders-today`]: (() => ok(apiSchema.adminStoreOrdersToday, orders)) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buka akses bantuan' })).toHaveCount(0);
 });
@@ -99,6 +102,7 @@ test('goes back to the form when the access has ended while the page was open', 
     [`GET ${base}/orders-today`]: (() => refused(403, 'akses_support_diperlukan', 'Buka akses bantuan untuk toko ini dulu.')) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await expect(page.getByRole('button', { name: 'Buka akses bantuan' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toHaveCount(0);
 });
@@ -110,6 +114,7 @@ test('shows the reason when the API refuses to open an access', async ({ page })
     [`POST ${base}/support-access`]: (() => refused(404, 'toko_tidak_terdaftar', 'Toko tidak ditemukan.')) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await page.getByLabel('Nomor tiket').fill('TKT-1');
   await page.getByLabel('Alasan').fill('Alasan yang cukup');
   await page.getByRole('button', { name: 'Buka akses bantuan' }).click();
@@ -123,6 +128,7 @@ test('asks for the authenticator code again when it has run out while reading th
     [`GET ${base}/orders-today`]: (() => refused(403, 'perlu_totp', 'Masukkan kode authenticator.')) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await expect(page.getByLabel(/kode/i).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toHaveCount(0);
 });
@@ -135,6 +141,7 @@ test('keeps the numbers and says so when reading them again fails, and reads the
     [`GET ${base}/orders-today`]: (() => (++reads === 2 ? refused(500, 'server_bermasalah', 'Terjadi masalah.') : ok(apiSchema.adminStoreOrdersToday, orders))) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toBeVisible();
   await page.getByRole('button', { name: 'Muat ulang' }).click();
   await expect(page.getByText('Terjadi masalah.')).toBeVisible();
@@ -152,6 +159,7 @@ test('reads the counts once per page view, not again by itself', async ({ page }
     [`GET ${base}/orders-today`]: (() => { reads += 1; return ok(apiSchema.adminStoreOrdersToday, orders); }) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await expect(page.getByRole('heading', { name: 'Pesanan hari ini' })).toBeVisible();
   await page.waitForTimeout(1000);
   expect(reads).toBe(1);
@@ -164,6 +172,7 @@ test('offers a retry when the access state cannot be loaded', async ({ page }) =
     [`GET ${base}/support-access`]: (() => (++calls === 1 ? refused(500, 'server_bermasalah', 'Terjadi masalah.') : ok(apiSchema.supportAccessState, { active: null }))) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await page.getByRole('button', { name: /coba lagi/i }).click();
   await expect(page.getByRole('button', { name: 'Buka akses bantuan' })).toBeVisible();
 });
@@ -174,6 +183,7 @@ test('refuses a reason that is too short and a ticket of spaces only, sending no
     [`GET ${base}/support-access`]: (() => ok(apiSchema.supportAccessState, { active: null })) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await page.getByLabel('Nomor tiket').fill('   ');
   await page.getByLabel('Alasan').fill('oke');
   await page.getByRole('button', { name: 'Buka akses bantuan' }).click();
@@ -189,6 +199,7 @@ test('asks for the authenticator code again when opening an access finds it has 
     [`POST ${base}/support-access`]: (() => refused(403, 'perlu_totp', 'Masukkan kode authenticator.')) as Responder,
   });
   await page.goto(`/admin/toko/${store.id}`);
+  await page.getByRole('tab', { name: 'Akses Support' }).click();
   await page.getByLabel('Nomor tiket').fill('TKT-1');
   await page.getByLabel('Alasan').fill('Alasan yang cukup');
   await page.getByRole('button', { name: 'Buka akses bantuan' }).click();

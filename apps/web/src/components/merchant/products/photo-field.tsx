@@ -49,9 +49,9 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="text-sm font-semibold text-foreground">
+        <h2 id={`${id}-title`} className="text-sm font-semibold text-foreground">
           Foto barang <span className="font-normal text-muted-foreground">(opsional)</span>
-        </h3>
+        </h2>
         {draft.blob && <Badge tone="success">Siap diunggah</Badge>}
       </div>
       <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border/80 bg-surface/50 p-3.5">
@@ -69,7 +69,7 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
             // eslint-disable-next-line @next/next/no-img-element -- the picture comes from our own API (or a local preview), at a fixed small size
             <img src={shown} alt="Foto barang" width={96} height={96} className="size-full object-cover" />
           ) : (
-            <div className="flex flex-col items-center gap-1 text-muted-foreground group-hover:text-primary-strong">
+            <div aria-hidden className="flex flex-col items-center gap-1 text-muted-foreground group-hover:text-primary-strong">
               <ImageIcon aria-hidden className="size-7" />
               <span className="text-[11px] font-medium">Ketuk pilih</span>
             </div>
@@ -80,7 +80,7 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
           ref={inputRef}
           type="file"
           accept="image/*"
-          className="sr-only"
+          className="hidden"
           disabled={disabled || working}
           onChange={(event) => void choose(event)}
         />

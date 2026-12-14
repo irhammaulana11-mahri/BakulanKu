@@ -68,7 +68,11 @@ test('shows stock report figures, negative stock badge, search, period filter, a
   await page.getByLabel('Cari nama produk').fill('');
   await expect(page.getByText('Beras pandan wangi').locator('visible=true')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Bulan lalu' }).click();
+  const prev = new Date();
+  prev.setDate(1);
+  prev.setMonth(prev.getMonth() - 1);
+  const prevMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+  await page.getByLabel('Filter bulan').fill(prevMonth);
   await expect.poll(() => calls.filter((c) => c.path.includes('/stock/report')).length).toBe(2);
 });
 

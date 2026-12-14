@@ -479,7 +479,7 @@ export function AdminShell({
                       <Link
                         href={currentSection.href}
                         aria-label="Kembali"
-                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+                        className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <ArrowLeft aria-hidden className="size-5" />
                       </Link>

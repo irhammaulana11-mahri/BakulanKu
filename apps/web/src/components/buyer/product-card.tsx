@@ -29,7 +29,7 @@ interface ProductCardProps {
 }
 
 const stepButtonClass =
-  'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40';
+  'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40';
 
 export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQuantity }: ProductCardProps) {
   const defaultUnit = product.units.find((u) => u.available) ?? product.units[0]!;
@@ -60,7 +60,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
     <article
       className={cn(
         'flex h-full flex-col justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card transition-colors sm:p-5',
-        !anyAvailable ? 'bg-surface/70 opacity-85' : currentQty ? 'border-primary/50 ring-1 ring-primary/15' : 'border-border',
+        !anyAvailable ? 'bg-surface/70' : currentQty ? 'border-primary/50 ring-1 ring-primary/15' : 'border-border',
       )}
     >
       <div className="space-y-3">
@@ -112,7 +112,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
                   aria-pressed={active}
                   onClick={() => setSelectedUnitId(unit.id)}
                   className={cn(
-                    'inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors',
+                    'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-bold transition-colors',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     active
                       ? 'border-primary bg-primary-soft/80 text-primary-strong'
@@ -182,7 +182,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
                       aria-pressed={isCurrent}
                       onClick={() => onSetQuantity(product, selectedUnit.id, preset.value)}
                       className={cn(
-                        'min-h-9 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
+                        'min-h-12 min-w-12 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                         isCurrent
                           ? 'border-primary bg-primary-soft/80 text-primary-strong'
@@ -203,7 +203,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
                 key={preset.value}
                 type="button"
                 onClick={() => onSetQuantity(product, selectedUnit.id, preset.value)}
-                className="min-h-11 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong focus-visible:outline-2 focus-visible:outline-ring"
+                className="min-h-12 min-w-12 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong focus-visible:outline-2 focus-visible:outline-ring"
               >
                 + {preset.label} {selectedUnit.name}
               </button>

@@ -81,9 +81,9 @@ test.describe('the photo of a product', () => {
     }));
     await page.goto('/pedagang/produk/baru');
     await fillBasics(page);
-    await page.getByLabel('Pilih foto').setInputFiles({ name: 'kamera.png', mimeType: 'image/png', buffer: png(2400, 1600) });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'kamera.png', mimeType: 'image/png', buffer: png(2400, 1600) });
     await expect(page.getByRole('img', { name: 'Foto barang' })).toBeVisible();
-    await expect(page.getByText('Ganti foto')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ganti foto barang' })).toBeVisible();
 
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
@@ -91,7 +91,7 @@ test.describe('the photo of a product', () => {
     await page.screenshot({ path: `${SCREENSHOTS}/produk-foto-360.png`, fullPage: true });
 
     await page.getByRole('button', { name: 'Simpan barang' }).click();
-    await expect(page).toHaveURL(/\/pedagang\/produk$/);
+    await expect(page).toHaveURL(/\/pedagang\/produk(\?notice=.*)?$/);
     const sent = calls.filter((c) => c.method === 'POST' || c.method === 'PUT').map((c) => c.method);
     expect(sent).toEqual(['POST', 'PUT']);
     const body = calls.find((c) => c.method === 'PUT')!.body as { contentType: string; data: string };
@@ -106,14 +106,14 @@ test.describe('the photo of a product', () => {
     const calls = await mockApi(page, merchantRoutes({ [`POST ${storePath('/products')}`]: (r) => created(r.postDataJSON() as never) }));
     await page.goto('/pedagang/produk/baru');
     await fillBasics(page);
-    await page.getByLabel('Pilih foto').setInputFiles({ name: 'catatan.txt', mimeType: 'text/plain', buffer: Buffer.from('bukan foto') });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'catatan.txt', mimeType: 'text/plain', buffer: Buffer.from('bukan foto') });
     await expect(page.getByText('File ini bukan foto. Pilih foto dari kamera atau galeri.')).toBeVisible();
-    await page.getByLabel('Pilih foto').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(64, 64) });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(64, 64) });
     await expect(page.getByRole('img', { name: 'Foto barang' })).toBeVisible();
     await page.getByRole('button', { name: 'Hapus foto' }).click();
     await expect(page.getByRole('img', { name: 'Foto barang' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Simpan barang' }).click();
-    await expect(page).toHaveURL(/\/pedagang\/produk$/);
+    await expect(page).toHaveURL(/\/pedagang\/produk(\?notice=.*)?$/);
     expect(calls.filter((c) => c.path.includes('/photo'))).toEqual([]);
   });
 
@@ -124,7 +124,7 @@ test.describe('the photo of a product', () => {
     }));
     await page.goto('/pedagang/produk/baru');
     await fillBasics(page);
-    await page.getByLabel('Pilih foto').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(300, 200) });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(300, 200) });
     await page.getByRole('button', { name: 'Simpan barang' }).click();
     await expect(page.getByText('Sabun Nuvo sudah tersimpan, tetapi fotonya belum terunggah')).toBeVisible();
     await expect(page.getByText('Foto harus berupa JPEG atau WebP yang utuh.')).toBeVisible();

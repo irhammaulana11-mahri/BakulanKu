@@ -53,7 +53,7 @@ test('is readable without JavaScript, and the sign-up page does not submit by it
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.goto(`${baseURL}/daftar`);
   await expect(page.getByRole('heading', { level: 1, name: 'Daftarkan lapak Anda' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Kirim kode ke WhatsApp' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Lanjut ke foto lapak' })).toBeDisabled();
   await context.close();
 });
 

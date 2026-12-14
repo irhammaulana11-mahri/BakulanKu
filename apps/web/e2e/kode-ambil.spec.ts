@@ -37,8 +37,9 @@ test('hands over with the code and how the buyer paid', async ({ page }) => {
   await page.getByRole('link', { name: 'Kode ambil' }).click();
 
   const submit = page.getByRole('button', { name: 'Sudah dibayar, serahkan' });
+  const codeInput = page.getByLabel('Kode ambil (4 angka)');
   await expect(page.getByRole('listitem').filter({ hasText: 'Bu Narti' })).toContainText('Rp39.000');
-  await page.getByLabel('Kode dari HP pembeli').fill('4821');
+  await codeInput.fill('4821');
   // Money goes into the books, so the way it was paid is never assumed.
   await expect(submit).toBeDisabled();
   await page.getByRole('radio', { name: 'Tunai' }).check();
@@ -48,21 +49,24 @@ test('hands over with the code and how the buyer paid', async ({ page }) => {
   await page.screenshot({ path: `${SCREENSHOTS}/kode-ambil-360.png`, fullPage: true });
   await submit.click();
 
-  const result = page.getByRole('status').filter({ hasText: 'Pesanan selesai' });
-  await expect(result).toContainText('Bu Narti');
-  await expect(result).toContainText('Rp39.000');
+  const verification = page.getByRole('region', { name: 'Verifikasi kode ambil' });
+  await expect(verification.getByText(/selesai & lunas/)).toBeVisible();
+  await expect(verification).toContainText('Bu Narti');
+  await expect(verification).toContainText('Rp39.000');
   expect(posts(calls).map((c) => c.body)).toEqual([{ code: '4821', paymentChannel: 'tunai' }]);
 
   await page.getByRole('button', { name: 'Kode berikutnya' }).click();
-  await expect(page.getByLabel('Kode dari HP pembeli')).toHaveValue('');
+  await expect(codeInput).toHaveValue('');
   await expect(page.getByRole('radio', { name: 'Tunai' })).not.toBeChecked();
 });
 
 test('opens from the order, naming who and how much', async ({ page }) => {
   await mockApi(page, routes());
   await page.goto(`/pedagang/pesanan/${waiting.id}`);
-  await page.getByRole('link', { name: 'Serahkan' }).click();
-  await expect(page.getByText('Untuk Bu Narti')).toContainText('Rp39.000');
+  await page.getByRole('link', { name: 'Serahkan' }).first().click();
+  const verification = page.getByRole('region', { name: 'Verifikasi kode ambil' });
+  await expect(verification).toContainText('Bu Narti');
+  await expect(verification).toContainText('Rp39.000');
 });
 
 test('warns when the code belonged to another order than the one opened', async ({ page }) => {
@@ -70,7 +74,7 @@ test('warns when the code belonged to another order than the one opened', async 
     [`POST ${storePath('/pickups')}`]: () => ({ body: { ...done.body, id: id(802), buyerName: 'Warung Bu Yati' } }),
   }));
   await page.goto(`/pedagang/pesanan/ambil?pesanan=${waiting.id}`);
-  await page.getByLabel('Kode dari HP pembeli').fill('1937');
+  await page.getByLabel('Kode ambil (4 angka)').fill('1937');
   await page.getByRole('radio', { name: 'QRIS di lapak' }).check();
   await page.getByRole('button', { name: 'Sudah dibayar, serahkan' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Kode itu milik pesanan Warung Bu Yati' })).toBeVisible();
@@ -83,18 +87,18 @@ for (const [name, status, code, message] of [
   test(`shows the server's words for ${name} and keeps the code`, async ({ page }) => {
     await mockApi(page, routes({ [`POST ${storePath('/pickups')}`]: () => fail(status, code, message) }));
     await page.goto('/pedagang/pesanan/ambil');
-    await page.getByLabel('Kode dari HP pembeli').fill('0000');
+    await page.getByLabel('Kode ambil (4 angka)').fill('0000');
     await page.getByRole('radio', { name: 'Tunai' }).check();
     await page.getByRole('button', { name: 'Sudah dibayar, serahkan' }).click();
     await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
-    await expect(page.getByLabel('Kode dari HP pembeli')).toHaveValue('0000');
+    await expect(page.getByLabel('Kode ambil (4 angka)')).toHaveValue('0000');
   });
 }
 
 test('is not offered to staff who may not process orders', async ({ page }) => {
   await mockApi(page, routes({ 'GET /v1/me': () => staff(['pesanan.lihat']) }));
   await page.goto('/pedagang/pesanan');
-  await expect(page.getByRole('button', { name: /Baru/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^Baru/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Kode ambil' })).toHaveCount(0);
   await page.goto('/pedagang/pesanan/ambil');
   await expect(page.getByText('Anda tidak punya izin')).toBeVisible();
@@ -109,7 +113,7 @@ test('says so when the waiting list cannot be loaded, and still takes the code',
   }));
   await page.goto('/pedagang/pesanan/ambil');
   await expect(page.getByRole('alert').filter({ hasText: 'Daftar yang menunggu belum bisa dimuat' })).toBeVisible();
-  await expect(page.getByLabel('Kode dari HP pembeli')).toBeEnabled();
+  await expect(page.getByLabel('Kode ambil (4 angka)')).toBeEnabled();
   works = true;
   await page.getByRole('button', { name: 'Muat daftar lagi' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Bu Narti' })).toBeVisible();

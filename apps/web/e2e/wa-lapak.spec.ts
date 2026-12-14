@@ -25,6 +25,10 @@ function routes(overrides: Routes = {}): Routes {
   });
 }
 const section = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'WhatsApp lapak' });
+async function openWaTab(page: import('@playwright/test').Page) {
+  await page.goto('/pedagang/lainnya');
+  await page.getByRole('tab', { name: 'WhatsApp' }).click();
+}
 const writes = (calls: Awaited<ReturnType<typeof mockApi>>, method: string, suffix = '') => calls.filter((c) => c.method === method && c.path.endsWith(`/wa-settings${suffix}`));
 
 test('a store with no session sees where its messages go, sets one, and the key never shows again', async ({ page }) => {
@@ -33,7 +37,7 @@ test('a store with no session sees where its messages go, sets one, and the key 
     [`GET ${URL()}`]: () => reply(saved ? UNTESTED : NONE),
     [`PUT ${URL()}`]: () => { saved = true; return reply(UNTESTED); },
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await expect(section(page).getByText('lewat WhatsApp BakulanKu')).toBeVisible();
   await section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' }).click();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
@@ -55,7 +59,7 @@ test('a store with no session sees where its messages go, sets one, and the key 
 
 test('does not send a session with a bad id or a key with a space, and says what is wrong', async ({ page }) => {
   const calls = await mockApi(page, routes({ [`GET ${URL()}`]: () => reply(NONE) }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' }).click();
   await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Isi ID sesi' })).toBeVisible();
@@ -77,13 +81,13 @@ test('changing the session asks for the WhatsApp code, then goes through once', 
     'POST /v1/auth/reauth/verify': () => { confirmed = true; return { reauthUntil: '2026-12-10T05:05:00.000Z' }; },
     [`PUT ${URL()}`]: () => (confirmed ? reply(UNTESTED) : NEEDS_CODE()),
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Ganti sesi' }).click();
   await expect(section(page).getByLabel('ID sesi WAZAP')).toHaveValue('lapak_bu-sri');
   await expect(section(page).getByLabel('Kunci API WAZAP')).toHaveValue('');
   await section(page).getByLabel('Kunci API WAZAP').fill('kunci-baru-98765');
   await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
-  const confirm = page.locator('dialog[open]', { hasText: 'Konfirmasi dulu' });
+  const confirm = page.locator('dialog[open]', { hasText: 'Verifikasi Keamanan' });
   await confirm.getByLabel('Kode 6 angka').fill('123456');
   await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sesi disimpan' })).toBeVisible();
@@ -97,7 +101,7 @@ test('the test runs in the worker: it says so, waits, and shows the result', asy
     [`GET ${URL()}`]: () => reply(tested ? CONNECTED : UNTESTED),
     [`POST ${URL('/test')}`]: () => { tested = true; return { queued: true }; },
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'nomor WhatsApp Anda sendiri' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Uji berhasil' })).toBeVisible({ timeout: 10_000 });
@@ -112,7 +116,7 @@ test('a failed test says the session was refused, and that messages go through B
     [`GET ${URL()}`]: () => reply(tested ? FAILED : UNTESTED),
     [`POST ${URL('/test')}`]: () => { tested = true; return { queued: true }; },
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Uji gagal' })).toBeVisible({ timeout: 10_000 });
   await expect(section(page).getByText('Sementara, pesan ke pembeli lewat WhatsApp BakulanKu')).toBeVisible();
@@ -123,7 +127,7 @@ test('a test started too soon is refused with the server\'s message', async ({ p
     [`GET ${URL()}`]: () => reply(UNTESTED),
     [`POST ${URL('/test')}`]: () => fail(429, 'terlalu_sering', 'Uji WhatsApp baru saja dijalankan. Tunggu semenit lalu coba lagi.'),
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Tunggu semenit' })).toBeVisible();
 });
@@ -134,14 +138,15 @@ test('releasing asks first, then goes back to BakulanKu\'s own WhatsApp', async 
     [`GET ${URL()}`]: () => reply(released ? NONE : CONNECTED),
     [`DELETE ${URL()}`]: () => { released = true; return reply(NONE); },
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Lepas sesi' }).click();
-  await expect(section(page).getByText('Lepas sesi WhatsApp lapak?')).toBeVisible();
+  const dialog = page.getByRole('alertdialog', { name: 'Lepas sesi WhatsApp lapak?' });
+  await expect(dialog).toBeVisible();
   expect(writes(calls, 'DELETE')).toHaveLength(0);
-  await section(page).getByRole('button', { name: 'Batal' }).click();
-  await expect(section(page).getByText('Lepas sesi WhatsApp lapak?')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Batal' }).click();
+  await expect(dialog).toHaveCount(0);
   await section(page).getByRole('button', { name: 'Lepas sesi' }).click();
-  await section(page).getByRole('button', { name: 'Lepas sesi' }).last().click();
+  await dialog.getByRole('button', { name: 'Ya, lepas sesi' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sesi WhatsApp lapak dilepas' })).toBeVisible();
   expect(writes(calls, 'DELETE')).toHaveLength(1);
 });
@@ -151,7 +156,7 @@ test('shows the session but no way to change it to someone without the change pe
     'GET /v1/me': () => me({ permissions: ['pesanan.lihat', 'produk.lihat', 'toko.pengaturan'] }),
     [`GET ${URL()}`]: () => reply(CONNECTED),
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await expect(section(page).getByText('lapak_bu-sri')).toBeVisible();
   // The owner's own test needs no change permission: it only sends one message to the owner's number.
   await expect(section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' })).toBeVisible();
@@ -170,13 +175,13 @@ test('staff do not see the section at all, and the app does not ask for it', asy
 
 test('the connected and failed views fit 360px, have large targets and no accessibility violations', async ({ page }) => {
   await mockApi(page, routes({ [`GET ${URL()}`]: () => reply(FAILED) }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await expect(section(page).getByText('Gagal', { exact: true })).toBeVisible();
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
   await section(page).getByRole('button', { name: 'Lepas sesi' }).click();
-  await expect(section(page).locator('[tabindex="-1"]', { hasText: 'Lepas sesi WhatsApp lapak?' }).last()).toBeFocused();
+  await expect(page.getByRole('alertdialog', { name: 'Lepas sesi WhatsApp lapak?' })).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
 });
@@ -187,7 +192,7 @@ test('while a test runs the session cannot be replaced or released, and a result
     [`GET ${URL()}`]: () => reply(UNTESTED),
     [`POST ${URL('/test')}`]: () => ({ status: 202, body: { queued: true } }),
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' }).click();
   await expect(section(page).getByRole('button', { name: 'Ganti sesi' })).toBeDisabled();
   await expect(section(page).getByRole('button', { name: 'Lepas sesi' })).toBeDisabled();
@@ -208,22 +213,22 @@ test('chooses StarSender: no session id, only a key, and the summary names the g
     [`GET ${URL()}`]: () => reply(saved ? STAR_UNTESTED : NONE),
     [`PUT ${URL()}`]: () => { saved = true; return reply(STAR_UNTESTED); },
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' }).click();
   await expect(section(page).getByLabel('Layanan WhatsApp')).toHaveValue('wazap');
   await expect(section(page).getByLabel('ID sesi')).toBeVisible();
   await section(page).getByLabel('Layanan WhatsApp').selectOption('starsender');
   await expect(section(page).getByLabel('ID sesi')).toHaveCount(0);
   await expect(section(page).getByLabel('Kunci API perangkat StarSender')).toHaveAttribute('type', 'password');
-  await expect(section(page).getByLabel('Alamat API (boleh dikosongkan)')).toHaveAttribute('placeholder', 'https://api.starsender.online/api');
+  await expect(section(page).getByLabel('Alamat API (opsional)')).toHaveAttribute('placeholder', 'https://api.starsender.online/api');
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
   expect(await smallTargets(page)).toEqual([]);
   await checkA11y(page);
   await page.screenshot({ path: `${SCREENSHOTS}/wa-lapak-starsender-360.png`, fullPage: true });
 
   await section(page).getByLabel('Kunci API perangkat StarSender').fill('kunci-perangkat-123');
-  await section(page).getByLabel('Alamat API (boleh dikosongkan)').fill(' https://api.contoh.id/api ');
-  await section(page).getByLabel('Batas waktu menunggu, dalam detik (boleh dikosongkan)').fill('20');
+  await section(page).getByLabel('Alamat API (opsional)').fill(' https://api.contoh.id/api ');
+  await section(page).getByLabel('Batas waktu tunggu (detik)').fill('20');
   await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
 
   await expect(section(page).getByText('StarSender', { exact: true })).toBeVisible();
@@ -236,17 +241,17 @@ test('chooses StarSender: no session id, only a key, and the summary names the g
 
 test('does not send an address that is not a public https name, or a time limit out of range', async ({ page }) => {
   const calls = await mockApi(page, routes({ [`GET ${URL()}`]: () => reply(NONE) }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' }).click();
   await section(page).getByLabel('Layanan WhatsApp').selectOption('starsender');
   await section(page).getByLabel('Kunci API perangkat StarSender').fill('kunci-perangkat-123');
   for (const address of ['http://api.contoh.id/api', 'https://localhost/api', 'https://10.0.0.5/api', 'https://169.254.169.254/latest']) {
-    await section(page).getByLabel('Alamat API (boleh dikosongkan)').fill(address);
+    await section(page).getByLabel('Alamat API (opsional)').fill(address);
     await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Alamat API harus diawali https://' })).toBeVisible();
   }
-  await section(page).getByLabel('Alamat API (boleh dikosongkan)').fill('');
-  await section(page).getByLabel('Batas waktu menunggu, dalam detik (boleh dikosongkan)').fill('90');
+  await section(page).getByLabel('Alamat API (opsional)').fill('');
+  await section(page).getByLabel('Batas waktu tunggu (detik)').fill('90');
   await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Batas waktu 1 sampai 60 detik' })).toBeVisible();
   expect(writes(calls, 'PUT')).toHaveLength(0);
@@ -256,12 +261,12 @@ test('a failed StarSender test names StarSender, and an editor opened on it star
   await mockApi(page, routes({
     [`GET ${URL()}`]: () => reply({ ...STAR_UNTESTED, status: 'gagal', testedAt: '2026-12-10T05:00:00.000Z' }),
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await expect(section(page).getByText('Gagal', { exact: true })).toBeVisible();
   await section(page).getByRole('button', { name: 'Ganti sesi' }).click();
   await expect(section(page).getByLabel('Layanan WhatsApp')).toHaveValue('starsender');
-  await expect(section(page).getByLabel('Alamat API (boleh dikosongkan)')).toHaveValue('https://api.contoh.id/api');
-  await expect(section(page).getByLabel('Batas waktu menunggu, dalam detik (boleh dikosongkan)')).toHaveValue('20');
+  await expect(section(page).getByLabel('Alamat API (opsional)')).toHaveValue('https://api.contoh.id/api');
+  await expect(section(page).getByLabel('Batas waktu tunggu (detik)')).toHaveValue('20');
   // The key is never shown again: it has to be typed anew.
   await expect(section(page).getByLabel('Kunci API perangkat StarSender')).toHaveValue('');
 });
@@ -271,7 +276,7 @@ test('chooses WatZap (a number key next to the account key) and Fonnte (only a t
     [`GET ${URL()}`]: () => reply(NONE),
     [`PUT ${URL()}`]: () => reply(apiSchema.waSettings.parse({ configured: true, provider: 'watzap', sessionId: 'NUMBERKEY1', baseUrl: null, timeoutMs: null, status: 'belum_diuji', testedAt: null })),
   }));
-  await page.goto('/pedagang/lainnya');
+  await openWaTab(page);
   await section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' }).click();
   await section(page).getByLabel('Layanan WhatsApp').selectOption('fonnte');
   await expect(section(page).getByLabel('ID sesi')).toHaveCount(0);

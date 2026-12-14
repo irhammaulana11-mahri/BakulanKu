@@ -149,10 +149,10 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
     setPreviewSale(sale);
   }
 
-  function SaleActions({ sale, compact = false }: { sale: SaleItem; compact?: boolean }) {
+  function SaleActions({ sale }: { sale: SaleItem }) {
     const isCompleted = sale.status === 'selesai';
     const voidAllowed = canVoid && isCompleted && isWithinVoidWindow(sale.createdAt);
-    const sizeClass = compact ? 'size-10' : 'size-12';
+    const sizeClass = 'size-12';
     const cancelTip = voidAllowed
       ? 'Batalkan transaksi'
       : 'Batas pembatalan 10 menit sudah lewat';
@@ -267,7 +267,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
                       {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
                     </td>
                     <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
-                      <SaleActions sale={sale} compact />
+                      <SaleActions sale={sale} />
                     </td>
                   </tr>
                 );
@@ -367,14 +367,14 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
                 title="Cari transaksi (#struk atau nama barang)"
                 onChange={(event) => { setQ(event.target.value); setPage(1); }}
                 placeholder="Cari #struk atau barang…"
-                className={cn(controlClass, 'pr-10 pl-10')}
+                className={cn(controlClass, 'pr-12 pl-10')}
               />
               {q && (
                 <button
                   type="button"
                   onClick={() => { setQ(''); setPage(1); }}
                   aria-label="Hapus pencarian"
-                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
                   <X aria-hidden className="size-4" />
                 </button>

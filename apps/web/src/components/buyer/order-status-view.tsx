@@ -605,7 +605,7 @@ export function OrderStatusView({
                   <label
                     key={value}
                     className={cn(
-                      'relative flex min-h-12 cursor-pointer items-center rounded-xl border px-3.5 py-2.5 text-sm transition-colors',
+                      'relative flex min-h-13 cursor-pointer items-center rounded-xl border px-3.5 py-2.5 text-sm transition-colors',
                       'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
                       selected
                         ? 'border-primary bg-primary-soft/80 font-bold text-primary-strong'

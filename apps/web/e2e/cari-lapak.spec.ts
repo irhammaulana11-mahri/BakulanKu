@@ -5,7 +5,8 @@ import { checkScreen } from './checks';
 import { mockApi, ok } from './mock-api';
 
 const item = {
-  slug: 'sayur-bu-siti', name: 'Sayur Segar Bu Siti', stall: 'B-12', marketName: 'Pasar Baru', city: 'Bandung', isOpen: true,
+  slug: 'sayur-bu-siti', name: 'Sayur Segar Bu Siti', stall: 'B-12', marketName: 'Pasar Baru', city: 'Bandung',
+  latitude: null, longitude: null, isOpen: true,
   isAcceptingOrders: true, categories: ['Sayur & buah', 'Sembako & curah'],
 };
 

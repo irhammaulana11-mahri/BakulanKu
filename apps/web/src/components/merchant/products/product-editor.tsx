@@ -96,7 +96,7 @@ function UnitPicker({ form, tobacco, onUnit, error }: { form: ProductForm; tobac
                 onUnit(opt.value === OTHER ? '' : opt.value);
               }}
               className={cn(
-                'inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm transition-colors',
+                'inline-flex min-h-12 min-w-12 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm transition-colors',
                 active
                   ? 'border-primary bg-primary-soft font-bold text-primary-strong'
                   : 'border-border bg-card font-medium text-foreground hover:bg-surface',
@@ -178,7 +178,7 @@ function UnitCard({ unit, index, form, ctx, errors, onChange, onRemove }: {
           size="icon"
           aria-label={`Hapus satuan ${unit.name || index + 1}`}
           onClick={onRemove}
-          className="size-9 text-muted-foreground hover:text-destructive"
+          className="min-h-12 min-w-12 text-muted-foreground hover:text-destructive"
         >
           <Trash2 aria-hidden className="size-4" />
         </Button>
@@ -641,7 +641,9 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
       </div>
 
       {form.kind && (
-        <div className="fixed inset-x-0 bottom-16 z-30 border-t bg-card/95 px-4 py-3 shadow-card backdrop-blur lg:hidden">
+        <div className="fixed inset-x-0 bottom-16 z-30 flex flex-col gap-2 border-t bg-card/95 px-4 py-3 shadow-card backdrop-blur lg:hidden">
+          {hasErrors && <FieldError>Periksa lagi isian yang ditandai.</FieldError>}
+          {saveError !== null && <FieldError>{errorMessage(saveError)}</FieldError>}
           <div className={editing ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 gap-2.5'}>
             <Button type="button" variant="outline" asChild disabled={saving !== null}>
               <Link href="/pedagang/produk">Batal</Link>

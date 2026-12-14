@@ -86,13 +86,13 @@ export function AdminLoginForm({ onSignedIn }: { onSignedIn: (user: User) => voi
             placeholder="Masukkan kata sandi"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className={cn(fieldClass, 'pl-10 pr-11')}
+            className={cn(fieldClass, 'pl-10 pr-12')}
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-            className="absolute right-1.5 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="absolute right-0 inline-flex size-12 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             {showPassword ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
           </button>

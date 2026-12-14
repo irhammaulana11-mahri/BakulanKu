@@ -165,7 +165,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
                 search.setText(event.target.value);
                 paged.setPage(1);
               }}
-              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
             {search.text && (
               <button
@@ -175,7 +175,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
                   paged.setPage(1);
                 }}
                 aria-label="Hapus pencarian"
-                className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
               >
                 <X aria-hidden className="size-4" />
               </button>
@@ -264,7 +264,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
                         aria-label={`Pratinjau ${store.name}`}
                         title="Pratinjau detail"
                         onClick={() => setPreviewStoreId(store.id)}
-                        className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
+                        className="text-muted-foreground hover:bg-primary-soft hover:text-primary-strong"
                       >
                         <Eye aria-hidden className="size-4" />
                       </Button>
@@ -366,7 +366,7 @@ export function UserDirectory({ onAccessLost }: Props) {
                 search.setText(event.target.value);
                 paged.setPage(1);
               }}
-              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
             {search.text && (
               <button
@@ -376,7 +376,7 @@ export function UserDirectory({ onAccessLost }: Props) {
                   paged.setPage(1);
                 }}
                 aria-label="Hapus pencarian"
-                className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
               >
                 <X aria-hidden className="size-4" />
               </button>
@@ -627,7 +627,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                   <dt className="text-muted-foreground">Pemilik</dt>
                   <dd className="text-right font-semibold">
                     {data.owner ? (
-                      <Link href={`/admin/pengguna/${data.owner.id}`} className="text-primary-strong underline-offset-4 hover:underline">
+                      <Link href={`/admin/pengguna/${data.owner.id}`} className="inline-flex min-h-12 items-center text-primary-strong underline-offset-4 hover:underline">
                         {data.owner.name} ({data.owner.phone})
                       </Link>
                     ) : '-'}
