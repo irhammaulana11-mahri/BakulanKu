@@ -60,7 +60,7 @@ Diputuskan PO 10 Des 2026: pilihan 1. `bootstrap.sh` mencari klaster 16 lewat `p
 |---|---|---|---|
 | B1 | `setup.sh <host>` selesai, atau berhenti sebelum mengubah apa pun dengan alasan jelas | | |
 | B2 | `app.env` terisi (WA token, session id, `ALERT_PHONE`); izin berkas `600`, pemilik root | | `ls -l /etc/bakulanku` |
-| B3 | `update.sh` selesai: build, migrasi `0000`–`0016` (`select count(*) from drizzle.__drizzle_migrations` sesuai jumlah berkas di `packages/db/migrations`), layanan menyala | | |
+| B3 | `update.sh` selesai: build, migrasi `0000`–`0047` (`select count(*) from drizzle.__drizzle_migrations` sesuai jumlah berkas di `packages/db/migrations`), layanan menyala | | |
 | B3a | Server baru lewat `setup.sh` sudah membuat login worker dan pasangan kunci WhatsApp lapak (`/etc/bakulanku/worker.env` berisi `WORKER_DATABASE_URL` dan `WA_SEAL_PRIVATE_KEYS`; `app.env` berisi `WA_SEAL_PUBLIC_KEY`). `add-worker-role.sh` dan `add-wa-seal-keys.sh` hanya untuk server lama. Jangan tempel isinya | | `ls -l /etc/bakulanku` |
 | B4 | `systemctl status 'bakulanku-*'`: api, web, worker `active` | | |
 | B5 | Cloudflare Tunnel hostname dan **Always Use HTTPS** aktif | | |
@@ -91,7 +91,12 @@ Diputuskan PO 10 Des 2026: pilihan 1. `bootstrap.sh` mencari klaster 16 lewat `p
 | D10 | WhatsApp lapak: pemilik toko memasang sesi WAZAP tokonya di Lainnya (kode WhatsApp segar), menekan **Uji kirim ke nomor saya**, pesan uji tiba, status menjadi Tersambung; lalu pesanan baru memberi pembeli pesan dari nomor toko. Lepas sesi mengembalikan ke nomor BakulanKu | | |
 | D11 | Worker memakai login sendiri: `systemctl show bakulanku-worker -p User` berbeda dari API, dan `sudo -u bakulanku cat /etc/bakulanku/worker.env` ditolak | | |
 | D12 | Pengingat tagihan (pukul 09.00 WIB): satu tagihan uji lewat jatuh tempo menghasilkan satu pesan berisi tautan Langganan, tanpa nomor rekening, dan tidak terkirim dua kali pada hari yang sama | | |
+| D13 | Menu **Pencadangan** admin (migrasi 0047, rilis 15 Des 2026): ada baris `sebelum_migrasi` berhasil dari `update.sh`; tombol "Cadangkan sekarang" berubah ke berhasil dalam sekitar semenit; `systemctl list-timers 'bakulanku-backup*'` menampilkan timer permintaan (tiap menit) dan timer harian | | |
+| D14 | Harga paket publik (migrasi 0046): landing dan `/bantuan` menampilkan harga dari `/admin/pengaturan`, atau "Harga belum diumumkan" bila belum diisi; `curl -s https://<host>/api/v1/plan-prices` mengembalikan daftar tanpa login | | |
+| D15 | Nama toko unik (migrasi 0044): query nama kembar sebelum rilis kosong (`docs/review/ROLLOUT-SERVER-0027-0047.md`); mendaftar dengan nama toko yang sudah ada ditolak | | |
 | D9 | Mengubah rilis: `update.sh` gagal sengaja (mis. build rusak di cabang uji) membiarkan rilis lama berjalan | opsional | |
+
+Rilis dari 0016 ke 0047 mengikuti `docs/review/ROLLOUT-SERVER-0027-0047.md`.
 
 ## E. Keputusan
 
