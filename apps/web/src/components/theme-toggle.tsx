@@ -44,7 +44,7 @@ export function ThemeToggle() {
         aria-haspopup="menu"
         aria-label="Ubah tema tampilan"
         title={`Tema: ${OPTIONS.find((o) => o.id === mode)?.label ?? 'Otomatis'}`}
-        className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex size-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <ActiveIcon aria-hidden className="size-4 text-primary-strong" />
       </button>

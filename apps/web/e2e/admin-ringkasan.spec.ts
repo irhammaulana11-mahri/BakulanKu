@@ -49,7 +49,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await page.goto('/admin/ringkasan');
       await expect(page.getByRole('heading', { level: 1, name: 'Dashboard Platform' })).toBeVisible();
       await expect(page.getByText(/menurut WIB/)).toBeVisible();
-      await expect(page.getByText('Pengiriman WhatsApp', { exact: true }).locator('..')).toContainText('Terputus');
+      await expect(page.getByRole('region', { name: 'Pengiriman WhatsApp' })).toContainText('Terputus');
   await expect(page.getByText(/Hari ini: 12 terkirim, 3 gagal/)).toBeVisible();
   await expect(page.getByText('Perlu diperiksa', { exact: true }).locator('..')).toContainText(/^Perlu diperiksa\s*4/);
       await expect(page.getByText(/Tertua sejak/)).toBeVisible();

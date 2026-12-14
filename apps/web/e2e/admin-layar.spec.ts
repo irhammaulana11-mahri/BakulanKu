@@ -1,4 +1,4 @@
-/** W-06: the admin screens on five widths. Phones keep the card list; from 1024px there is a sidebar and a table. */
+/** W-06: the admin screens on five widths. Phones keep the card list under a menu drawer; from 1024px there is a sidebar and a table. */
 import { expect, test, type Page } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
 import { SCREENSHOTS, checkA11y, pageWidth, targetSizes } from './checks';
@@ -46,23 +46,29 @@ for (const size of SIZES) {
 
     test(`the queue is ${wide ? 'a table beside a sidebar' : 'a list of cards under the menu'}`, async ({ page }) => {
       await mockApi(page, routes);
-      await page.goto('/admin');
-      await expect(page.getByRole('heading', { level: 1, name: 'Verifikasi pedagang' })).toBeVisible();
+      await page.goto('/admin/verifikasi');
+      await expect(page.getByRole('heading', { level: 1, name: 'Verifikasi Pedagang' })).toBeVisible();
       await expect(page.getByRole('button', { name: /Sayur Bu Sri/ })).toBeVisible();
-
-      await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(1);
-      await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Menu profil admin' })).toHaveCount(1);
+
       if (wide) {
-        await expect(page.getByRole('complementary')).toBeVisible();
+        await expect(page.getByRole('complementary', { name: 'Navigasi samping admin' })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(1);
+        await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
         await expect(page.getByRole('table', { name: 'Pendaftaran pedagang' })).toBeVisible();
         await expect(page.getByRole('columnheader')).toHaveText(['Toko', 'Pendaftar', 'Pasar', 'Dagangan', 'Status', 'Daftar', 'Aksi']);
         await expect(page.getByRole('row')).toHaveCount(items.length + 1);
         // The phone number belongs in the detail, not in the table.
         await expect(page.getByRole('table')).not.toContainText('+62813');
       } else {
-        await expect(page.getByRole('complementary')).toHaveCount(0);
+        // Under 1024px the menu waits behind a button, and the queue is cards.
+        await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(0);
         await expect(page.getByRole('table')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Buka menu admin' }).click();
+        await expect(page.getByRole('navigation', { name: 'Menu admin' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Tutup menu' }).first().click();
+        await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(0);
       }
       await checkLayout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-antrean-${size.width}.png`, fullPage: true });
@@ -70,12 +76,12 @@ for (const size of SIZES) {
 
     test('a row opens the same detail and decisions still work', async ({ page }) => {
       await mockApi(page, routes);
-      await page.goto('/admin');
+      await page.goto('/admin/verifikasi');
       await page.getByRole('button', { name: /Warung Pak Joko/ }).click();
       const sheet = page.getByRole('dialog');
-      await expect(sheet.getByText('+628130000002')).toBeVisible();
-      await expect(sheet.getByRole('button', { name: 'Setujui' })).toBeVisible();
-      await expect(sheet.getByRole('button', { name: 'Tolak pendaftaran' })).toBeVisible();
+      await expect(sheet.getByText('+628130000002', { exact: true })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Setujui lapak' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Tolak', exact: true })).toBeVisible();
       await checkA11y(page);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-detail-${size.width}.png` });
     });
@@ -83,9 +89,8 @@ for (const size of SIZES) {
     test('the settings page fits and keeps its form', async ({ page }) => {
       await mockApi(page, routes);
       await page.goto('/admin/pengaturan');
-      await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Verifikasi pedagang' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Simpan', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan Platform' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Simpan pengaturan' })).toBeVisible();
       await checkLayout(page, size.width);
       await page.screenshot({ path: `${SCREENSHOTS}/admin-pengaturan-${size.width}.png`, fullPage: true });
     });

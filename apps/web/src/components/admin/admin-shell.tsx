@@ -248,7 +248,7 @@ export function AdminShell({
                   type="button"
                   aria-label="Buka menu admin"
                   onClick={() => setDrawerOpen(true)}
-                  className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-surface lg:hidden"
+                  className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-surface lg:hidden"
                 >
                   <Menu aria-hidden className="size-5" />
                 </button>
@@ -371,7 +371,7 @@ export function AdminShell({
                     aria-expanded={openMenu === 'profile'}
                     aria-label="Menu profil admin"
                     title="Profil Admin"
-                    className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="flex size-12 cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     A
                   </button>
@@ -526,10 +526,10 @@ export function AdminShell({
             <p>© {new Date().getFullYear()} BakulanKu · Panel Pengelola Platform</p>
             {showMenu && (
               <nav aria-label="Tautan cepat admin" className="flex items-center gap-4">
-                <Link href="/admin" className="hover:text-foreground hover:underline">Dashboard</Link>
-                <Link href="/admin/verifikasi" className="hover:text-foreground hover:underline">Verifikasi</Link>
-                <Link href="/admin/toko" className="hover:text-foreground hover:underline">Toko</Link>
-                <Link href="/admin/audit" className="hover:text-foreground hover:underline">Audit</Link>
+                <Link href="/admin" className="inline-flex min-h-12 min-w-12 items-center justify-center px-1 hover:text-foreground hover:underline">Dashboard</Link>
+                <Link href="/admin/verifikasi" className="inline-flex min-h-12 min-w-12 items-center justify-center px-1 hover:text-foreground hover:underline">Verifikasi</Link>
+                <Link href="/admin/toko" className="inline-flex min-h-12 min-w-12 items-center justify-center px-1 hover:text-foreground hover:underline">Toko</Link>
+                <Link href="/admin/audit" className="inline-flex min-h-12 min-w-12 items-center justify-center px-1 hover:text-foreground hover:underline">Audit</Link>
               </nav>
             )}
           </div>
