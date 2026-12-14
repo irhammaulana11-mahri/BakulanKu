@@ -362,6 +362,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const action = nextAction(order, store.permissions);
   const step = action && isStep(action.kind) ? { kind: action.kind, label: action.label } : null;
   const canCancel = store.permissions.includes('pesanan.batalkan') && canTransition(order.status, 'dibatalkan', 'pedagang');
+  const isRunning = order.status !== 'selesai' && order.status !== 'dibatalkan';
+  const waitingBuyerConfirm = !order.phoneConfirmed && order.status === 'baru';
+  const canBlockNumber = store.permissions.includes('toko.pengaturan')
+    && isRunning
+    && Boolean(order.buyerPhone && order.buyerPhone !== '-');
   const outcome = (result: Order) => {
     if (result.status === 'dibatalkan') return 'Pesanan dibatalkan. Pembeli sudah dikabari.';
     if (result.status === 'konfirmasi_harga') return 'Tawaran pengganti dikirim. Tunggu jawaban pembeli.';
@@ -498,7 +503,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </section>
                 )}
 
-                {!order.phoneConfirmed && order.status === 'baru' && (
+                {waitingBuyerConfirm && (
                   <section
                     aria-label="Nomor belum dikonfirmasi"
                     className="space-y-3.5 rounded-2xl border border-primary/40 bg-primary-soft/35 p-5 shadow-card"
@@ -517,7 +522,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         </p>
                       </div>
                     </div>
-                    {store.permissions.includes('toko.pengaturan') && <BlockNumberButton storeId={store.storeId} phone={order.buyerPhone} />}
+                    {canBlockNumber && <BlockNumberButton storeId={store.storeId} phone={order.buyerPhone} />}
                   </section>
                 )}
 
@@ -712,6 +717,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     <div className="rounded-xl bg-surface/80 p-3 text-xs leading-relaxed text-foreground">
                       <span className="font-bold text-muted-foreground">Catatan pembeli: </span>
                       “{order.note}”
+                    </div>
+                  )}
+                  {canBlockNumber && !waitingBuyerConfirm && (
+                    <div className="border-t pt-3">
+                      <BlockNumberButton storeId={store.storeId} phone={order.buyerPhone} />
                     </div>
                   )}
                 </section>

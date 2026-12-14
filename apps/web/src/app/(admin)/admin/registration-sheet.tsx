@@ -43,6 +43,9 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   const formId = useId();
   const [rejecting, setRejecting] = useState(false);
   const [slug, setSlug] = useState(() => suggestSlug(storeName));
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestionsVersion, setSuggestionsVersion] = useState(0);
+  const slugTouchedRef = useRef(false);
   const [reason, setReason] = useState('');
   const [fieldError, setFieldError] = useState<string>();
   const [error, setError] = useState<string>();
@@ -57,6 +60,22 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     else if (!photoOpen && dialog.open) dialog.close();
   }, [photoOpen]);
 
+  useEffect(() => {
+    if (status !== 'menunggu_verifikasi') return;
+    const controller = new AbortController();
+    api.request('adminSlugSuggestions', { params: { registrationId: id }, signal: controller.signal })
+      .then((data) => {
+        setSuggestions(data.items);
+        if (suggestionsVersion === 0 && !slugTouchedRef.current && data.items[0]) {
+          setSlug(data.items[0]);
+        }
+      })
+      .catch(() => {
+        // Keep local suggestSlug on failure without disturbing the admin.
+      });
+    return () => controller.abort();
+  }, [id, status, suggestionsVersion]);
+
   async function send(work: () => Promise<unknown>, done: string) {
     setBusy(true);
     setError(undefined);
@@ -66,7 +85,12 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     } catch (failure) {
       if (isAccessLost(failure)) onAccessLost(failure);
       else if (failure instanceof ApiError && STALE.includes(failure.code)) onDecided(failure.message);
-      else setError(errorMessage(failure));
+      else {
+        if (failure instanceof ApiError && failure.code === 'slug_dipakai') {
+          setSuggestionsVersion((v) => v + 1);
+        }
+        setError(errorMessage(failure));
+      }
     } finally {
       setBusy(false);
     }
@@ -234,23 +258,48 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
           )}
         </div>
 
-        {status === 'menunggu_verifikasi' && !rejecting && (
-          <form id={formId} onSubmit={approve} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
-            <TextField
-              subtle
-              label="Link toko"
-              hint={`Alamat toko nantinya: …/${slug || 'nama-toko'}`}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={60}
-              value={slug}
-              onChange={(event) => setSlug(event.target.value)}
-              error={fieldError}
-            />
-            <FormError message={error} />
-          </form>
-        )}
+        {status === 'menunggu_verifikasi' && !rejecting && (() => {
+          const otherSuggestions = suggestions.filter((item) => item !== slug);
+          return (
+            <form id={formId} onSubmit={approve} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
+              <TextField
+                subtle
+                label="Link toko"
+                hint={`Alamat toko nantinya: …/${slug || 'nama-toko'}`}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={60}
+                value={slug}
+                onChange={(event) => {
+                  slugTouchedRef.current = true;
+                  setSlug(event.target.value);
+                }}
+                error={fieldError}
+              />
+              {otherSuggestions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" aria-label="Saran link toko">
+                  {otherSuggestions.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => {
+                        slugTouchedRef.current = true;
+                        setSlug(item);
+                        setFieldError(undefined);
+                        setError(undefined);
+                      }}
+                      className="min-h-12 max-w-full cursor-pointer break-all rounded-full border border-border bg-card px-3.5 py-2 text-left text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      Pakai: {item}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <FormError message={error} />
+            </form>
+          );
+        })()}
 
         {status === 'menunggu_verifikasi' && rejecting && (
           <form id={formId} onSubmit={reject} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">

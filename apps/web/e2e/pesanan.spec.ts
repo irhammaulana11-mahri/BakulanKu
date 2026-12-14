@@ -27,7 +27,8 @@ function order(n: number, fields: Partial<Order> & Pick<Order, 'buyerName' | 'it
     id: id(800 + n), number: String(n), status: 'baru', storeName: 'Lapak Bu Sri', buyerPhone: '+6281200000001',
     source: 'whatsapp', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null,
     estimatedTotal: fields.items.reduce((sum, i) => sum + i.estimatedSubtotal, 0), finalTotal: null, pickupCode: null, proofs: [],
-    canAcceptDirectly: false, history: [], createdAt: `2026-12-07T01:0${n}:00.000Z`, ...fields,
+    code: `BK-${n}`, storeSlug: 'lapak-bu-sri', parent: null, addOns: [], canAddOn: false, phoneConfirmed: true,
+    canAcceptDirectly: false, history: [], createdAt: `2026-12-07T01:${String(n).padStart(2, "0")}:00.000Z`, ...fields,
   });
 }
 
@@ -270,4 +271,78 @@ test('a tap that fails without signal does not reload the whole board', async ({
   await card(page, 'Mbak Rina').getByRole('button', { name: 'Terima' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Server sedang bermasalah' })).toBeVisible();
   expect(calls.length).toBe(loaded + 1);
+});
+
+test('owner can block a buyer number from any running order after confirmation, without duplicating', async ({ page }) => {
+  const running = order(7, {
+    buyerName: 'Pak Budi',
+    status: 'bayar_saat_ambil',
+    phoneConfirmed: true,
+    finalTotal: 30000,
+    items: [line(15, cabai, '0.5', 30000)],
+  });
+  const calls = await mockApi(page, orderRoutes([running], {
+    [`POST ${storePath('/blocked-numbers')}`]: () => ({
+      id: id(999),
+      phone: '+6281200000001',
+      reason: 'Diblokir dari pesanan',
+      createdAt: '2026-12-07T01:10:00.000Z',
+    }),
+  }));
+  await page.goto(`/pedagang/pesanan/${running.id}`);
+
+  const blockButton = page.getByRole('button', { name: 'Blokir nomor ini' });
+  await expect(blockButton).toHaveCount(1);
+  await expect(blockButton).toBeVisible();
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  expect(await smallTargets(page)).toEqual([]);
+
+  await blockButton.click();
+  expect(posts(calls)).toHaveLength(0);
+
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('Blokir nomor ini?');
+  await expect(dialog).toContainText('Pembeli tidak bisa memesan lagi di toko Anda. Anda bisa membukanya lagi di Lainnya.');
+  await dialog.getByRole('button', { name: 'Ya, blokir nomor' }).click();
+
+  await expect.poll(() => posts(calls).length).toBe(1);
+  expect(posts(calls)[0]!.body).toEqual({ phone: '+6281200000001', reason: 'Diblokir dari pesanan' });
+  await expect(page.getByRole('button', { name: 'Nomor sudah diblokir' })).toBeDisabled();
+});
+
+test('block number button is hidden on finished or cancelled orders, and for staff without toko.pengaturan', async ({ page }) => {
+  const finished = order(8, {
+    buyerName: 'Bu Tini',
+    status: 'selesai',
+    phoneConfirmed: true,
+    finalTotal: 30000,
+    items: [line(16, cabai, '0.5', 30000)],
+  });
+  const cancelled = order(9, {
+    buyerName: 'Pak Amir',
+    status: 'dibatalkan',
+    phoneConfirmed: true,
+    items: [line(17, cabai, '0.5', 30000)],
+  });
+  const running = order(10, {
+    buyerName: 'Bu Ani',
+    status: 'bayar_saat_ambil',
+    phoneConfirmed: true,
+    finalTotal: 30000,
+    items: [line(18, cabai, '0.5', 30000)],
+  });
+
+  await mockApi(page, orderRoutes([finished, cancelled]));
+  await page.goto(`/pedagang/pesanan/${finished.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Blokir nomor ini' })).toHaveCount(0);
+
+  await page.goto(`/pedagang/pesanan/${cancelled.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Blokir nomor ini' })).toHaveCount(0);
+
+  await mockApi(page, orderRoutes([running], { 'GET /v1/me': () => staff(['pesanan.lihat', 'pesanan.proses']) }));
+  await page.goto(`/pedagang/pesanan/${running.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Blokir nomor ini' })).toHaveCount(0);
 });

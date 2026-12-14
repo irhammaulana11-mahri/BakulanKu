@@ -38,8 +38,12 @@ const base = {
   [`GET /v1/admin/merchant-registrations/${first.id}/photo`]: photoReply,
   [`GET /v1/admin/merchant-registrations/${second.id}/photo`]: photoReply,
   [`GET /v1/admin/merchant-registrations/${third.id}/photo`]: photoReply,
+  [`GET /v1/admin/merchant-registrations/${first.id}/slug-suggestions`]: () => ok(apiSchema.slugSuggestions, { items: ['sayur-bu-sri', 'sayur-bu-sri-pasar-legi'] }),
+  [`GET /v1/admin/merchant-registrations/${second.id}/slug-suggestions`]: () => ok(apiSchema.slugSuggestions, { items: ['warung-pak-joko'] }),
+  [`GET /v1/admin/merchant-registrations/${third.id}/slug-suggestions`]: () => ok(apiSchema.slugSuggestions, { items: ['bumbu-mbak-rini'] }),
 };
 const approve = `POST /v1/admin/merchant-registrations/${first.id}/approve`;
+const suggestionsUrl = `GET /v1/admin/merchant-registrations/${first.id}/slug-suggestions`;
 const reject = `POST /v1/admin/merchant-registrations/${second.id}/reject`;
 
 test('lists the queue, filters by status and loads the next page', async ({ page }) => {
@@ -78,6 +82,11 @@ test('approves with the suggested link, after showing why another link is refuse
   let tries = 0;
   const calls = await mockApi(page, {
     ...base,
+    [suggestionsUrl]: () => ok(apiSchema.slugSuggestions, {
+      items: tries === 0
+        ? ['sayur-bu-sri', 'sayur-bu-sri-pasar-legi']
+        : ['sayur-bu-sri-legi', 'sayur-bu-sri-b12'],
+    }),
     [approve]: () => (++tries === 1
       ? refused(409, 'slug_dipakai', 'Link toko ini sudah dipakai toko lain. Pilih link lain.')
       : ok(apiSchema.approveResponse, { storeId: uuid(500) })),
@@ -96,19 +105,22 @@ test('approves with the suggested link, after showing why another link is refuse
   await sheet.getByRole('button', { name: 'Perbesar foto lapak' }).click();
   await expect(page.getByRole('dialog', { name: 'Foto lapak diperbesar' })).toBeVisible();
   await page.getByRole('button', { name: 'Tutup foto lapak' }).click();
-  await expect(sheet.getByLabel('Link toko')).toHaveValue('sayur-bu-sri');
+  await expect(sheet.getByRole('textbox', { name: 'Link toko' })).toHaveValue('sayur-bu-sri');
+  await expect(sheet.getByRole('button', { name: 'Pakai: sayur-bu-sri-pasar-legi' })).toBeVisible();
   await checkScreen(page, 'dialog');
   await page.screenshot({ path: `${SCREENSHOTS}/admin-detail-360.png` });
 
   await sheet.getByRole('button', { name: 'Setujui' }).click();
   await expect(sheet.getByRole('alert')).toContainText('Link toko ini sudah dipakai toko lain.');
+  await expect(sheet.getByRole('button', { name: 'Pakai: sayur-bu-sri-legi' })).toBeVisible();
 
-  await sheet.getByLabel('Link toko').fill('Salah Link');
+  await sheet.getByRole('textbox', { name: 'Link toko' }).fill('Salah Link');
   await sheet.getByRole('button', { name: 'Setujui' }).click();
   await expect(sheet.getByText('Link toko hanya boleh huruf kecil, angka, dan tanda hubung.')).toBeVisible();
   expect(calls.filter((c) => c.key === approve)).toHaveLength(1);
 
-  await sheet.getByLabel('Link toko').fill('sayur-bu-sri-legi');
+  await sheet.getByRole('button', { name: 'Pakai: sayur-bu-sri-legi' }).click();
+  await expect(sheet.getByRole('textbox', { name: 'Link toko' })).toHaveValue('sayur-bu-sri-legi');
   await sheet.getByRole('button', { name: 'Setujui' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText('Sayur Bu Sri disetujui.')).toBeVisible();
@@ -212,4 +224,34 @@ test('keeps the sheet open and shows the API message when approve answers 409 na
 
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('alert')).toContainText(message);
+});
+
+test('fills Link toko with the first API suggestion and lets the admin pick another suggestion', async ({ page }) => {
+  await mockApi(page, {
+    ...base,
+    [suggestionsUrl]: () => ok(apiSchema.slugSuggestions, { items: ['sayur-bu-sri-pasar-legi', 'sayur-bu-sri-b12'] }),
+  });
+  await page.goto('/admin/verifikasi');
+  await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sri' });
+
+  await expect(sheet.getByRole('textbox', { name: 'Link toko' })).toHaveValue('sayur-bu-sri-pasar-legi');
+  await expect(sheet.getByRole('button', { name: 'Pakai: sayur-bu-sri-b12' })).toBeVisible();
+  await checkScreen(page, 'dialog');
+
+  await sheet.getByRole('button', { name: 'Pakai: sayur-bu-sri-b12' }).click();
+  await expect(sheet.getByRole('textbox', { name: 'Link toko' })).toHaveValue('sayur-bu-sri-b12');
+});
+
+test('falls back to local suggestSlug without error when slug suggestions request fails', async ({ page }) => {
+  await mockApi(page, {
+    ...base,
+    [suggestionsUrl]: () => refused(500, 'server_bermasalah', 'Gagal memuat saran.'),
+  });
+  await page.goto('/admin/verifikasi');
+  await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sri' });
+
+  await expect(sheet.getByRole('textbox', { name: 'Link toko' })).toHaveValue('sayur-bu-sri');
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
 });

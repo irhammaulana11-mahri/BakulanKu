@@ -68,6 +68,10 @@ export const endpoints = {
   adminRegistrationPhoto: {
     method: 'GET', path: '/v1/admin/merchant-registrations/:registrationId/photo', params: s.params.registrationId,
   },
+  adminSlugSuggestions: {
+    method: 'GET', path: '/v1/admin/merchant-registrations/:registrationId/slug-suggestions', params: s.params.registrationId,
+    response: s.slugSuggestions,
+  },
   approveRegistration: {
     method: 'POST', path: '/v1/admin/merchant-registrations/:registrationId/approve', params: s.params.registrationId,
     body: s.approveBody, response: s.approveResponse,
