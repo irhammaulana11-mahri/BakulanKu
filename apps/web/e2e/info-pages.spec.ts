@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { apiSchema } from '@bakulanku/shared';
 import { SCREENSHOTS, checkA11y, headingLevels, pageWidth, targetSizes } from './checks';
+import { mockApi, ok, refused } from './mock-api';
 
 const PAGES = [
   { path: '/kebijakan-privasi', title: 'Kebijakan Privasi', shot: 'kebijakan-privasi' },
@@ -91,6 +93,7 @@ test('help answers open with a tap and the support hours are stated', async ({ p
 
 test('landing page footer links to the information pages', async ({ page }) => {
   await page.route('**/api/v1/markets', (route) => route.fulfill({ json: { items: [] } }));
+  await page.route('**/api/v1/plan-prices', (route) => route.fulfill({ json: { items: [] } }));
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
   for (const info of PAGES) await expect(footer.getByRole('navigation', { name: 'Informasi' }).getByRole('link', { name: info.title })).toHaveAttribute('href', info.path);
@@ -116,5 +119,48 @@ test.describe('feature claims', () => {
     await expect(page.getByText(/bayar di muka lewat QRIS atau transfer/)).toBeVisible();
     await page.getByText('Bisakah karyawan ikut memakai?').click();
     await expect(page.getByText(/menu Lainnya, bagian Karyawan/)).toBeVisible();
+  });
+});
+
+test.describe('plan prices on help page', () => {
+  test('shows admin-configured prices in "Berapa biayanya?"', async ({ page }) => {
+    await mockApi(page, {
+      'GET /v1/plan-prices': () => ok(apiSchema.publicPlanPrices, {
+        items: [
+          { plan: 'pedagang', cycle: 'bulanan', amount: 35_000 },
+          { plan: 'pedagang', cycle: 'tahunan', amount: 350_000 },
+          { plan: 'juragan', cycle: 'bulanan', amount: 75_000 },
+          { plan: 'juragan', cycle: 'tahunan', amount: null },
+        ],
+      }),
+    });
+    await page.goto('/bantuan');
+    await page.getByText('Berapa biayanya?').click();
+    await expect(page.getByText(/Paket Pedagang Rp35\.000 per bulan \(atau Rp350\.000 per tahun\) dan Paket Juragan Rp75\.000 per bulan/)).toBeVisible();
+  });
+
+  test('shows gratis for 0 and Harga belum diumumkan for null in "Berapa biayanya?"', async ({ page }) => {
+    await mockApi(page, {
+      'GET /v1/plan-prices': () => ok(apiSchema.publicPlanPrices, {
+        items: [
+          { plan: 'pedagang', cycle: 'bulanan', amount: 0 },
+          { plan: 'pedagang', cycle: 'tahunan', amount: null },
+          { plan: 'juragan', cycle: 'bulanan', amount: null },
+          { plan: 'juragan', cycle: 'tahunan', amount: null },
+        ],
+      }),
+    });
+    await page.goto('/bantuan');
+    await page.getByText('Berapa biayanya?').click();
+    await expect(page.getByText(/Paket Pedagang gratis; Paket Juragan: Harga belum diumumkan/)).toBeVisible();
+  });
+
+  test('shows fallback message when loading prices fails on help page', async ({ page }) => {
+    await mockApi(page, {
+      'GET /v1/plan-prices': () => refused(500, 'galat_server', 'Gagal memuat harga.'),
+    });
+    await page.goto('/bantuan');
+    await page.getByText('Berapa biayanya?').click();
+    await expect(page.getByText(/Hubungi bantuan untuk harga/)).toBeVisible();
   });
 });

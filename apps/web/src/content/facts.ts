@@ -35,7 +35,7 @@ export const FACTS = {
   retentionOrders: { label: 'masa simpan pesanan dan buku kas', value: 'selama layanan BakulanKu berjalan' },
   retentionAccount: { label: 'masa simpan data akun dan toko setelah ditutup', value: 'selama layanan BakulanKu berjalan' },
   retentionRegistration: { label: 'masa simpan pendaftaran pedagang yang ditolak', value: 'selama layanan BakulanKu berjalan' },
-  retentionBackup: { label: 'masa simpan cadangan harian', value: 'selama layanan BakulanKu berjalan' },
+  retentionBackup: { label: 'masa simpan cadangan harian', value: '30 hari terakhir; cadangan yang lebih lama dihapus otomatis' },
   minimumAge: { label: 'batas usia minimum pengguna', value: '18 tahun' },
   planPrices: { label: 'harga paket, di rencana project masih berupa usulan', value: 'sesuai harga yang diatur pengelola di halaman Paket' },
   priceTax: { label: 'harga paket sudah atau belum termasuk pajak', value: 'Tidak ada pajak selama paket gratis. Bila harga sudah ditetapkan, pajak yang timbul menjadi tanggungan pengguna layanan.' },

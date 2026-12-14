@@ -11,6 +11,7 @@ import { InstalledAppEntry } from '@/components/landing/installed-app-entry';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { MarketIllustration } from '@/components/landing/market-illustration';
 import { PlanComparison } from '@/components/landing/plan-comparison';
+import { PlanPrice } from '@/components/plan-price';
 import { SiteFooter } from '@/components/site-footer';
 import { SignUpByWhatsApp } from '@/components/support/support-contact';
 import { Button } from '@/components/ui/button';
@@ -255,7 +256,7 @@ export default function LandingPage() {
         >
           {/* Phone: one card per plan. Tablet and wider: the plans side by side in one table (PlanComparison). */}
           <div className="grid gap-4 md:hidden">
-            {PLAN_OFFERS.map(({ plan, price, period, points }) => {
+            {PLAN_OFFERS.map(({ plan, points }) => {
               const featured = plan === 'pedagang';
               return (
                 <Card
@@ -273,10 +274,7 @@ export default function LandingPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2">
-                      <span className="text-2xl font-extrabold tabular-nums">{price}</span>{' '}
-                      <span className="text-muted-foreground">{period}</span>
-                    </p>
+                    <PlanPrice plan={plan} className="mt-2" />
                     <ul className="mt-4 space-y-2">
                       {points.map((point) => (
                         <li key={point} className="flex items-start gap-2 text-sm">

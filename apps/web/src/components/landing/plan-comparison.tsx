@@ -2,7 +2,8 @@ import { PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
 import { Check, Minus } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { PLAN_COMPARISON, PLAN_OFFERS, type ComparisonCell } from '@/content/plans';
+import { PlanPrice } from '@/components/plan-price';
+import { PLAN_COMPARISON, type ComparisonCell } from '@/content/plans';
 
 const PLANS: readonly Plan[] = ['pemula', 'pedagang', 'juragan'];
 
@@ -14,7 +15,6 @@ function Cell({ value }: { value: ComparisonCell }) {
 
 /** The three plans side by side, for screens from tablet width up. A phone gets the cards of the same plans instead. */
 export function PlanComparison() {
-  const offers = Object.fromEntries(PLAN_OFFERS.map((offer) => [offer.plan, offer])) as Record<Plan, (typeof PLAN_OFFERS)[number]>;
   return (
     <div className="hidden overflow-hidden rounded-2xl border bg-card md:block">
       <table className="w-full table-fixed border-collapse text-left">
@@ -26,8 +26,7 @@ export function PlanComparison() {
             {PLANS.map((plan) => (
               <th key={plan} scope="col" className={`p-4 text-center align-bottom ${plan === 'pedagang' ? 'bg-primary-soft' : ''}`}>
                 <span className="block text-lg font-extrabold">{PLAN_LABELS[plan]}</span>
-                <span className="block text-2xl font-extrabold tabular-nums">{offers[plan].price}</span>
-                <span className="block text-sm font-normal text-muted-foreground">{offers[plan].period}</span>
+                <PlanPrice plan={plan} layout="stacked" className="mt-1" />
                 {plan === 'pedagang' && <span className="mt-1 inline-block rounded-full bg-card px-2.5 py-0.5 text-xs font-bold text-primary-strong">Uji coba {TRIAL_DAYS} hari</span>}
               </th>
             ))}

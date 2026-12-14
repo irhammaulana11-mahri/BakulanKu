@@ -2,6 +2,7 @@ import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, TRIAL_DAYS } from '@bakulanku/
 import { Faq } from '@/components/info/faq';
 import { Fact, Item, List, P } from '@/components/info/prose';
 import { SupportChatButton } from '@/components/support/support-contact';
+import { PlanPriceSentence } from '@/components/plan-price';
 import type { InfoPageContent } from '@/lib/info';
 
 export const helpPage: InfoPageContent = {
@@ -102,8 +103,8 @@ export const helpPage: InfoPageContent = {
             [
               'Berapa biayanya?',
               <P key="a">
-                Paket Pemula gratis selamanya dan punya semua fitur Pedagang, dibatasi 100 transaksi per bulan (pesanan online dan penjualan Kasir) dan 100 produk. Paket Pedagang Rp29.000 per bulan dan Juragan
-                Rp59.000 per bulan. Toko baru mendapat uji coba paket Pedagang {TRIAL_DAYS} hari. Rincian ada di Syarat
+                Paket Pemula gratis selamanya dan punya semua fitur Pedagang, dibatasi 100 transaksi per bulan (pesanan online dan penjualan Kasir) dan 100 produk.{' '}
+                <PlanPriceSentence /> Toko baru mendapat uji coba paket Pedagang {TRIAL_DAYS} hari. Rincian ada di Syarat
                 Layanan, bagian Paket.
               </P>,
             ],

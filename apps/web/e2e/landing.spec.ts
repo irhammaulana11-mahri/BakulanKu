@@ -1,12 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { apiSchema } from '@bakulanku/shared';
 import { SCREENSHOTS, checkA11y, checkScreen, headingLevels, pageWidth, targetSizes } from './checks';
-import { mockApi, ok } from './mock-api';
+import { mockApi, ok, refused } from './mock-api';
 
 test.use({ serviceWorkers: 'block' });
 
 const markets = {
   'GET /v1/markets': () => ok(apiSchema.marketList, { items: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Pasar Legi', city: 'Solo' }] }),
+  'GET /v1/plan-prices': () => ok(apiSchema.publicPlanPrices, {
+    items: [
+      { plan: 'pedagang', cycle: 'bulanan', amount: 29_000 },
+      { plan: 'pedagang', cycle: 'tahunan', amount: null },
+      { plan: 'juragan', cycle: 'bulanan', amount: 59_000 },
+      { plan: 'juragan', cycle: 'tahunan', amount: null },
+    ],
+  }),
 };
 
 test('shows the sections in the order of PRD section 6, ending with the footer', async ({ page }) => {
@@ -118,4 +126,57 @@ test('"Dalam Pengembangan" spans the full content width, on a wide screen and on
     expect(Math.abs(block!.width - table!.width)).toBeLessThanOrEqual(1);
     expect(await pageWidth(page)).toBeLessThanOrEqual(width);
   }
+});
+
+test.describe('plan prices from API', () => {
+  test('shows admin-configured monthly and yearly prices and fetches once', async ({ page }) => {
+    const calls = await mockApi(page, {
+      ...markets,
+      'GET /v1/plan-prices': () => ok(apiSchema.publicPlanPrices, {
+        items: [
+          { plan: 'pedagang', cycle: 'bulanan', amount: 35_000 },
+          { plan: 'pedagang', cycle: 'tahunan', amount: 350_000 },
+          { plan: 'juragan', cycle: 'bulanan', amount: 75_000 },
+          { plan: 'juragan', cycle: 'tahunan', amount: null },
+        ],
+      }),
+    });
+    await page.goto('/');
+    const pricing = page.locator('#harga');
+    await expect(pricing).toContainText('Gratis');
+    await expect(pricing).toContainText('selamanya');
+    await expect(pricing).toContainText('Rp35.000');
+    await expect(pricing).toContainText('atau Rp350.000 per tahun');
+    await expect(pricing).toContainText('Rp75.000');
+    expect(calls.filter((call) => call.key === 'GET /v1/plan-prices')).toHaveLength(1);
+  });
+
+  test('shows Gratis for 0 and Harga belum diumumkan for null', async ({ page }) => {
+    await mockApi(page, {
+      ...markets,
+      'GET /v1/plan-prices': () => ok(apiSchema.publicPlanPrices, {
+        items: [
+          { plan: 'pedagang', cycle: 'bulanan', amount: 0 },
+          { plan: 'pedagang', cycle: 'tahunan', amount: null },
+          { plan: 'juragan', cycle: 'bulanan', amount: null },
+          { plan: 'juragan', cycle: 'tahunan', amount: null },
+        ],
+      }),
+    });
+    await page.goto('/');
+    const pricing = page.locator('#harga');
+    await expect(pricing).toContainText('Harga belum diumumkan');
+    await expect(pricing.getByText('Gratis').first()).toBeVisible();
+  });
+
+  test('falls back to Hubungi bantuan untuk harga when loading prices fails', async ({ page }) => {
+    await mockApi(page, {
+      ...markets,
+      'GET /v1/plan-prices': () => refused(500, 'galat_server', 'Gagal memuat harga.'),
+    });
+    await page.goto('/');
+    const pricing = page.locator('#harga');
+    await expect(pricing).toContainText('Hubungi bantuan untuk harga');
+    await expect(pricing).toContainText('Gratis');
+  });
 });

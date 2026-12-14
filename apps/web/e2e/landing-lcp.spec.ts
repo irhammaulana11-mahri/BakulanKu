@@ -20,6 +20,14 @@ test.use({ serviceWorkers: 'block' });
 
 const markets = {
   'GET /v1/markets': () => ok(apiSchema.marketList, { items: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Pasar Legi', city: 'Solo' }] }),
+  'GET /v1/plan-prices': () => ok(apiSchema.publicPlanPrices, {
+    items: [
+      { plan: 'pedagang', cycle: 'bulanan', amount: 29_000 },
+      { plan: 'pedagang', cycle: 'tahunan', amount: null },
+      { plan: 'juragan', cycle: 'bulanan', amount: 59_000 },
+      { plan: 'juragan', cycle: 'tahunan', amount: null },
+    ],
+  }),
 };
 
 // Its own headless browser: a visible window that another window covers (the project runs the e2e headed) is a

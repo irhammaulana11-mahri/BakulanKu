@@ -1,20 +1,21 @@
-import { formatRupiah, limitsFor, PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
+import { limitsFor, PLAN_LABELS, TRIAL_DAYS, type Plan } from '@bakulanku/shared';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Fact } from '@/components/info/prose';
 import { InDevelopment } from '@/components/info/in-development';
+import { PlanPrice } from '@/components/plan-price';
 
 /** PRD section 7 ("Paket harga (usulan)"). Only what works today is listed; the rest is in IN_DEVELOPMENT. */
-export const PLAN_OFFERS: { plan: Plan; price: string; period: string; points: string[] }[] = [
+export const PLAN_OFFERS: { plan: Plan; points: string[] }[] = [
   {
-    plan: 'pemula', price: formatRupiah(0), period: 'selamanya',
+    plan: 'pemula',
     points: ['Semua fitur Pedagang', 'Hingga 100 transaksi per bulan (pesanan online dan penjualan Kasir)', 'Hingga 100 produk', '1 akun karyawan dengan izin yang Anda atur'],
   },
   {
-    plan: 'pedagang', price: formatRupiah(29_000), period: 'per bulan',
+    plan: 'pedagang',
     points: ['Transaksi dan produk tanpa batas', 'Link toko, pesanan, dan Kasir untuk pembeli di lapak', 'Multi-satuan dan harga grosir', '1 akun karyawan dengan izin yang Anda atur', 'Catat kulakan, modal barang dihitung otomatis', 'Stok opname dan peringatan stok menipis', 'Laporan untung rugi', 'Bon pelanggan: catat, terima cicilan, dan pengingat lewat WhatsApp', `Uji coba ${TRIAL_DAYS} hari`],
   },
   {
-    plan: 'juragan', price: formatRupiah(59_000), period: 'per bulan',
+    plan: 'juragan',
     points: ['Semua fitur Pedagang', 'Sampai 3 lapak dengan satu langganan', 'Hingga 5 akun karyawan per lapak', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
   },
 ];
@@ -77,12 +78,10 @@ export const IN_DEVELOPMENT: readonly string[] = [
 export function PlanCards() {
   return (
     <div className="mt-4 space-y-3">
-      {PLAN_OFFERS.map(({ plan, price, period, points }) => (
+      {PLAN_OFFERS.map(({ plan, points }) => (
         <Card key={plan}>
           <CardTitle>{PLAN_LABELS[plan]}</CardTitle>
-          <p className="mt-1">
-            <span className="text-2xl font-extrabold tabular-nums">{price}</span> <span className="text-muted-foreground">{period}</span>
-          </p>
+          <PlanPrice plan={plan} className="mt-1" />
           <ul className="mt-2 list-disc space-y-1 pl-5 leading-7 marker:text-muted-foreground">
             {points.map((point) => <li key={point}>{point}</li>)}
           </ul>

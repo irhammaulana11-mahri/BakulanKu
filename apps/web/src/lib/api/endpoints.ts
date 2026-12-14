@@ -106,6 +106,8 @@ export const endpoints = {
 
   /* admin: summary (W-07c) */
   getAdminWaFailures: { method: 'GET', path: '/v1/admin/whatsapp-failures', response: s.adminWaFailures },
+  getAdminBackups: { method: 'GET', path: '/v1/admin/backups', response: s.databaseBackupList },
+  requestAdminBackup: { method: 'POST', path: '/v1/admin/backups', response: s.databaseBackup },
   getAdminSummary: { method: 'GET', path: '/v1/admin/summary', response: s.adminSummary },
 
   /* admin second factor */

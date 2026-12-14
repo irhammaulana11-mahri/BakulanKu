@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, SESSION_RULES, TRIAL_DAYS } from '@bakulanku/shared';
+import { PICKUP_CODE_LENGTH, PICKUP_MAX_ATTEMPTS, PLAN_LABELS, SESSION_RULES, TRIAL_DAYS } from '@bakulanku/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { appPage } from '@/content/app';
@@ -106,7 +106,9 @@ describe('terms of service', () => {
   });
 
   it('describes the plans, trial and pickup code as the product works', () => {
-    for (const offer of PLAN_OFFERS) expect(body).toContain(offer.price);
+    for (const offer of PLAN_OFFERS) expect(body).toContain(PLAN_LABELS[offer.plan]);
+    expect(body).toContain('Gratis');
+    expect(body).toContain('selamanya');
     expect(body).toContain(`${TRIAL_DAYS} hari`);
     expect(body).toContain(`${PICKUP_CODE_LENGTH} angka`);
     expect(body).toContain(`${PICKUP_MAX_ATTEMPTS} kali`);
@@ -154,7 +156,7 @@ describe('feature claims', () => {
 
   it('does not describe unbuilt features as working in the terms, privacy policy or help', () => {
     // These words may appear only in a sentence that says the feature is not available yet.
-    const notYet = /belum (tersedia|dibuka)|dalam pengembangan|bila fitur|direncanakan/i;
+    const notYet = /belum (tersedia|dibuka)|dalam pengembangan|bila fitur|direncanakan|masih gratis|bila harga sudah ditetapkan/i;
     for (const page of [termsPage, privacyPage, helpPage]) {
       const sentences = claims(text(page));
       for (const sentence of sentences) {
