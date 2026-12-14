@@ -370,6 +370,8 @@ export const adminStoreOrdersToday = z.object({
 });
 
 export const approveBody = z.strictObject({ slug: slugSchema });
+/** Free store links for an application, best first: the name, then with its market, stall or city, then numbered. Never more than five. */
+export const slugSuggestions = z.object({ items: z.array(slugSchema).max(5) });
 export const approveResponse = z.object({ storeId: id });
 
 /* ---------- public catalogue ---------- */

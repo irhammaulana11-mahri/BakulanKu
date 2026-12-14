@@ -63,6 +63,7 @@
 | `POST /v1/admin/totp/verify` | Masukkan kode authenticator (berlaku selama sesi admin: paling lama 8 jam) | admin |
 | `GET /v1/admin/merchant-registrations` | Antrean verifikasi pedagang | admin |
 | `GET /v1/admin/merchant-registrations/{registrationId}/photo` | Foto lapak dari pendaftar (tidak pernah publik) | admin |
+| `GET /v1/admin/merchant-registrations/{registrationId}/slug-suggestions` | Link toko yang masih bebas untuk sebuah pendaftaran, terbaik dulu | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |
 | `GET /v1/admin/stores` | Daftar toko, bisa dicari dan disaring | admin |

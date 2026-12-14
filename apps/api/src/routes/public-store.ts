@@ -55,12 +55,13 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
     // Public search of stalls: only active stalls that did not turn it off, and nothing private in the answer.
     'GET /v1/search/stores': async (request) => {
       const query = request.query as z.infer<typeof apiSchema.storeSearchQuery>;
+      const now = deps.now();
       const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
       const { rows, coords } = await read(async (tx) => {
         const found = (await tx.execute<{
           slug: string; nama: string; los: string | null; nama_pasar: string | null; kota: string | null;
           jam_buka: { open: string; close: string; days: number[] } | null; zona_waktu: string; terima_pesanan_online: boolean; kategori: string[];
-        }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset})`)).rows;
+        }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset}, ${now.toISOString()}::timestamptz)`)).rows;
         const slugs = found.slice(0, SEARCH_PAGE).map((r) => r.slug);
         const coordRows = slugs.length > 0
           ? await tx.select({ slug: s.stores.slug, latitude: s.stores.latitude, longitude: s.stores.longitude })
@@ -71,7 +72,6 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
           coords: new Map(coordRows.map((c) => [c.slug, c])),
         };
       });
-      const now = deps.now();
       return {
         items: rows.slice(0, SEARCH_PAGE).map((r) => {
           const coord = coords.get(r.slug);

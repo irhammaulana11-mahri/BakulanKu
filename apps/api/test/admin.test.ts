@@ -585,3 +585,38 @@ describe('one name for one stall', () => {
     expect((await reject(waiting.id, 'Foto tidak jelas')).statusCode).toBe(204);
   });
 });
+
+describe('suggested store links', () => {
+  const suggestions = async (id: string, cookie = cookies.admin!) => inject('GET', `${A}/${id}/slug-suggestions`, cookie);
+
+  it('gives free links, best first: the name, then with market, stall and city, then numbered, never one that is taken', async () => {
+    const first = await signUp({ storeName: 'Toko Saran Satu', stall: 'B-12' });
+    let res = await suggestions(first.id);
+    expect(res.statusCode, res.body).toBe(200);
+    const items = res.json().items as string[];
+    expect(items[0]).toBe('toko-saran-satu');
+    expect(items).toContain('toko-saran-satu-pasar-wage');
+    expect(items).toContain('toko-saran-satu-b-12');
+    expect(items.length).toBeLessThanOrEqual(5);
+    expect((await approve(first.id, 'toko-saran-satu')).statusCode).toBe(200);
+    const second = await signUp({ storeName: 'Toko  Saran  Satu!', stall: 'B-13' });
+    res = await suggestions(second.id);
+    const next = res.json().items as string[];
+    expect(next).not.toContain('toko-saran-satu');
+    expect(next[0]).toBe('toko-saran-satu-pasar-wage');
+  });
+
+  it('never offers a reserved or invalid link, and takes a name with nothing usable in it', async () => {
+    const odd = await signUp({ storeName: 'Cari' });
+    const items = (await suggestions(odd.id)).json().items as string[];
+    expect(items.length).toBeGreaterThan(0);
+    expect(items).not.toContain('cari');
+    expect(items.every((slug) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.length >= 3)).toBe(true);
+  });
+
+  it('is for the admin only, and an unknown application is 404', async () => {
+    const one = await signUp({ storeName: 'Toko Saran Rahasia' });
+    for (const who of ['owner', 'staff', 'buyer', 'nobody']) expect((await suggestions(one.id, cookies[who]!)).statusCode).toBe(403);
+    expect((await suggestions(crypto.randomUUID())).statusCode).toBe(404);
+  });
+});

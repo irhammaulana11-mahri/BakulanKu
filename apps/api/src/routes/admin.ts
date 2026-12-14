@@ -3,8 +3,8 @@
  * the database checks again (`setujui_pendaftaran`, the `tolak` policy).
  */
 import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
-import { merchantApprovedMessage, registrationRejectedMessage, type apiSchema } from '@bakulanku/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { merchantApprovedMessage, registrationRejectedMessage, slugCandidates, type apiSchema } from '@bakulanku/shared';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { refusalFor } from '../db-errors';
@@ -123,6 +123,20 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
         otpVerifiedAt: row.otpVerifiedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(),
       }));
       return { items, nextCursor: rows.length > query.limit ? items.at(-1)!.id : null };
+    }),
+
+    // Links that no store has, from the name of the application and its market, stall and city; the admin picks one or types another.
+    [`GET ${A}/:registrationId/slug-suggestions`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const id = idOf(request);
+      const [registration] = await tx.select({
+        storeName: r.storeName, stall: r.stall, marketName: s.markets.name, marketCity: s.markets.city, proposedMarketName: r.proposedMarketName, proposedMarketCity: r.proposedMarketCity,
+      }).from(r).leftJoin(s.markets, eq(s.markets.id, r.marketId)).where(eq(r.id, id));
+      if (!registration) throw new Refused(404, 'pendaftaran_tidak_ditemukan', 'Pendaftaran tidak ditemukan.');
+      const candidates = slugCandidates(registration.storeName, {
+        market: registration.marketName ?? registration.proposedMarketName, stall: registration.stall, city: registration.marketCity ?? registration.proposedMarketCity,
+      });
+      const taken = new Set((await tx.select({ slug: s.stores.slug }).from(s.stores).where(inArray(s.stores.slug, candidates))).map((row) => row.slug));
+      return { items: candidates.filter((slug) => !taken.has(slug)).slice(0, 5) };
     }),
 
     [`GET ${A}/:registrationId/photo`]: async (request, reply) => {

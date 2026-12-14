@@ -82,6 +82,8 @@ export const contract: RouteContract[] = [
     query: s.adminRegistrationQuery, success: ok(s.adminRegistrationList) },
   { method: 'GET', url: '/v1/admin/merchant-registrations/:registrationId/photo', tag: 'Admin', summary: 'Foto lapak dari pendaftar (tidak pernah publik)', auth: 'admin',
     params: s.params.registrationId, success: { status: 200 as const, file: { contentType: 'image/jpeg' } } },
+  { method: 'GET', url: '/v1/admin/merchant-registrations/:registrationId/slug-suggestions', tag: 'Admin', summary: 'Link toko yang masih bebas untuk sebuah pendaftaran, terbaik dulu', auth: 'admin',
+    params: s.params.registrationId, success: ok(s.slugSuggestions) },
   { method: 'POST', url: '/v1/admin/merchant-registrations/:registrationId/approve', tag: 'Admin',
     summary: 'Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding', auth: 'admin',
     params: s.params.registrationId, body: s.approveBody, success: ok(s.approveResponse) },

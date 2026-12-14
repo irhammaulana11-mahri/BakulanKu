@@ -316,6 +316,13 @@
       "when": 1798295803972,
       "tag": "0044_nama_toko_unik",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798382203972,
+      "tag": "0045_cari_lapak_buka",
+      "breakpoints": true
     }
   ]
 }

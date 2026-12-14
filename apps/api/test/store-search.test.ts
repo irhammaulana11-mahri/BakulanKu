@@ -1,5 +1,5 @@
 /** "Cari lapak": the public search of stalls by name, market and what they sell. */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contract } from '../src/routes/contract';
 import { createHarness, type Harness } from './harness';
@@ -78,5 +78,43 @@ describe('finding a stall', () => {
     expect(await names('?q=siti')).toEqual([]);
     await h.request('PATCH', `/v1/merchant/stores/${siti.storeId}/settings`, siti.cookie, { searchable: true });
     expect(await names('?q=siti')).toEqual(['Sayur Segar Bu Siti']);
+  });
+});
+
+describe('the order of the list', () => {
+  const hours = (days: number[], open = '00:00', close = '23:59') => ({ open, close, days });
+  const all = [1, 2, 3, 4, 5, 6, 7];
+
+  it('puts the stalls open now first, then the ones without hours, then the closed ones, and each group by name', async () => {
+    const stores = [await h.store('urut-a'), await h.store('urut-b'), await h.store('urut-c'), await h.store('urut-d')];
+    await rename(stores[0]!, 'Urut Aa Tutup', { openingHours: hours([]) });
+    await rename(stores[1]!, 'Urut Bb Tanpa Jam', { openingHours: null });
+    await rename(stores[2]!, 'Urut Cc Buka', { openingHours: hours(all) });
+    await rename(stores[3]!, 'Urut Dd Buka Hari Ini', { openingHours: hours(all, '00:00', '23:59') });
+    expect(await names('?q=urut')).toEqual(['Urut Cc Buka', 'Urut Dd Buka Hari Ini', 'Urut Bb Tanpa Jam', 'Urut Aa Tutup']);
+  });
+
+  it('follows the hours of the stall’s own time zone and the end of its day: closing time itself is closed', async () => {
+    const [stall] = await Promise.all([h.store('urut-zona')]);
+    await rename(stall, 'Zona Satu', { openingHours: hours(all, '00:00', '00:01') });
+    const early = await h.t.owner.db.execute<{ buka: boolean }>(
+      sql`select (select count(*) from cari_lapak('zona satu', null, 5, 0, '2026-12-07T17:00:30Z'::timestamptz) where jam_buka is not null) > 0 as buka`);
+    expect(early.rows[0]!.buka).toBe(true);
+    const order = async (at: string) => (await h.t.owner.db.execute<{ nama: string }>(
+      sql`select nama from cari_lapak('zona', null, 5, 0, ${at}::timestamptz)`)).rows.map((r) => r.nama);
+    expect(await order('2026-12-07T17:00:30Z')).toEqual(['Zona Satu']);
+    // At 00:00:30 in WIB both are open and go by name; at 00:01:30 the first has closed and goes last.
+    const other = await h.store('urut-zona-dua');
+    await rename(other, 'Zona Dua', { openingHours: hours(all, '00:00', '23:59') });
+    expect(await order('2026-12-07T17:00:30Z')).toEqual(['Zona Dua', 'Zona Satu']);
+    expect(await order('2026-12-07T17:01:30Z')).toEqual(['Zona Dua', 'Zona Satu']);
+  });
+
+  it('keeps a name that holds the typed word before one that is only open', async () => {
+    const a = await h.store('urut-nama');
+    const b = await h.store('urut-lain');
+    await rename(a, 'Gula Merah Tutup', { openingHours: hours([]) });
+    await rename(b, 'Toko Sembako Lain', { openingHours: hours(all), stall: 'gula' });
+    expect((await names('?q=gula'))[0]).toBe('Gula Merah Tutup');
   });
 });
