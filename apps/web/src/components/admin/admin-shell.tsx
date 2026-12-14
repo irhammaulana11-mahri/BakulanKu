@@ -448,6 +448,8 @@ export function AdminShell({
         {/* Fluid Main Content */}
         <main className="w-full flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
           <div className="mx-auto w-full max-w-[1600px] space-y-4 rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
+            {/* The gate and code screens have no page header, but the page still needs its one level-1 heading. */}
+            {!showPageHeader && <h1 className="sr-only">{headingTitle}</h1>}
             {/* Breadcrumb & Unified Card Page Header */}
             {showPageHeader && (
               <div className="space-y-3">
