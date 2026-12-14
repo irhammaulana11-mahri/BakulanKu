@@ -23,7 +23,7 @@ afterAll(async () => t?.drop());
 
 const causeOf = (promise: Promise<unknown>) => promise.then(() => 'allowed', (error: { cause?: Error }) => error.cause?.message ?? String(error));
 const base = () => ({
-  name: 'Bu Yati', phone: `+62813400${String(++seq).padStart(5, '0')}`, storeName: 'Sembako Bu Yati', goodsCategory: 'sembako' as const,
+  name: 'Bu Yati', phone: `+62813400${String(++seq).padStart(5, '0')}`, storeName: `Sembako Bu Yati ${seq}`, goodsCategory: 'sembako' as const,
 });
 const sign = (market: { marketId?: string | null; proposedMarketName?: string | null; proposedMarketCity?: string | null }) =>
   t.owner.db.insert(s.merchantRegistrations).values({ ...base(), ...market, status: 'menunggu_verifikasi' }).returning();

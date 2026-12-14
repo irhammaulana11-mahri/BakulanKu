@@ -142,6 +142,9 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
       // even at the same moment, waits here and then finds nothing.
       const [registration] = await tx.select().from(r).where(eq(r.id, id)).for('update');
       if (!registration) throw await notWaiting(tx, id);
+      if ((await tx.execute<{ taken: boolean }>(sql`select nama_toko_dipakai(${registration.storeName}, null) as taken`)).rows[0]?.taken) {
+        throw new Refused(409, 'nama_toko_dipakai', 'Nama toko ini sudah dipakai lapak lain. Tolak pendaftaran ini dengan alasan, supaya pendaftar memakai nama yang berbeda.');
+      }
       // Creates store, owner, 30-day trial and default categories, and writes the audit entry.
       const result = await tx.execute(sql`select setujui_pendaftaran(${id}, ${slug}) as toko_id`);
       const storeId = result.rows[0]!.toko_id as string;

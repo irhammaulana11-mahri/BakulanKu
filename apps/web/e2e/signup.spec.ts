@@ -53,6 +53,7 @@ test('signs a merchant up in four steps with location and stall photo, keeping n
   await checkScreen(page);
 
   await fill(page);
+  await expect(page.getByText('Lokasi lapak tampil di peta "Cari lapak" supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.')).toBeVisible();
   await page.getByRole('button', { name: 'Pakai lokasi saya sekarang' }).click();
   await expect(page.getByText('Lokasi tersimpan')).toBeVisible();
   await send(page);
@@ -226,4 +227,20 @@ test('lets the visitor enter a market name and city manually when not listed', a
     stall: 'Los 7 blok C',
     goodsCategory: 'sayur_buah',
   });
+});
+
+test('shows nama_toko_dipakai under the store name field without advancing to the photo step', async ({ page }) => {
+  const message = 'Nama toko sudah dipakai lapak lain. Pakai nama lain.';
+  await mockApi(page, {
+    ...routes,
+    [`POST ${R}`]: () => refused(409, 'nama_toko_dipakai', message),
+  });
+  await page.goto('/daftar');
+  await fill(page);
+  await send(page);
+
+  await expect(page.getByText('Langkah 1 dari 4')).toBeVisible();
+  const storeField = page.getByLabel('Nama toko');
+  await expect(storeField).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText(message)).toBeVisible();
 });

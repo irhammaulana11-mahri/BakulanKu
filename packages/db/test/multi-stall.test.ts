@@ -27,7 +27,7 @@ const main = async (plan: 'pemula' | 'pedagang' | 'juragan' = 'juragan') => {
   return store;
 };
 const child = (parentId: string) => t.owner.db.insert(s.stores)
-  .values({ slug: `anak-${++n}`, name: 'Lapak tambahan', marketId, goodsCategory: 'sembako', phone: '+6281200000000', parentId }).returning().then((r) => r[0]!);
+  .values({ slug: `anak-${++n}`, name: `Lapak tambahan ${n}`, marketId, goodsCategory: 'sembako', phone: '+6281200000000', parentId }).returning().then((r) => r[0]!);
 const asUser = (userId: string): DbContext => ({ userId });
 const plan = (userId: string, storeId: string) => withContext(t.app.db, asUser(userId), (tx) =>
   tx.execute(sql`select * from paket_toko(${storeId}::uuid)`).then((r) => r.rows as { paket: string; induk_id: string | null }[]));
@@ -78,14 +78,14 @@ describe('the plan of a stall', () => {
 
 describe('adding a stall', () => {
   const add = (who: string, parentId: string) => withContext(t.app.db, asUser(who), (tx) => tx.execute(sql`
-    select buat_lapak_tambahan(${parentId}::uuid, ${`baru-${++n}`}, 'Lapak dua', ${marketId}::uuid, 'B-12', 'sembako', '+6281211112222') as id`)
+    select buat_lapak_tambahan(${parentId}::uuid, ${`baru-${++n}`}, ${`Lapak dua ${n}`}, ${marketId}::uuid, 'B-12', 'sembako', '+6281211112222') as id`)
     .then((r) => (r.rows[0] as { id: string }).id));
 
   it('is done by the owner of the main stall: the stall, the ownership, the default categories and an audit row come together', async () => {
     const A = await main();
     const id = await add(A.owner.id, A.storeId);
     const [stall] = await t.owner.db.select().from(s.stores).where(eq(s.stores.id, id));
-    expect(stall).toMatchObject({ parentId: A.storeId, name: 'Lapak dua', stall: 'B-12' });
+    expect(stall).toMatchObject({ parentId: A.storeId, name: expect.stringMatching(/^Lapak dua \d+$/), stall: 'B-12' });
     const members = await t.owner.db.select().from(s.memberships).where(eq(s.memberships.storeId, id));
     expect(members).toEqual([expect.objectContaining({ userId: A.owner.id, role: 'pemilik' })]);
     expect((await t.owner.db.select().from(s.categories).where(eq(s.categories.storeId, id))).length).toBeGreaterThan(0);
@@ -119,7 +119,7 @@ describe('further stalls and an inactive or foreign setting', () => {
     const one = await child(A.storeId);
     await t.owner.db.update(s.stores).set({ status: 'nonaktif' }).where(eq(s.stores.id, A.storeId));
     await rejects(withContext(t.app.db, asUser(A.owner.id), (tx) => tx.execute(sql`
-      select buat_lapak_tambahan(${A.storeId}::uuid, ${`x-${++n}`}, 'Lapak', ${marketId}::uuid, null, 'sembako', '+6281211112222')`)), /must be active/);
+      select buat_lapak_tambahan(${A.storeId}::uuid, ${`x-${++n}`}, ${`Lapak x ${n}`}, ${marketId}::uuid, null, 'sembako', '+6281211112222')`)), /must be active/);
     const ok = await t.app.pool.query<{ ok: boolean }>('select toko_bisa_terima_pesanan($1, now(), 0, null, 100) as ok', [one.id]);
     expect(ok.rows[0]!.ok).toBe(false);
   });
@@ -128,7 +128,7 @@ describe('further stalls and an inactive or foreign setting', () => {
     const A = await main();
     await t.owner.db.update(s.stores).set({ timezone: 'Asia/Makassar' }).where(eq(s.stores.id, A.storeId));
     const id = await withContext(t.app.db, asUser(A.owner.id), (tx) => tx.execute(sql`
-      select buat_lapak_tambahan(${A.storeId}::uuid, ${`tz-${++n}`}, 'Lapak', ${marketId}::uuid, null, 'sembako', '+6281211112222') as id`).then((r) => (r.rows[0] as { id: string }).id));
+      select buat_lapak_tambahan(${A.storeId}::uuid, ${`tz-${++n}`}, ${`Lapak tz ${n}`}, ${marketId}::uuid, null, 'sembako', '+6281211112222') as id`).then((r) => (r.rows[0] as { id: string }).id));
     expect((await t.owner.db.select().from(s.stores).where(eq(s.stores.id, id)))[0]!.timezone).toBe('Asia/Makassar');
   });
 });

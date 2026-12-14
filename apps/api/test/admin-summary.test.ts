@@ -1,7 +1,8 @@
 /** W-07c: the admin's first page. Counts only; admins only; "today" is the day in WIB; nothing about money or orders. */
 import { apiSchema, WA_HEALTH_GATEWAY_KEY, waHealthDayKey } from '@bakulanku/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { withContext } from '@bakulanku/db';
 import * as s from '../../../packages/db/src/schema';
 import { createStoreWithData, createUser } from '../../../packages/db/test/fixtures';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
@@ -277,5 +278,40 @@ describe('startOfDayWib', () => {
     ]);
     expect(res.body).not.toMatch(/\+62|phone|text/i);
     await local.close();
+  });
+});
+
+describe('the daily activity of the platform', () => {
+  const order = (storeId: string, at: string, status: 'selesai' | 'dibatalkan' | 'baru' = 'selesai') => ({
+    storeId, buyerName: 'X', buyerPhone: '+6281200001234', source: 'web' as const, status, estimatedTotal: 5_000, finalTotal: status === 'selesai' ? 5_000 : null,
+    trackingTokenHash: crypto.randomUUID(), createdAt: new Date(at),
+  });
+
+  it('counts orders and the stores that had one for each of the last seven days in WIB, without money, and skips cancelled ones', async () => {
+    const stores = await t.owner.db.select({ id: s.stores.id, slug: s.stores.slug }).from(s.stores).where(inArray(s.stores.slug, ['toko-a', 'toko-b']));
+    const a = stores.find((x) => x.slug === 'toko-a')!.id;
+    const b = stores.find((x) => x.slug === 'toko-b')!.id;
+    await t.owner.db.insert(s.orders).values([
+      order(a, '2026-12-09T01:00:00Z'), order(a, '2026-12-09T02:00:00Z'), order(a, '2026-12-09T03:00:00Z', 'dibatalkan'),
+      order(b, '2026-12-09T01:30:00Z'),
+      order(b, '2026-12-08T17:00:00Z'),      // 00:00 on the 9th in WIB
+      order(b, '2026-12-08T16:59:00Z'),      // 23:59 on the 8th in WIB
+      order(a, '2026-11-25T01:00:00Z'),      // outside the seven days
+    ]);
+    const daily = (await summary()).dailyActivity;
+    expect(daily.map((d) => d.date)).toEqual(['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']);
+    expect(daily.find((d) => d.date === '2026-12-09')).toEqual({ date: '2026-12-09', transactions: 4, activeStores: 2 });
+    expect(daily.find((d) => d.date === '2026-12-08')).toEqual({ date: '2026-12-08', transactions: 1, activeStores: 1 });
+    expect(daily.filter((d) => d.date < '2026-12-08').every((d) => d.transactions === 0 && d.activeStores === 0)).toBe(true);
+    expect(JSON.stringify(daily)).not.toMatch(/5000|Total|amount/i);
+  });
+
+  it('is empty for anyone who is not an admin: the database answers no rows', async () => {
+    const asOwner = await withContext(t.app.db, { userId: (await t.owner.db.select({ id: s.users.id }).from(s.users).where(eq(s.users.isPlatformAdmin, false)).limit(1))[0]!.id }, (tx) =>
+      tx.execute(sql`select * from admin_daily_platform_activity(${DAY_START.toISOString()}::timestamptz, ${DAY_END.toISOString()}::timestamptz)`));
+    expect(asOwner.rows).toEqual([]);
+    const asNobody = await withContext(t.app.db, {}, (tx) =>
+      tx.execute(sql`select * from admin_daily_platform_activity(${DAY_START.toISOString()}::timestamptz, ${DAY_END.toISOString()}::timestamptz)`));
+    expect(asNobody.rows).toEqual([]);
   });
 });

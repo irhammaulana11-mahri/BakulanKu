@@ -1,10 +1,12 @@
 /** T14: whether the stall takes online orders, accepts them by itself, and when it is open. */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import type { apiSchema } from '@bakulanku/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
-import { fail } from './errors';
+import { NAME_TAKEN } from '../db-errors';
+import { recordAudit } from '../audit';
+import { Refused } from './errors';
 import { context, inStore, M, type StoreDeps } from './store-scope';
 
 type Body = z.infer<typeof apiSchema.storeSettingsBody>;
@@ -54,12 +56,23 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
     [`GET ${M}/profile`]: (request, reply) => inStore(deps, request, reply, (tx) => profileOf(tx, context(request).store.storeId)),
 
     [`PATCH ${M}/profile`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
-      const { storeId } = context(request).store;
+      const { store, userId } = context(request);
+      const { storeId } = store;
       const body = request.body as ProfileBody;
+      // A refused change is written down too, in its own transaction, because this one is rolled back.
+      const refuse = async (status: number, code: string, message: string, why: string) => {
+        await recordAudit(deps.db, { userId, role: store.role, action: 'toko.profil_diubah', category: 'pengaturan', result: 'ditolak', storeId, objectType: 'toko', objectId: storeId, detail: { reason: why } });
+        throw new Refused(status, code, message);
+      };
       if (body.marketId !== undefined) {
         const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
-        if (!market) return fail(reply, 404, 'pasar_tidak_ada', 'Pasar tidak ditemukan.');
+        if (!market) return refuse(404, 'pasar_tidak_ada', 'Pasar tidak ditemukan.', 'pasar_tidak_ada');
       }
+      if (body.name !== undefined
+        && (await tx.execute<{ taken: boolean }>(sql`select nama_toko_dipakai(${body.name}, ${storeId}) as taken`)).rows[0]?.taken) {
+        return refuse(409, 'nama_toko_dipakai', NAME_TAKEN, 'nama_toko_dipakai');
+      }
+      const before = await profileOf(tx, storeId);
       const patch: Partial<typeof s.stores.$inferInsert> = {};
       if (body.name !== undefined) patch.name = body.name;
       if (body.marketId !== undefined) patch.marketId = body.marketId;
@@ -70,7 +83,23 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
       if (Object.keys(patch).length > 0) {
         await tx.update(s.stores).set(patch).where(eq(s.stores.id, storeId));
       }
-      return profileOf(tx, storeId);
+      const after = await profileOf(tx, storeId);
+      // What changed, old and new, in the same transaction: the name, the stall, the market and the point on the map are how a stall is known.
+      const changes: Record<string, { from: unknown; to: unknown }> = {};
+      if (before.name !== after.name) changes.name = { from: before.name, to: after.name };
+      if (before.stall !== after.stall) changes.stall = { from: before.stall, to: after.stall };
+      if (before.marketId !== after.marketId) changes.market = { from: before.marketName, to: after.marketName };
+      if (before.goodsCategory !== after.goodsCategory) changes.goodsCategory = { from: before.goodsCategory, to: after.goodsCategory };
+      if (before.latitude !== after.latitude || before.longitude !== after.longitude) {
+        changes.point = { from: before.latitude === null ? null : [before.latitude, before.longitude], to: after.latitude === null ? null : [after.latitude, after.longitude] };
+      }
+      if (Object.keys(changes).length > 0) {
+        await tx.insert(s.auditLogs).values({
+          actorUserId: userId, actorRole: store.role, action: 'toko.profil_diubah', category: 'pengaturan', result: 'berhasil', storeId,
+          objectType: 'toko', objectId: storeId, detail: { changes },
+        });
+      }
+      return after;
     }),
   };
 }

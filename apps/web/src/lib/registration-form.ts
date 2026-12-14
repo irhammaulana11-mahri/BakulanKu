@@ -1,5 +1,6 @@
 import { apiSchema } from '@bakulanku/shared';
 import type { z } from 'zod';
+import { ApiError } from '@/lib/api';
 
 /** Sentinel value in the market dropdown when the merchant's market is not yet listed. */
 export const OTHER_MARKET = '__other__';
@@ -52,4 +53,9 @@ export function checkRegistration(values: FormValues): { body: RegistrationBody;
       return [field, field === 'location' ? 'Titik lokasi tidak valid.' : MESSAGES[field]];
     })),
   };
+}
+
+/** Returns the API message for a duplicate store name (`nama_toko_dipakai`), so forms can show it under the name field. */
+export function storeNameErrorMessage(failure: unknown): string | undefined {
+  return failure instanceof ApiError && failure.code === 'nama_toko_dipakai' ? failure.message : undefined;
 }

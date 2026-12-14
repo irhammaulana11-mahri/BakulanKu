@@ -136,6 +136,8 @@ export const stores = pgTable('toko', {
   createdAt: createdAt(),
 }, (t) => [
   index('toko_pasar_idx').on(t.marketId),
+  // No two stalls share a name, whatever the case or spaces (migration 0044).
+  uniqueIndex('toko_nama_unik').on(sql`lower(regexp_replace(btrim(${t.name}), '\\s+', ' ', 'g'))`),
   index('toko_induk_idx').on(t.parentId),
   check('toko_induk_bukan_diri', sql`${t.parentId} IS NULL OR ${t.parentId} <> ${t.id}`),
 ]);

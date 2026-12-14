@@ -18,7 +18,11 @@ export interface Refusal {
   message: string;
 }
 
+/** The one sentence for a stall name that another stall already carries (migration 0044). */
+export const NAME_TAKEN = 'Nama toko ini sudah dipakai lapak lain. Tambahkan ciri khas, misalnya nama Anda atau nomor los.';
+
 const BY_CONSTRAINT: Record<string, Refusal> = {
+  toko_nama_unik: { status: 409, code: 'nama_toko_dipakai', message: NAME_TAKEN },
   toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
   pendaftaran_aktif_per_nomor: {
     status: 409, code: 'pendaftaran_aktif',

@@ -9,10 +9,10 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { withContext, schema as s, type Database, type Transaction } from '@bakulanku/db';
 import { PROOF_MAX_BYTES, type apiSchema } from '@bakulanku/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import { refusalFor } from '../db-errors';
+import { NAME_TAKEN, refusalFor } from '../db-errors';
 import { OtpRateLimitedError, type OtpService } from '../otp';
 import type { Handler } from './auth';
 import { Refused, fail } from './errors';
@@ -75,6 +75,10 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
       const body = request.body as z.infer<typeof apiSchema.registrationBody>;
       const registrationId = randomUUID();
       return asRegistration(deps, reply, registrationId, async (tx) => {
+        // A stall name is one stall's: the names of stalls are public anyway, so saying that it is taken tells nothing new.
+        if ((await tx.execute<{ taken: boolean }>(sql`select nama_toko_dipakai(${body.storeName}, null) as taken`)).rows[0]?.taken) {
+          throw new Refused(409, 'nama_toko_dipakai', NAME_TAKEN);
+        }
         // A listed market must exist; a typed one is only kept as a proposal, and the admin makes it on approval.
         let market: { marketId: string } | { proposedMarketName: string; proposedMarketCity: string };
         if ('marketId' in body) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FORM, OTHER_MARKET, checkRegistration } from '@/lib/registration-form';
+import { ApiError } from '@/lib/api';
+import { EMPTY_FORM, OTHER_MARKET, checkRegistration, storeNameErrorMessage } from '@/lib/registration-form';
 
 const filled = {
   name: ' Sri Wahyuni ', phone: '0812 3456 7890', storeName: 'Sayur Bu Sri',
@@ -65,5 +66,13 @@ describe('checkRegistration', () => {
         goodsCategory: 'sayur_buah',
       },
     });
+  });
+});
+
+describe('storeNameErrorMessage', () => {
+  it('returns the API message only for nama_toko_dipakai', () => {
+    expect(storeNameErrorMessage(new ApiError(409, 'nama_toko_dipakai', 'Nama toko sudah dipakai.'))).toBe('Nama toko sudah dipakai.');
+    expect(storeNameErrorMessage(new ApiError(409, 'slug_dipakai', 'Link sudah dipakai.'))).toBeUndefined();
+    expect(storeNameErrorMessage(new Error('Nama toko sudah dipakai.'))).toBeUndefined();
   });
 });

@@ -69,6 +69,7 @@ afterAll(async () => {
 });
 
 let phoneSeq = 0;
+let nameSeq = 0;
 const newPhone = () => {
   const phone = `08134${String(++phoneSeq).padStart(6, '0')}`;
   phones.push(phone);
@@ -87,7 +88,7 @@ const codeFor = (phone: string, kind: RegExp) =>
 /** Signs up through the public API; verified unless told otherwise. */
 async function signUp(overrides: Record<string, unknown> = {}, verify = true) {
   const body = {
-    name: 'Bu Yati', phone: newPhone(), storeName: 'Sembako Bu Yati', marketId: market.id, goodsCategory: 'sembako', stall: 'B-12',
+    name: 'Bu Yati', phone: newPhone(), storeName: `Sembako Bu Yati ${++nameSeq}`, marketId: market.id, goodsCategory: 'sembako', stall: 'B-12',
     location: { latitude: -7.4297, longitude: 109.2475 }, ...overrides,
   };
   const created = await inject('POST', R, '', body);
@@ -181,7 +182,7 @@ describe('the queue', () => {
 
 describe('approving', () => {
   it('creates the store, its owner, a 30-day trial and an audit entry, then sends the onboarding link', async () => {
-    const { id, phone } = await signUp();
+    const { id, phone } = await signUp({ storeName: 'Sembako Bu Yati' });
     const response = await approve(id, 'sembako-bu-yati');
     expect(response.statusCode).toBe(200);
     const { storeId } = response.json();
@@ -291,7 +292,7 @@ describe('approving', () => {
 
 describe('rejecting', () => {
   it('records the reason, who and when, writes the audit log and tells the applicant', async () => {
-    const { id, phone } = await signUp();
+    const { id, phone } = await signUp({ storeName: 'Sembako Bu Yati Ditolak' });
     const response = await reject(id, 'Nama toko belum jelas');
     expect(response.statusCode).toBe(204);
     expect(await row(id)).toMatchObject({
@@ -305,7 +306,7 @@ describe('rejecting', () => {
     expect(message!.text).toContain('Nama toko belum jelas');
     expect(message!.text).toContain(`${WEB}/daftar`);
     expect((await inject('GET', `${R}/${id}`, '')).json())
-      .toEqual({ status: 'ditolak', storeName: 'Sembako Bu Yati', rejectionReason: 'Nama toko belum jelas' });
+      .toEqual({ status: 'ditolak', storeName: 'Sembako Bu Yati Ditolak', rejectionReason: 'Nama toko belum jelas' });
   });
 
   it('happens once, and not after approval', async () => {
@@ -549,5 +550,38 @@ describe('evidence of a new merchant', () => {
     const kept = JSON.stringify(await row(first));
     expect(kept).not.toContain('10.99.0.7');
     expect(JSON.stringify((await queue('?limit=50')).json())).not.toContain('10.99.0.7');
+  });
+});
+
+describe('one name for one stall', () => {
+  it('refuses a sign-up with the name of a stall, whatever the case or spaces, and says so kindly', async () => {
+    const res = await inject('POST', R, '', { name: 'Bu Lain', phone: newPhone(), storeName: '  sembako  BU yati ', marketId: market.id, goodsCategory: 'sembako', stall: 'E-5' });
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'nama_toko_dipakai']);
+    expect(res.json().error.message).toContain('sudah dipakai lapak lain');
+  });
+
+  it('refuses to approve a name that became a stall’s while the application waited, and the application keeps waiting', async () => {
+    const first = await signUp({ storeName: 'Warung Kembar Setuju' });
+    const second = await signUp({ storeName: 'warung kembar  setuju' });
+    expect((await approve(first.id, 'warung-kembar-satu')).statusCode).toBe(200);
+    const res = await approve(second.id, 'warung-kembar-dua');
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'nama_toko_dipakai']);
+    expect((await row(second.id)).status).toBe('menunggu_verifikasi');
+    expect(await storesWithSlug('warung-kembar-dua')).toEqual([]);
+  });
+
+  it('makes one stall when two such applications are approved at the same moment', async () => {
+    const first = await signUp({ storeName: 'Warung Serentak' });
+    const second = await signUp({ storeName: 'WARUNG SERENTAK' });
+    const results = await Promise.all([approve(first.id, 'warung-serentak-a'), approve(second.id, 'warung-serentak-b')]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect((await storesWithSlug('warung-serentak-a', 'warung-serentak-b')).length).toBe(1);
+  });
+
+  it('does not count a turned-down or still waiting application as a name taken', async () => {
+    const waiting = await signUp({ storeName: 'Warung Menunggu Nama' });
+    const again = await inject('POST', R, '', { name: 'Bu Lain', phone: newPhone(), storeName: 'Warung Menunggu Nama', marketId: market.id, goodsCategory: 'sembako', stall: 'E-6' });
+    expect(again.statusCode).toBe(201);
+    expect((await reject(waiting.id, 'Foto tidak jelas')).statusCode).toBe(204);
   });
 });

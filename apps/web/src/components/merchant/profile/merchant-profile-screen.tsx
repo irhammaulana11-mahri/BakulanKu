@@ -27,6 +27,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { GOODS_LABELS } from '@/lib/goods';
+import { storeNameErrorMessage } from '@/lib/registration-form';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 
@@ -72,6 +73,7 @@ function MerchantProfileInner() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('user');
   const [locating, setLocating] = useState(false);
   const [savingStore, setSavingStore] = useState(false);
+  const [storeNameError, setStoreNameError] = useState<string>();
   const [storeFeedback, setStoreFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -103,6 +105,7 @@ function MerchantProfileInner() {
     setGoodsCategory(savedStore.goodsCategory);
     setLatitude(savedStore.latitude);
     setLongitude(savedStore.longitude);
+    setStoreNameError(undefined);
   }
 
   function handleLocateMe() {
@@ -141,6 +144,7 @@ function MerchantProfileInner() {
 
     const coordsChanged = latitude !== savedStore?.latitude || longitude !== savedStore?.longitude;
     setSavingStore(true);
+    setStoreNameError(undefined);
     setStoreFeedback(null);
     try {
       const updated = await api.request('updateStoreProfile', {
@@ -162,7 +166,9 @@ function MerchantProfileInner() {
       setLongitude(updated.longitude);
       setStoreFeedback({ tone: 'success', message: 'Profil, alamat lapak, dan titik koordinat berhasil disimpan.' });
     } catch (failure) {
-      setStoreFeedback({ tone: 'error', message: errorMessage(failure) });
+      const nameError = storeNameErrorMessage(failure);
+      if (nameError) setStoreNameError(nameError);
+      else setStoreFeedback({ tone: 'error', message: errorMessage(failure) });
     } finally {
       setSavingStore(false);
     }
@@ -270,7 +276,11 @@ function MerchantProfileInner() {
                           label="Nama lapak"
                           value={storeName}
                           maxLength={60}
-                          onChange={(e) => setStoreName(e.target.value)}
+                          onChange={(e) => {
+                            setStoreName(e.target.value);
+                            if (storeNameError) setStoreNameError(undefined);
+                          }}
+                          error={storeNameError}
                           required
                         />
                         <div className="space-y-1.5">

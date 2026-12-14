@@ -10,7 +10,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { GOODS_LABELS } from '@/lib/goods';
-import { checkRegistration, OTHER_MARKET, type FormErrors, type FormValues, type RegistrationBody } from '@/lib/registration-form';
+import { checkRegistration, OTHER_MARKET, storeNameErrorMessage, type FormErrors, type FormValues, type RegistrationBody } from '@/lib/registration-form';
 import { useHydrated } from '@/lib/use-hydrated';
 
 const LINK = 'inline-flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4';
@@ -91,7 +91,9 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
     try {
       await onSubmit(checked.body);
     } catch (failure) {
-      setError(errorMessage(failure));
+      const storeNameError = storeNameErrorMessage(failure);
+      if (storeNameError) setErrors((current) => ({ ...current, storeName: storeNameError }));
+      else setError(errorMessage(failure));
     } finally {
       setSending(false);
     }
@@ -136,7 +138,7 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
             Lokasi lapak <span className="font-normal text-muted-foreground">(boleh dikosongkan)</span>
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Lokasi hanya dilihat tim BakulanKu untuk memastikan lapak Anda nyata.
+            Lokasi lapak tampil di peta &quot;Cari lapak&quot; supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.
           </p>
         </div>
         {values.location ? (

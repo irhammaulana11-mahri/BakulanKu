@@ -39,6 +39,13 @@ describe('adding a stall', () => {
     expect((await h.request('GET', U(stall, '/products'), A.cookie)).statusCode).toBe(200);
   });
 
+  it('refuses a further stall with the name of any other stall, whatever the case or spaces', async () => {
+    const A = await main();
+    expect((await add(A, await body({ name: 'Warung Taken Dua' }))).statusCode).toBe(201);
+    const res = await add(A, await body({ name: '  WARUNG taken  dua ' }));
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'nama_toko_dipakai']);
+    expect((await add(A, await body({ name: 'Warung Taken Dua' }))).statusCode).toBe(409);
+  });
   it('is listed from either stall, main first, with the limit of the plan', async () => {
     const A = await main();
     const stall = (await add(A)).json();

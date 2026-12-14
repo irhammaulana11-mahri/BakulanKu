@@ -198,3 +198,18 @@ test('shows registration warnings as hints without blocking the queue at 360px',
   await expect(sheet.getByText('Tidak ada foto')).toBeVisible();
   await expect(sheet.getByText('Tanpa lokasi')).toBeVisible();
 });
+
+test('keeps the sheet open and shows the API message when approve answers 409 nama_toko_dipakai', async ({ page }) => {
+  const message = 'Nama toko sudah dipakai lapak lain.';
+  await mockApi(page, {
+    ...base,
+    [approve]: () => refused(409, 'nama_toko_dipakai', message),
+  });
+  await page.goto('/admin/verifikasi');
+  await page.getByRole('button', { name: /Sayur Bu Sri/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sayur Bu Sri' });
+  await sheet.getByRole('button', { name: 'Setujui' }).click();
+
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('alert')).toContainText(message);
+});
