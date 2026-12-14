@@ -58,7 +58,15 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
 
     mapRef.current = map;
 
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(el);
+    const sizeTimer = window.setTimeout(() => map.invalidateSize(), 120);
+
     return () => {
+      window.clearTimeout(sizeTimer);
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       markerRef.current = null;

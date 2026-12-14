@@ -184,7 +184,7 @@ export function OrderStatusView({
       );
     }
     return (
-      <main className="mx-auto max-w-md px-4 pt-6 pb-24">
+      <main className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-10">
         <h1 className="sr-only">Status pesanan</h1>
         <StatusBlock kind="loading" title="Memuat status pesanan..." />
       </main>
@@ -220,7 +220,7 @@ export function OrderStatusView({
       return <div className="flex flex-col gap-4">{content}</div>;
     }
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-6 pb-24">
+      <main className="mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-6 pb-24 sm:px-6 lg:px-10">
         <h1 className="sr-only">Status pesanan</h1>
         {content}
       </main>
@@ -236,7 +236,7 @@ export function OrderStatusView({
 
   return (
     <>
-      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-12'}>
+      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex max-w-7xl flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pb-12'}>
         <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
