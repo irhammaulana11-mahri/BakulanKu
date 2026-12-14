@@ -30,7 +30,7 @@ export const FACTS = {
   hostingProvider: { label: 'nama penyedia server di Indonesia', value: 'server di Indonesia' },
   // Confirmed by the product owner 10 Dec 2026: the WAZAP host runs on the same server computer as BakulanKu, in Indonesia.
   wazapServerLocation: { label: 'lokasi server WAZAP', value: 'di komputer server yang sama dengan BakulanKu, di Indonesia' },
-  controllerRole: { label: 'peran BakulanKu dan pedagang atas data pembeli (pengendali atau prosesor data)', value: 'pedagang menentukan dan mengelola data pesanan di tokonya, sedangkan BakulanKu menyediakan sistem, menyimpannya atas nama pedagang, dan menjaga keamanannya' },
+  controllerRole: { label: 'peran BakulanKu dan pedagang atas data pembeli (pengendali atau prosesor data)', value: 'pedagang menentukan dan mengelola data pesanan di tokonya. BakulanKu, yang dikelola Irham M, menyediakan sistem, menyimpan data itu atas nama pedagang, dan menjaga keamanannya. Data akun dan pendaftaran dikelola BakulanKu sendiri' },
   crossBorderTransfer: { label: 'apakah data terkirim ke luar negeri lewat WhatsApp atau Cloudflare, dan dasar hukumnya', value: '' },
   retentionOrders: { label: 'masa simpan pesanan dan buku kas', value: 'selama layanan BakulanKu berjalan' },
   retentionAccount: { label: 'masa simpan data akun dan toko setelah ditutup', value: 'selama layanan BakulanKu berjalan' },
