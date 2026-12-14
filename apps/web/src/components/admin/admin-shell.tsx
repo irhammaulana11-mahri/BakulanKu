@@ -256,7 +256,7 @@ export function AdminShell({
                 </button>
               )}
               {!showMenu && (
-                <Link href="/admin/ringkasan" className="inline-flex min-h-10 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
                   <BrandLogo />
                 </Link>
               )}
