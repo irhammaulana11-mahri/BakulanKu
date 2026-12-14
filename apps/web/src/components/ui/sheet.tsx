@@ -92,7 +92,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
           <X aria-hidden className="size-6" />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto px-4 py-4">{children}</div>
+      <div tabIndex={0} className="flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">{children}</div>
       {footer && <div className="flex flex-col gap-2 border-t px-4 py-3">{footer}</div>}
     </dialog>
   );

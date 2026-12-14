@@ -5,8 +5,7 @@ const PAGES = [
   { path: '/kebijakan-privasi', title: 'Kebijakan Privasi', shot: 'kebijakan-privasi' },
   { path: '/syarat-layanan', title: 'Syarat Layanan', shot: 'syarat-layanan' },
   { path: '/bantuan', title: 'Bantuan', shot: 'bantuan' },
-  // No legal text, so no "Draf" notice.
-  { path: '/aplikasi', title: 'Pasang Aplikasi', shot: 'aplikasi', draft: false },
+  { path: '/aplikasi', title: 'Pasang Aplikasi', shot: 'aplikasi' },
 ];
 
 for (const info of PAGES) {
@@ -16,11 +15,10 @@ for (const info of PAGES) {
       await expect(page.getByRole('heading', { level: 1, name: info.title })).toBeVisible();
     });
 
-    test('shows the draft notice, the date and an Indonesian title', async ({ page }) => {
+    test('is final: shows the date and an Indonesian title, with no draft notice', async ({ page }) => {
       await expect(page).toHaveTitle(`${info.title} · BakulanKu`);
-      const notice = page.getByRole('note').getByText('Draf — menunggu persetujuan');
-      if (info.draft === false) await expect(notice).toHaveCount(0);
-      else await expect(notice).toBeVisible();
+      await expect(page.getByRole('note').getByText('Draf — menunggu persetujuan')).toHaveCount(0);
+      await expect(page.getByText('«[')).toHaveCount(0);
       await expect(page.getByText(/Terakhir diperbarui \d{1,2} \w+ \d{4}/)).toBeVisible();
       await page.screenshot({ path: `${SCREENSHOTS}/${info.shot}-atas-360.png` });
     });
@@ -73,20 +71,22 @@ for (const info of PAGES) {
   });
 }
 
-test('privacy policy marks undecided facts visibly', async ({ page }) => {
+test('privacy policy names who runs BakulanKu, with an address and contacts', async ({ page }) => {
   await page.goto('/kebijakan-privasi#kontak');
-  const placeholder = page.getByText('«[belum ditentukan: alamat kantor]»').first();
-  await expect(placeholder).toBeVisible();
+  await expect(page.getByText('Irham M').first()).toBeVisible();
+  await expect(page.getByText('Probolinggo').first()).toBeVisible();
+  await expect(page.getByText('irhammaulana11@gmail.com').first()).toBeVisible();
+  await expect(page.getByText('18 tahun').first()).toBeVisible();
   await page.screenshot({ path: `${SCREENSHOTS}/kebijakan-privasi-kontak-360.png` });
 });
 
-test('help answers open with a tap and the support number is a placeholder', async ({ page }) => {
+test('help answers open with a tap and the support hours are stated', async ({ page }) => {
   await page.goto('/bantuan');
   const question = page.getByText('Bagaimana cara memesan?');
   await question.click();
   await expect(page.getByText(/Buka link toko/)).toBeVisible();
   await page.screenshot({ path: `${SCREENSHOTS}/bantuan-terbuka-360.png` });
-  await expect(page.getByText('«[belum ditentukan: jam layanan bantuan]»').first()).toBeVisible();
+  await expect(page.getByText('setiap hari, pukul 08.00 sampai 22.00 WIB').first()).toBeVisible();
 });
 
 test('landing page footer links to the information pages', async ({ page }) => {

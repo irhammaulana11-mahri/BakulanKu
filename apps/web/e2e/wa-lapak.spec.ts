@@ -231,7 +231,7 @@ test('chooses StarSender: no session id, only a key, and the summary names the g
   await section(page).getByLabel('Batas waktu tunggu (detik)').fill('20');
   await section(page).getByRole('button', { name: 'Simpan sesi' }).click();
 
-  await expect(section(page).getByText('StarSender', { exact: true })).toBeVisible();
+  await expect(section(page).getByText('StarSender', { exact: true }).first()).toBeVisible();
   await expect(section(page).getByText('api.contoh.id', { exact: true })).toBeVisible();
   // Nothing of the path, and no session id row for a gateway that has none.
   await expect(section(page).getByText('ID sesi', { exact: true })).toHaveCount(0);

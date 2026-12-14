@@ -275,7 +275,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     };
 
     await page.getByRole('button', { name: 'Perbarui' }).click();
-    await expect(page.getByText('Total kalau pengganti disetujui')).toBeVisible();
+    await expect(page.getByText('Total bila setuju ganti')).toBeVisible();
     await expect(page.getByText('Kopi ABC Susu')).toBeVisible();
     await page.getByRole('button', { name: 'Setuju ganti' }).click();
 

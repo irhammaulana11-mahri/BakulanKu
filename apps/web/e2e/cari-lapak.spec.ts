@@ -19,6 +19,7 @@ test('the landing page box opens the search with the words typed, and a result o
   await page.getByRole('searchbox', { name: /Cari lapak langganan/ }).fill('bu siti');
   await page.getByRole('button', { name: 'Cari lapak' }).first().click();
   await expect(page).toHaveURL(/\/cari\?q=bu\+siti|\/cari\?q=bu%20siti/);
+  await page.getByRole('button', { name: 'Mode Daftar' }).click();
   const results = page.getByRole('list', { name: 'Hasil pencarian lapak' });
   await expect(results).toContainText('Sayur Segar Bu Siti');
   await expect(results).toContainText('Menerima pesanan online');

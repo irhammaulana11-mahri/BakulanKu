@@ -145,14 +145,14 @@ export function SearchStores() {
                 maxLength={60}
                 placeholder="Cari nama lapak, pasar, atau barang…"
                 onChange={(e) => setTyped(e.target.value)}
-                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               {typed && (
                 <button
                   type="button"
                   onClick={() => { setTyped(''); setQ(''); }}
                   aria-label="Hapus pencarian"
-                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface"
+                  className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface"
                 >
                   <X aria-hidden className="size-4" />
                 </button>

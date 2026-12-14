@@ -97,7 +97,7 @@ function PriceMobileRow({ item, draft, editable, onDrafts }: {
                   aria-label={`${stepLabel(delta)}: ${delta > 0 ? 'naikkan' : 'turunkan'} harga ${item.name} ${formatRupiah(Math.abs(delta))}`}
                   aria-disabled={disabled || undefined}
                   onClick={() => !disabled && onDrafts((d) => stepDraft(d, item.productId, delta))}
-                  className="min-h-10 cursor-pointer rounded-xl border border-border bg-surface/60 text-xs font-bold tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+                  className="min-h-12 min-w-12 cursor-pointer rounded-xl border border-border bg-surface/60 text-xs font-bold tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
                 >
                   {stepLabel(delta)}
                 </button>

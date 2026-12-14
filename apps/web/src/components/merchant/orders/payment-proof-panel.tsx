@@ -107,7 +107,7 @@ export function PaymentProofPanel({ order, storeId, canAnswer, sending, onSend }
                       aria-checked={selected}
                       onClick={() => setChannel(value)}
                       className={cn(
-                        'min-h-11 cursor-pointer rounded-lg text-sm font-bold transition-colors',
+                        'min-h-12 min-w-12 cursor-pointer rounded-lg text-sm font-bold transition-colors',
                         selected ? 'bg-card text-primary-strong shadow-xs' : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
