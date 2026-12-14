@@ -95,6 +95,7 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `GET /v1/support-contact` | Kontak bantuan dan profil footer (publik) | publik |
+| `GET /v1/plan-prices` | Harga paket yang diatur admin (publik; kosong = belum diatur, 0 = gratis) | publik |
 | `GET /v1/admin/settings` | Pengaturan platform | admin |
 | `PUT /v1/admin/settings` | Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit) | admin |
 | `GET /v1/admin/wa-gateways` | Daftar gateway WhatsApp platform dan status ujinya | admin |

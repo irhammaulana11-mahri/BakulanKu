@@ -160,6 +160,8 @@ export const contract: RouteContract[] = [
   /* platform settings */
   { method: 'GET', url: '/v1/support-contact', tag: 'Pengaturan platform', summary: 'Kontak bantuan dan profil footer (publik)', auth: 'public',
     success: ok(s.supportContact) },
+  { method: 'GET', url: '/v1/plan-prices', tag: 'Pengaturan platform', summary: 'Harga paket yang diatur admin (publik; kosong = belum diatur, 0 = gratis)', auth: 'public',
+    success: ok(s.publicPlanPrices) },
   { method: 'GET', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Pengaturan platform', auth: 'admin',
     success: ok(s.platformSettings) },
   { method: 'PUT', url: '/v1/admin/settings', tag: 'Pengaturan platform', summary: 'Simpan nomor WhatsApp bantuan, nama aplikasi, deskripsi, dan email PIC (diaudit)',

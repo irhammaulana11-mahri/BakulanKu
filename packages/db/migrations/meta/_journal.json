@@ -323,6 +323,13 @@
       "when": 1798382203972,
       "tag": "0045_cari_lapak_buka",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798468603972,
+      "tag": "0046_harga_paket_publik",
+      "breakpoints": true
     }
   ]
 }

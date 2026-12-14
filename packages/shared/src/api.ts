@@ -957,6 +957,10 @@ export const staffUpdateBody = z.strictObject({ grants: staffGrants });
 export const planPrice = z.object({
   plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES), amount: z.int().min(0).max(100_000_000).nullable(), updatedAt: dateTime.nullable(),
 });
+/** What the landing and help pages may show: the admin's prices, nothing about who set them. `amount` null = not set yet, 0 = free. */
+export const publicPlanPrices = z.object({
+  items: z.array(z.object({ plan: z.enum(PAID_PLANS), cycle: z.enum(BILLING_CYCLES), amount: z.int().min(0).max(100_000_000).nullable() })),
+});
 export const planPriceList = z.object({ items: z.array(planPrice).length(PAID_PLANS.length * BILLING_CYCLES.length) });
 /** A ticket number and a reason are required, like every manual admin change; refusals are audited too. */
 const adminReason = {

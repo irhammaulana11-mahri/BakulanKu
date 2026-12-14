@@ -3,6 +3,7 @@
  */
 import { withContext, schema as s, type Database } from '@bakulanku/db';
 import type { apiSchema } from '@bakulanku/shared';
+import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
 
@@ -25,6 +26,12 @@ export function platformSettingsHandlers(deps: PlatformSettingsDeps): Record<str
     'GET /v1/support-contact': () => withContext(deps.db, {}, async (tx) => {
       const [row] = await tx.select({ phone: p.supportPhone, appName: p.appName, description: p.description, email: p.picEmail }).from(p);
       return row!;
+    }),
+
+    // Prices are public; the table is not, so the read goes through a function that returns the three public columns.
+    'GET /v1/plan-prices': () => withContext(deps.db, {}, async (tx) => {
+      const rows = (await tx.execute<{ paket: string; siklus: string; harga: string | null }>(sql`select * from harga_paket_publik()`)).rows;
+      return { items: rows.map((r) => ({ plan: r.paket, cycle: r.siklus, amount: r.harga === null ? null : Number(r.harga) })) };
     }),
 
     [`GET ${ADMIN}`]: (request) => withContext(deps.db, { userId: request.session!.user.id }, async (tx) => {

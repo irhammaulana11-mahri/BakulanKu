@@ -114,6 +114,7 @@ export const endpoints = {
 
   /* platform settings */
   getSupportContact: { method: 'GET', path: '/v1/support-contact', response: s.supportContact },
+  getPublicPlanPrices: { method: 'GET', path: '/v1/plan-prices', response: s.publicPlanPrices },
   getPlatformSettings: { method: 'GET', path: '/v1/admin/settings', response: s.platformSettings },
   savePlatformSettings: {
     method: 'PUT', path: '/v1/admin/settings', body: s.platformSettingsBody, response: s.platformSettings,
