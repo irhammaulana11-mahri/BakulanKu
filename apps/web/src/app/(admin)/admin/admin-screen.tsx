@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
 import { AuditLog } from '@/components/admin/audit-log';
+import { BackupPanel } from '@/components/admin/backup-panel';
 import { AdminSummary } from '@/components/admin/summary';
 import { AdminProfilePanel } from '@/components/admin/admin-profile-panel';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
@@ -54,6 +55,12 @@ const SECTIONS = {
     menu: 'Catatan audit',
     title: 'Catatan Audit',
     description: 'Telusuri riwayat tindakan sensitif dan percobaan akses yang ditolak di platform.',
+  },
+  backups: {
+    href: '/admin/pencadangan',
+    menu: 'Pencadangan',
+    title: 'Pencadangan Database',
+    description: 'Pantau riwayat cadangan database platform dan minta cadangan baru saat diperlukan.',
   },
   settings: {
     href: '/admin/pengaturan',
@@ -164,6 +171,8 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
     content = <AdminSummary onAccessLost={accessLost} />;
   } else if (section === 'audit') {
     content = <AuditLog storeId={storeId} onAccessLost={accessLost} />;
+  } else if (section === 'backups') {
+    content = <BackupPanel onAccessLost={accessLost} />;
   } else if (section === 'users') {
     content = detailId ? <UserDetail userId={detailId} onAccessLost={accessLost} /> : <UserDirectory onAccessLost={accessLost} />;
   }
