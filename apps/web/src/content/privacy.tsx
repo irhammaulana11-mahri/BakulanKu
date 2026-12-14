@@ -18,7 +18,7 @@ export const privacyPage: InfoPageContent = {
   path: '/kebijakan-privasi',
   title: 'Kebijakan Privasi',
   description: 'Data apa yang dikumpulkan BakulanKu, untuk apa, di mana disimpan, dan apa hak Anda.',
-  updatedAt: '2026-12-07',
+  updatedAt: '2026-12-15',
   numbered: true,
   intro: (
     <p>
@@ -129,7 +129,7 @@ export const privacyPage: InfoPageContent = {
       body: (
         <>
           <P>
-            Data disimpan di server di pusat data di Indonesia (<Fact name="hostingProvider" />). Cadangan dibuat setiap hari
+            Data disimpan di server di pusat data di Indonesia. Cadangan dibuat setiap hari
             dan disimpan terpisah.
           </P>
           <P>
@@ -179,7 +179,6 @@ export const privacyPage: InfoPageContent = {
               HP Anda, termasuk alamat IP, melewati jaringan ini.
             </Item>
           </List>
-          <P>Pengiriman data ke luar negeri: <Fact name="crossBorderTransfer" />.</P>
           <P>Selain pihak di atas, kami tidak membagikan data pribadi Anda, kecuali bila diwajibkan hukum.</P>
         </>
       ),

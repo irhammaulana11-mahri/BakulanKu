@@ -8,7 +8,7 @@ export const helpPage: InfoPageContent = {
   path: '/bantuan',
   title: 'Bantuan',
   description: 'Jawaban singkat untuk pembeli dan pedagang: cara memesan, konfirmasi harga, kode ambil, dan cara mendaftar.',
-  updatedAt: '2026-12-07',
+  updatedAt: '2026-12-15',
   intro: <p>Jawaban singkat untuk pertanyaan yang paling sering. Belum ketemu jawabannya? Hubungi kami lewat WhatsApp.</p>,
   sections: [
     {
@@ -153,8 +153,8 @@ export const helpPage: InfoPageContent = {
             [
               'Apa yang terjadi kalau telat bayar langganan?',
               <P key="a">
-                Penagihan langganan berbayar belum dibuka, jadi belum ada tagihan yang bisa telat. Aturan penagihan dan
-                pengingat akan dijelaskan di sini sebelum dibuka. Data Anda tidak dihapus.
+                Selama paket masih gratis, tidak ada tagihan. Bila harga sudah ditetapkan, tagihan dibayar lewat transfer dan
+                dikonfirmasi oleh pengelola. Bila terlambat, hubungi bantuan. Data Anda tidak dihapus.
               </P>,
             ],
           ]}

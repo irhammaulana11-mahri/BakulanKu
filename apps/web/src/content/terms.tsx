@@ -10,7 +10,7 @@ export const termsPage: InfoPageContent = {
   path: '/syarat-layanan',
   title: 'Syarat Layanan',
   description: 'Aturan memakai BakulanKu untuk pedagang dan pembeli.',
-  updatedAt: '2026-12-07',
+  updatedAt: '2026-12-15',
   numbered: true,
   intro: (
     <p>
@@ -138,8 +138,8 @@ export const termsPage: InfoPageContent = {
           <List>
             <Item>Toko baru yang disetujui mendapat uji coba paket Pedagang selama {TRIAL_DAYS} hari.</Item>
             <Item>
-              Penagihan langganan berbayar belum dibuka. Aturan penagihan dan pengingat akan dijelaskan di sini sebelum
-              dibuka.
+              Selama paket masih gratis, tidak ada tagihan. Bila harga sudah ditetapkan, tagihan dibayar lewat transfer dan
+              dikonfirmasi oleh pengelola.
             </Item>
             <Item>Setelah turun paket, produk di atas 100 tetap ada, tetapi tidak bisa menambah produk baru.</Item>
           </List>
@@ -233,8 +233,9 @@ export const termsPage: InfoPageContent = {
           </Item>
           <Item>Catatan kas membantu, tetapi pedagang tetap memeriksa uangnya sendiri.</Item>
           <Item>
-            BakulanKu bertanggung jawab atas kerugian karena kesalahan BakulanKu sendiri, sesuai hukum yang berlaku. Batasnya:{' '}
-            <Fact name="liabilityCap" />. Hak Anda sebagai konsumen menurut hukum tidak dikurangi oleh syarat ini.
+            Kerugian yang timbul dari transaksi antara pembeli dan pedagang menjadi tanggung jawab pembeli dan pedagang.
+            BakulanKu adalah alat bantu dan tidak menanggung kerugian pengguna layanan. Hak Anda sebagai konsumen menurut
+            hukum tidak dikurangi oleh syarat ini.
           </Item>
         </List>
       ),
@@ -256,8 +257,8 @@ export const termsPage: InfoPageContent = {
         <>
           <P>Syarat ini tunduk pada hukum Republik Indonesia.</P>
           <P>
-            Masalah antara pembeli dan pedagang sebaiknya diselesaikan langsung lebih dulu. Masalah dengan BakulanKu kita
-            selesaikan dulu secara musyawarah lewat bantuan. Bila tidak selesai: <Fact name="disputeVenue" />.
+            Sengketa antara pembeli dan pedagang <Fact name="disputeVenue" />. Masalah dengan BakulanKu kita selesaikan
+            secara musyawarah lewat bantuan.
           </P>
         </>
       ),
