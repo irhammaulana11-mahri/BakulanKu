@@ -67,7 +67,7 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
             kind="empty"
             title="Silakan masuk dulu"
             description="Masuk dengan nomor WhatsApp Anda untuk membuka lapak."
-            action={<Button asChild><Link href={`/masuk?next=${pathname}`}>Masuk</Link></Button>}
+            action={<Button asChild className="w-full sm:w-auto sm:min-w-44"><Link href={`/masuk?next=${pathname}`}>Masuk</Link></Button>}
           />
         </Frame>
       );

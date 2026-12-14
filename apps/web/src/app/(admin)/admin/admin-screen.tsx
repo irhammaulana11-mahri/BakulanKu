@@ -137,7 +137,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
         kind="empty"
         title="Silakan masuk dulu"
         description="Halaman ini untuk admin BakulanKu."
-        action={<Button asChild><Link href={login}>Masuk</Link></Button>}
+        action={<Button asChild className="w-full sm:w-auto sm:min-w-44"><Link href={login}>Masuk</Link></Button>}
       />
     );
   } else if (gate.state === 'not-admin') {
@@ -169,7 +169,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
   }
   else content = <RegistrationQueue onAccessLost={accessLost} />;
 
-  const isWideContent = gate.state === 'admin' || gate.state === 'failed';
+  const isWideContent = gate.state !== 'needs-code';
   return (
     <AdminShell
       sections={SECTIONS}
@@ -177,7 +177,7 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
       title={SECTIONS[section].menu}
       breadcrumbDetail={detailId ? 'Detail' : undefined}
       showMenu={gate.state === 'admin'}
-      showPageHeader={gate.state !== 'failed'}
+      showPageHeader={gate.state === 'admin'}
       canLogout={gate.state === 'admin' || gate.state === 'needs-code'}
       leaving={leaving}
       logoutError={logoutError}

@@ -64,6 +64,7 @@ export function MerchantShell({ children }: { children: ReactNode }) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [me, setMe] = useState<ResponseOf<'getMe'>>();
+  const [meFailed, setMeFailed] = useState(false);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const menusRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +73,7 @@ export function MerchantShell({ children }: { children: ReactNode }) {
     api.request('getMe').then((data) => {
       if (!active) return;
       setMe(data);
+      setMeFailed(false);
       let chosenId: string | null = null;
       try { chosenId = window.localStorage.getItem('bk_lapak'); } catch { /* ignore */ }
       const activeStore = data.stores.find((s) => s.storeId === chosenId) ?? data.stores[0];
@@ -83,7 +85,9 @@ export function MerchantShell({ children }: { children: ReactNode }) {
           if (active) setNewOrdersCount(res.items.length);
         }).catch(() => {});
       }
-    }).catch(() => {});
+    }).catch(() => {
+      if (active) setMeFailed(true);
+    });
     return () => { active = false; };
   }, [pathname]);
 
@@ -202,15 +206,19 @@ export function MerchantShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const showChrome = !meFailed;
+
   return (
-    <div className="flex min-h-dvh flex-col bg-background lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+    <div className={showChrome ? 'flex min-h-dvh flex-col bg-background lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]' : 'flex min-h-dvh flex-col bg-background'}>
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:border-r lg:border-foreground/10">
-        {sidebarContent()}
-      </aside>
+      {showChrome && (
+        <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0 lg:border-r lg:border-foreground/10">
+          {sidebarContent()}
+        </aside>
+      )}
 
       {/* Mobile / Tablet Slide-over Drawer */}
-      {drawerOpen && (
+      {showChrome && drawerOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
             aria-hidden
@@ -236,28 +244,37 @@ export function MerchantShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
           <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                aria-label="Buka menu lapak"
-                onClick={() => setDrawerOpen(true)}
-                className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-surface lg:hidden"
-              >
-                <Menu aria-hidden className="size-5" />
-              </button>
-              <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
-                <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong">
-                  {roleLabel}
-                </span>
-                <span aria-hidden className="text-muted-foreground">/</span>
-                <span className="truncate font-bold text-foreground">{currentTitle}</span>
-              </div>
+              {showChrome ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Buka menu lapak"
+                    onClick={() => setDrawerOpen(true)}
+                    className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-surface lg:hidden"
+                  >
+                    <Menu aria-hidden className="size-5" />
+                  </button>
+                  <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+                    <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong">
+                      {roleLabel}
+                    </span>
+                    <span aria-hidden className="text-muted-foreground">/</span>
+                    <span className="truncate font-bold text-foreground">{currentTitle}</span>
+                  </div>
+                </>
+              ) : (
+                <Link href="/" className="inline-flex min-h-10 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                  <BrandLogo />
+                </Link>
+              )}
             </div>
 
             <div ref={menusRef} className="relative flex items-center gap-2">
               <ThemeToggle />
 
               {/* Notification Bell */}
-              <div className="relative">
+              {showChrome && (
+                <div className="relative">
                 <button
                   type="button"
                   onClick={() => setOpenMenu((m) => (m === 'notif' ? null : 'notif'))}
@@ -316,10 +333,12 @@ export function MerchantShell({ children }: { children: ReactNode }) {
                     </ul>
                   </div>
                 )}
-              </div>
+                </div>
+              )}
 
               {/* User Avatar & Profile Dropdown */}
-              <div className="relative">
+              {showChrome && (
+                <div className="relative">
                 <button
                   type="button"
                   aria-expanded={openMenu === 'profile'}
@@ -387,7 +406,8 @@ export function MerchantShell({ children }: { children: ReactNode }) {
                     </button>
                   </div>
                 )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -413,9 +433,11 @@ export function MerchantShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Mobile & Tablet BottomNav */}
-      <div className="lg:hidden">
-        <BottomNav items={PRIMARY_ITEMS} />
-      </div>
+      {showChrome && (
+        <div className="lg:hidden">
+          <BottomNav items={PRIMARY_ITEMS} />
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmLogout}
