@@ -3,10 +3,9 @@ import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BrandIcon } from '@/components/brand-logo';
-import { PublicHeader } from '@/components/public-header';
+import { LandingHeader } from '@/components/landing/landing-header';
 import { SignUpFlow } from '@/components/signup/sign-up-flow';
 import { SiteFooter } from '@/components/site-footer';
-import { SignUpByWhatsApp } from '@/components/support/support-contact';
 import { Card } from '@/components/ui/card';
 import { SIGNUP_STEPS } from '@/content/signup-steps';
 
@@ -28,7 +27,7 @@ const BENEFITS = [
 export default function Page() {
   return (
     <>
-      <PublicHeader offer="login" />
+      <LandingHeader activePath="/daftar" />
 
       <main className="bg-background">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
@@ -81,7 +80,6 @@ export default function Page() {
                   </li>
                 ))}
               </ul>
-              <SignUpByWhatsApp className="w-full sm:w-auto" />
             </div>
           </div>
         </div>

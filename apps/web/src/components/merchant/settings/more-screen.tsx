@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
+import { type AdminTabItem } from '@/components/admin/tabs';
+import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
 import { storePlan } from '@/lib/merchant/access';
 import { PageHeader } from '../page-header';
@@ -103,13 +104,33 @@ export function MoreScreen() {
       />
 
       <div className="space-y-6">
-        <div className="overflow-x-auto pb-1">
-          <AdminTabs
-            ariaLabel="Menu pengaturan toko"
-            value={activeTab}
-            onChange={setPreferredTab}
-            items={tabs}
-          />
+        <div
+          role="tablist"
+          aria-label="Menu pengaturan toko"
+          className="inline-flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1 sm:w-auto"
+        >
+          {tabs.map(({ id, label, icon: Icon }) => {
+            const active = id === activeTab;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setPreferredTab(id)}
+                className={cn(
+                  'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:text-sm',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:bg-surface hover:text-foreground',
+                )}
+              >
+                {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {activeTab === 'toko' && (

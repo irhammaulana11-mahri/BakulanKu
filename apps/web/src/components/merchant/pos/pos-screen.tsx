@@ -1,14 +1,13 @@
 'use client';
 
 import { canUse, formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { Calculator, CheckCircle2, ChevronLeft, ChevronRight, Clock, History, LayoutGrid, List, Minus, Plus, ShoppingBasket, Store, Trash2 } from 'lucide-react';
+import { Calculator, CheckCircle2, ChevronLeft, ChevronRight, Clock, History, LayoutGrid, List, Minus, Plus, Search, ShoppingBasket, Store, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type PricedLine, type SaleLine } from '@/lib/pos/sale';
@@ -23,7 +22,6 @@ import { PageHeader } from '../page-header';
 import { BarcodeScanner } from './barcode-scanner';
 import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
-import { PosPicker } from './pos-picker';
 
 function priceLabel(product: Product) {
   const units = sellableUnits(product);
@@ -99,7 +97,7 @@ export function PosScreen() {
   const [pageSize, setPageSize] = useState<PageSize>(12);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [picking, setPicking] = useState<Product | null>(null);
+  const [selectedUnits, setSelectedUnits] = useState<Record<string, string>>({});
   const [paying, setPaying] = useState(false);
   const [added, setAdded] = useState<{ name: string; at: number } | null>(null);
   const [scanNote, setScanNote] = useState<string | null>(null);
@@ -114,19 +112,22 @@ export function PosScreen() {
   const priced = useMemo(() => priceSale(lines, products), [lines, products]);
   const count = priced.lines.length;
 
+  function activeUnitFor(product: Product) {
+    const units = sellableUnits(product);
+    const chosenId = selectedUnits[product.id];
+    return units.find((u) => u.id === chosenId) ?? units.find((u) => u.isBase) ?? units[0];
+  }
+
   function add(product: Product, unitId: string, quantity: string) {
     const unit = product.units.find((u) => u.id === unitId)!;
     setLines((current) => addToSale(current, product, unit, quantity));
     setAdded({ name: product.name, at: Date.now() });
-    setPicking(null);
   }
 
   function tap(product: Product) {
-    const units = sellableUnits(product);
-    const only = units[0]!;
-    // One way to sell it and no weight to ask: one tap, one piece.
-    if (units.length === 1 && !isWeighed(product, only)) add(product, only.id, '1');
-    else setPicking(product);
+    const unit = activeUnitFor(product);
+    if (!unit) return;
+    add(product, unit.id, '1');
   }
 
   /** A scanned or typed barcode: the goods go in the sale, or the person is told there are none with that code. */
@@ -153,13 +154,6 @@ export function PosScreen() {
     }
   }
 
-  const pickingInCart = picking
-    ? priced.lines
-      .filter((l) => l.line.productId === picking.id)
-      .map((l) => formatQuantity(l.line.quantity, l.unit.name))
-      .join(', ')
-    : undefined;
-
   let body;
   if (catalog.error) body = <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />;
   else if (!catalog.data) body = <StatusBlock kind="loading" title="Memuat barang…" />;
@@ -184,18 +178,32 @@ export function PosScreen() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-8 xl:col-span-8">
           <div className="rounded-2xl border bg-card p-4 shadow-card">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1">
-                <TextField
-                  subtle
-                  label="Cari barang atau scan barcode"
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="relative min-w-0 flex-1">
+                <label htmlFor="pos-product-search" className="sr-only">Cari barang atau scan barcode</label>
+                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id="pos-product-search"
                   type="search"
+                  autoComplete="off"
                   value={q}
+                  title="Cari barang atau scan barcode"
                   onChange={(event) => { setQ(event.target.value); setPage(1); setScanNote(null); }}
                   // A barcode scanner types the code and presses Enter.
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (/^\d{4,}$/.test(q.trim())) scanned(q); } }}
-                  placeholder="Ketik nama barang atau kode barcode…"
+                  placeholder="Cari nama barang atau scan barcode…"
+                  className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
+                {q && (
+                  <button
+                    type="button"
+                    onClick={() => { setQ(''); setPage(1); setScanNote(null); }}
+                    aria-label="Hapus pencarian"
+                    className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  >
+                    <X aria-hidden className="size-4" />
+                  </button>
+                )}
               </div>
               <div className="shrink-0">
                 <BarcodeScanner onScan={scanned} />
@@ -302,12 +310,12 @@ export function PosScreen() {
                   {visibleProducts.map((product) => {
                     const reason = unsellableReason(product);
                     const units = sellableUnits(product);
-                    const only = units[0];
-                    const canInlineStep = units.length === 1 && only !== undefined && !isWeighed(product, only);
+                    const activeUnit = activeUnitFor(product);
+                    const activePrice = activeUnit ? unitPrice(product, activeUnit) : null;
                     const inCartLines = priced.lines.filter((l) => l.line.productId === product.id);
-                    const inlineLine = canInlineStep ? inCartLines[0] : undefined;
+                    const inlineLine = activeUnit ? inCartLines.find((l) => l.line.unitId === activeUnit.id) : undefined;
                     return (
-                      <li key={product.id} className={cn('flex flex-wrap items-center justify-between gap-3 p-3.5', reason !== null && 'bg-muted/50')}>
+                      <li key={product.id} className={cn('flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between', reason !== null && 'bg-muted/50')}>
                         <button
                           type="button"
                           disabled={reason !== null}
@@ -321,10 +329,12 @@ export function PosScreen() {
                               {productInitials(product.name)}
                             </span>
                           )}
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-bold text-foreground">{product.name}</p>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-extrabold tabular-nums text-primary-strong">{priceLabel(product)}</span>
+                              <span className="text-xs font-extrabold tabular-nums text-primary-strong">
+                                {activeUnit && activePrice !== null ? `${formatRupiah(activePrice)} / ${activeUnit.name}` : priceLabel(product)}
+                              </span>
                               {reason && <Badge tone="warning">{reason}</Badge>}
                               {!inlineLine && inCartLines.length > 0 && (
                                 <Badge tone="success">{inCartLines.length} di keranjang</Badge>
@@ -333,8 +343,32 @@ export function PosScreen() {
                           </div>
                         </button>
 
+                        {units.length > 1 && (
+                          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={`Pilih satuan ${product.name}`}>
+                            {units.map((u) => {
+                              const selected = activeUnit?.id === u.id;
+                              return (
+                                <button
+                                  key={u.id}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
+                                  className={cn(
+                                    'min-h-8 cursor-pointer rounded-lg border px-2.5 text-xs font-bold transition-colors',
+                                    selected
+                                      ? 'border-primary bg-primary-soft text-primary-strong'
+                                      : 'border-border bg-surface/60 text-muted-foreground hover:text-foreground',
+                                  )}
+                                >
+                                  {u.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         {inlineLine ? (
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-auto">
                             <button
                               type="button"
                               aria-label={`Kurangi ${product.name}`}
@@ -359,7 +393,7 @@ export function PosScreen() {
                             variant="outline"
                             disabled={reason !== null}
                             onClick={() => tap(product)}
-                            className="shrink-0 gap-1 border border-border bg-card text-xs text-foreground hover:bg-surface"
+                            className="shrink-0 gap-1 self-end border border-border bg-card text-xs text-foreground hover:bg-surface sm:self-auto"
                           >
                             <Plus className="size-3.5" aria-hidden="true" />
                             Tambah
@@ -374,10 +408,10 @@ export function PosScreen() {
                 {visibleProducts.map((product) => {
                 const reason = unsellableReason(product);
                 const units = sellableUnits(product);
-                const only = units[0];
-                const canInlineStep = units.length === 1 && only !== undefined && !isWeighed(product, only);
+                const activeUnit = activeUnitFor(product);
+                const activePrice = activeUnit ? unitPrice(product, activeUnit) : null;
                 const inCartLines = priced.lines.filter((l) => l.line.productId === product.id);
-                const inlineLine = canInlineStep ? inCartLines[0] : undefined;
+                const inlineLine = activeUnit ? inCartLines.find((l) => l.line.unitId === activeUnit.id) : undefined;
                 const badgeText = inlineLine
                   ? `${inlineLine.line.quantity}×`
                   : inCartLines.length > 0
@@ -422,10 +456,36 @@ export function PosScreen() {
                       </div>
                       <div className="space-y-1">
                         <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">{product.name}</p>
-                        <p className="text-sm font-extrabold tabular-nums text-primary-strong">{priceLabel(product)}</p>
+                        <p className="text-sm font-extrabold tabular-nums text-primary-strong">
+                          {activeUnit && activePrice !== null ? `${formatRupiah(activePrice)} / ${activeUnit.name}` : priceLabel(product)}
+                        </p>
                         {reason && <Badge tone="warning">{reason}</Badge>}
                       </div>
                     </button>
+
+                    {units.length > 1 && (
+                      <div className="flex flex-wrap gap-1" role="group" aria-label={`Pilih satuan ${product.name}`}>
+                        {units.map((u) => {
+                          const selected = activeUnit?.id === u.id;
+                          return (
+                            <button
+                              key={u.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
+                              className={cn(
+                                'min-h-8 cursor-pointer rounded-lg border px-2 text-[11px] font-bold transition-colors',
+                                selected
+                                  ? 'border-primary bg-primary-soft text-primary-strong'
+                                  : 'border-border bg-surface/60 text-muted-foreground hover:text-foreground',
+                              )}
+                            >
+                              {u.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {inlineLine && (
                       <div className="flex items-center justify-between gap-1 border-t pt-2.5">
@@ -449,17 +509,6 @@ export function PosScreen() {
                           <Plus className="size-4" aria-hidden="true" />
                         </button>
                       </div>
-                    )}
-
-                    {!inlineLine && inCartLines.length > 0 && reason === null && (
-                      <button
-                        type="button"
-                        onClick={() => tap(product)}
-                        className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-border bg-surface/60 text-xs font-bold text-primary-strong transition-colors hover:bg-surface"
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                        Tambah lagi
-                      </button>
                     )}
                   </li>
                 );
@@ -656,12 +705,6 @@ export function PosScreen() {
         </>
       )}
 
-      <PosPicker
-        product={picking}
-        inCartLabel={pickingInCart || undefined}
-        onAdd={(unitId, quantity) => picking && add(picking, unitId, quantity)}
-        onClose={() => setPicking(null)}
-      />
       <PosCheckout
         open={paying}
         onOpenChange={setPaying}

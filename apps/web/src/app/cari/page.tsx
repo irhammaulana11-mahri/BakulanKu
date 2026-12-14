@@ -12,7 +12,7 @@ export default function SearchPage() {
   return (
     <>
       <LandingHeader activePath="/cari" />
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10">
         <div className="max-w-2xl space-y-2">
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Cari lapak</h1>
           <p className="text-base text-muted-foreground sm:text-lg">

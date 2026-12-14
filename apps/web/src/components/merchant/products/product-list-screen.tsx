@@ -11,8 +11,10 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Tag,
   Tags,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -27,9 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { photoUrl } from '@/lib/products/photo';
@@ -120,10 +120,19 @@ export function ProductListScreen() {
   const canAdd = access.canEditProducts && !atLimit;
   const hasDailyPrices = products.some((p) => p.isActive && p.kind !== 'kemasan');
 
-  const filtered = useMemo(
-    () => filterProducts(products, { q, categoryId }),
-    [products, q, categoryId],
-  );
+  const [stockFilter, setStockFilter] = useState<'semua' | 'aktif' | 'perhatian'>('semua');
+
+  const filtered = useMemo(() => {
+    const base = filterProducts(products, { q, categoryId });
+    if (stockFilter === 'aktif') return base.filter((p) => p.isActive);
+    if (stockFilter === 'perhatian') {
+      return base.filter((p) => {
+        const level = stockLevel(p, { lowStockAlert: access.lowStockAlert });
+        return (level && level !== 'aman') || (!p.inStock && !p.tracksStock);
+      });
+    }
+    return base;
+  }, [products, q, categoryId, stockFilter, access.lowStockAlert]);
   const paged = useClientPagination(filtered, 10);
 
   const usedCategories = categories.filter((c) => products.some((p) => p.categoryId === c.id));
@@ -190,6 +199,8 @@ export function ProductListScreen() {
             value={products.length}
             hint={access.productLimit !== null ? `Batas paket: ${access.productLimit} aktif` : 'Semua kategori lapak'}
             tone="primary"
+            active={stockFilter === 'semua'}
+            onClick={() => { setStockFilter('semua'); paged.setPage(1); }}
           />
           <AdminStatCard
             icon={CheckCircle2}
@@ -197,6 +208,8 @@ export function ProductListScreen() {
             value={activeCount}
             hint={atLimit ? 'Batas paket Pemula penuh' : 'Siap dijual di katalog'}
             tone={atLimit ? 'warning' : 'success'}
+            active={stockFilter === 'aktif'}
+            onClick={() => { setStockFilter('aktif'); paged.setPage(1); }}
           />
           <AdminStatCard
             icon={AlertTriangle}
@@ -204,6 +217,8 @@ export function ProductListScreen() {
             value={lowOrEmptyCount}
             hint="Stok menipis, habis, atau kosong"
             tone={lowOrEmptyCount > 0 ? 'warning' : 'neutral'}
+            active={stockFilter === 'perhatian'}
+            onClick={() => { setStockFilter('perhatian'); paged.setPage(1); }}
           />
         </div>
       )}
@@ -223,33 +238,54 @@ export function ProductListScreen() {
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-          <div className="grid items-end gap-3 border-b bg-card p-4 sm:grid-cols-[minmax(0,2fr)_1fr]">
-            <TextField
-              subtle
-              label="Cari barang"
-              type="search"
-              value={q}
-              onChange={(event) => {
-                setQ(event.target.value);
-                paged.setPage(1);
-              }}
-              placeholder="Nama barang atau kategori..."
-            />
-            <SelectField
-              subtle
-              label="Kategori"
-              value={categoryId}
-              onChange={(event) => {
-                setCategoryId(event.target.value as CategoryFilter);
-                paged.setPage(1);
-              }}
-            >
-              <option value="semua">Semua kategori</option>
-              {usedCategories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-              {hasUncategorized && <option value="tanpa">Tanpa kategori</option>}
-            </SelectField>
+          <div className="flex flex-col gap-3 border-b bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <label htmlFor="product-search" className="sr-only">Cari barang</label>
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="product-search"
+                type="search"
+                autoComplete="off"
+                title="Cari nama barang atau kategori"
+                value={q}
+                onChange={(event) => {
+                  setQ(event.target.value);
+                  paged.setPage(1);
+                }}
+                placeholder="Cari nama barang atau kategori…"
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
+              {q && (
+                <button
+                  type="button"
+                  onClick={() => { setQ(''); paged.setPage(1); }}
+                  aria-label="Hapus pencarian"
+                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                >
+                  <X aria-hidden className="size-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="w-full sm:w-auto sm:min-w-48">
+              <label htmlFor="product-category-filter" className="sr-only">Filter kategori barang</label>
+              <select
+                id="product-category-filter"
+                title="Filter berdasarkan kategori barang"
+                value={categoryId}
+                onChange={(event) => {
+                  setCategoryId(event.target.value as CategoryFilter);
+                  paged.setPage(1);
+                }}
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
+              >
+                <option value="semua">Semua kategori</option>
+                {usedCategories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+                {hasUncategorized && <option value="tanpa">Tanpa kategori</option>}
+              </select>
+            </div>
           </div>
 
           {filtered.length === 0 ? (
@@ -262,12 +298,12 @@ export function ProductListScreen() {
                 <caption className="sr-only">Daftar produk lapak</caption>
                 <thead className="border-b bg-surface">
                   <tr>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Kategori</th>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Harga</th>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Stok</th>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Kategori</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Harga</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Stok</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Status</th>
+                    <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">

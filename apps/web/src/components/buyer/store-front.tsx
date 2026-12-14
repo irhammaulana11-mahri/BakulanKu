@@ -158,7 +158,7 @@ export function StoreFront({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10">
         <h1 className="sr-only">Halaman toko</h1>
         <StatusBlock kind="loading" title="Memuat halaman toko..." />
       </main>
@@ -199,7 +199,7 @@ export function StoreFront({ slug }: { slug: string }) {
 
   return (
     <>
-      <main className={summary.lineCount > 0 ? 'mx-auto max-w-6xl px-4 pt-6 pb-32 sm:px-6 lg:px-8 lg:pb-12' : 'mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6 lg:px-8'}>
+      <main className={summary.lineCount > 0 ? 'mx-auto max-w-7xl px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pb-12' : 'mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-10'}>
         {/* Store Header */}
         <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

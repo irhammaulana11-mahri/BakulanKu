@@ -1,9 +1,10 @@
 'use client';
 
 import { formatRupiah } from '@bakulanku/shared';
-import { Check, Clock } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Search, Tags, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { AdminStatCard } from '@/components/admin/stat-card';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/form-controls';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import {
   PRICE_STEPS, TREND_LABELS, canStepPrice, changedPrices, checkPrice, checkedCount, initialDrafts, priceTrend,
@@ -168,29 +168,65 @@ export function DailyPricesScreen() {
       />
     );
   } else {
+    const checkedTotal = checkedCount(drafts);
+    const uncheckedTotal = Math.max(0, list.items.length - checkedTotal);
     body = (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-surface/60 px-4 py-3 text-sm">
-          <p className="flex items-center gap-2 font-semibold text-foreground">
-            <Clock aria-hidden className="size-4 shrink-0 text-primary-strong" />
-            <span aria-live="polite">{checkedCount(drafts)} dari {list.items.length} harga sudah dicek hari ini</span>
-          </p>
-          {!access.canEditProducts && (
-            <p className="text-xs text-muted-foreground">Hanya lihat. Minta pemilik lapak memberi izin ubah harga.</p>
-          )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <AdminStatCard
+            icon={Tags}
+            label="Barang harian"
+            value={list.items.length}
+            hint="Barang timbang & satuan"
+            tone="primary"
+          />
+          <AdminStatCard
+            icon={CheckCircle2}
+            label="Sudah dicek"
+            value={checkedTotal}
+            hint={`dari ${list.items.length} barang hari ini`}
+            tone="success"
+          />
+          <AdminStatCard
+            icon={Clock}
+            label="Belum dicek"
+            value={uncheckedTotal}
+            hint={changes.length > 0 ? `${changes.length} harga siap disimpan` : 'Belum ada perubahan'}
+            tone={uncheckedTotal > 0 ? 'warning' : 'neutral'}
+          />
         </div>
 
+        {!access.canEditProducts && (
+          <p className="rounded-2xl border bg-surface/60 px-4 py-3 text-xs text-muted-foreground">
+            Hanya lihat. Minta pemilik lapak memberi izin ubah harga.
+          </p>
+        )}
+
         <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card p-4">
-            <div className="w-full sm:max-w-xs">
-              <TextField
-                subtle
-                label="Cari barang"
+          <div className="flex flex-col gap-3 border-b bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-sm">
+              <label htmlFor="daily-price-search" className="sr-only">Cari barang</label>
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="daily-price-search"
                 type="search"
-                placeholder="Nama barang atau satuan…"
+                autoComplete="off"
+                title="Cari nama barang atau satuan"
+                placeholder="Cari nama barang atau satuan…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                >
+                  <X aria-hidden className="size-4" />
+                </button>
+              )}
             </div>
             {access.canEditProducts && wide && (
               <Button onClick={save} loading={saving} disabled={changes.length === 0}>
@@ -209,11 +245,11 @@ export function DailyPricesScreen() {
                 <caption className="sr-only">Daftar harga harian barang</caption>
                 <thead className="border-b bg-surface">
                   <tr>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Harga Hari Ini</th>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Harga Hari Ini</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Status</th>
                     {access.canEditProducts && (
-                      <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Cek</th>
+                      <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Cek</th>
                     )}
                   </tr>
                 </thead>

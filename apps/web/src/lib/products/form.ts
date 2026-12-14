@@ -73,7 +73,7 @@ export const MESSAGES = {
 } as const;
 
 const BASE_UNITS: Record<ProductKind, string[]> = {
-  timbang: ['kg', 'liter'],
+  timbang: ['kg', 'ons', 'gram', 'liter'],
   satuan: ['ikat', 'butir', 'buah', 'biji', 'pak'],
   kemasan: ['pcs', 'sachet', 'bungkus', 'botol', 'kaleng'],
 };

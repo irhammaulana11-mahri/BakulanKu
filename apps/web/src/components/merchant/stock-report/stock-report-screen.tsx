@@ -1,14 +1,14 @@
 'use client';
 
 import { canUse, formatStock, parseStock } from '@bakulanku/shared';
-import { AlertTriangle, Download, Package, PackageSearch, Printer, Search } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { AlertTriangle, Download, Package, PackageSearch, Printer, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
-import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
+import { DateStepperFilter } from '@/components/merchant/date-stepper';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
 import { UpgradeHint } from '@/components/merchant/upgrade-hint';
@@ -19,12 +19,10 @@ import { api, type ResponseOf } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { todayIsoDate } from '@/lib/merchant/cash';
 import { downloadStockExcel } from '@/lib/merchant/cash-export';
-import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
+import { formatReportRange } from '@/lib/merchant/cash-report';
 import { useLoad } from '@/lib/use-load';
 
 type StockReportItem = ResponseOf<'getStockReport'>['items'][number];
-
-const MAX_REPORT_DAYS = 366;
 
 function formatStockNumber(value: string, signed = false): string {
   const thousandths = parseStock(value);
@@ -33,19 +31,12 @@ function formatStockNumber(value: string, signed = false): string {
   return formatted;
 }
 
-function rangeDayCount(from: string, to: string): number {
-  const [fy, fm, fd] = from.split('-').map(Number);
-  const [ty, tm, td] = to.split('-').map(Number);
-  const startMs = Date.UTC(fy!, fm! - 1, fd!);
-  const endMs = Date.UTC(ty!, tm! - 1, td!);
-  return Math.floor((endMs - startMs) / 86_400_000) + 1;
-}
-
-function validateRange(from: string, to: string): string {
-  if (!from || !to) return 'Pilih tanggal awal dan tanggal akhir.';
-  if (from > to) return 'Tanggal awal harus sebelum atau sama dengan tanggal akhir.';
-  if (rangeDayCount(from, to) > MAX_REPORT_DAYS) return `Periode paling lama ${MAX_REPORT_DAYS} hari.`;
-  return '';
+function monthBounds(month: string, today: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+  const from = `${month}-01`;
+  const monthEnd = `${month}-${String(lastDay).padStart(2, '0')}`;
+  return { from, to: monthEnd > today ? today : monthEnd };
 }
 
 function StockReportCard({ item }: { item: StockReportItem }) {
@@ -75,16 +66,9 @@ function StockReportCard({ item }: { item: StockReportItem }) {
 
       <dl className="grid grid-cols-2 gap-2.5">
         {cells.map((cell) => (
-          <div
-            key={cell.label}
-            className="rounded-xl border bg-surface/60 px-3 py-2"
-          >
+          <div key={cell.label} className="rounded-xl border bg-surface/60 px-3 py-2">
             <dt className="text-[11px] font-semibold text-muted-foreground">{cell.label}</dt>
-            <dd
-              className={`mt-0.5 text-sm font-bold tabular-nums ${
-                cell.negative ? 'text-destructive' : 'text-foreground'
-              }`}
-            >
+            <dd className={`mt-0.5 text-sm font-bold tabular-nums ${cell.negative ? 'text-destructive' : 'text-foreground'}`}>
               {cell.value} {item.unit}
             </dd>
           </div>
@@ -101,27 +85,13 @@ function StockReportTable({ items, forPrint = false }: { items: StockReportItem[
         <caption className="sr-only">Laporan keluar masuk barang per produk</caption>
         <thead className="border-b bg-surface print:table-header-group">
           <tr>
-            <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Produk
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Stok awal
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Masuk
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Keluar
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Rusak
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Penyesuaian
-            </th>
-            <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Stok akhir
-            </th>
+            <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Produk</th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Stok awal</th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Masuk</th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Keluar</th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Rusak</th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Penyesuaian</th>
+            <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Stok akhir</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -165,94 +135,30 @@ function StockReportTable({ items, forPrint = false }: { items: StockReportItem[
   );
 }
 
-function StockExportActions({ from, to }: { from: string; to: string }) {
-  const { store } = useMerchantStore();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  if (!canUse('excel_export', storePlan(store))) {
-    return (
-      <div className="print:hidden">
-        <UpgradeHint feature="excel_export" title="Unduh ke Excel atau cetak">
-          Simpan laporan ini sebagai berkas Excel atau cetak.
-        </UpgradeHint>
-      </div>
-    );
-  }
-
-  async function save() {
-    setBusy(true);
-    setError(undefined);
-    setError(await downloadStockExcel(store.storeId, { from, to }));
-    setBusy(false);
-  }
-
-  return (
-    <div className="space-y-2 rounded-2xl border bg-card p-4 shadow-card sm:p-5 print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-extrabold">Ekspor &amp; cetak laporan</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Simpan laporan periode ini sebagai berkas Excel atau cetak ke kertas A4.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            loading={busy}
-            onClick={save}
-            className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
-          >
-            <Download aria-hidden className="size-4" />
-            Unduh Excel
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => window.print()}
-            className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
-          >
-            <Printer aria-hidden className="size-4" />
-            Cetak
-          </Button>
-        </div>
-      </div>
-      <FormError message={error ?? ''} />
-    </div>
-  );
-}
-
 export function StockReportScreen() {
   const { store } = useMerchantStore();
   const wide = useWide();
-  const fromId = useId();
-  const toId = useId();
-  const searchId = useId();
 
   const allowed = store.permissions.includes('stok.lihat');
   const inPlan = canUse('stock_report', storePlan(store));
+  const canExport = canUse('excel_export', storePlan(store));
   const enabled = allowed && inPlan;
 
   const today = useMemo(() => todayIsoDate(), []);
-  const initialRange = useMemo(() => periodRange('bulan_ini', today), [today]);
-
-  const [from, setFrom] = useState(initialRange.from);
-  const [to, setTo] = useState(initialRange.to);
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [date, setDate] = useState('');
   const [search, setSearch] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string>();
 
-  const rangeError = validateRange(from, to);
-  const activePreset = useMemo<ReportPeriod | ''>(() => {
-    for (const preset of REPORT_PERIODS) {
-      const range = periodRange(preset.value, today);
-      if (range.from === from && range.to === to) return preset.value;
-    }
-    return '';
-  }, [from, to, today]);
+  const { from, to } = useMemo(() => {
+    if (date) return { from: date, to: date };
+    return monthBounds(month, today);
+  }, [date, month, today]);
 
   const report = useLoad(
     (signal) => api.request('getStockReport', { params: { storeId: store.storeId }, query: { from, to }, signal }),
-    enabled && !rangeError ? `${store.storeId}:${from}:${to}` : null,
+    enabled ? `${store.storeId}:${from}:${to}` : null,
   );
 
   const items = useMemo(() => report.data?.items ?? [], [report.data?.items]);
@@ -267,24 +173,47 @@ export function StockReportScreen() {
   }, [items, search]);
 
   const paged = useClientPagination(filteredItems, 25);
+  const rangeLabel = formatReportRange(report.data?.from ?? from, report.data?.to ?? to);
 
-  const periodTabs = REPORT_PERIODS.map((p) => ({ id: p.value, label: p.label }));
-
-  function handlePresetChange(next: ReportPeriod | '') {
-    if (!next) return;
-    const range = periodRange(next, today);
-    setFrom(range.from);
-    setTo(range.to);
-    paged.setPage(1);
+  async function handleExport() {
+    setExportBusy(true);
+    setExportError(undefined);
+    setExportError(await downloadStockExcel(store.storeId, { from: report.data?.from ?? from, to: report.data?.to ?? to }));
+    setExportBusy(false);
   }
 
   return (
     <main className="flex w-full flex-col gap-5 pb-24 lg:pb-6 print:pb-0">
-      <PageHeader
-        icon={PackageSearch}
-        title="Laporan keluar masuk barang"
-        subtitle={`Pergerakan stok satuan dasar di ${store.name}.`}
-      />
+      <div className="print:hidden">
+        <PageHeader
+          icon={PackageSearch}
+          title="Laporan keluar masuk barang"
+          subtitle={`Pergerakan stok satuan dasar di ${store.name} · ${rangeLabel}.`}
+          action={enabled && canExport ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                loading={exportBusy}
+                onClick={handleExport}
+                className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+              >
+                {!exportBusy && <Download aria-hidden className="size-4 text-primary-strong" />}
+                Unduh Excel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => window.print()}
+                className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+              >
+                <Printer aria-hidden className="size-4 text-primary-strong" />
+                Cetak
+              </Button>
+            </div>
+          ) : undefined}
+        />
+      </div>
 
       {!allowed ? (
         <StatusBlock
@@ -298,167 +227,157 @@ export function StockReportScreen() {
         </UpgradeHint>
       ) : (
         <>
-          <section aria-label="Filter periode dan pencarian" className="space-y-4 rounded-2xl border bg-card p-4 shadow-card sm:p-5 print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <AdminTabs<ReportPeriod | ''>
-                ariaLabel="Pintasan periode laporan stok"
-                value={activePreset}
-                onChange={handlePresetChange}
-                items={periodTabs}
+          <FormError message={exportError ?? ''} />
+
+          {report.data && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:hidden">
+              <AdminStatCard
+                icon={Package}
+                label="Produk bergerak"
+                value={items.length}
+                hint={rangeLabel}
+                tone="primary"
               />
-              {report.data && (
-                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
-                  Periode: {formatReportRange(report.data.from, report.data.to)}
-                </p>
-              )}
+              <AdminStatCard
+                icon={AlertTriangle}
+                label="Stok akhir 0 atau minus"
+                value={zeroOrNegativeCount}
+                hint="Perlu dicek atau kulakan lagi"
+                tone={zeroOrNegativeCount > 0 ? 'warning' : 'success'}
+              />
             </div>
+          )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-              <div className="flex flex-col gap-1.5 lg:col-span-3">
-                <label htmlFor={fromId} className="text-sm font-semibold text-foreground">
-                  Dari tanggal
-                </label>
+          {!canExport && (
+            <div className="print:hidden">
+              <UpgradeHint feature="excel_export" title="Unduh ke Excel atau cetak">
+                Simpan laporan ini sebagai berkas Excel atau cetak.
+              </UpgradeHint>
+            </div>
+          )}
+
+          <div className="hidden border-b pb-3 print:block">
+            <h1 className="text-xl font-extrabold text-foreground">Laporan keluar masuk barang</h1>
+            {store.name ? <p className="mt-0.5 text-sm font-semibold text-foreground">{store.name}</p> : null}
+            <p className="mt-0.5 text-xs text-muted-foreground">Periode: {rangeLabel}</p>
+          </div>
+
+          <section aria-label="Rincian laporan stok per produk" className="overflow-hidden rounded-2xl border bg-card shadow-card print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+            <div className="flex flex-col gap-3 border-b bg-card p-4 lg:flex-row lg:items-center lg:justify-between print:hidden">
+              <div className="relative w-full sm:max-w-sm">
+                <label htmlFor="stock-report-search" className="sr-only">Cari nama produk</label>
+                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input
-                  id={fromId}
-                  type="date"
-                  value={from}
-                  max={today}
+                  id="stock-report-search"
+                  type="search"
+                  autoComplete="off"
+                  title="Cari nama produk"
+                  value={search}
                   onChange={(event) => {
-                    setFrom(event.target.value);
+                    setSearch(event.target.value);
                     paged.setPage(1);
                   }}
-                  className="min-h-12 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
+                  placeholder="Cari nama produk…"
+                  className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => { setSearch(''); paged.setPage(1); }}
+                    aria-label="Hapus pencarian"
+                    className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  >
+                    <X aria-hidden className="size-4" />
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-col gap-1.5 lg:col-span-3">
-                <label htmlFor={toId} className="text-sm font-semibold text-foreground">
-                  Sampai tanggal
-                </label>
-                <input
-                  id={toId}
-                  type="date"
-                  value={to}
-                  max={today}
-                  onChange={(event) => {
-                    setTo(event.target.value);
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
+                <DateStepperFilter
+                  allowClear
+                  emptyLabel="Semua tanggal"
+                  today={today}
+                  value={date}
+                  onChange={(nextDate) => {
+                    setDate(nextDate);
                     paged.setPage(1);
                   }}
-                  className="min-h-12 w-full rounded-lg border border-border bg-card px-3 text-base text-foreground transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
                 />
-              </div>
-
-              <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-6">
-                <label htmlFor={searchId} className="text-sm font-semibold text-foreground">
-                  Cari nama produk
-                </label>
-                <div className="relative">
-                  <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <div className="w-full sm:w-auto">
+                  <label htmlFor="stock-report-month" className="sr-only">Filter bulan</label>
                   <input
-                    id={searchId}
-                    type="search"
-                    value={search}
+                    id="stock-report-month"
+                    type="month"
+                    title="Filter bulan laporan"
+                    value={month}
+                    max={today.slice(0, 7)}
                     onChange={(event) => {
-                      setSearch(event.target.value);
+                      setMonth(event.target.value || today.slice(0, 7));
+                      setDate('');
                       paged.setPage(1);
                     }}
-                    placeholder="Cari nama produk…"
-                    className="min-h-12 w-full rounded-lg border border-border bg-card pr-3 pl-10 text-base text-foreground placeholder:text-muted-foreground transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20"
+                    className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none sm:w-auto"
                   />
                 </div>
               </div>
             </div>
 
-            {rangeError ? <FormError message={rangeError} /> : null}
-          </section>
-
-          {!rangeError && report.error ? (
-            <ErrorBlock error={report.error} onRetry={report.reload} retrying={report.loading} />
-          ) : !rangeError && (!report.data || report.loading) ? (
-            <StatusBlock kind="loading" title="Menyusun laporan…" />
-          ) : !rangeError && report.data ? (
-            <div className="space-y-5">
-              <div className="hidden border-b pb-3 print:block">
-                <h1 className="text-xl font-extrabold text-foreground">Laporan keluar masuk barang</h1>
-                {store.name ? <p className="mt-0.5 text-sm font-semibold text-foreground">{store.name}</p> : null}
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Periode: {formatReportRange(report.data.from, report.data.to)}
-                </p>
+            {report.error ? (
+              <div className="p-4">
+                <ErrorBlock error={report.error} onRetry={report.reload} retrying={report.loading} />
               </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:hidden">
-                <AdminStatCard
-                  icon={Package}
-                  label="Produk bergerak"
-                  value={items.length}
-                  hint={formatReportRange(report.data.from, report.data.to)}
-                  tone="primary"
-                />
-                <AdminStatCard
-                  icon={AlertTriangle}
-                  label="Stok akhir 0 atau minus"
-                  value={zeroOrNegativeCount}
-                  hint="Perlu dicek atau kulakan lagi"
-                  tone={zeroOrNegativeCount > 0 ? 'warning' : 'success'}
-                />
+            ) : !report.data || report.loading ? (
+              <div className="p-4">
+                <StatusBlock kind="loading" title="Menyusun laporan…" />
               </div>
-
-              <StockExportActions from={report.data.from} to={report.data.to} />
-
-              {items.length === 0 ? (
+            ) : items.length === 0 ? (
+              <div className="p-5">
                 <StatusBlock
                   kind="empty"
                   title="Belum ada barang yang bergerak pada periode ini"
                   description="Barang yang memiliki stok awal atau pergerakan pada periode ini akan tampil di sini."
                 />
-              ) : filteredItems.length === 0 ? (
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="p-5">
                 <StatusBlock
                   kind="empty"
                   title="Produk tidak ditemukan"
                   description="Coba ubah kata kunci pencarian nama produk Anda."
                 />
-              ) : (
-                <section aria-labelledby="daftar-laporan-stok" className="overflow-hidden rounded-2xl border bg-card shadow-card print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
-                  <div className="border-b bg-card px-5 py-4 print:hidden">
-                    <h2 id="daftar-laporan-stok" className="text-base font-extrabold">
-                      Rincian Per Produk
-                    </h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Semua angka dalam satuan dasar masing-masing produk.
-                    </p>
-                  </div>
+              </div>
+            ) : (
+              <>
+                <div className="print:hidden">
+                  {wide ? (
+                    <StockReportTable items={paged.pageItems} />
+                  ) : (
+                    <ul className="divide-y">
+                      {paged.pageItems.map((item) => (
+                        <StockReportCard key={item.productId} item={item} />
+                      ))}
+                    </ul>
+                  )}
 
-                  <div className="print:hidden">
-                    {wide ? (
-                      <StockReportTable items={paged.pageItems} />
-                    ) : (
-                      <ul className="divide-y">
-                        {paged.pageItems.map((item) => (
-                          <StockReportCard key={item.productId} item={item} />
-                        ))}
-                      </ul>
-                    )}
+                  <TablePagination
+                    embedded
+                    page={paged.page}
+                    pageSize={paged.pageSize}
+                    totalPages={paged.totalPages}
+                    totalItems={paged.totalItems}
+                    startIndex={paged.startIndex}
+                    endIndex={paged.endIndex}
+                    onPageChange={paged.setPage}
+                    onPageSizeChange={paged.setPageSize}
+                  />
+                </div>
 
-                    <TablePagination
-                      embedded
-                      page={paged.page}
-                      pageSize={paged.pageSize}
-                      totalPages={paged.totalPages}
-                      totalItems={paged.totalItems}
-                      startIndex={paged.startIndex}
-                      endIndex={paged.endIndex}
-                      onPageChange={paged.setPage}
-                      onPageSizeChange={paged.setPageSize}
-                    />
-                  </div>
-
-                  <div className="hidden print:block">
-                    <StockReportTable items={items} forPrint />
-                  </div>
-                </section>
-              )}
-            </div>
-          ) : null}
+                <div className="hidden print:block">
+                  <StockReportTable items={items} forPrint />
+                </div>
+              </>
+            )}
+          </section>
         </>
       )}
     </main>

@@ -88,14 +88,17 @@ function stepContext(order: Order, status: Order['status']): string | null {
 
 function OrderProgressStepper({ order }: { order: Order }) {
   if (order.status === 'dibatalkan') {
+    const cancelDetail = stepContext(order, 'dibatalkan');
     return (
-      <div className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary-soft/60 px-5 py-3.5 text-sm text-primary-strong">
-        <XCircle aria-hidden className="size-5 shrink-0" />
-        <div>
-          <p className="font-extrabold">Pesanan Dibatalkan</p>
-          <p className="text-xs text-foreground/80">Pesanan ini telah dibatalkan dan stok barang dikembalikan.</p>
+      <section aria-label="Status pesanan dibatalkan" className="flex items-start gap-3 rounded-2xl border border-destructive/30 bg-surface px-5 py-4 shadow-card">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-destructive">
+          <XCircle className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-extrabold text-foreground">Pesanan dibatalkan</p>
+          {cancelDetail && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{cancelDetail}</p>}
         </div>
-      </div>
+      </section>
     );
   }
 
@@ -115,37 +118,45 @@ function OrderProgressStepper({ order }: { order: Order }) {
 
   return (
     <section aria-label="Progres pesanan" className="rounded-2xl border bg-card px-5 py-4 shadow-card">
-      <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        {stages.map((stage, idx) => {
-          const done = idx < stageIndex || (idx === 3 && stageIndex === 3);
-          const current = idx === stageIndex && stageIndex < 3;
-          const Icon = stage.icon;
-          return (
-            <li key={stage.label} className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className={
-                  done
-                    ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-strong'
-                    : current
-                      ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground'
-                      : 'flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground'
-                }
-              >
-                {done ? <Check className="size-4" /> : <Icon className="size-4" />}
-              </span>
-              <div className="min-w-0">
-                <p className={done || current ? 'truncate text-xs font-extrabold text-foreground' : 'truncate text-xs font-semibold text-muted-foreground'}>
-                  {stage.label}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {done ? 'Selesai' : current ? 'Tahap saat ini' : 'Menunggu'}
-                </p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="relative">
+        <div aria-hidden className="absolute top-[17px] right-10 left-10 hidden h-0.5 bg-border sm:block">
+          <div
+            className="h-full bg-success transition-all duration-300"
+            style={{ width: `${(stageIndex / 3) * 100}%` }}
+          />
+        </div>
+        <ol className="relative grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          {stages.map((stage, idx) => {
+            const done = idx < stageIndex || (idx === 3 && stageIndex === 3);
+            const current = idx === stageIndex && stageIndex < 3;
+            const Icon = stage.icon;
+            return (
+              <li key={stage.label} className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1.5 sm:text-center">
+                <span
+                  aria-hidden
+                  className={
+                    done
+                      ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-strong ring-4 ring-card'
+                      : current
+                        ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-card'
+                        : 'flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground ring-4 ring-card'
+                  }
+                >
+                  {done ? <Check className="size-4" /> : <Icon className="size-4" />}
+                </span>
+                <div className="min-w-0">
+                  <p className={done || current ? 'truncate text-xs font-extrabold text-foreground' : 'truncate text-xs font-semibold text-muted-foreground'}>
+                    {stage.label}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {done ? 'Selesai' : current ? 'Tahap saat ini' : 'Menunggu'}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </section>
   );
 }
@@ -230,56 +241,66 @@ function Lines({ order, onWithdraw, sending }: {
   sending: boolean;
 }) {
   return (
-    <ul className="divide-y">
-      {order.items.map((line) => {
-        const replaced = order.items.find((i) => i.id === line.replacesItemId);
-        const sold = line.status === 'tersedia';
-        const initial = line.productName.trim().slice(0, 1).toUpperCase() || '?';
-        return (
-          <li key={line.id} className="flex items-start gap-3.5 px-5 py-4">
-            <span
-              aria-hidden
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-sm font-extrabold text-primary-strong"
-            >
-              {initial}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 font-bold text-foreground break-words">{line.productName}</span>
-                <span className="shrink-0 font-extrabold tabular-nums">
-                  {sold ? formatRupiah(line.finalSubtotal ?? line.estimatedSubtotal) : formatRupiah(0)}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {formatQuantity((sold && line.finalQuantity) || line.requestedQuantity, line.unit)}
-                {' · '}{formatRupiah(line.unitPrice)} / {line.unit}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {line.status === 'habis' && !replaced && <Badge tone="warning">Habis</Badge>}
-                {line.status === 'diganti' && <Badge tone="warning">Diganti</Badge>}
-                {replaced && line.approval && (
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Pengganti {replaced.productName} · {ANSWERS[line.approval]}
+    <>
+      <ul className="divide-y">
+        {order.items.map((line) => {
+          const replaced = order.items.find((i) => i.id === line.replacesItemId);
+          const sold = line.status === 'tersedia';
+          const initial = line.productName.trim().slice(0, 1).toUpperCase() || '?';
+          return (
+            <li key={line.id} className="flex items-start gap-3.5 px-5 py-4">
+              <span
+                aria-hidden
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-sm font-extrabold text-primary-strong"
+              >
+                {initial}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 font-bold text-foreground break-words">{line.productName}</span>
+                  <span className="shrink-0 font-extrabold tabular-nums">
+                    {sold ? formatRupiah(line.finalSubtotal ?? line.estimatedSubtotal) : formatRupiah(0)}
                   </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {formatQuantity((sold && line.finalQuantity) || line.requestedQuantity, line.unit)}
+                  {' · '}{formatRupiah(line.unitPrice)} / {line.unit}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {line.status === 'habis' && !replaced && <Badge tone="warning">Habis</Badge>}
+                  {line.status === 'diganti' && <Badge tone="warning">Diganti</Badge>}
+                  {replaced && line.approval && (
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Pengganti {replaced.productName} · {ANSWERS[line.approval]}
+                    </span>
+                  )}
+                </div>
+                {line.approval === 'menunggu' && onWithdraw && (
+                  <div className="pt-1">
+                    <Button
+                      variant="ghost"
+                      loading={sending}
+                      onClick={() => onWithdraw(line)}
+                      className="border border-border bg-card text-xs text-foreground hover:bg-surface"
+                    >
+                      Tarik tawaran
+                    </Button>
+                  </div>
                 )}
               </div>
-              {line.approval === 'menunggu' && onWithdraw && (
-                <div className="pt-1">
-                  <Button
-                    variant="ghost"
-                    loading={sending}
-                    onClick={() => onWithdraw(line)}
-                    className="border border-border bg-card text-xs text-foreground hover:bg-surface"
-                  >
-                    Tarik tawaran
-                  </Button>
-                </div>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex items-center justify-between gap-3 border-t bg-surface/50 px-5 py-3.5">
+        <span className="text-sm font-bold text-muted-foreground">
+          {order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
+        </span>
+        <span className="text-lg font-extrabold tabular-nums text-foreground">
+          {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -353,7 +374,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   };
 
   return (
-    <main className="w-full pb-24 lg:pb-6">
+    <main className="w-full pb-40 lg:pb-6">
       <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
       <PageHeader
@@ -414,27 +435,20 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <FormError message={error} />
 
         {confirming ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl border bg-card p-5 shadow-card">
-              {products.data
-                ? <ConfirmForm key={order.id} order={order} products={products.data} sending={sending}
-                    onSend={(body) => send(() => api.request('confirmPrice', { params, body }), outcome)} />
-                : products.error
-                  ? <ErrorBlock error={products.error} onRetry={products.reload} retrying={products.loading} />
-                  : <StatusBlock kind="loading" title="Memuat harga hari ini…" />}
-            </div>
-            {canCancel && (
-              <div className="flex justify-end">
-                <Button
-                  variant="ghost"
-                  onClick={() => setCancelling(true)}
-                  className="border border-border bg-card text-destructive hover:bg-surface"
-                >
-                  Batalkan pesanan
-                </Button>
-              </div>
-            )}
-          </div>
+          products.data ? (
+            <ConfirmForm
+              key={order.id}
+              order={order}
+              products={products.data}
+              sending={sending}
+              onCancel={canCancel ? () => setCancelling(true) : undefined}
+              onSend={(body) => send(() => api.request('confirmPrice', { params, body }), outcome)}
+            />
+          ) : products.error ? (
+            <ErrorBlock error={products.error} onRetry={products.reload} retrying={products.loading} />
+          ) : (
+            <StatusBlock kind="loading" title="Memuat harga hari ini…" />
+          )
         ) : (
           <div className="space-y-5">
             <OrderProgressStepper order={order} />
@@ -460,7 +474,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               </div>
 
               {/* Right: Buyer & Payment Summary Cards */}
-              <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:col-span-5">
+              <aside aria-label="Ringkasan dan tindakan pesanan" className="space-y-4 lg:sticky lg:top-6 lg:col-span-5">
                 {order.messageStatus === 'gagal' && store.permissions.includes('pesanan.proses') && (
                   <section aria-label="Pesan belum terkirim" className="space-y-3.5 rounded-2xl border border-destructive/40 bg-surface p-5 shadow-card">
                     <div className="flex items-start gap-3">
@@ -564,30 +578,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     canAnswer={store.permissions.includes('pesanan.proses')}
                   />
                 )}
-                <section aria-labelledby="info-pembeli" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
-                  <div className="flex items-center gap-2 border-b pb-3">
-                    <User aria-hidden className="size-4 text-primary-strong" />
-                    <h2 id="info-pembeli" className="text-base font-extrabold">Pembeli &amp; Pengambilan</h2>
-                  </div>
-                  <dl className="divide-y text-sm">
-                    <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                      <dt className="text-muted-foreground">Nama</dt>
-                      <dd className="font-bold text-foreground">{order.buyerName}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-2">
-                      <dt className="text-muted-foreground">Nomor HP</dt>
-                      <dd className="font-semibold tabular-nums">{order.buyerPhone && order.buyerPhone !== '-' ? order.buyerPhone : '-'}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-2">
-                      <dt className="text-muted-foreground">Kanal pesanan</dt>
-                      <dd className="font-semibold">{sourceLabel(order.source)}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
-                      <dt className="text-muted-foreground">Jadwal ambil</dt>
-                      <dd className="font-semibold capitalize">{pickupText(order)}</dd>
-                    </div>
-                  </dl>
-                </section>
 
                 <section aria-labelledby="ringkasan-bayar" className="space-y-4 rounded-2xl border bg-card p-5 shadow-card">
                   <div className="flex items-center justify-between gap-2 border-b pb-3">
@@ -610,13 +600,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                       </dd>
                     </div>
                   </dl>
-
-                  {order.note && (
-                    <div className="rounded-xl bg-surface/80 p-3 text-xs leading-relaxed text-foreground">
-                      <span className="font-bold text-muted-foreground">Catatan pembeli: </span>
-                      “{order.note}”
-                    </div>
-                  )}
 
                   {order.status === 'siap_diambil' && (
                     <p className="rounded-xl bg-primary-soft/70 px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
@@ -709,6 +692,29 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     );
                   })()}
                 </section>
+
+                <section aria-labelledby="info-pembeli" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
+                  <div className="flex items-center gap-2 border-b pb-3">
+                    <User aria-hidden className="size-4 text-primary-strong" />
+                    <h2 id="info-pembeli" className="text-base font-extrabold">Pembeli &amp; Pengambilan</h2>
+                  </div>
+                  <dl className="divide-y text-sm">
+                    <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                      <dt className="text-muted-foreground">Kanal pesanan</dt>
+                      <dd className="font-semibold">{sourceLabel(order.source)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
+                      <dt className="text-muted-foreground">Jadwal ambil</dt>
+                      <dd className="font-semibold capitalize">{pickupText(order)}</dd>
+                    </div>
+                  </dl>
+                  {order.note && (
+                    <div className="rounded-xl bg-surface/80 p-3 text-xs leading-relaxed text-foreground">
+                      <span className="font-bold text-muted-foreground">Catatan pembeli: </span>
+                      “{order.note}”
+                    </div>
+                  )}
+                </section>
               </aside>
             </div>
           </div>
@@ -765,6 +771,32 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         canNoShow={order.status !== 'baru' && order.status !== 'konfirmasi_harga'}
         onCancel={(reason, noShow) => send(() => api.request('cancelMerchantOrder', { params, body: { reason, noShow } }),
           () => 'Pesanan dibatalkan. Pembeli sudah dikabari.')} />
+      {!confirming && (action?.kind === 'serahkan' || step) && (
+        <div className="fixed inset-x-0 bottom-16 z-20 flex items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 shadow-lg backdrop-blur-xs lg:hidden">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              {order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
+            </p>
+            <p className="truncate text-base font-extrabold tabular-nums text-foreground">
+              {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+            </p>
+          </div>
+          {action?.kind === 'serahkan' ? (
+            <Button asChild size="lg" className="shrink-0">
+              <Link href={pickupHref(order.id)}>{action.label}</Link>
+            </Button>
+          ) : step ? (
+            <Button
+              size="lg"
+              loading={sending}
+              onClick={() => send(() => runAction(store.storeId, order, step.kind), () => '')}
+              className="shrink-0"
+            >
+              {step.label}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </main>
   );
 }

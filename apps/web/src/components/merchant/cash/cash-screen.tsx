@@ -5,8 +5,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Plus,
   Receipt,
@@ -20,6 +18,7 @@ import { TablePagination, useClientPagination } from '@/components/admin/table-p
 import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
+import { DateStepperFilter } from '@/components/merchant/date-stepper';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -34,7 +33,6 @@ import {
   expenseCategoryLabel,
   formatCashDate,
   reversedEntryIds,
-  shiftIsoDate,
   todayIsoDate,
   type CashEntry,
   type CashSummary,
@@ -206,10 +204,8 @@ export function CashScreen() {
           ) : undefined}
         />
 
-        {canSeeCash && <CashSubnav current="harian" />}
-
         {canSeeCash && summary && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
             <AdminStatCard
               icon={ArrowDownLeft}
               label="Uang masuk"
@@ -241,31 +237,12 @@ export function CashScreen() {
           </div>
         )}
 
+        {canSeeCash && <CashSubnav current="harian" />}
+
         <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center rounded-xl border border-border bg-surface/60 p-0.5">
-                <button
-                  type="button"
-                  aria-label="Hari sebelumnya"
-                  onClick={() => setDate((d) => shiftIsoDate(d, -1))}
-                  className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <ChevronLeft aria-hidden className="size-4" />
-                </button>
-                <span className="px-3 text-sm font-bold">
-                  {isToday ? `Hari ini · ${formatCashDate(date)}` : formatCashDate(date)}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Hari berikutnya"
-                  disabled={date >= today}
-                  onClick={() => setDate((d) => shiftIsoDate(d, 1))}
-                  className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg hover:bg-card focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronRight aria-hidden className="size-4" />
-                </button>
-              </div>
+              <DateStepperFilter value={date} onChange={setDate} today={today} />
               {!isToday && (
                 <Button
                   type="button"
@@ -315,11 +292,11 @@ export function CashScreen() {
                           <caption className="sr-only">Daftar transaksi buku kas</caption>
                           <thead className="border-b bg-surface">
                             <tr>
-                              <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Sumber</th>
-                              <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Keterangan</th>
-                              <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Nominal</th>
+                              <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Sumber</th>
+                              <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Keterangan</th>
+                              <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Nominal</th>
                               {canCorrect && (
-                                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                                <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
                               )}
                             </tr>
                           </thead>
@@ -479,11 +456,11 @@ export function CashScreen() {
                           <caption className="sr-only">Daftar pengeluaran harian</caption>
                           <thead className="border-b bg-surface">
                             <tr>
-                              <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Kategori</th>
-                              <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Catatan</th>
-                              <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Nominal</th>
+                              <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Kategori</th>
+                              <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Catatan</th>
+                              <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Nominal</th>
                               {canCorrect && (
-                                <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                                <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
                               )}
                             </tr>
                           </thead>

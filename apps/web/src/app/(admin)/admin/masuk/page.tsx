@@ -28,45 +28,43 @@ const SECURITY_NOTES = [
 
 export default function AdminLoginPage() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8 sm:px-6">
-      <div className="w-full max-w-4xl overflow-hidden rounded-3xl border bg-card shadow-card lg:grid lg:grid-cols-12">
-        {/* Left Panel: Brand & Security Overview */}
-        <aside className="flex flex-col justify-between gap-6 bg-foreground p-6 text-background sm:p-8 lg:col-span-5">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start">
-              <BrandLogo tone="dark" size="lg" />
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-background/15 px-3 py-1 text-xs font-bold text-background">
-                <ShieldCheck aria-hidden className="size-3.5" />
-                Portal Pengelola Platform
-              </span>
+    <main className="grid min-h-dvh w-full bg-background lg:grid-cols-12">
+      {/* Left Panel: Brand & Security Overview */}
+      <aside className="flex flex-col justify-between gap-6 bg-foreground p-6 text-background sm:p-10 lg:col-span-5 lg:p-12 xl:p-14">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start">
+          <BrandLogo tone="dark" size="lg" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-background/15 px-3 py-1 text-xs font-bold text-background">
+            <ShieldCheck aria-hidden className="size-3.5" />
+            Portal Pengelola Platform
+          </span>
+        </div>
+
+        <div className="my-auto hidden space-y-3 py-4 lg:block">
+          {SECURITY_NOTES.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex items-start gap-3 rounded-2xl bg-background/10 p-4">
+              <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-soft" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-extrabold text-background">{title}</p>
+                <p className="text-xs leading-relaxed text-background/75">{text}</p>
+              </div>
             </div>
+          ))}
+        </div>
 
-            <div className="hidden space-y-3 pt-4 lg:block">
-              {SECURITY_NOTES.map(({ icon: Icon, title, text }) => (
-                <div key={title} className="flex items-start gap-3 rounded-2xl bg-background/10 p-3.5">
-                  <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-soft" />
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-extrabold text-background">{title}</p>
-                    <p className="text-xs leading-relaxed text-background/75">{text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <Link
+          href="/"
+          className="hidden min-h-11 items-center gap-1.5 text-xs font-semibold text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline lg:inline-flex"
+        >
+          <ArrowLeft aria-hidden className="size-3.5" />
+          Kembali ke beranda
+        </Link>
+      </aside>
 
-          <Link
-            href="/"
-            className="hidden min-h-11 items-center gap-1.5 text-xs font-semibold text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline lg:inline-flex"
-          >
-            <ArrowLeft aria-hidden className="size-3.5" />
-            Kembali ke beranda
-          </Link>
-        </aside>
-
-        {/* Right Panel: Sign-in Form */}
-        <div className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-7 lg:p-10">
+      {/* Right Panel: Sign-in Form */}
+      <div className="flex flex-col justify-center px-4 py-8 sm:px-8 sm:py-12 lg:col-span-7 lg:px-14">
+        <div className="mx-auto w-full max-w-md">
           <div className="mb-6 space-y-1.5">
-            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-foreground">
+            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-foreground sm:text-3xl">
               Masuk admin BakulanKu
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -74,9 +72,11 @@ export default function AdminLoginPage() {
             </p>
           </div>
 
-          <AdminLoginScreen />
+          <div className="rounded-2xl border bg-card p-6 shadow-card sm:p-8">
+            <AdminLoginScreen />
+          </div>
 
-          <div className="mt-5 flex flex-col items-center gap-1 border-t pt-4 text-center text-xs text-muted-foreground lg:hidden">
+          <div className="mt-6 flex flex-col items-center gap-1 text-center text-xs text-muted-foreground lg:hidden">
             <p>Setiap akses dan aktivitas admin tercatat di log audit.</p>
             <Link
               href="/"

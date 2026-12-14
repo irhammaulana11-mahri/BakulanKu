@@ -1,7 +1,7 @@
 'use client';
 
 import { canUse, formatRupiah } from '@bakulanku/shared';
-import { ChevronRight, Eye, Plus, Receipt, Users, Wallet } from 'lucide-react';
+import { ChevronRight, Eye, Plus, Receipt, Search, Users, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
@@ -15,7 +15,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { useLoad } from '@/lib/use-load';
@@ -74,39 +73,71 @@ export function BonScreen() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <AdminStatCard icon={Users} label="Pelanggan dimuat" value={items.length} hint="Sesuai filter" tone="primary" />
-            <AdminStatCard icon={Receipt} label="Masih memiliki bon" value={owingCount} hint="Belum lunas" tone={owingCount > 0 ? 'warning' : 'success'} />
+            <AdminStatCard
+              icon={Users}
+              label="Pelanggan dimuat"
+              value={items.length}
+              hint="Sesuai filter"
+              tone="primary"
+              active={filter === 'semua'}
+              onClick={() => { setFilter('semua'); paged.setPage(1); }}
+            />
+            <AdminStatCard
+              icon={Receipt}
+              label="Masih memiliki bon"
+              value={owingCount}
+              hint="Belum lunas"
+              tone={owingCount > 0 ? 'warning' : 'success'}
+              active={filter === 'berutang'}
+              onClick={() => { setFilter('berutang'); paged.setPage(1); }}
+            />
             <AdminStatCard icon={Wallet} label="Total sisa bon" value={formatRupiah(totalBalance)} hint="Akumulasi daftar ini" tone="warning" />
           </div>
 
           <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card p-4">
-              <div className="w-full sm:max-w-xs">
-                <TextField
-                  subtle
-                  label="Cari pelanggan"
+            <div className="flex flex-col gap-3 border-b bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full sm:max-w-sm">
+                <label htmlFor="bon-search" className="sr-only">Cari pelanggan</label>
+                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id="bon-search"
                   type="search"
-                  placeholder="Nama pelanggan…"
+                  autoComplete="off"
+                  title="Cari nama pelanggan"
+                  placeholder="Cari nama pelanggan…"
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
                     paged.setPage(1);
                   }}
+                  className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => { setSearch(''); paged.setPage(1); }}
+                    aria-label="Hapus pencarian"
+                    className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  >
+                    <X aria-hidden className="size-4" />
+                  </button>
+                )}
               </div>
 
-              <AdminTabs
-                ariaLabel="Filter daftar bon"
-                value={filter}
-                onChange={(next) => {
-                  setFilter(next);
-                  paged.setPage(1);
-                }}
-                items={[
-                  { id: 'berutang', label: 'Masih bon' },
-                  { id: 'semua', label: 'Semua pelanggan' },
-                ]}
-              />
+              <div className="max-w-full overflow-x-auto pb-1 sm:shrink-0 sm:pb-0">
+                <AdminTabs
+                  ariaLabel="Filter daftar bon"
+                  value={filter}
+                  onChange={(next) => {
+                    setFilter(next);
+                    paged.setPage(1);
+                  }}
+                  items={[
+                    { id: 'berutang', label: 'Masih bon' },
+                    { id: 'semua', label: 'Semua pelanggan' },
+                  ]}
+                />
+              </div>
             </div>
 
             {list.error ? (
@@ -131,10 +162,10 @@ export function BonScreen() {
                   <caption className="sr-only">Daftar bon pelanggan</caption>
                   <thead className="border-b bg-surface">
                     <tr>
-                      <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Pelanggan</th>
-                      <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
-                      <th scope="col" className="px-5 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Sisa Bon</th>
-                      <th scope="col" className="px-5 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                      <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Pelanggan</th>
+                      <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Status</th>
+                      <th scope="col" className="px-5 py-3 text-right text-xs font-bold text-muted-foreground">Sisa Bon</th>
+                      <th scope="col" className="px-5 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">

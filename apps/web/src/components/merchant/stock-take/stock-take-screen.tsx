@@ -11,6 +11,8 @@ import {
   Eye,
   Package,
   Plus,
+  Search,
+  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
@@ -171,19 +173,33 @@ function Counting({
 
       {/* Main Counting Table / List */}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card p-4">
-          <div className="w-full sm:max-w-xs">
-            <TextField
-              subtle
-              label="Cari barang"
+        <div className="flex flex-col gap-3 border-b bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-sm">
+            <label htmlFor="opname-search" className="sr-only">Cari barang</label>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              id="opname-search"
               type="search"
+              autoComplete="off"
+              title="Cari nama barang"
               placeholder="Ketik nama barang…"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 pagedLines.setPage(1);
               }}
+              className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => { setSearch(''); pagedLines.setPage(1); }}
+                aria-label="Hapus pencarian"
+                className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            )}
           </div>
           {wide && (
             <div className="flex items-center gap-2.5">
@@ -224,10 +240,10 @@ function Counting({
               <caption className="sr-only">Daftar hitung stok opname</caption>
               <thead className="border-b bg-surface">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Barang</th>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Di Catatan</th>
-                  <th scope="col" className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Hasil Hitung</th>
-                  <th scope="col" className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Selisih</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Di Catatan</th>
+                  <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Hasil Hitung</th>
+                  <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Selisih</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -439,22 +455,36 @@ function ResultDrawer({
 
           {counted.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <TextField
-                  subtle
-                  label="Cari barang"
+              <div className="relative min-w-0 flex-1">
+                <label htmlFor="opname-confirm-search" className="sr-only">Cari barang</label>
+                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id="opname-confirm-search"
                   type="search"
+                  autoComplete="off"
+                  title="Filter nama barang"
                   placeholder="Filter nama barang…"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
+                  className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Hapus pencarian"
+                    className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  >
+                    <X aria-hidden className="size-4" />
+                  </button>
+                )}
               </div>
               {adjusted.length > 0 && (
                 <Button
                   type="button"
                   variant={onlyDiff ? 'default' : 'outline'}
                   onClick={() => setOnlyDiff((prev) => !prev)}
-                  className="mt-6 shrink-0"
+                  className="shrink-0"
                 >
                   Hanya selisih ({adjusted.length})
                 </Button>
@@ -598,6 +628,8 @@ export function StockTakeScreen() {
                   value={items.length}
                   hint="Riwayat pemeriksaan stok"
                   tone="primary"
+                  active={historyFilter === 'semua'}
+                  onClick={() => { setHistoryFilter('semua'); pagedHistory.setPage(1); }}
                 />
                 <AdminStatCard
                   icon={CheckCircle2}
@@ -605,6 +637,8 @@ export function StockTakeScreen() {
                   value={finishedCount}
                   hint="Stok sudah disesuaikan"
                   tone="success"
+                  active={historyFilter === 'selesai'}
+                  onClick={() => { setHistoryFilter('selesai'); pagedHistory.setPage(1); }}
                 />
                 <AdminStatCard
                   icon={latestItem ? CalendarDays : Clock}
@@ -652,10 +686,10 @@ export function StockTakeScreen() {
                       <caption className="sr-only">Riwayat stok opname</caption>
                       <thead className="border-b bg-surface">
                         <tr>
-                          <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Tanggal</th>
-                          <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Progres Hitung</th>
-                          <th scope="col" className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</th>
-                          <th scope="col" className="px-5 py-3 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Aksi</th>
+                          <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Tanggal</th>
+                          <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Progres Hitung</th>
+                          <th scope="col" className="px-5 py-3 text-xs font-bold text-muted-foreground">Status</th>
+                          <th scope="col" className="px-5 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y">

@@ -18,9 +18,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
@@ -78,17 +79,36 @@ function initials(name: string): string {
 
 const STEP_ICONS: Partial<Record<string, LucideIcon>> = { terima: Check, siapkan: Play, siap: PackageCheck };
 
-/** Hover/focus tooltip for icon-only buttons (the native `title` stays as a touch/AT fallback). */
+/** Hover/focus tooltip rendered with fixed positioning so table overflow never clips it. */
 function IconTip({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+
+  function show() {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPos({ top: rect.top - 6, right: Math.max(8, window.innerWidth - rect.right) });
+  }
+
   return (
-    <span className="group/tip relative inline-flex">
+    <span
+      ref={ref}
+      onMouseEnter={show}
+      onMouseLeave={() => setPos(null)}
+      onFocus={show}
+      onBlur={() => setPos(null)}
+      className="inline-flex"
+    >
       {children}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute right-0 bottom-full z-30 mb-1.5 rounded-md bg-foreground px-2 py-1 text-xs font-semibold whitespace-nowrap text-background opacity-0 shadow-md transition-opacity group-focus-within/tip:opacity-100 group-hover/tip:opacity-100"
-      >
-        {label}
-      </span>
+      {pos && (
+        <span
+          aria-hidden
+          style={{ top: pos.top, right: pos.right }}
+          className="pointer-events-none fixed z-50 -translate-y-full rounded-md bg-foreground px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-background shadow-md"
+        >
+          {label}
+        </span>
+      )}
     </span>
   );
 }
@@ -482,46 +502,8 @@ export function OrderBoard() {
       {/* Orders card */}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div
-            role="tablist"
-            aria-label="Status pesanan"
-            className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface/70 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {STATUS_CHIPS.map((t) => {
-              const activeTab = tab === t.id;
-              const count = countFor(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab}
-                  onClick={() => selectTab(t.id)}
-                  className={cn(
-                    'inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm',
-                    activeTab
-                      ? 'bg-card text-primary-strong shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <span>{t.label}</span>
-                  {count !== undefined && count > 0 && (
-                    <span
-                      className={cn(
-                        'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums',
-                        activeTab ? 'bg-primary-soft text-primary-strong' : 'bg-chip text-foreground',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
-            <div className="relative sm:flex-1 lg:w-72 xl:w-80">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:min-w-0 lg:flex-1">
+            <div className="relative w-full sm:max-w-sm">
               <label htmlFor="order-search" className="sr-only">Cari pesanan</label>
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -534,7 +516,7 @@ export function OrderBoard() {
                   setSearch(e.target.value);
                   paged.setPage(1);
                 }}
-                className="h-11 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               {search && (
                 <button
@@ -559,7 +541,7 @@ export function OrderBoard() {
                     setMonthFilter(e.target.value);
                     paged.setPage(1);
                   }}
-                  className="h-11 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none sm:w-auto"
+                  className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none sm:w-auto"
                 />
                 {monthFilter && (
                   <Button
@@ -569,13 +551,26 @@ export function OrderBoard() {
                       setMonthFilter('');
                       paged.setPage(1);
                     }}
-                    className="h-11 border border-border bg-card text-xs text-foreground hover:bg-surface sm:text-sm"
+                    className="border border-border bg-card text-xs text-foreground hover:bg-surface sm:text-sm"
                   >
                     Semua
                   </Button>
                 )}
               </div>
             )}
+          </div>
+
+          <div className="max-w-full overflow-x-auto pb-1 lg:shrink-0 lg:pb-0">
+            <AdminTabs
+              ariaLabel="Status pesanan"
+              value={tab}
+              onChange={selectTab}
+              items={STATUS_CHIPS.map((t) => ({
+                id: t.id,
+                label: t.label,
+                badge: countFor(t.id),
+              }))}
+            />
           </div>
         </div>
 

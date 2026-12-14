@@ -1,19 +1,32 @@
 'use client';
 
-import { POS_VOID_WINDOW_HOURS, formatRupiah } from '@bakulanku/shared';
-import { Ban, CheckCircle2, ChevronLeft, ChevronRight, MoreVertical, Printer, ReceiptText, Search, X, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { formatRupiah } from '@bakulanku/shared';
+import {
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Printer,
+  ReceiptText,
+  Search,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { AdminStatCard } from '@/components/admin/stat-card';
+import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
+import { DateStepperFilter } from '@/components/merchant/date-stepper';
 import { PrinterStatusBar, ReceiptPrintActions, ThermalReceiptCard } from '@/components/merchant/thermal-receipt';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
-import { ApiError, api, type ResponseOf } from '@/lib/api';
+import { api, type ResponseOf } from '@/lib/api';
+import { todayIsoDate } from '@/lib/merchant/cash';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
@@ -24,17 +37,13 @@ type SaleItem = ResponseOf<'listPosSales'>['items'][number];
 type HistoryFilter = 'semua' | 'selesai' | 'dibatalkan';
 type HistoryPageSize = 10 | 20 | 50 | 'semua';
 
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+
 const PAGE_SIZE_OPTIONS: { value: HistoryPageSize; label: string }[] = [
   { value: 10, label: '10 / halaman' },
   { value: 20, label: '20 / halaman' },
   { value: 50, label: '50 / halaman' },
   { value: 'semua', label: 'Semua' },
-];
-
-const STATUS_OPTIONS: { value: HistoryFilter; label: string }[] = [
-  { value: 'semua', label: 'Semua status' },
-  { value: 'selesai', label: 'Selesai' },
-  { value: 'dibatalkan', label: 'Dibatalkan' },
 ];
 
 const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -47,16 +56,45 @@ function itemsSummary(sale: SaleItem): string {
   return sale.items.filter((i) => i.status === 'tersedia').map((i) => i.productName).join(', ');
 }
 
-const VOID_WINDOW_MS = POS_VOID_WINDOW_HOURS * 60 * 60 * 1000;
-const VOID_SOON_MS = 3 * 60 * 60 * 1000;
-
-/** Whether a completed till sale is still within the void window. */
-export function canTakeBack(sale: Pick<SaleItem, 'status' | 'createdAt'>, now = Date.now()): boolean {
-  if (sale.status !== 'selesai') return false;
-  return now - new Date(sale.createdAt).getTime() <= VOID_WINDOW_MS;
+function isWithinVoidWindow(createdAt: string): boolean {
+  return Date.now() - new Date(createdAt).getTime() <= TEN_MINUTES_MS;
 }
 
-/** The sales made at the stall on one day, newest first. The owner can take one back from here, for a mistake found later. */
+/** Hover/focus tooltip rendered with fixed positioning so table overflow never clips it. */
+function IconTip({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+
+  function show() {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPos({ top: rect.top - 6, right: Math.max(8, window.innerWidth - rect.right) });
+  }
+
+  return (
+    <span
+      ref={ref}
+      onMouseEnter={show}
+      onMouseLeave={() => setPos(null)}
+      onFocus={show}
+      onBlur={() => setPos(null)}
+      className="inline-flex"
+    >
+      {children}
+      {pos && (
+        <span
+          aria-hidden
+          style={{ top: pos.top, right: pos.right }}
+          className="pointer-events-none fixed z-50 -translate-y-full rounded-md bg-foreground px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-background shadow-md"
+        >
+          {label}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The sales made at the stall on one day, newest first. The owner can take one back within 10 minutes. */
 export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const { store } = useMerchantStore();
   const storeProfile = useLoad((signal) => api.request('getStore', { params: { slug: store.slug }, signal }), store.slug);
@@ -71,7 +109,6 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const [pageSize, setPageSize] = useState<HistoryPageSize>(10);
   const [page, setPage] = useState(1);
   const [taking, setTaking] = useState<string | null>(null);
-  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [previewSale, setPreviewSale] = useState<SaleItem | null>(null);
   const [printError, setPrintError] = useState('');
   const [notice, setNotice] = useState('');
@@ -100,119 +137,144 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
   const startIndex = (currentPage - 1) * perPage;
   const visibleSales = filteredSales.slice(startIndex, startIndex + perPage);
   const taken = sales.find((sale) => sale.id === taking);
-  const now = Date.now();
-  const takenDeadline = taken ? new Date(new Date(taken.createdAt).getTime() + VOID_WINDOW_MS) : null;
-  const remainingMs = takenDeadline ? takenDeadline.getTime() - now : 0;
-  const voidDeadlineNotice = takenDeadline && remainingMs > 0 && remainingMs < VOID_SOON_MS
-    ? ` Bisa dibatalkan sampai pukul ${clock.format(takenDeadline)}.` : '';
+
+  const statusTabs: AdminTabItem<HistoryFilter>[] = [
+    { id: 'semua', label: 'Semua', badge: sales.length },
+    { id: 'selesai', label: 'Selesai', badge: completedCount },
+    { id: 'dibatalkan', label: 'Dibatalkan', badge: cancelledCount },
+  ];
 
   function openPreview(sale: SaleItem) {
     setPrintError('');
-    setMenuFor(null);
     setPreviewSale(sale);
   }
 
-  function SaleActions({ sale }: { sale: SaleItem }) {
-    const canVoidThis = canVoid && canTakeBack(sale, now);
-    // Past the window the menu is gone; say why, so the owner knows where the correction goes.
-    const pastWindow = canVoid && sale.status === 'selesai' && !canVoidThis;
+  function SaleActions({ sale, compact = false }: { sale: SaleItem; compact?: boolean }) {
+    const isCompleted = sale.status === 'selesai';
+    const voidAllowed = canVoid && isCompleted && isWithinVoidWindow(sale.createdAt);
+    const sizeClass = compact ? 'size-10' : 'size-12';
+    const cancelTip = voidAllowed
+      ? 'Batalkan transaksi'
+      : 'Batas pembatalan 10 menit sudah lewat';
+
     return (
-      <div className="relative flex flex-wrap items-center justify-end gap-1.5">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => openPreview(sale)}
-          aria-label={`Lihat dan cetak struk #${sale.number}`}
-          title="Lihat & cetak struk"
-          className="gap-1.5 border border-border bg-card px-3.5 text-foreground hover:bg-surface"
-        >
-          <Printer aria-hidden className="size-4" />
-          <span className="md:sr-only">Struk</span>
-        </Button>
-        {pastWindow && (
-          <p className="w-full text-xs leading-relaxed text-muted-foreground">
-            Sudah lewat {POS_VOID_WINDOW_HOURS} jam, tidak bisa dibatalkan lagi. Untuk koreksi, catat di buku kas.
-          </p>
-        )}
-        {canVoidThis && (
-          <>
-            <button
+      <div className="inline-flex items-center justify-end gap-1.5">
+        <IconTip label="Cetak struk">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => openPreview(sale)}
+            aria-label={`Lihat dan cetak struk #${sale.number}`}
+            title="Cetak struk"
+            className={cn(sizeClass, 'border border-border bg-card text-foreground hover:bg-surface')}
+          >
+            <Printer aria-hidden className="size-4 text-primary-strong" />
+          </Button>
+        </IconTip>
+        {canVoid && isCompleted && (
+          <IconTip label={cancelTip}>
+            <Button
               type="button"
-              aria-label={`Menu lainnya untuk #${sale.number}`}
-              aria-haspopup="menu"
-              aria-expanded={menuFor === sale.id}
-              onClick={() => setMenuFor(menuFor === sale.id ? null : sale.id)}
-              className="inline-flex size-12 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              variant="ghost"
+              size="icon"
+              disabled={!voidAllowed}
+              onClick={() => setTaking(sale.id)}
+              aria-label={`Batalkan transaksi #${sale.number}`}
+              title={cancelTip}
+              className={cn(
+                sizeClass,
+                'border border-border bg-card text-destructive hover:bg-surface disabled:text-muted-foreground',
+              )}
             >
-              <MoreVertical aria-hidden className="size-4" />
-            </button>
-            {menuFor === sale.id && (
-              <>
-                <button type="button" aria-label="Tutup menu" onClick={() => setMenuFor(null)} className="fixed inset-0 z-20 cursor-default" />
-                <div role="menu" className="absolute top-full right-0 z-30 mt-1 w-56 rounded-xl border border-border bg-card p-1 shadow-lg">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuFor(null);
-                      setTaking(sale.id);
-                    }}
-                    className="flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-bold text-destructive hover:bg-surface"
-                  >
-                    <Ban aria-hidden className="size-4" />
-                    Batalkan transaksi
-                  </button>
-                </div>
-              </>
-            )}
-          </>
+              <Ban aria-hidden className="size-4" />
+            </Button>
+          </IconTip>
         )}
       </div>
     );
   }
 
   let body;
-  if (list.error) body = <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} />;
-  else if (!list.data) body = <StatusBlock kind="loading" title="Memuat penjualan…" />;
-  else if (sales.length === 0) body = <StatusBlock kind="empty" title="Belum ada transaksi di tanggal ini" description="Penjualan dari Kasir pada tanggal ini akan muncul di sini." />;
-  else if (filteredSales.length === 0) body = <StatusBlock kind="empty" title="Tidak ada transaksi yang cocok" description="Ubah kata kunci pencarian atau filter status." />;
-  else {
+  if (list.error) {
     body = (
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-        {/* Tablet & desktop: compact table */}
-        <table className="hidden w-full text-sm md:table">
-          <thead className="border-b bg-surface/60 text-left text-xs font-bold text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-3">No. struk</th>
-              <th scope="col" className="px-3 py-3">Jam</th>
-              <th scope="col" className="px-3 py-3">Barang</th>
-              <th scope="col" className="px-3 py-3">Status</th>
-              <th scope="col" className="px-3 py-3 text-right">Total</th>
-              <th scope="col" className="px-4 py-3 text-right"><span className="sr-only">Aksi</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {visibleSales.map((sale) => {
-              const cancelled = sale.status === 'dibatalkan';
-              return (
-                <tr key={sale.id} className="align-middle">
-                  <td className="px-4 py-3 font-extrabold tabular-nums text-foreground">#{sale.number}</td>
-                  <td className="px-3 py-3 tabular-nums text-muted-foreground">{clock.format(new Date(sale.createdAt))}</td>
-                  <td className="max-w-xs px-3 py-3 text-muted-foreground">
-                    <span className="line-clamp-2 break-words">{itemsSummary(sale)}</span>
-                  </td>
-                  <td className="px-3 py-3">
-                    <Badge tone={cancelled ? 'warning' : 'success'}>{cancelled ? 'Dibatalkan' : 'Selesai'}</Badge>
-                  </td>
-                  <td className={cn('px-3 py-3 text-right font-extrabold tabular-nums text-foreground', cancelled && 'text-muted-foreground line-through')}>
-                    {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
-                  </td>
-                  <td className="px-4 py-3"><div className="flex justify-end"><SaleActions sale={sale} /></div></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="p-4">
+        <ErrorBlock error={list.error} onRetry={list.reload} retrying={list.loading} />
+      </div>
+    );
+  } else if (!list.data) {
+    body = (
+      <div className="p-4">
+        <StatusBlock kind="loading" title="Memuat penjualan…" />
+      </div>
+    );
+  } else if (sales.length === 0) {
+    body = (
+      <div className="p-4">
+        <StatusBlock kind="empty" title="Belum ada transaksi di tanggal ini" description="Penjualan dari Kasir pada tanggal ini akan muncul di sini." />
+      </div>
+    );
+  } else if (filteredSales.length === 0) {
+    body = (
+      <div className="p-4">
+        <StatusBlock kind="empty" title="Tidak ada transaksi yang cocok" description="Ubah kata kunci pencarian atau filter status." />
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        {/* Tablet & desktop: same table layout as Pesanan */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left">
+            <caption className="sr-only">Daftar histori transaksi kasir</caption>
+            <thead className="border-b bg-surface">
+              <tr>
+                <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">No. struk</th>
+                <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Jam</th>
+                <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Status</th>
+                <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Total</th>
+                <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {visibleSales.map((sale) => {
+                const cancelled = sale.status === 'dibatalkan';
+                return (
+                  <tr
+                    key={sale.id}
+                    onClick={() => openPreview(sale)}
+                    className="cursor-pointer transition-colors hover:bg-surface/80"
+                  >
+                    <td className="px-4 py-3 text-sm font-extrabold tabular-nums text-foreground whitespace-nowrap">
+                      #{sale.number}
+                    </td>
+                    <td className="px-4 py-3 text-sm tabular-nums text-muted-foreground whitespace-nowrap">
+                      {clock.format(new Date(sale.createdAt))}
+                    </td>
+                    <td className="max-w-xs px-4 py-3 text-sm text-muted-foreground">
+                      <span className="line-clamp-2 break-words">{itemsSummary(sale)}</span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Badge tone={cancelled ? 'warning' : 'success'}>{cancelled ? 'Dibatalkan' : 'Selesai'}</Badge>
+                    </td>
+                    <td
+                      className={cn(
+                        'px-4 py-3 text-sm font-extrabold tabular-nums text-foreground whitespace-nowrap',
+                        cancelled && 'text-muted-foreground line-through',
+                      )}
+                    >
+                      {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
+                    </td>
+                    <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+                      <SaleActions sale={sale} compact />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         {/* Phone: two-line cards */}
         <ul className="divide-y md:hidden">
@@ -220,25 +282,40 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
             const cancelled = sale.status === 'dibatalkan';
             return (
               <li key={sale.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => openPreview(sale)}
+                  className="flex w-full cursor-pointer items-start justify-between gap-3 text-left"
+                >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-extrabold tabular-nums text-foreground">#{sale.number}</p>
-                      <span className="text-xs font-medium tabular-nums text-muted-foreground">{clock.format(new Date(sale.createdAt))}</span>
-                      <Badge tone={cancelled ? 'warning' : 'success'}>{cancelled ? 'Dibatalkan' : 'Selesai'}</Badge>
+                      <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                        {clock.format(new Date(sale.createdAt))}
+                      </span>
+                      <Badge tone={cancelled ? 'warning' : 'success'}>
+                        {cancelled ? 'Dibatalkan' : 'Selesai'}
+                      </Badge>
                     </div>
                     <p className="line-clamp-2 break-words text-sm text-muted-foreground">{itemsSummary(sale)}</p>
                   </div>
-                  <p className={cn('shrink-0 text-base font-extrabold tabular-nums text-foreground', cancelled && 'text-muted-foreground line-through')}>
+                  <p
+                    className={cn(
+                      'shrink-0 text-base font-extrabold tabular-nums text-foreground',
+                      cancelled && 'text-muted-foreground line-through',
+                    )}
+                  >
                     {formatRupiah(sale.finalTotal ?? sale.estimatedTotal)}
                   </p>
+                </button>
+                <div className="flex justify-end">
+                  <SaleActions sale={sale} />
                 </div>
-                <SaleActions sale={sale} />
               </li>
             );
           })}
         </ul>
-      </div>
+      </>
     );
   }
 
@@ -276,107 +353,104 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border bg-card p-4 shadow-card sm:grid-cols-12">
-        <div className="relative sm:col-span-12 lg:col-span-6">
-          <label htmlFor="pos-history-search" className="sr-only">Cari transaksi</label>
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            id="pos-history-search"
-            type="search"
-            value={q}
-            onChange={(event) => { setQ(event.target.value); setPage(1); }}
-            placeholder="Cari #struk atau barang"
-            className={cn(controlClass, 'pr-10 pl-10')}
-          />
-          {q && (
-            <button
-              type="button"
-              onClick={() => { setQ(''); setPage(1); }}
-              aria-label="Hapus pencarian"
-              className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
-            >
-              <X aria-hidden className="size-4" />
-            </button>
-          )}
-        </div>
-        <div className="sm:col-span-6 lg:col-span-3">
-          <label htmlFor="pos-history-date" className="sr-only">Tanggal</label>
-          <input
-            id="pos-history-date"
-            type="date"
-            value={date || list.data?.date || ''}
-            onChange={(event) => { setDate(event.target.value); setPage(1); }}
-            className={controlClass}
-          />
-        </div>
-        <div className="sm:col-span-6 lg:col-span-3">
-          <label htmlFor="pos-history-status" className="sr-only">Filter status transaksi</label>
-          <select
-            id="pos-history-status"
-            value={statusFilter}
-            onChange={(event) => { setStatusFilter(event.target.value as HistoryFilter); setPage(1); }}
-            className={controlClass}
-          >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {body}
-
-      {list.data && totalItems > 0 && (
-        <nav aria-label="Halaman histori transaksi" className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-xs tabular-nums text-muted-foreground">
-            Menampilkan {startIndex + 1}–{Math.min(startIndex + perPage, totalItems)} dari {totalItems} transaksi
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="pos-history-per-page" className="sr-only">Jumlah transaksi per halaman</label>
-            <select
-              id="pos-history-per-page"
-              value={String(pageSize)}
-              onChange={(event) => {
-                const value = event.target.value;
-                setPageSize(value === 'semua' ? 'semua' : (Number(value) as HistoryPageSize));
-                setPage(1);
-              }}
-              className={cn(controlClass, 'w-auto')}
-            >
-              {PAGE_SIZE_OPTIONS.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>{option.label}</option>
-              ))}
-            </select>
-            {totalPages > 1 && (
-              <>
-                <Button
+      {/* Unified Table Card matching Pesanan */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:min-w-0 lg:flex-1">
+            <div className="relative w-full sm:max-w-sm">
+              <label htmlFor="pos-history-search" className="sr-only">Cari transaksi</label>
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="pos-history-search"
+                type="search"
+                value={q}
+                title="Cari transaksi (#struk atau nama barang)"
+                onChange={(event) => { setQ(event.target.value); setPage(1); }}
+                placeholder="Cari #struk atau barang…"
+                className={cn(controlClass, 'pr-10 pl-10')}
+              />
+              {q && (
+                <button
                   type="button"
-                  variant="outline"
-                  disabled={currentPage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  aria-label="Halaman sebelumnya"
-                  className="border border-border bg-card px-3 text-foreground hover:bg-surface"
+                  onClick={() => { setQ(''); setPage(1); }}
+                  aria-label="Hapus pencarian"
+                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </Button>
-                <span className="text-xs font-bold tabular-nums text-muted-foreground">
-                  {currentPage} / {totalPages}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  aria-label="Halaman berikutnya"
-                  className="border border-border bg-card px-3 text-foreground hover:bg-surface"
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
-              </>
-            )}
+                  <X aria-hidden className="size-4" />
+                </button>
+              )}
+            </div>
+            <DateStepperFilter
+              value={date || list.data?.date || todayIsoDate()}
+              onChange={(nextDate) => { setDate(nextDate); setPage(1); }}
+              today={todayIsoDate()}
+            />
           </div>
-        </nav>
-      )}
+
+          <div className="max-w-full overflow-x-auto pb-1 lg:shrink-0 lg:pb-0">
+            <AdminTabs
+              ariaLabel="Filter status transaksi"
+              value={statusFilter}
+              onChange={(next) => { setStatusFilter(next); setPage(1); }}
+              items={statusTabs}
+            />
+          </div>
+        </div>
+
+        {body}
+
+        {list.data && totalItems > 0 && (
+          <nav aria-label="Halaman histori transaksi" className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs tabular-nums text-muted-foreground">
+              Menampilkan {startIndex + 1}–{Math.min(startIndex + perPage, totalItems)} dari {totalItems} transaksi
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="pos-history-per-page" className="sr-only">Jumlah transaksi per halaman</label>
+              <select
+                id="pos-history-per-page"
+                value={String(pageSize)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPageSize(value === 'semua' ? 'semua' : (Number(value) as HistoryPageSize));
+                  setPage(1);
+                }}
+                className={cn(controlClass, 'w-auto')}
+              >
+                {PAGE_SIZE_OPTIONS.map((option) => (
+                  <option key={String(option.value)} value={String(option.value)}>{option.label}</option>
+                ))}
+              </select>
+              {totalPages > 1 && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    aria-label="Halaman sebelumnya"
+                    className="border border-border bg-card px-3 text-foreground hover:bg-surface"
+                  >
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                  </Button>
+                  <span className="text-xs font-bold tabular-nums text-muted-foreground">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Halaman berikutnya"
+                    className="border border-border bg-card px-3 text-foreground hover:bg-surface"
+                  >
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </Button>
+                </>
+              )}
+            </div>
+          </nav>
+        )}
+      </div>
 
       <PreviewDrawer
         open={previewSale !== null}
@@ -423,19 +497,13 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
         open={taking !== null}
         onOpenChange={(open) => !open && setTaking(null)}
         title={taken ? `Batalkan penjualan #${taken.number}?` : 'Batalkan penjualan?'}
-        description={`Barangnya kembali ke stok. Uangnya dibalik di buku kas, atau bonnya dikurangi bila ini bon. Tercatat di riwayat aktivitas.${voidDeadlineNotice}`}
+        description="Barangnya kembali ke stok. Uangnya dibalik di buku kas, atau bonnya dikurangi bila ini bon. Tercatat di riwayat aktivitas."
         label="Alasan pembatalan"
         placeholder="Contoh: Pembeli batal, barang dikembalikan"
         submitLabel="Ya, batalkan"
         onSubmitReason={async (reason) => {
           if (!taken) return;
-          try {
-            await api.request('voidPosSale', { params: { storeId: store.storeId, orderId: taken.id }, body: { reason } });
-          } catch (error) {
-            // The device clock was wrong: show the server's words and refresh, so the button goes away.
-            if (error instanceof ApiError && error.status === 409 && error.code === 'lewat_batas_waktu') list.reload();
-            throw error;
-          }
+          await api.request('voidPosSale', { params: { storeId: store.storeId, orderId: taken.id }, body: { reason } });
           setNotice(`Penjualan #${taken.number} dibatalkan.`);
           list.reload();
         }}

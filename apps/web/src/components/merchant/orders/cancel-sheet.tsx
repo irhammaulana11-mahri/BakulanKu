@@ -1,6 +1,6 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { AlertTriangle, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
@@ -62,6 +62,10 @@ export function CancelSheet({ open, buyerName, sending, canNoShow, onCancel, onC
       )}
     >
       <div className="space-y-4">
+        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-surface/80 p-3 text-xs leading-relaxed text-foreground">
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <span>Pesanan yang dibatalkan tidak bisa dikembalikan ke status sebelumnya.</span>
+        </div>
         <div className="space-y-2">
           <p className="text-xs font-semibold text-muted-foreground">Alasan cepat</p>
           <div className="flex flex-wrap gap-1.5">
