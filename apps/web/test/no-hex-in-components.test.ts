@@ -5,9 +5,15 @@ import { describe, expect, it } from 'vitest';
 const WEB_ROOT = path.resolve(import.meta.dirname, '..');
 const SCAN_ROOTS = ['src/components', 'src/app'] as const;
 /** A QR code must be black on white (#fff / #000) so phone cameras read it on any theme. */
-const ALLOWED_FILES = new Set(['src/components/qr-code.tsx']);
+const ALLOWED_FILES = new Set([
+  'src/components/qr-code.tsx',
+  // The browser's address bar and the installed app's splash screen take a color value, never a CSS variable.
+  'src/app/manifest.ts',
+  'src/app/layout.tsx',
+]);
 
-const HEX_LITERAL = /#[0-9a-fA-F]{3,8}\b/g;
+// A color written in code follows a quote, a backtick, a colon, a comma or a bracket; "Pesanan #A12" in a sentence does not.
+const HEX_LITERAL = /(?<=['"`:,(])#[0-9a-fA-F]{3,8}\b/g;
 
 function collectSourceFiles(dir: string): string[] {
   const files: string[] = [];
