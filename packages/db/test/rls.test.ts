@@ -92,6 +92,15 @@ describe('tenant isolation: merchant A and store B', () => {
     expect(rows).toEqual([]);
   });
 
+  it('no table in the public schema is left without Row-Level Security, and the app role cannot touch one that has no policy for it', async () => {
+    const open = await t.owner.db.execute(sql`
+      select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity order by 1`);
+    expect(open.rows).toEqual([]);
+    // The webhook table is closed to the app role until payment webhooks are built (W-08).
+    await expect(withContext(t.app.db, {}, (tx) => tx.execute(sql`select count(*) from webhook_event`))).rejects.toThrow();
+  });
+
   it('the app connection is restricted and the owner connection is refused', async () => {
     await expect(assertRestrictedRole(t.app.pool)).resolves.toBeUndefined();
     await expect(assertRestrictedRole(t.owner.pool)).rejects.toThrow(/restricted role/);
