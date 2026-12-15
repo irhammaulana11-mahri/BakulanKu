@@ -29,8 +29,10 @@ build rsync -a --exclude=.git --exclude=node_modules --exclude=.next --exclude=d
 cd "$release"
 # Copies, not hard links: handing the release to root must not change the build user's package store.
 build "$pnpm" install --frozen-lockfile --package-import-method=copy
-# API_INTERNAL_URL is fixed into the web build.
-build API_INTERNAL_URL="http://127.0.0.1:$API_PORT" "$pnpm" build
+# API_INTERNAL_URL and NEXT_PUBLIC_MAPTILER_KEY are fixed into the web build (Next.js only reads NEXT_PUBLIC_* at build
+# time). The MapTiler key is a browser-exposed, domain-restricted key, not a secret; empty shows a plain "map unavailable"
+# message instead of a broken map (apps/web/src/lib/map-tiles.ts).
+build API_INTERNAL_URL="http://127.0.0.1:$API_PORT" NEXT_PUBLIC_MAPTILER_KEY="$(env_value NEXT_PUBLIC_MAPTILER_KEY "$ETC_DIR/app.env")" "$pnpm" build
 chown -R -h root:root "$release"
 # The only thing the running application may write inside its code.
 rm -rf "$release/apps/web/.next/cache"

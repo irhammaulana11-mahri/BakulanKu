@@ -86,6 +86,9 @@ WA_WAZAP_TOKEN=
 WA_WAZAP_SESSION_ID=
 # Nomor yang diberi tahu lewat WhatsApp kalau ada gangguan (62..., tanpa +). Boleh kosong.
 ALERT_PHONE=
+# Peta "Cari lapak" dan pemilih lokasi lapak. Daftar gratis di maptiler.com, buat kunci, batasi ke domain $DOMAIN. Kosong
+# menampilkan pesan "peta tidak bisa dimuat" alih-alih peta rusak. update.sh membaca baris ini saat build web.
+NEXT_PUBLIC_MAPTILER_KEY=
 ENV
 echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:$DB_PORT/$DB_NAME" > "$ETC_DIR/migrate.env"
 # Read by systemd (as root) for the worker service only, after app.env. The API service never loads it.
@@ -103,5 +106,5 @@ systemctl reload nginx
 
 echo
 echo "Selesai. Lanjutkan:"
-echo "  1. sudo nano $ETC_DIR/app.env   (isi WA_WAZAP_TOKEN dan WA_WAZAP_SESSION_ID)"
+echo "  1. sudo nano $ETC_DIR/app.env   (isi WA_WAZAP_TOKEN, WA_WAZAP_SESSION_ID, dan NEXT_PUBLIC_MAPTILER_KEY)"
 echo "  2. sudo $SRC_DIR/deploy/update.sh"
