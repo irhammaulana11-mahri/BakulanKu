@@ -129,7 +129,11 @@ export async function buildApp(options: AppOptions = {}) {
     });
   });
 
-  await app.register(helmet);
+  // JSON answers are never rendered as HTML (`X-Content-Type-Options: nosniff` below keeps a browser from trying), so a content
+  // security policy is meaningless here; the one the browser acts on is Next.js's own, nonce-based, on the HTML pages (`src/lib/csp.ts`
+  // in apps/web). Left at its default, helmet's CSP differs from that one (`frame-ancestors 'self'`, `style-src 'unsafe-inline'`) and
+  // its own X-Frame-Options defaults to SAMEORIGIN: both silently loosen with helmet's own version. Pinned here to match the web app.
+  await app.register(helmet, { contentSecurityPolicy: false, frameguard: { action: 'deny' } });
   await app.register(rateLimit, {
     max: options.globalRateLimit ?? 300, timeWindow: '1 minute',
     ...(redis && { redis, nameSpace: rateLimitNamespace }),
