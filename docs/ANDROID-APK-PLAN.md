@@ -57,7 +57,7 @@ Keputusan PO (11 Des 2026): aplikasi **tidak diunggah ke Play Store**. Pengguna 
 
 | ID | Tugas | Pemilik | Syarat |
 |---|---|---|---|
-| A-30 | Domain `bakulanku.zuhd.dev` lewat Cloudflare aktif, HTTPS stabil | PO | staging terpasang, `deploy/check.sh` lulus |
+| A-30 | Domain `bakulanku.bolinggo.org` lewat Cloudflare aktif, HTTPS stabil | PO | staging terpasang, `deploy/check.sh` lulus |
 | A-31 | `/.well-known/assetlinks.json` berisi sidik jari SHA-256 **kunci tanda tangan APK** (bukan Play App Signing), dilayani apa adanya | BK-FE | A-30, A-33 |
 | A-32 | Proyek TWA (Bubblewrap) di `tools/twa/`, bukan `apps/mobile`; ID paket `dev.zuhd.bakulanku`, nama tampil BakulanKu; keluaran **APK** bertanda tangan | BK-ORCH | persetujuan PO (sudah) |
 | A-33 | Keystore tanda tangan dibuat dan **disimpan PO di luar repo** (aturan 8), dengan cadangan terpisah. Bila hilang, pengguna harus mencopot dan memasang ulang | PO | tidak pernah masuk git, log, atau tiket |
@@ -85,11 +85,11 @@ Pemicu: butuh push FCM, pemindai barcode, atau printer. Prasyarat: persetujuan P
 ## 5. Yang saya minta dari PO
 
 1. ~~Setuju menaikkan TWA dari "dievaluasi" menjadi "dikerjakan" (Fase 3).~~ Disetujui 11 Des 2026.
-2. ~~Domain produksi~~ Dipilih PO (11 Des 2026): `bakulanku.zuhd.dev`. Staging belum diketahui kapan siap; A-30 menunggu `deploy/check.sh` lulus di domain ini. Domain tertanam di paket TWA dan `assetlinks.json`, jadi tidak boleh berubah setelah rilis.
+2. ~~Domain produksi~~ Dipilih PO (11 Des 2026) `bakulanku.zuhd.dev`, **diganti PO 15 Des 2026 menjadi `bakulanku.bolinggo.org`** (belum ada APK yang dirilis, jadi aman). ID paket `dev.zuhd.bakulanku` tetap, karena itu ID aplikasi, bukan alamat web. Staging belum diketahui kapan siap; A-30 menunggu `deploy/check.sh` lulus di domain ini. Domain tertanam di paket TWA dan `assetlinks.json`, jadi tidak boleh berubah setelah rilis.
 3. ~~Siapa pemegang keystore tanda tangan APK~~ Ditetapkan PO (11 Des 2026): **PO sendiri**, keystore disimpan di laptop lokal, di luar folder repo. Alamat surel pemegang tidak ditulis di repo.
    - Satu salinan di satu laptop adalah titik gagal tunggal. Sebelum APK pertama dibagikan, buat **cadangan terenkripsi** di media terpisah (flash disk atau penyimpanan terenkripsi lain), dan simpan kata sandi keystore di pengelola kata sandi, bukan di berkas teks.
    - `.gitignore` menolak `*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `keystore.properties`, dan `signing.properties`. Agen tidak membuat atau membaca keystore asli; pembuatannya dilakukan PO di laptopnya, dan agen hanya menerima sidik jari SHA-256 yang bersifat publik untuk `assetlinks.json`.
    - Nama aplikasi yang tampil: **BakulanKu** (PO, 11 Des 2026).
-   - ID paket Android harus huruf kecil dengan titik (reverse-domain) dan permanen setelah diunggah. Disetujui PO (11 Des 2026): **`dev.zuhd.bakulanku`** (kebalikan dari `bakulanku.zuhd.dev`). Jangan diubah setelah unggahan pertama.
+   - ID paket Android harus huruf kecil dengan titik (reverse-domain) dan permanen setelah diunggah. Disetujui PO (11 Des 2026): **`dev.zuhd.bakulanku`** (kebalikan dari `bakulanku.bolinggo.org`). Jangan diubah setelah unggahan pertama.
    - DNS lewat Cloudflare (PO, 11 Des 2026). Syarat untuk TWA: `/.well-known/assetlinks.json` dilayani apa adanya (tanpa redirect, `content-type: application/json`, tanpa tantangan bot/WAF), SSL mode Full (strict), dan jumlah proxy yang dipercaya API (`TRUST_PROXY`) dihitung dengan Cloudflare di depan.
 4. Native sungguhan (Fase 4): ditunda sampai ada pemicu, atau dimulai sekarang? Jika dimulai sekarang, `CLAUDE.md` harus diubah lebih dulu.

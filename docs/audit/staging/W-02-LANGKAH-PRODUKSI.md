@@ -7,7 +7,7 @@ Karena servernya dipakai bersama WAZAP dan aplikasi lain, `bootstrap.sh` dan `se
 ## Siapkan dulu (tanpa menyentuh server)
 | # | Hal | Dari siapa |
 |---|---|---|
-| 1 | Hostname, mis. `bakulanku.zuhd.dev`, dan izin menambah public hostname di Cloudflare Tunnel | PO |
+| 1 | Hostname, mis. `bakulanku.bolinggo.org`, dan izin menambah public hostname di Cloudflare Tunnel | PO |
 | 2 | WAZAP: satu sesi `CONNECTED` dan satu API key scope `messages:send` (jangan dikirim ke agen) | PO |
 | 3 | Nomor `ALERT_PHONE` untuk peringatan server | PO |
 | 4 | Nomor HP dan nama admin pertama, dan satu HP dengan aplikasi authenticator | PO |

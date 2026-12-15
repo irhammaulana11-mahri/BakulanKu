@@ -4,7 +4,7 @@ Berlaku untuk APK TWA di `tools/twa/` (paket `dev.zuhd.bakulanku`). Rencana indu
 
 ## Prinsip
 
-APK hanya membuka PWA di `https://bakulanku.zuhd.dev`. Isi aplikasi dimuat langsung dari web, jadi **hampir semua
+APK hanya membuka PWA di `https://bakulanku.bolinggo.org`. Isi aplikasi dimuat langsung dari web, jadi **hampir semua
 perubahan tidak butuh APK baru**: deploy web saja, pengguna langsung melihatnya.
 
 ## Kapan APK baru tidak perlu

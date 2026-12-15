@@ -102,7 +102,7 @@ claude -p "Baca docs/handoff.md bagian 4, lalu review branch <branch> terhadap m
 | 2026-12-08 | Product owner | T27 di-merge. T28 disetujui: CSP, Semgrep, tinjauan OWASP; TOTP admin menunggu persetujuan rancangan. |
 | 2026-12-08 | Product owner | T28 CSP, Semgrep, dan tinjauan OWASP disetujui dan di-merge. Rancangan TOTP admin disetujui, termasuk migrasi `0008`. |
 | 2026-12-08 | Product owner | TOTP admin disetujui dan di-merge ke `main` (migrasi `0008`, env `TOTP_ENCRYPTION_KEY`). T28 selesai. |
-| 2026-12-08 | Product owner | Perbaikan temuan OWASP disetujui dan di-merge (migrasi `0009`, cookie `__Host-`, worker butuh `DATABASE_URL`). Deploy tanpa Docker di server sendiri, `bakulanku.zuhd.dev`, backup dan foto di `/srv/data`. |
+| 2026-12-08 | Product owner | Perbaikan temuan OWASP disetujui dan di-merge (migrasi `0009`, cookie `__Host-`, worker butuh `DATABASE_URL`). Deploy tanpa Docker di server sendiri, `bakulanku.bolinggo.org`, backup dan foto di `/srv/data`. |
 | 2026-12-08 | Product owner | Berkas deploy T29 (`deploy/`) disetujui dan di-merge. Pemasangan dan pemeriksaan di server belum dilakukan. |
 
 ## 6. Pertanyaan terbuka untuk product owner
@@ -721,3 +721,5 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
   - `apps/web/test/backup-format.test.ts` & `apps/web/e2e/admin-pencadangan.spec.ts`: menambah tes unit helper format dan spec e2e Playwright (360px & 1365px, `stale`, minta cadangan + polling berhenti, 409, gagal muat + coba lagi; belum dijalankan di sesi ini karena pembatasan tanpa perintah shell).
 
 - 15 Des 2026 (BE-01): izin baru `toko.blokir_nomor` (pemilik saja, sensitif, kode WhatsApp baru, audit kategori `pengaturan`) untuk `POST` dan `DELETE /blocked-numbers`; `GET` tetap `toko.pengaturan`. Tanpa migrasi (izin pemilik dihitung dari kode).
+
+- 15 Des 2026: domain produksi diganti PO menjadi `bakulanku.bolinggo.org` (sebelumnya `bakulanku.zuhd.dev`). ID paket Android `dev.zuhd.bakulanku` tidak berubah. Berkas deploy, TWA, dan dokumen sudah disesuaikan.

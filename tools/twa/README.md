@@ -32,6 +32,6 @@ before sharing the link (A-36).
 
 ## Not done yet
 
-- A-30 domain `bakulanku.zuhd.dev` live (owner).
+- A-30 domain `bakulanku.bolinggo.org` live (owner).
 - A-33 keystore made by the owner.
 - A-31 `assetlinks.json`, A-34 hosting the APK. Update procedure: `docs/ANDROID-APK-UPDATE.md`.

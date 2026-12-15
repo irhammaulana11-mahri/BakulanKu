@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run ONCE on the server: sudo /var/www/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
+# Run ONCE on the server: sudo /var/www/bakulanku/src/deploy/setup.sh bakulanku.bolinggo.org
 # Creates the system user, folders, database, secrets, services and the nginx site. Starts nothing.
 set -euo pipefail
 cd "$(dirname "$0")"

@@ -51,7 +51,7 @@ Sisanya (Cloudflare Tunnel, pemeriksaan alamat IP, `restore-test.sh`, pemantau l
 
 ```bash
 sudo git clone git@github.com:irhammaulana11-mahri/BakulanKu.git /var/www/bakulanku/src
-sudo /var/www/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
+sudo /var/www/bakulanku/src/deploy/setup.sh bakulanku.bolinggo.org
 sudo nano /etc/bakulanku/app.env          # WA_WAZAP_TOKEN, WA_WAZAP_SESSION_ID, ALERT_PHONE
 sudo /var/www/bakulanku/src/deploy/update.sh      # build, migrasi, nyalakan, periksa
 ```
@@ -61,7 +61,7 @@ sudah dipakai.
 
 Lalu di Cloudflare:
 
-1. Tunnel → Public hostname: `bakulanku.zuhd.dev` → `http://localhost:80`.
+1. Tunnel → Public hostname: `bakulanku.bolinggo.org` → `http://localhost:80`.
 2. SSL/TLS → Edge Certificates → **Always Use HTTPS** aktif.
 
 Admin dan pasar (tanpa pasar, pedagang tidak bisa mendaftar):
@@ -73,13 +73,13 @@ sudo /var/www/bakulanku/src/deploy/admin.sh pasar "Nama pasar" "Kota"
 
 ## Wajib diperiksa setelah menyala
 
-1. Buka `https://bakulanku.zuhd.dev` dari HP **dengan data seluler**, lalu
+1. Buka `https://bakulanku.bolinggo.org` dari HP **dengan data seluler**, lalu
    `sudo tail -3 /var/log/nginx/bakulanku.access.log`. Alamat di awal baris harus alamat HP itu, **bukan**
    `127.0.0.1` atau `10.x`. Kalau bukan, batas OTP dipakai bersama semua orang: tambahkan alamat cloudflared ke
    `set_real_ip_from` di `/etc/nginx/sites-available/bakulanku`.
 2. Masuk lewat halaman admin tersendiri, `https://<domain>/admin/masuk` (OTP harus tiba di WhatsApp), lalu masukkan kode authenticator di `/admin`. Halaman ini tidak ditautkan dari situs publik.
 3. `sudo /var/www/bakulanku/src/deploy/restore-test.sh` — backup yang belum pernah dipulihkan belum bisa dipercaya.
-4. Pasang pemantau dari luar (mis. UptimeRobot) ke `https://bakulanku.zuhd.dev/api/health/ready`. Pemeriksaan di
+4. Pasang pemantau dari luar (mis. UptimeRobot) ke `https://bakulanku.bolinggo.org/api/health/ready`. Pemeriksaan di
    server (tiap 5 menit, mengabari `ALERT_PHONE`) tidak bisa memberi tahu kalau servernya sendiri mati.
 
 ## Rilis berikutnya
