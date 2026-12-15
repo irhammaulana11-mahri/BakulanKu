@@ -165,7 +165,7 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 | ID | Prioritas | Tugas | Pemilik | Bergantung | Status |
 |---|---|---|---|---|---|
 | W-01 | P0 | Koreksi klaim landing/bantuan/syarat; fitur belum ada ke "Dalam Pengembangan", tanpa tanggal | FE | keputusan nasib `ui-styling-polish` | selesai, PR #8 |
-| W-02 🔒 | P0 | Pasang `deploy/` di staging; `check.sh` + `restore-test.sh`; bukti tertulis | PO + ORCH | – | belum |
+| W-02 🔒 | P0 | Pasang `deploy/` di staging; `check.sh` + `restore-test.sh`; bukti tertulis | PO + ORCH | – | selesai 15 Des 2026 di `bakulanku.bolinggo.org` (PostgreSQL 18); bukti `docs/audit/staging/HASIL-2026-12-15.md` |
 | W-03 | P0 | Pentest independen sebelum pilot | PO + SEC | W-02, W-16 | belum |
 | W-04 🔒 | P1 | `pnpm check` deterministik (`turbo.json`) | BE | – | selesai, PR #9 |
 | W-05 | P1 | Sembunyikan menu placeholder dari navigasi; deep link tetap hidup | FE | W-01 | selesai, PR #15 |
