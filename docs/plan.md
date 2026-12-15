@@ -179,7 +179,8 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 | W-17b–e 🔒 | P1 | Migrasi session, penegakan idle/maks, autentikasi ulang, UX; PR tersendiri + review keamanan | BE → FE | W-17a disetujui | selesai: #43 (migrasi), #44 (idle/maks), #45 (teks privasi per peran), #46–#48 (autentikasi ulang: kontrak, handler, dialog), #49 (UX sesi berakhir). Sisa: cabut sesi lain saat ganti rekening/nomor HP (rute belum ada), keputusan PO soal `stock-adjustments` dan koordinator |
 | W-19 | P1 | Uji PWA di Android murah | QA + PO | W-02 | menunggu |
 | W-11b | P2/ditunda | Transaksi offline + antrean sinkronisasi | – | idempotensi + sinkronisasi teruji | ditunda |
-| W-12, W-13, W-14 | P2 | Tes loading/error; visual minor; timeout tes CLI | lihat WORK-BREAKDOWN | – | menunggu |
+| W-12, W-13 | P2 | Tes loading/error; visual minor | lihat WORK-BREAKDOWN | – | menunggu |
+| W-14 | P2 | Timeout tes CLI admin | lihat WORK-BREAKDOWN | – | selesai (`docs/handoff.md` 2026-12-08): batas waktu 90 detik pada tes CLI admin yang memulai proses tsx |
 | W-18 | P2 | Rate limit rute publik | lihat WORK-BREAKDOWN | – | selesai 15 Des 2026 |
 | W-15 | P2 | Pembersihan branch/worktree — hanya atas persetujuan PO, **setelah** hasil merge W-21 terverifikasi; inventaris di [audit/GIT-INVENTORY.md](audit/GIT-INVENTORY.md) | PO | W-21 | selesai 15 Des 2026: 18 branch lokal yang sudah masuk `origin/main` dihapus |
 | W-20 | P1 | Standarisasi sapaan "Anda" di web, landing, pembeli, pedagang, admin, pesan WhatsApp, notifikasi sistem (keputusan PO 8 Des 2026) | FE (web) + BE (templat WA/error API) | W-01 | selesai, PR #11 |
