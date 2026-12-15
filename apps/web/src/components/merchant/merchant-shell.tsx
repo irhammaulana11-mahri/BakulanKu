@@ -30,6 +30,7 @@ import { BottomNav, type NavItem } from '@/components/bottom-nav';
 import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { api, isLoginRequired, type ResponseOf } from '@/lib/api';
+import { MerchantSessionContext } from './merchant-store';
 
 const PRIMARY_ITEMS: NavItem[] = [
   { href: '/pedagang/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -56,7 +57,13 @@ const QUICK_LINKS = [
  * - Mobile & Tablet (< 1024px): top header + drawer + 1-handed BottomNav.
  * - Laptop & Desktop (1024px+): dark espresso sidebar + sticky top bar + full-width workspace + footer.
  */
-export function MerchantShell({ children }: { children: ReactNode }) {
+export function MerchantShell({
+  children,
+  initialSessionMissing = false,
+}: {
+  children: ReactNode;
+  initialSessionMissing?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -64,11 +71,15 @@ export function MerchantShell({ children }: { children: ReactNode }) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [me, setMe] = useState<ResponseOf<'getMe'>>();
-  const [meFailed, setMeFailed] = useState(false);
+  const [meFailed, setMeFailed] = useState(initialSessionMissing);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
   const menusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (initialSessionMissing) {
+      setMeFailed(true);
+      return;
+    }
     let active = true;
     api.request('getMe').then((data) => {
       if (!active) return;
@@ -89,7 +100,7 @@ export function MerchantShell({ children }: { children: ReactNode }) {
       if (active) setMeFailed(true);
     });
     return () => { active = false; };
-  }, [pathname]);
+  }, [pathname, initialSessionMissing]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -254,11 +265,11 @@ export function MerchantShell({ children }: { children: ReactNode }) {
                   >
                     <Menu aria-hidden className="size-5" />
                   </button>
-                  <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 text-xs sm:text-sm">
                     <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong">
                       {roleLabel}
                     </span>
-                    <span aria-hidden className="text-muted-foreground">/</span>
+                    <span aria-hidden className="shrink-0 text-muted-foreground">/</span>
                     <span className="truncate font-bold text-foreground">{currentTitle}</span>
                   </div>
                 </>
@@ -269,7 +280,7 @@ export function MerchantShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            <div ref={menusRef} className="relative flex items-center gap-2">
+            <div ref={menusRef} className="relative flex shrink-0 items-center gap-2">
               <ThemeToggle />
 
               {/* Notification Bell */}
@@ -414,7 +425,9 @@ export function MerchantShell({ children }: { children: ReactNode }) {
 
         <div className="w-full flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
           <div className="mx-auto w-full max-w-[1600px] rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
-            {children}
+            <MerchantSessionContext.Provider value={initialSessionMissing}>
+              {children}
+            </MerchantSessionContext.Provider>
           </div>
         </div>
 

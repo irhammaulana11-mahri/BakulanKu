@@ -26,6 +26,9 @@ const remembered = () => { try { return window.localStorage.getItem(CHOICE_KEY);
 
 const MerchantStoreContext = createContext<MerchantStoreValue | null>(null);
 
+/** Carries SSR knowledge of a missing session so client components skip a redundant 401 /v1/me fetch. */
+export const MerchantSessionContext = createContext(false);
+
 export function useMerchantStore(): MerchantStoreValue {
   const value = useContext(MerchantStoreContext);
   if (!value) throw new Error('useMerchantStore needs <MerchantStoreProvider>');
@@ -44,7 +47,8 @@ function Frame({ children }: { children: ReactNode }) {
 /** Loads /me once for the merchant screens below it and picks the stall to work on. */
 export function MerchantStoreProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const me = useLoad((signal) => api.request('getMe', { signal }), 'me');
+  const sessionMissing = useContext(MerchantSessionContext);
+  const me = useLoad((signal) => api.request('getMe', { signal }), sessionMissing ? null : 'me');
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
   const chooseStall = useCallback((storeId: string) => {
     setChosen(storeId);
@@ -59,19 +63,19 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
     [store, stalls, chooseStall, reloadStalls],
   );
 
+  if (sessionMissing || (me.error && isLoginRequired(me.error))) {
+    return (
+      <Frame>
+        <StatusBlock
+          kind="empty"
+          title="Silakan masuk dulu"
+          description="Masuk dengan nomor WhatsApp Anda untuk membuka lapak."
+          action={<Button asChild className="w-full sm:w-auto sm:min-w-44"><Link href={`/masuk?next=${pathname}`}>Masuk</Link></Button>}
+        />
+      </Frame>
+    );
+  }
   if (me.error) {
-    if (isLoginRequired(me.error)) {
-      return (
-        <Frame>
-          <StatusBlock
-            kind="empty"
-            title="Silakan masuk dulu"
-            description="Masuk dengan nomor WhatsApp Anda untuk membuka lapak."
-            action={<Button asChild className="w-full sm:w-auto sm:min-w-44"><Link href={`/masuk?next=${pathname}`}>Masuk</Link></Button>}
-          />
-        </Frame>
-      );
-    }
     return <Frame><ErrorBlock error={me.error} onRetry={me.reload} retrying={me.loading} /></Frame>;
   }
   if (me.loading || !me.data) return <Frame><StatusBlock kind="loading" title="Memuat lapak…" /></Frame>;

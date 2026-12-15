@@ -39,7 +39,15 @@ interface LoadedStore {
   catalog: ResponseOf<'listStoreProducts'>;
 }
 
-export function StoreFront({ slug }: { slug: string }) {
+export function StoreFront({
+  slug,
+  initialNotFound = false,
+  notFoundMessage,
+}: {
+  slug: string;
+  initialNotFound?: boolean;
+  notFoundMessage?: string;
+}) {
   const { data, error, loading, reload } = useLoad<LoadedStore>(
     async (signal) => {
       const [store, catalog] = await Promise.all([
@@ -48,7 +56,7 @@ export function StoreFront({ slug }: { slug: string }) {
       ]);
       return { store, catalog };
     },
-    slug,
+    initialNotFound ? null : slug,
   );
 
   const [extraItems, setExtraItems] = useState<PublicProduct[]>([]);
@@ -165,8 +173,8 @@ export function StoreFront({ slug }: { slug: string }) {
     );
   }
 
-  if (error || !data) {
-    const notFound = error instanceof ApiError && error.status === 404;
+  if (initialNotFound || error || !data) {
+    const notFound = initialNotFound || (error instanceof ApiError && error.status === 404);
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
         <h1 className="sr-only">Halaman toko</h1>
@@ -174,7 +182,7 @@ export function StoreFront({ slug }: { slug: string }) {
           <StatusBlock
             kind="empty"
             title="Toko tidak ditemukan"
-            description={error.message}
+            description={error instanceof ApiError ? error.message : (notFoundMessage ?? 'Toko yang Anda cari tidak ditemukan.')}
             action={(
               <Button asChild variant="outline">
                 <Link href="/">Kembali ke beranda</Link>

@@ -9,7 +9,7 @@ export interface Reply {
   contentType?: string;
   headers?: Record<string, string>;
 }
-export type Responder = (request: Request, url: URL) => Reply;
+export type Responder = (request: Request, url: URL) => Reply | Promise<Reply>;
 
 export const ok = (schema: { parse: (value: unknown) => unknown }, body: unknown, status = 200): Reply => {
   schema.parse(body);
@@ -30,7 +30,7 @@ export async function mockApi(page: Page, routes: Record<string, Responder>) {
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname.replace(/^\/api/, '')}`;
     calls.push({ key, body: request.postDataJSON(), url });
-    const reply = routes[key]?.(request, url) ?? refused(404, 'tidak_ada', `Tidak ada mock untuk ${key}`);
+    const reply = (await routes[key]?.(request, url)) ?? refused(404, 'tidak_ada', `Tidak ada mock untuk ${key}`);
     await route.fulfill({
       status: reply.status ?? 200,
       headers: reply.headers,

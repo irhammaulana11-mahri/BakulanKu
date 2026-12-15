@@ -82,7 +82,7 @@ export interface Reply {
   status?: number;
   body?: unknown;
 }
-type Handler = (request: Request) => Reply | unknown;
+type Handler = (request: Request) => Reply | unknown | Promise<Reply | unknown>;
 export type Routes = Record<string, Handler>;
 
 export const fail = (status: number, code: string, message: string): Reply => ({ status, body: { error: { code, message } } });
@@ -114,7 +114,7 @@ export async function mockApi(page: Page, routes: Routes) {
     const key = `${request.method()} ${url.pathname.replace(/^\/api/, '')}`;
     calls.push({ method: request.method(), path: key, body: request.postDataJSON() as unknown, headers: request.headers() });
     const handler = routes[key];
-    const result = handler ? handler(request) : fail(501, 'belum_tersedia', 'Belum tersedia');
+    const result = await (handler ? handler(request) : fail(501, 'belum_tersedia', 'Belum tersedia'));
     const reply: Reply = result && typeof result === 'object' && ('status' in result || 'body' in result) ? result as Reply : { body: result };
     await route.fulfill({ status: reply.status ?? 200, contentType: 'application/json', body: JSON.stringify(reply.body ?? null) });
   });

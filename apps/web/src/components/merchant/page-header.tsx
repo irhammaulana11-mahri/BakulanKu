@@ -66,8 +66,8 @@ export function PageHeader({ title, titleExtra, subtitle, backHref, action, icon
           <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h1 className="text-xl font-extrabold leading-tight tracking-tight text-foreground break-words sm:text-2xl">
+          <div className="flex min-w-0 items-center gap-x-2.5 gap-y-1">
+            <h1 className="min-w-0 truncate text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
               {title}
             </h1>
             {titleExtra}
@@ -80,7 +80,7 @@ export function PageHeader({ title, titleExtra, subtitle, backHref, action, icon
         </div>
       </div>
       {action && (
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
           {action}
         </div>
       )}
