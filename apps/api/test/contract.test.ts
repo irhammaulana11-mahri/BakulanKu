@@ -197,6 +197,12 @@ describe('API contract', () => {
     expect(response.statusCode).toBe(501);
   });
 
+  it('rate-limits the public store routes that a guessable slug could be used to scrape (W-18)', () => {
+    for (const url of ['/v1/search/stores', '/v1/stores/:slug', '/v1/stores/:slug/products']) {
+      expect(contract.find((r) => r.url === url)?.rateLimit, url).toEqual({ max: 60, timeWindow: '1 minute' });
+    }
+  });
+
   it('rate-limits OTP requests per IP across API instances, through Redis', async () => {
     const t = createTestRedis();
     const options = { redis: t.redis, rateLimitNamespace: t.prefix };

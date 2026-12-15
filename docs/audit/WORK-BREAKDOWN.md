@@ -73,8 +73,8 @@ Reviewer: backend/security direview Antigravity; frontend direview Claude Code.
 | W-12 | Tes tambahan loading/error | skenario `mock-api.ts` per layar |
 | W-13 | Penyempurnaan visual minor | console 404/401, header pedagang |
 | W-14 | Timeout tes CLI admin | naikkan timeout / pisahkan spawn |
-| W-15 | Pembersihan branch/worktree | **hanya** setelah persetujuan PO; inventaris sudah ada di `docs/audit/GIT-INVENTORY.md`; tidak ada yang dihapus |
-| W-18 | Tinjau rate limit rute publik | read-only SEC |
+| W-15 | Pembersihan branch/worktree | **Selesai 15 Des 2026** atas persetujuan PO: 18 branch lokal yang sudah sepenuhnya masuk `origin/main` dihapus (tanpa kehilangan komit). Worktree lama dari inventaris 8 Des sudah tidak ada di disk (dibersihkan di luar sesi ini). `backup/audit-codec-8d0fb16` (milik PO) tidak disentuh. |
+| W-18 | Tinjau rate limit rute publik | **Selesai 15 Des 2026.** `GET /v1/stores/:slug` dan `/v1/stores/:slug/products` hanya mengandalkan batas global (300/menit); slug toko mudah ditebak (nama toko), jadi bisa dipakai mengikis seluruh katalog. Diberi batas 60/menit, sama seperti `/v1/search/stores`. Rute lain yang hanya pakai batas global (`markets`, `support-contact`, `plan-prices`, status pendaftaran, foto produk) dinilai aman: data statis tanpa nilai pencarian, atau kunci berupa UUID yang tidak bisa ditebak. |
 
 ## 4. Matriks konflik berkas (dua agent tidak boleh mengubah berkas yang sama)
 
