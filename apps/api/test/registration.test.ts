@@ -366,6 +366,19 @@ describe('a market that is not listed', () => {
     expect(messagesTo(phone)).toHaveLength(1);
   });
 
+  it('an admin number gets its code like any number, and is told only after the code that it cannot be a store', async () => {
+    const phone = newPhone();
+    await t.owner.db.insert(s.users).values({ name: 'Admin Uji', phone: e164(phone), isPlatformAdmin: true });
+    const { id, response } = await register(form({ phone }));
+    // Sign-up and the code are answered as for any number: nobody can find out who is an admin without holding the number.
+    expect(response.statusCode).toBe(201);
+    expect(messagesTo(phone)).toHaveLength(1);
+    const refused = await verify(id, codeFor(phone));
+    expect([refused.statusCode, refused.json().error.code]).toEqual([409, 'nomor_admin']);
+    expect(refused.json().error.message).toMatch(/admin platform/);
+    expect((await row(id))!.status).toBe('menunggu_otp');
+  });
+
   it('goes through the code to waiting for the admin, like any other sign-up', async () => {
     const registration = await verified(custom());
     expect((await status(registration.id)).json().status).toBe('menunggu_verifikasi');

@@ -159,6 +159,10 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
       if ((await tx.execute<{ taken: boolean }>(sql`select nama_toko_dipakai(${registration.storeName}, null) as taken`)).rows[0]?.taken) {
         throw new Refused(409, 'nama_toko_dipakai', 'Nama toko ini sudah dipakai lapak lain. Tolak pendaftaran ini dengan alasan, supaya pendaftar memakai nama yang berbeda.');
       }
+      // A store on an admin's number could not be opened from the merchant side (an admin signs in with e-mail, no WhatsApp code).
+      if ((await tx.execute<{ admin: boolean }>(sql`select nomor_admin_platform(${registration.phone}) as admin`)).rows[0]?.admin) {
+        throw new Refused(409, 'nomor_admin', 'Nomor pendaftar ini dipakai admin platform. Tolak pendaftaran ini dengan alasan, supaya pendaftar memakai nomor lain.');
+      }
       // Creates store, owner, 30-day trial and default categories, and writes the audit entry.
       const result = await tx.execute(sql`select setujui_pendaftaran(${id}, ${slug}) as toko_id`);
       const storeId = result.rows[0]!.toko_id as string;

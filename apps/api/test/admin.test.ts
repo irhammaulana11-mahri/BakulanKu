@@ -113,6 +113,18 @@ const storesWithSlug = (...slugs: string[]) => t.owner.db.select().from(s.stores
 const approvals = (phone: string) => messagesTo(phone).filter((m) => /disetujui/i.test(m.text));
 const rejections = (phone: string) => messagesTo(phone).filter((m) => /belum bisa kami setujui/i.test(m.text));
 
+describe('a registration on an admin number', () => {
+  it('cannot be approved: the store could never be opened from the merchant side', async () => {
+    const { id, phone } = await signUp();
+    await t.owner.db.insert(s.users).values({ name: 'Admin Lain', phone: `+62${phone.slice(1)}`, isPlatformAdmin: true });
+    const refused = await approve(id, 'toko-nomor-admin');
+    expect([refused.statusCode, refused.json().error.code]).toEqual([409, 'nomor_admin']);
+    expect(await storesWithSlug('toko-nomor-admin')).toHaveLength(0);
+    expect((await row(id)).status).toBe('menunggu_verifikasi');
+    expect((await reject(id, 'Pakai nomor lain')).statusCode).toBe(204);
+  });
+});
+
 describe('who may decide', () => {
   it.each([
     ['without a session', '', 401, 'perlu_masuk'],

@@ -151,6 +151,12 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
         if (!registration.stallPhotoType) throw new Refused(409, 'foto_belum_ada', 'Foto lapak belum dikirim. Kirim satu foto lapak Anda dulu.');
         const check = await deps.otp.verify('pendaftaran', registration.phone, code);
         if (!check.ok) return codeRefused(reply, check);
+        // Only after the code: whoever typed a number in the form cannot use sign-up to find out which numbers are admins, but the owner of
+        // the number (who got the code) is told why it cannot be a store. An admin signs in with e-mail, so a store on this number could
+        // never be opened from the merchant side.
+        if ((await tx.execute<{ admin: boolean }>(sql`select nomor_admin_platform(${registration.phone}) as admin`)).rows[0]?.admin) {
+          throw new Refused(409, 'nomor_admin', 'Nomor ini dipakai admin platform dan tidak bisa mendaftar sebagai pedagang. Daftar dengan nomor lain.');
+        }
         // The database refuses a second registration waiting for the admin on the same number.
         const [updated] = await tx.update(r).set({ status: 'menunggu_verifikasi', otpVerifiedAt: deps.now() })
           .where(and(eq(r.id, registration.id), eq(r.status, 'menunggu_otp'))).returning();
