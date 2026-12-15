@@ -154,8 +154,8 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/blocked-numbers` | Nomor yang tidak boleh memesan di toko ini | `toko.pengaturan` |
-| `POST /v1/merchant/stores/{storeId}/blocked-numbers` | Blokir nomor (diaudit) | `toko.pengaturan` |
-| `DELETE /v1/merchant/stores/{storeId}/blocked-numbers/{blockedId}` | Buka blokir nomor (diaudit) | `toko.pengaturan` |
+| `POST /v1/merchant/stores/{storeId}/blocked-numbers` | Blokir nomor (sensitif: kode WhatsApp, diaudit) | `toko.blokir_nomor` |
+| `DELETE /v1/merchant/stores/{storeId}/blocked-numbers/{blockedId}` | Buka blokir nomor (sensitif: kode WhatsApp, diaudit) | `toko.blokir_nomor` |
 | `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan dan jam buka | `toko.pengaturan` |
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/profile` | Profil lapak, pasar, los, dan titik koordinat peta | `toko.pengaturan` |

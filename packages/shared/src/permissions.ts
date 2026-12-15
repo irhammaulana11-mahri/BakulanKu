@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   'kas.lihat_laporan', 'kas.koreksi',
   'bon.lihat', 'bon.kelola',
   'karyawan.kelola', 'lapak.kelola', 'rekening.ubah', 'toko.pengaturan', 'langganan.kelola', 'wa.ubah',
+  'toko.blokir_nomor',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -35,6 +36,8 @@ export const SENSITIVE_PERMISSIONS = {
   'lapak.kelola': 'akun',
   // The store's own WhatsApp session key (W-07d 3c): setting or releasing it changes who sends the store's messages.
   'wa.ubah': 'pengaturan',
+  // Blocking a number turns a customer away from the store, and nothing tells the owner: only the owner, after a fresh check.
+  'toko.blokir_nomor': 'pengaturan',
 } as const satisfies Partial<Record<Permission, 'keuangan' | 'akun' | 'pengaturan'>>;
 
 export const isSensitive = (permission: Permission): permission is keyof typeof SENSITIVE_PERMISSIONS =>

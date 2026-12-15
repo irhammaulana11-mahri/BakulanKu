@@ -1922,7 +1922,8 @@
                                 "rekening.ubah",
                                 "toko.pengaturan",
                                 "langganan.kelola",
-                                "wa.ubah"
+                                "wa.ubah",
+                                "toko.blokir_nomor"
                               ]
                             }
                           },
@@ -38042,11 +38043,11 @@
         }
       },
       "post": {
-        "summary": "Blokir nomor (diaudit)",
+        "summary": "Blokir nomor (sensitif: kode WhatsApp, diaudit)",
         "tags": [
           "Pengaturan toko"
         ],
-        "description": "Izin: `toko.pengaturan`.",
+        "description": "Izin: `toko.blokir_nomor`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -38389,11 +38390,11 @@
     },
     "/v1/merchant/stores/{storeId}/blocked-numbers/{blockedId}": {
       "delete": {
-        "summary": "Buka blokir nomor (diaudit)",
+        "summary": "Buka blokir nomor (sensitif: kode WhatsApp, diaudit)",
         "tags": [
           "Pengaturan toko"
         ],
-        "description": "Izin: `toko.pengaturan`.",
+        "description": "Izin: `toko.blokir_nomor`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).",
         "parameters": [
           {
             "schema": {

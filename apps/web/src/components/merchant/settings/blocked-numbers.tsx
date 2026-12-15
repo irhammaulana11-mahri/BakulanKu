@@ -26,6 +26,7 @@ interface BlockedNumberItem {
 export function BlockedNumbersSection() {
   const { store } = useMerchantStore();
   const params = { storeId: store.storeId };
+  const canLift = store.permissions.includes('toko.blokir_nomor');
   const loaded = useLoad((signal) => api.request('listBlockedNumbers', { params, signal }), store.storeId);
   const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
@@ -196,16 +197,18 @@ export function BlockedNumbersSection() {
                         </div>
                         {item.reason && <p className="mt-0.5 break-words text-xs text-muted-foreground">{item.reason}</p>}
                       </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setConfirmTarget(item)}
-                        className="w-full shrink-0 gap-1.5 px-3.5 text-sm sm:w-auto"
-                      >
-                        <ShieldOff aria-hidden className="size-3.5" />
-                        Buka blokir
-                      </Button>
+                      {canLift && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => setConfirmTarget(item)}
+                          className="w-full shrink-0 gap-1.5 px-3.5 text-sm sm:w-auto"
+                        >
+                          <ShieldOff aria-hidden className="size-3.5" />
+                          Buka blokir
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>

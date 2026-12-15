@@ -364,7 +364,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const canCancel = store.permissions.includes('pesanan.batalkan') && canTransition(order.status, 'dibatalkan', 'pedagang');
   const isRunning = order.status !== 'selesai' && order.status !== 'dibatalkan';
   const waitingBuyerConfirm = !order.phoneConfirmed && order.status === 'baru';
-  const canBlockNumber = store.permissions.includes('toko.pengaturan')
+  const canBlockNumber = store.permissions.includes('toko.blokir_nomor')
     && isRunning
     && Boolean(order.buyerPhone && order.buyerPhone !== '-');
   const outcome = (result: Order) => {

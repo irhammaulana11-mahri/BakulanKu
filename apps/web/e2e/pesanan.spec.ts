@@ -311,7 +311,7 @@ test('owner can block a buyer number from any running order after confirmation, 
   await expect(page.getByRole('button', { name: 'Nomor sudah diblokir' })).toBeDisabled();
 });
 
-test('block number button is hidden on finished or cancelled orders, and for staff without toko.pengaturan', async ({ page }) => {
+test('block number button is hidden on finished or cancelled orders, and for staff without toko.blokir_nomor', async ({ page }) => {
   const finished = order(8, {
     buyerName: 'Bu Tini',
     status: 'selesai',
@@ -343,6 +343,12 @@ test('block number button is hidden on finished or cancelled orders, and for sta
   await expect(page.getByRole('button', { name: 'Blokir nomor ini' })).toHaveCount(0);
 
   await mockApi(page, orderRoutes([running], { 'GET /v1/me': () => staff(['pesanan.lihat', 'pesanan.proses']) }));
+  await page.goto(`/pedagang/pesanan/${running.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Blokir nomor ini' })).toHaveCount(0);
+
+  // Settings access alone is not enough: blocking is the owner's, after a fresh WhatsApp code.
+  await mockApi(page, orderRoutes([running], { 'GET /v1/me': () => staff(['pesanan.lihat', 'pesanan.proses', 'toko.pengaturan']) }));
   await page.goto(`/pedagang/pesanan/${running.id}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Blokir nomor ini' })).toHaveCount(0);

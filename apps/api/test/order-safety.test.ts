@@ -1,6 +1,7 @@
 /** Protecting a store from made-up orders: the buyer confirms the number, limits, blocked numbers, and no-shows. */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createSession } from '../src/session';
 import { createHarness, WEB, type Harness } from './harness';
 
 let h: Harness;
@@ -161,6 +162,25 @@ describe('limits', () => {
     const staff = await h.member(A.storeId, 'karyawan', { 'pesanan.proses': true });
     expect((await h.request('POST', `${M(A)}/blocked-numbers`, staff.cookie, { phone: nextPhone() })).statusCode).toBe(403);
     expect((await h.request('GET', `${M(A)}/blocked-numbers`, staff.cookie)).statusCode).toBe(403);
+  });
+
+  it('is a sensitive action: an employee with settings access is refused and audited, and the owner needs a fresh WhatsApp code', async () => {
+    const staff = await h.member(A.storeId, 'karyawan', { 'toko.pengaturan': true, 'toko.blokir_nomor': true });
+    const phone = nextPhone();
+    expect(code(await h.request('POST', `${M(A)}/blocked-numbers`, staff.cookie, { phone }))).toEqual([403, 'tidak_diizinkan']);
+    const refused = await h.t.owner.db.select().from(h.s.auditLogs).where(and(
+      eq(h.s.auditLogs.storeId, A.storeId), eq(h.s.auditLogs.action, 'toko.blokir_nomor'), eq(h.s.auditLogs.result, 'ditolak')));
+    expect(refused.at(-1)).toMatchObject({ category: 'pengaturan', actorRole: 'karyawan', actorUserId: staff.user.id });
+
+    const unconfirmed = `__Host-bk_session=${(await createSession(h.t.app.db, A.owner.id, h.clock.now)).token}`;
+    const stale = (method: 'POST' | 'DELETE', url: string) => h.app.inject({
+      method, url, payload: method === 'POST' ? { phone } : undefined, headers: { cookie: unconfirmed, origin: WEB },
+    });
+    const none = await stale('POST', `${M(A)}/blocked-numbers`);
+    expect([none.statusCode, none.json().error.code]).toEqual([403, 'reauth_required']);
+    const lift = await stale('DELETE', `${M(A)}/blocked-numbers/${crypto.randomUUID()}`);
+    expect([lift.statusCode, lift.json().error.code]).toEqual([403, 'reauth_required']);
+    expect((await h.request('GET', `${M(A)}/blocked-numbers`, A.cookie)).json().items.map((i: { phone: string }) => i.phone)).not.toContain(phone);
   });
 
   it('asks a number to pay up front after two orders it did not pick up', async () => {

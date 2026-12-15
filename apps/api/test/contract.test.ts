@@ -142,6 +142,10 @@ describe('API contract', () => {
       'PUT M/wa-settings': 'wa.ubah',
       'DELETE M/wa-settings': 'wa.ubah',
       'POST M/wa-settings/test': 'toko.pengaturan',
+      // Looking at the blocked numbers is the owner's settings; blocking and lifting a block are sensitive (rule 4).
+      'GET M/blocked-numbers': 'toko.pengaturan',
+      'POST M/blocked-numbers': 'toko.blokir_nomor',
+      'DELETE M/blocked-numbers/:blockedId': 'toko.blokir_nomor',
     });
   });
 
