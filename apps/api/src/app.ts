@@ -181,7 +181,10 @@ export async function buildApp(options: AppOptions = {}) {
       db: services.db, now: services.now ?? (() => new Date()), webUrl: services.webUrl ?? 'http://localhost:3000', proofs: services.proofs,
       notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
     }),
-    ...adminStoresHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...adminStoresHandlers({
+      db: services.db, now: services.now ?? (() => new Date()),
+      notify: services.notify ?? (async () => { throw new Error('No notification queue configured'); }),
+    }),
     ...adminAuditHandlers({ db: services.db }),
     ...adminSupportHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...adminSubscriptionHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

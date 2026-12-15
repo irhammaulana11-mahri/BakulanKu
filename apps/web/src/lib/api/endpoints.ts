@@ -84,6 +84,7 @@ export const endpoints = {
   /* admin: stores and users (W-07a) */
   listAdminStores: { method: 'GET', path: '/v1/admin/stores', query: s.adminStoreQuery, response: s.adminStoreList },
   getAdminStore: { method: 'GET', path: '/v1/admin/stores/:targetStoreId', params: s.params.adminStoreId, response: s.adminStore },
+  setAdminStoreStatus: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/status', params: s.params.adminStoreId, body: s.storeStatusBody, response: s.adminStore },
   listAdminUsers: { method: 'GET', path: '/v1/admin/users', query: s.adminUserQuery, response: s.adminUserList },
   getAdminUser: { method: 'GET', path: '/v1/admin/users/:userId', params: s.params.adminUserId, response: s.adminUser },
 
@@ -261,6 +262,7 @@ export const endpoints = {
   updateStoreProfile: {
     method: 'PATCH', path: `${M}/profile`, params: s.params.storeId, body: s.storeProfileBody, response: s.storeProfile,
   },
+  reactivateStore: { method: 'POST', path: `${M}/reactivate`, params: s.params.storeId, response: s.storeProfile },
   listDailyPrices: {
     method: 'GET', path: `${M}/daily-prices`, params: s.params.storeId, query: s.dateQuery, response: s.dailyPriceList,
   },

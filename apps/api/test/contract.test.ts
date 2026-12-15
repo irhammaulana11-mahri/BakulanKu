@@ -38,6 +38,7 @@ describe('API contract', () => {
     const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today|subscription|invoices/.test(r.url));
     expect(admin.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
       'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
+      'POST /v1/admin/stores/:targetStoreId/status',
     ]);
     for (const route of admin) expect(route.auth).toBe('admin');
     const shown = JSON.stringify([s.adminStoreList, s.adminStore, s.adminUserList, s.adminUser].map((schema) => z.toJSONSchema(schema)));

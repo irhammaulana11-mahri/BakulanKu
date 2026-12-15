@@ -227,6 +227,72 @@ describe('GET /v1/admin/stores/:targetStoreId', () => {
   });
 });
 
+describe('POST /v1/admin/stores/:targetStoreId/status', () => {
+  const sent: { to: string; text: string }[] = [];
+  let statusApp: Awaited<ReturnType<typeof buildApp>>;
+  let statusStoreId: string;
+  let ownerPhone: string;
+
+  beforeAll(async () => {
+    const otp = createOtpService({
+      redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', keyPrefix: r.prefix, deliver: async () => {},
+    });
+    statusApp = await buildApp({
+      services: {
+        db: t.app.db, otp, now: () => clock.now, webUrl: WEB,
+        notify: async (m) => { sent.push({ to: m.to, text: m.text }); },
+      },
+      allowedOrigins: [WEB],
+    });
+    await statusApp.ready();
+    const store = await createStoreWithData(t.owner.db, 'toko-status', marketId);
+    statusStoreId = store.storeId;
+    ownerPhone = store.owner.phone;
+  });
+  afterAll(async () => statusApp?.close());
+  const callStatus = (storeId: string, body: object, cookie = cookies.admin!) =>
+    statusApp.inject({ method: 'POST', url: `/v1/admin/stores/${storeId}/status`, payload: body, headers: { origin: WEB, cookie } });
+
+  it('refuses a non-admin and a request with no reason', async () => {
+    expect((await callStatus(statusStoreId, { status: 'nonaktif', reason: 'Diduga toko palsu' }, cookies.owner)).statusCode).toBe(403);
+    expect((await callStatus(statusStoreId, { status: 'nonaktif' })).statusCode).toBe(400);
+    expect((await callStatus(statusStoreId, { status: 'nonaktif', reason: 'x' })).statusCode).toBe(400);
+  });
+
+  it('deactivates a store, audits it, tells the owner over WhatsApp, and hides it from the public', async () => {
+    const res = await callStatus(statusStoreId, { status: 'nonaktif', reason: 'Diduga toko palsu, menunggu verifikasi ulang' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      status: 'nonaktif', deactivatedBy: 'admin_platform', deactivationReason: 'Diduga toko palsu, menunggu verifikasi ulang',
+    });
+    const row = (await t.owner.db.select().from(s.stores).where(eq(s.stores.id, statusStoreId)))[0]!;
+    expect(row).toMatchObject({ status: 'nonaktif', deactivatedBy: 'admin_platform' });
+    const entries = await auditOf('toko', statusStoreId);
+    expect(entries.at(-1)).toMatchObject({
+      action: 'toko.dinonaktifkan_admin', actorUserId: adminId, actorRole: 'admin_platform', category: 'akun',
+      reason: 'Diduga toko palsu, menunggu verifikasi ulang', storeId: statusStoreId,
+    });
+    expect(sent).toEqual([{ to: ownerPhone, text: expect.stringContaining('dinonaktifkan oleh admin') }]);
+    // A store that is not `aktif` is hidden from the public catalogue (row-level security).
+    expect((await app.inject({ method: 'GET', url: '/v1/stores/toko-status', headers: { origin: WEB } })).statusCode).toBe(404);
+  });
+
+  it('reactivates a store, audits it, and tells the owner', async () => {
+    sent.length = 0;
+    const res = await callStatus(statusStoreId, { status: 'aktif', reason: 'Verifikasi ulang selesai, data valid' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'aktif', deactivatedBy: null, deactivationReason: null });
+    const entries = await auditOf('toko', statusStoreId);
+    expect(entries.at(-1)).toMatchObject({ action: 'toko.diaktifkan_admin', actorRole: 'admin_platform' });
+    expect(sent).toEqual([{ to: ownerPhone, text: expect.stringContaining('diaktifkan kembali') }]);
+  });
+
+  it('answers 404 for a store that does not exist', async () => {
+    const res = await callStatus('00000000-0000-4000-8000-000000000000', { status: 'nonaktif', reason: 'Alasan apa saja' });
+    expect(res.statusCode).toBe(404);
+  });
+});
+
 describe('GET /v1/admin/users', () => {
   it('lists users with a masked phone, whether they are an admin, and how many stores they work in', async () => {
     const res = await asAdmin('/v1/admin/users');

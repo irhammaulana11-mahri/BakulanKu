@@ -32,6 +32,9 @@ async function profileOf(tx: Transaction, storeId: string) {
     latitude: s.stores.latitude,
     longitude: s.stores.longitude,
     phone: s.stores.phone,
+    status: s.stores.status,
+    deactivatedBy: s.stores.deactivatedBy,
+    deactivationReason: s.stores.deactivationReason,
   }).from(s.stores).leftJoin(s.markets, eq(s.markets.id, s.stores.marketId)).where(eq(s.stores.id, storeId));
   return {
     ...row!,
@@ -100,6 +103,12 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
         });
       }
       return after;
+    }),
+
+    [`POST ${M}/reactivate`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const { storeId } = context(request).store;
+      await tx.execute(sql`select aktifkan_toko_sendiri(${storeId}::uuid)`);
+      return profileOf(tx, storeId);
     }),
   };
 }

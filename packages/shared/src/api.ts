@@ -204,13 +204,16 @@ export const adminStoreQuery = z.object({
   ...page,
 });
 const adminStoreOwner = z.object({ id, name: z.string(), phone: maskedPhone });
+/** Who turned the store off: the admin, or the system after 90 days with no completed transaction. Empty while active. */
+const deactivatedBy = z.enum(['admin_platform', 'sistem']).nullable();
 export const adminStoreList = list(z.object({
   id, slug: z.string(), name: z.string(), marketName: z.string().nullable(), status: z.enum(STORE_STATUSES),
   plan: z.enum(PLANS), owner: adminStoreOwner.nullable(), createdAt: dateTime,
 }));
 export const adminStore = z.object({
   id, slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(),
-  status: z.enum(STORE_STATUSES), plan: z.enum(PLANS), trialEndsAt: dateTime.nullable(),
+  status: z.enum(STORE_STATUSES), deactivatedBy, deactivationReason: z.string().nullable(),
+  plan: z.enum(PLANS), trialEndsAt: dateTime.nullable(),
   // The plan that applies now (trial and the end of the paid period counted) and the end of the paid period.
   // Always filled by the server; optional so older fixtures stay valid. `plan` stays the stored plan.
   effectivePlan: z.enum(PLANS).optional(), periodEndsAt: dateTime.nullable().optional(),
@@ -219,6 +222,8 @@ export const adminStore = z.object({
   productCount: z.int().describe('Jumlah produk yang tampil di katalog publik (aktif, di toko aktif)'),
   createdAt: dateTime,
 });
+/** Turn a store on or off (W-xx): reason is required and kept, so the owner sees why. */
+export const storeStatusBody = z.strictObject({ status: z.enum(STORE_STATUSES), reason });
 export const adminUserQuery = z.object({ q: z.string().trim().min(2).max(80).optional(), ...page });
 export const adminUserList = list(z.object({
   id, name: z.string(), phone: maskedPhone, isPlatformAdmin: z.boolean(), storeCount: z.int(), createdAt: dateTime,
@@ -810,6 +815,9 @@ export const storeProfile = z.object({
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
   phone: z.string(),
+  status: z.enum(STORE_STATUSES),
+  deactivatedBy,
+  deactivationReason: z.string().nullable(),
 });
 export const storeProfileBody = z.strictObject({
   name: name.optional(),

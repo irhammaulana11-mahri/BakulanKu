@@ -53,5 +53,15 @@ export function refusalFor(error: unknown): Refusal | null {
   if (pg.message?.includes('not a tobacco unit')) {
     return { status: 400, code: 'satuan_tembakau', message: 'Rokok hanya boleh dijual per bungkus, slop, atau dus.' };
   }
+  if (pg.message === 'store not found') return { status: 404, code: 'toko_tidak_terdaftar', message: 'Toko tidak ditemukan.' };
+  if (pg.message?.includes("only the store's owner can reactivate it")) {
+    return { status: 403, code: 'bukan_pemilik', message: 'Hanya pemilik toko yang bisa mengaktifkan kembali toko ini.' };
+  }
+  if (pg.message?.includes('only an admin can reactivate it')) {
+    return {
+      status: 409, code: 'toko_tidak_bisa_diaktifkan_sendiri',
+      message: 'Toko ini dinonaktifkan oleh admin, bukan otomatis. Hubungi kami lewat WhatsApp bantuan untuk mengaktifkannya kembali.',
+    };
+  }
   return null;
 }

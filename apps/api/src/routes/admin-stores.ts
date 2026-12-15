@@ -4,10 +4,11 @@
  * personal data. The guard lets only platform admins in; row-level security checks again.
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
-import { effectivePlan, normalizePhone, type apiSchema } from '@bakulanku/shared';
+import { effectivePlan, normalizePhone, storeDeactivatedMessage, storeReactivatedMessage, type apiSchema } from '@bakulanku/shared';
 import { and, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
+import type { OtpDelivery } from '../otp';
 import { asAdmin, badInput, escapeLike, type AdminDeps } from './admin-common';
 import { Refused } from './errors';
 
@@ -19,7 +20,11 @@ const st = s.stores;
 const us = s.users;
 const ms = s.memberships;
 
-export type AdminStoresDeps = AdminDeps & { now: () => Date };
+export type AdminStoresDeps = AdminDeps & {
+  now: () => Date;
+  /** Puts a WhatsApp message on the notification queue. */
+  notify: (message: OtpDelivery) => Promise<void>;
+};
 
 /** "+6281200000012" becomes "0812*****012": the first four and the last three digits are all an admin sees. */
 export function maskPhone(phone: string): string {
@@ -46,10 +51,37 @@ async function ownersOf(tx: Transaction, storeIds: string[]) {
 }
 
 const audit = (tx: Transaction, adminId: string, entry: {
-  action: string; objectType: string; objectId: string; storeId?: string;
+  action: string; objectType: string; objectId: string; storeId?: string; reason?: string;
 }) => tx.insert(s.auditLogs).values({
   actorUserId: adminId, actorRole: 'admin_platform', category: 'akun', result: 'berhasil', ...entry,
 });
+
+async function detailOf(tx: Transaction, deps: AdminStoresDeps, targetStoreId: string) {
+  const [store] = await tx.select({
+    id: st.id, slug: st.slug, name: st.name, stall: st.stall, marketName: s.markets.name, status: st.status,
+    deactivatedBy: st.deactivatedBy, deactivationReason: st.deactivationReason,
+    plan: s.subscriptions.plan, trialEndsAt: s.subscriptions.trialEndsAt, periodEndsAt: s.subscriptions.currentPeriodEndsAt,
+    acceptsOnlineOrders: st.acceptsOnlineOrders, createdAt: st.createdAt,
+  }).from(st)
+    .leftJoin(s.markets, eq(s.markets.id, st.marketId))
+    .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, sql`coalesce(${st.parentId}, ${st.id})`))
+    .where(eq(st.id, targetStoreId));
+  if (!store) throw new Refused(404, 'toko_tidak_terdaftar', 'Toko tidak ditemukan.');
+  const owner = (await ownersOf(tx, [store.id])).get(store.id) ?? null;
+  const [members] = await tx.select({ n: count() }).from(ms)
+    .where(and(eq(ms.storeId, store.id), inArray(ms.role, [...WORKING_ROLES])));
+  // Row-level security shows an admin only the products the public catalogue shows (active, in an active store).
+  const [products] = await tx.select({ n: count() }).from(s.products).where(eq(s.products.storeId, store.id));
+  return {
+    id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
+    status: store.status, deactivatedBy: store.deactivatedBy, deactivationReason: store.deactivationReason,
+    plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt?.toISOString() ?? null,
+    effectivePlan: effectivePlan({ plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt, periodEndsAt: store.periodEndsAt }, deps.now()),
+    periodEndsAt: store.periodEndsAt?.toISOString() ?? null,
+    acceptsOnlineOrders: store.acceptsOnlineOrders, owner, memberCount: members!.n, productCount: products!.n,
+    createdAt: store.createdAt.toISOString(),
+  };
+}
 
 export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handler> {
   return {
@@ -90,29 +122,33 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
 
     'GET /v1/admin/stores/:targetStoreId': (request, reply) => asAdmin(deps, request, reply, async (tx, adminId) => {
       const { targetStoreId } = request.params as z.infer<typeof apiSchema.params.adminStoreId>;
-      const [store] = await tx.select({
-        id: st.id, slug: st.slug, name: st.name, stall: st.stall, marketName: s.markets.name, status: st.status,
-        plan: s.subscriptions.plan, trialEndsAt: s.subscriptions.trialEndsAt, periodEndsAt: s.subscriptions.currentPeriodEndsAt,
-        acceptsOnlineOrders: st.acceptsOnlineOrders, createdAt: st.createdAt,
-      }).from(st)
-        .leftJoin(s.markets, eq(s.markets.id, st.marketId))
-        .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, sql`coalesce(${st.parentId}, ${st.id})`))
-        .where(eq(st.id, targetStoreId));
-      if (!store) throw new Refused(404, 'toko_tidak_terdaftar', 'Toko tidak ditemukan.');
-      const owner = (await ownersOf(tx, [store.id])).get(store.id) ?? null;
-      const [members] = await tx.select({ n: count() }).from(ms)
-        .where(and(eq(ms.storeId, store.id), inArray(ms.role, [...WORKING_ROLES])));
-      // Row-level security shows an admin only the products the public catalogue shows (active, in an active store).
-      const [products] = await tx.select({ n: count() }).from(s.products).where(eq(s.products.storeId, store.id));
-      await audit(tx, adminId, { action: 'admin.toko_dibuka', objectType: 'toko', objectId: store.id, storeId: store.id });
-      return {
-        id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
-        status: store.status, plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt?.toISOString() ?? null,
-        effectivePlan: effectivePlan({ plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt, periodEndsAt: store.periodEndsAt }, deps.now()),
-        periodEndsAt: store.periodEndsAt?.toISOString() ?? null,
-        acceptsOnlineOrders: store.acceptsOnlineOrders, owner, memberCount: members!.n, productCount: products!.n,
-        createdAt: store.createdAt.toISOString(),
-      };
+      const detail = await detailOf(tx, deps, targetStoreId);
+      await audit(tx, adminId, { action: 'admin.toko_dibuka', objectType: 'toko', objectId: detail.id, storeId: detail.id });
+      return detail;
+    }),
+
+    'POST /v1/admin/stores/:targetStoreId/status': (request, reply) => asAdmin(deps, request, reply, async (tx, adminId) => {
+      const { targetStoreId } = request.params as z.infer<typeof apiSchema.params.adminStoreId>;
+      const { status, reason } = request.body as z.infer<typeof apiSchema.storeStatusBody>;
+      const [before] = await tx.select({ name: st.name }).from(st).where(eq(st.id, targetStoreId));
+      if (!before) throw new Refused(404, 'toko_tidak_terdaftar', 'Toko tidak ditemukan.');
+      await tx.execute(sql`select admin_ubah_status_toko(${targetStoreId}::uuid, ${status}::status_toko, ${reason})`);
+      await audit(tx, adminId, {
+        action: status === 'nonaktif' ? 'toko.dinonaktifkan_admin' : 'toko.diaktifkan_admin',
+        objectType: 'toko', objectId: targetStoreId, storeId: targetStoreId, reason,
+      });
+      const owner = (await ownersOf(tx, [targetStoreId])).get(targetStoreId);
+      // `ownersOf` masks the number for the admin's own screen; the queue needs the real one from the user's own row.
+      const full = owner && (await tx.select({ phone: us.phone }).from(us).where(eq(us.id, owner.id)))[0];
+      if (full) {
+        await deps.notify({
+          to: full.phone,
+          text: status === 'nonaktif'
+            ? storeDeactivatedMessage({ storeName: before.name, reason, byAdmin: true })
+            : storeReactivatedMessage({ storeName: before.name }),
+        });
+      }
+      return detailOf(tx, deps, targetStoreId);
     }),
 
     'GET /v1/admin/users': (request, reply) => asAdmin(deps, request, reply, async (tx) => {

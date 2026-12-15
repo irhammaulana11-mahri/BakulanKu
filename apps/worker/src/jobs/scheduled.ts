@@ -1,5 +1,7 @@
 import { loggableError, type Database } from '@bakulanku/db';
-import { formatRupiah, orderLapsedMessage, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS } from '@bakulanku/shared';
+import {
+  formatRupiah, orderLapsedMessage, storeDeactivatedMessage, STORE_INACTIVE_DAYS, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS,
+} from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
 import { failureReason, handleNotification, isGatewayFault, type NotificationResult } from './notification';
@@ -135,6 +137,33 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
       }
       const extra = (unrecorded ? `, ${unrecorded} belum tercatat` : '') + (causes.size ? ` (${[...causes].join(', ')})` : '');
       log(`Pengingat bon: ${sent} terkirim, ${failed} gagal${extra}`);
+    },
+  },
+  nonaktifkan_toko_pasif: {
+    pattern: '0 4 * * *',
+    // The database decides who is pasif (status aktif, no completed order in STORE_INACTIVE_DAYS, or none ever since
+    // it was created), turns them off and writes the audit row itself. Only the owner's number and the store name
+    // come back, to tell them; only counts are logged.
+    run: async () => {
+      const now = (deps.now ?? (() => new Date()))();
+      const rows = (await db.execute(sql`select * from nonaktifkan_toko_pasif(make_interval(days => ${STORE_INACTIVE_DAYS}), ${now.toISOString()}::timestamptz)`))
+        .rows as unknown as { toko_id: string; nama_toko: string; no_wa_pemilik: string }[];
+      let told = 0;
+      let failed = 0;
+      for (const row of rows) {
+        try {
+          const text = storeDeactivatedMessage({
+            storeName: row.nama_toko, reason: `Tidak ada transaksi selesai dalam ${STORE_INACTIVE_DAYS} hari terakhir`, byAdmin: false,
+          });
+          await handleNotification({ to: row.no_wa_pemilik, text, storeId: row.toko_id }, deps.sender, `toko-nonaktif-${row.toko_id}`, deps.stores);
+          told += 1;
+          note();
+        } catch (error) {
+          failed += 1;
+          note(error, row.toko_id, 'toko');
+        }
+      }
+      if (rows.length) log(`Toko nonaktif otomatis: ${rows.length}, pemilik dikabari ${told}, gagal ${failed}`);
     },
   },
   ingatkan_tagihan: {

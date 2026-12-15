@@ -68,6 +68,7 @@
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |
 | `GET /v1/admin/stores` | Daftar toko, bisa dicari dan disaring | admin |
 | `GET /v1/admin/stores/{targetStoreId}` | Detail toko tanpa data keuangan (pembukaan dicatat di audit) | admin |
+| `POST /v1/admin/stores/{targetStoreId}/status` | Nonaktifkan atau aktifkan toko (alasan wajib, diaudit, pemilik dikabari lewat WhatsApp) | admin |
 | `GET /v1/admin/users` | Daftar pengguna, bisa dicari | admin |
 | `GET /v1/admin/users/{userId}` | Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/support-access` | Buka akses bantuan ke satu toko (tiket dan alasan wajib, maksimal 8 jam, tercatat di audit) | admin |
@@ -160,6 +161,7 @@
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/profile` | Profil lapak, pasar, los, dan titik koordinat peta | `toko.pengaturan` |
 | `PATCH /v1/merchant/stores/{storeId}/profile` | Ubah nama lapak, pasar, los, kategori, dan titik koordinat (tanpa nomor HP) | `toko.pengaturan` |
+| `POST /v1/merchant/stores/{storeId}/reactivate` | Aktifkan kembali toko yang nonaktif otomatis karena tidak ada transaksi 90 hari (bukan yang dinonaktifkan admin) | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |
 | `GET /v1/merchant/stores/{storeId}/qris` | QRIS statis milik toko (kodenya juga terlihat pembeli yang memesan) | `toko.pengaturan` |

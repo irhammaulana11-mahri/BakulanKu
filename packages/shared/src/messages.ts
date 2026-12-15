@@ -144,6 +144,18 @@ export const registrationRejectedMessage = ({ storeName, reason, link }: { store
   `Maaf, pendaftaran ${inline(storeName)} di BakulanKu belum bisa kami setujui.\nAlasan: ${inline(reason, 200)}\n\n` +
   `Kalau datanya sudah dibetulkan, Anda bisa daftar lagi di sini:\n${link}`;
 
+/** Sent to the owner when a store is turned off: by an admin (for cause) or by the system (90 days with no completed transaction). */
+export const storeDeactivatedMessage = ({ storeName, reason, byAdmin }: { storeName: string; reason: string; byAdmin: boolean }) =>
+  byAdmin
+    ? `Toko ${inline(storeName)} di BakulanKu dinonaktifkan oleh admin.\nAlasan: ${inline(reason, 200)}\n\n` +
+      `Toko tidak tampil lagi di pencarian pembeli. Hubungi kami lewat WhatsApp bantuan kalau ada pertanyaan.`
+    : `Toko ${inline(storeName)} di BakulanKu nonaktif otomatis.\nAlasan: ${inline(reason, 200)}\n\n` +
+      `Toko tidak tampil lagi di pencarian pembeli sampai Anda aktifkan lagi dari halaman Profil Toko.`;
+
+/** Sent to the owner when an admin turns a store back on. */
+export const storeReactivatedMessage = ({ storeName }: { storeName: string }) =>
+  `Toko ${inline(storeName)} di BakulanKu sudah diaktifkan kembali oleh admin dan tampil lagi di pencarian pembeli.`;
+
 /** Sent to the merchant once the buyer has answered every substitute. `total` is null when nothing is left. */
 export const substituteAnsweredMessage = ({ orderNumber, buyerName, total }: {
   orderNumber: string; buyerName: string; total: Rupiah | null;

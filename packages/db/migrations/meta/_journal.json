@@ -351,6 +351,13 @@
       "when": 1798727803972,
       "tag": "0049_nomor_diblokir_pemilik",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798814203972,
+      "tag": "0050_toko_nonaktif",
+      "breakpoints": true
     }
   ]
 }

@@ -134,12 +134,17 @@ export const stores = pgTable('toko', {
   /** Empty for a main stall. A further stall of the same owner points at its main stall, whose subscription it shares (feature 6). */
   parentId: uuid('induk_id').references((): AnyPgColumn => stores.id),
   createdAt: createdAt(),
+  /** Who turned the store off (migration 0050): the admin, or the system after 90 days with no completed order. Empty while active. */
+  deactivatedBy: text('dinonaktifkan_oleh'),
+  deactivationReason: text('alasan_nonaktif'),
+  deactivatedAt: at('dinonaktifkan_pada'),
 }, (t) => [
   index('toko_pasar_idx').on(t.marketId),
   // No two stalls share a name, whatever the case or spaces (migration 0044).
   uniqueIndex('toko_nama_unik').on(sql`lower(regexp_replace(btrim(${t.name}), '\\s+', ' ', 'g'))`),
   index('toko_induk_idx').on(t.parentId),
   check('toko_induk_bukan_diri', sql`${t.parentId} IS NULL OR ${t.parentId} <> ${t.id}`),
+  check('toko_nonaktif_oleh', sql`${t.deactivatedBy} IS NULL OR ${t.deactivatedBy} IN ('admin_platform', 'sistem')`),
 ]);
 
 export const storeBankAccounts = pgTable('rekening_toko', {

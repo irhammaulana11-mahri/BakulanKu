@@ -161,3 +161,5 @@ export const NO_SHOW_WINDOW_DAYS = 90;
 export const UNCONFIRMED_ORDER_MINUTES = 60;
 /** An order waiting for a prepayment, with no money and no proof to look at, is cancelled after this long. */
 export const UNPAID_ORDER_HOURS = 24;
+/** A store with no completed order this long is turned off automatically (PO decision, 16 Des 2026). */
+export const STORE_INACTIVE_DAYS = 90;

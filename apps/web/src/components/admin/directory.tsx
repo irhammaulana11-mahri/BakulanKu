@@ -11,9 +11,11 @@ import {
   Lock,
   MessageCircle,
   Phone,
+  Power,
   Search,
   ShieldAlert,
   ShieldCheck,
+  ShieldOff,
   Store as StoreIcon,
   User as UserIcon,
   Users,
@@ -22,6 +24,7 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { FormError } from '@/components/form-error';
 import { useAdminRefresh } from './admin-shell';
 import { AdminStatCard } from './stat-card';
 import { SubscriptionPanel } from './subscription-panel';
@@ -32,8 +35,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
+import { TextAreaField } from '@/components/ui/text-area-field';
 import { TextField } from '@/components/ui/text-field';
 import { api, type ResponseOf } from '@/lib/api';
+import { errorMessage } from '@/lib/api/errors';
 import { isAccessLost } from '@/app/(admin)/admin/access';
 import { formatTime } from '@/app/(admin)/admin/labels';
 import { planLine } from '@/lib/admin/subscription-form';
@@ -497,10 +502,66 @@ function initials(name: string): string {
     .join('') || 'PG';
 }
 
+/** Asks for a mandatory reason before the store's status changes, since the owner sees it and it goes to the audit log. */
+function StatusDialog({ nextStatus, onConfirm, onCancel }: {
+  nextStatus: 'aktif' | 'nonaktif'; onConfirm: (reason: string) => Promise<void>; onCancel: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string>();
+  const valid = reason.trim().length >= 3;
+
+  const submit = async () => {
+    if (!valid || saving) return;
+    setSaving(true);
+    setFormError(undefined);
+    try {
+      await onConfirm(reason.trim());
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div aria-hidden onClick={() => !saving && onCancel()} className="fixed inset-0 bg-foreground/50 backdrop-blur-xs" />
+      <div role="alertdialog" aria-modal="true" className="relative z-10 w-full max-w-md rounded-2xl border bg-card p-6 shadow-xl">
+        <h2 className="text-lg font-extrabold leading-snug">
+          {nextStatus === 'nonaktif' ? 'Nonaktifkan toko ini?' : 'Aktifkan kembali toko ini?'}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {nextStatus === 'nonaktif'
+            ? 'Toko hilang dari pencarian dan peta pembeli. Pemilik tetap bisa masuk ke dashboard, dan diberi tahu lewat WhatsApp.'
+            : 'Toko tampil lagi di pencarian dan peta pembeli. Pemiliknya diberi tahu lewat WhatsApp.'}
+        </p>
+        <div className="mt-4">
+          <TextAreaField
+            label="Alasan (wajib, akan dikirim ke pemilik dan tercatat di audit)"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={300}
+            hint="Minimal 3 huruf."
+          />
+        </div>
+        <FormError message={formError} />
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>Batal</Button>
+          <Button type="button" variant={nextStatus === 'nonaktif' ? 'destructive' : 'default'} loading={saving} disabled={!valid} onClick={submit}>
+            Ya, {nextStatus === 'nonaktif' ? 'nonaktifkan' : 'aktifkan'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string }) {
   const { data, error, loading, reload, lost, setData } = useDetail(
     () => api.request('getAdminStore', { params: { targetStoreId: storeId } }), `store-${storeId}`, onAccessLost);
   const [tab, setTab] = useState<'info' | 'billing' | 'support'>('info');
+  const [statusDialog, setStatusDialog] = useState<'aktif' | 'nonaktif' | null>(null);
 
   if (data) {
     const activePlan = data.effectivePlan ?? data.plan;
@@ -532,6 +593,12 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                 <p className="mt-1 text-sm text-muted-foreground">
                   /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
                 </p>
+                {data.status === 'nonaktif' && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nonaktif {data.deactivatedBy === 'sistem' ? 'otomatis oleh sistem' : 'oleh admin'}
+                    {data.deactivationReason ? `: ${data.deactivationReason}` : ''}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -571,10 +638,41 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                     </a>
                   </Button>
                 )}
+                {data.status === 'aktif' ? (
+                  <Button
+                    type="button" variant="ghost"
+                    className="w-full gap-1.5 whitespace-nowrap border border-border bg-card text-xs text-destructive hover:bg-surface sm:w-auto"
+                    onClick={() => setStatusDialog('nonaktif')}
+                  >
+                    <ShieldOff aria-hidden className="size-3.5" />
+                    Nonaktifkan toko
+                  </Button>
+                ) : (
+                  <Button
+                    type="button" variant="ghost"
+                    className="w-full gap-1.5 whitespace-nowrap border border-border bg-card text-xs text-foreground hover:bg-surface sm:w-auto"
+                    onClick={() => setStatusDialog('aktif')}
+                  >
+                    <Power aria-hidden className="size-3.5 text-success-strong" />
+                    Aktifkan toko
+                  </Button>
+                )}
               </div>
             </div>
           </div>
         </section>
+
+        {statusDialog && (
+          <StatusDialog
+            nextStatus={statusDialog}
+            onCancel={() => setStatusDialog(null)}
+            onConfirm={async (reason) => {
+              const updated = await api.request('setAdminStoreStatus', { params: { targetStoreId: storeId }, body: { status: statusDialog, reason } });
+              setData(updated);
+              setStatusDialog(null);
+            }}
+          />
+        )}
 
         <div className="overflow-x-auto pb-1">
           <AdminTabs

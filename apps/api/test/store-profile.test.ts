@@ -109,6 +109,37 @@ describe('the profile of a stall', () => {
   });
 });
 
+describe('POST .../reactivate', () => {
+  const reactivateUrl = (storeId: string) => `/v1/merchant/stores/${storeId}/reactivate`;
+  const reactivate = (cookie = A.cookie, storeId = A.storeId) => h.request('POST', reactivateUrl(storeId), cookie);
+  const setDeactivated = (storeId: string, deactivatedBy: 'sistem' | 'admin_platform') => h.t.owner.db.update(h.s.stores)
+    .set({ status: 'nonaktif', deactivatedBy, deactivationReason: 'Alasan uji' }).where(eq(h.s.stores.id, storeId));
+
+  it('reactivates a store the system turned off, and clears the reason', async () => {
+    await setDeactivated(A.storeId, 'sistem');
+    const res = await reactivate();
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'aktif', deactivatedBy: null, deactivationReason: null });
+  });
+
+  it('refuses to reactivate a store an admin turned off, and a store that is not off at all', async () => {
+    await setDeactivated(A.storeId, 'admin_platform');
+    const admin = await reactivate();
+    expect(admin.statusCode).toBe(409);
+    expect((await read()).json()).toMatchObject({ status: 'nonaktif', deactivatedBy: 'admin_platform' });
+    await h.t.owner.db.update(h.s.stores).set({ status: 'aktif', deactivatedBy: null, deactivationReason: null }).where(eq(h.s.stores.id, A.storeId));
+    expect((await reactivate()).statusCode).toBe(409);
+  });
+
+  it('is for the owner only and keeps stores apart', async () => {
+    await setDeactivated(B.storeId, 'sistem');
+    const plain = await h.member(B.storeId, 'karyawan', { 'toko.pengaturan': true });
+    expect((await reactivate(plain.cookie, B.storeId)).statusCode).toBe(403);
+    expect((await reactivate(A.cookie, B.storeId)).statusCode).toBe(404);
+    expect((await reactivate(B.cookie, B.storeId)).statusCode).toBe(200);
+  });
+});
+
 describe('PATCH /v1/me', () => {
   const rename = (body: object, cookie = A.cookie) => h.request('PATCH', '/v1/me', cookie, body);
 

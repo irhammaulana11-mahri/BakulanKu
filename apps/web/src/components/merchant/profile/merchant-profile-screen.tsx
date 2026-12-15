@@ -76,6 +76,8 @@ function MerchantProfileInner() {
   const [savingStore, setSavingStore] = useState(false);
   const [storeNameError, setStoreNameError] = useState<string>();
   const [storeFeedback, setStoreFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const [reactivating, setReactivating] = useState(false);
+  const [reactivateError, setReactivateError] = useState<string>();
 
   useEffect(() => {
     const p = storeProfile.data;
@@ -176,6 +178,19 @@ function MerchantProfileInner() {
     }
   }
 
+  async function handleReactivate() {
+    setReactivating(true);
+    setReactivateError(undefined);
+    try {
+      const updated = await api.request('reactivateStore', { params: { storeId: store.storeId } });
+      setSavedStore(updated);
+    } catch (failure) {
+      setReactivateError(errorMessage(failure));
+    } finally {
+      setReactivating(false);
+    }
+  }
+
   const hasCoords = latitude !== null && longitude !== null;
 
   return (
@@ -262,7 +277,25 @@ function MerchantProfileInner() {
               ) : !savedStore ? (
                 <StatusBlock kind="loading" title="Memuat profil lapak…" />
               ) : (
-                <form onSubmit={saveStore} className="space-y-8 border-t pt-8">
+                <div className="space-y-8 border-t pt-8">
+                  {savedStore.status === 'nonaktif' && (
+                    <StatusBlock
+                      kind="error"
+                      title={savedStore.deactivatedBy === 'sistem' ? 'Toko Anda nonaktif otomatis' : 'Toko Anda dinonaktifkan oleh admin'}
+                      description={
+                        savedStore.deactivatedBy === 'sistem'
+                          ? `Toko tidak muncul di pencarian pembeli sampai Anda aktifkan lagi. Alasan: ${savedStore.deactivationReason ?? 'tidak ada transaksi 90 hari terakhir'}.`
+                          : `Toko tidak muncul di pencarian pembeli. Alasan: ${savedStore.deactivationReason ?? '-'}. Hubungi kami lewat WhatsApp bantuan untuk mengaktifkannya kembali.`
+                      }
+                      action={savedStore.deactivatedBy === 'sistem' ? (
+                        <div className="space-y-2">
+                          <Button type="button" loading={reactivating} onClick={handleReactivate}>Aktifkan toko saya</Button>
+                          {reactivateError && <p className="text-sm text-destructive">{reactivateError}</p>}
+                        </div>
+                      ) : undefined}
+                    />
+                  )}
+                  <form onSubmit={saveStore} className="space-y-8">
                   <ProfileSection
                     title="Informasi Lapak"
                     description="Nama toko, pasar, los, dan kategori utama yang tampil di halaman publik lapak dan hasil pencarian."
@@ -453,7 +486,8 @@ function MerchantProfileInner() {
                       </div>
                     </ProfileSection>
                   </div>
-                </form>
+                  </form>
+                </div>
               )}
             </div>
           )}
