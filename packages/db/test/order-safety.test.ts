@@ -17,6 +17,7 @@ const minutes = (m: number) => new Date(NOW.getTime() - m * 60_000);
 type Tx = Parameters<Parameters<typeof withContext>[2]>[0];
 const asBuyer = <T>(token: string, work: (tx: Tx) => Promise<T>) => withContext(t.app.db, { orderTokenHash: token }, work);
 const asOwner = <T>(store: typeof A, work: (tx: Tx) => Promise<T>) => withContext(t.app.db, { userId: store.owner.id, storeId: store.storeId }, work);
+const asStaff = <T>(userId: string, store: typeof A, work: (tx: Tx) => Promise<T>) => withContext(t.app.db, { userId, storeId: store.storeId }, work);
 const causeOf = (promise: Promise<unknown>) => promise.then(() => 'allowed', (error: { cause?: Error }) => error.cause?.message ?? String(error));
 const phone = () => `+62812950${String(++n).padStart(5, '0')}`;
 
@@ -145,6 +146,19 @@ describe('limits on a number', () => {
     expect(await causeOf(asOwner(A, (tx) => tx.insert(s.blockedNumbers).values({ storeId: A.storeId, phone: phone(), createdBy: B.owner.id })))).toMatch(/row-level security/);
     await asOwner(A, (tx) => tx.delete(s.blockedNumbers).where(eq(s.blockedNumbers.phone, hp)));
     expect(await limit(A, hp)).toBeNull();
+  });
+
+  it('is owner-only to add or lift, even for the store\'s own staff (toko.blokir_nomor, sensitive at the API, a second door at the database)', async () => {
+    const hp = phone();
+    const staff = await createUser(t.owner.db, `Karyawan ${++n}`);
+    await t.owner.db.insert(s.memberships).values({ userId: staff.id, storeId: A.storeId, role: 'karyawan' });
+    expect(await causeOf(asStaff(staff.id, A, (tx) => tx.insert(s.blockedNumbers).values({ storeId: A.storeId, phone: hp, createdBy: staff.id })))).toMatch(/row-level security/);
+    await asOwner(A, (tx) => tx.insert(s.blockedNumbers).values({ storeId: A.storeId, phone: hp, createdBy: A.owner.id }));
+    expect(await asStaff(staff.id, A, (tx) => tx.select().from(s.blockedNumbers).where(eq(s.blockedNumbers.phone, hp)))).toHaveLength(1);
+    // A DELETE a policy's USING excludes just matches nothing, no error: staff's attempt quietly deletes zero rows, and the block stays.
+    await asStaff(staff.id, A, (tx) => tx.delete(s.blockedNumbers).where(eq(s.blockedNumbers.phone, hp)));
+    expect(await asOwner(A, (tx) => tx.select().from(s.blockedNumbers).where(eq(s.blockedNumbers.phone, hp)))).toHaveLength(1);
+    await asOwner(A, (tx) => tx.delete(s.blockedNumbers).where(eq(s.blockedNumbers.phone, hp)));
   });
 
   it('asks for a prepayment after two no-shows within 90 days', async () => {
