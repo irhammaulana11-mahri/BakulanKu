@@ -27,24 +27,20 @@ function escapeHtml(text: string): string {
 }
 
 function storeMarkerIcon(item: StoreItem, selected: boolean): L.DivIcon {
-  const ring = selected ? '#B5562E' : item.isOpen ? '#5C6B3A' : '#8F3F1E';
   const size = selected ? 42 : 34;
-  const labelBg = selected ? '#B5562E' : '#FFFFFF';
-  const labelColor = selected ? '#FFFFFF' : '#2B2118';
-  const labelBorder = selected ? '#8F3F1E' : '#E7DCC6';
+  const state = selected ? 'bk-pin--selected' : item.isOpen ? 'bk-pin--open' : '';
 
+  // Styled by classes in globals.css: the strict CSP refuses inline style attributes.
   return L.divIcon({
     className: 'bakulanku-store-pin',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `
-      <div style="position:relative;display:flex;flex-direction:column;align-items:center;pointer-events:auto;">
-        <div style="width:${size}px;height:${size}px;border-radius:9999px;background:#FFFFFF;border:3px solid ${ring};box-shadow:0 3px 10px rgba(43,33,24,0.28);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-          <img src="/images/bakulanku-icon.png" alt="" style="width:${Math.round(size * 0.68)}px;height:${Math.round(size * 0.68)}px;object-fit:contain;border-radius:6px;" />
+      <div class="bk-pin ${state}">
+        <div class="bk-pin__ring">
+          <img class="bk-pin__icon" src="/images/bakulanku-icon.png" alt="" />
         </div>
-        <div style="margin-top:3px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 7px;border-radius:9999px;background:${labelBg};color:${labelColor};border:1px solid ${labelBorder};font-size:11px;font-weight:800;line-height:1.2;box-shadow:0 2px 6px rgba(43,33,24,0.16);">
-          ${escapeHtml(item.name)}
-        </div>
+        <div class="bk-pin__label">${escapeHtml(item.name)}</div>
       </div>
     `,
   });
@@ -55,15 +51,11 @@ function userDotIcon(): L.DivIcon {
     className: 'bakulanku-user-dot',
     iconSize: [22, 22],
     iconAnchor: [11, 11],
-    html: `
-      <div style="width:22px;height:22px;border-radius:9999px;background:rgba(37,99,235,0.22);display:flex;align-items:center;justify-content:center;">
-        <div style="width:12px;height:12px;border-radius:9999px;background:#2563EB;border:2.5px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.3);"></div>
-      </div>
-    `,
+    html: '<div class="bk-user-dot"><div class="bk-user-dot__core"></div></div>',
   });
 }
 
-/** Full-viewport Google Maps view with BakulanKu store pins and visitor auto-geolocation. */
+/** Full-viewport map view with BakulanKu store pins and visitor auto-geolocation. */
 export function StoresMap({ items, selectedSlug, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -116,10 +108,10 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}', {
-      subdomains: ['0', '1', '2', '3'],
-      attribution: '&copy; Google Maps',
-      maxZoom: 20,
+    // OpenStreetMap's own tile server, with the credit its usage policy asks for.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
+      maxZoom: 19,
     }).addTo(map);
 
     const userLayer = L.layerGroup().addTo(map);
@@ -197,7 +189,7 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
 
   return (
     <div className="relative h-full w-full bg-surface">
-      <div ref={containerRef} className="z-0 h-full w-full" aria-label="Peta Google Maps lokasi lapak" />
+      <div ref={containerRef} className="z-0 h-full w-full" aria-label="Peta lokasi lapak" />
 
       <button
         type="button"

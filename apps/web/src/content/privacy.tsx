@@ -178,9 +178,14 @@ export const privacyPage: InfoPageContent = {
               <strong>Cloudflare</strong>, layanan jaringan yang mengantar dan melindungi lalu lintas situs. Permintaan dari
               HP Anda, termasuk alamat IP, melewati jaringan ini.
             </Item>
+            <Item>
+              <strong>OpenStreetMap</strong>, penyedia gambar peta di halaman &quot;Cari lapak&quot; dan di pemilih lokasi lapak. Saat peta dibuka, HP Anda meminta
+              potongan gambar peta langsung ke server OpenStreetMap, sehingga alamat IP dan area peta yang Anda lihat sampai ke
+              sana. Lokasi GPS Anda, bila Anda mengizinkan, hanya dipakai di HP untuk memusatkan peta dan tidak dikirim ke mana pun.
+            </Item>
           </List>
           <P>
-            Jaringan Cloudflare dan WhatsApp dapat memproses data di luar Indonesia. Data pesanan, buku kas, dan akun Anda
+            Jaringan Cloudflare, WhatsApp, dan OpenStreetMap dapat memproses data di luar Indonesia. Data pesanan, buku kas, dan akun Anda
             tetap disimpan di server di Indonesia.
           </P>
           <P>Selain pihak di atas, kami tidak membagikan data pribadi Anda, kecuali bila diwajibkan hukum.</P>

@@ -38,3 +38,29 @@ test('says plainly when nothing is found', async ({ page }) => {
   await page.goto('/cari?q=tidak-ada');
   await expect(page.getByText('Lapak tidak ditemukan')).toBeVisible();
 });
+
+test('the map takes its tiles from OpenStreetMap only, and the pins are styled under the strict CSP', async ({ page }) => {
+  const ONE_PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
+  const requested: string[] = [];
+  const violations: string[] = [];
+  page.on('console', (message) => { if (/Content Security Policy/i.test(message.text())) violations.push(message.text()); });
+  await page.route('https://tile.openstreetmap.org/**', (route) => {
+    requested.push(route.request().url());
+    return route.fulfill({ contentType: 'image/png', body: ONE_PIXEL_PNG });
+  });
+  page.on('request', (request) => { if (/google/.test(new URL(request.url()).hostname)) requested.push(request.url()); });
+  await mockApi(page, {
+    'GET /v1/markets': () => ok(apiSchema.marketList, { items: [] }),
+    'GET /v1/search/stores': () => ok(apiSchema.storeSearchResult, { items: [{ ...item, latitude: -6.9175, longitude: 107.6191 }], nextCursor: null }),
+  });
+  await page.goto('/cari');
+  const ring = page.locator('.bk-pin__ring').first();
+  await expect(ring).toBeVisible();
+  // Inline style attributes are refused by the CSP, so these sizes can only come from the stylesheet.
+  expect(await ring.evaluate((el) => getComputedStyle(el).width)).toBe('34px');
+  await expect(page.locator('.bk-pin__label').first()).toHaveText('Sayur Segar Bu Siti');
+  await expect.poll(() => requested.length).toBeGreaterThan(0);
+  expect(requested.every((url) => url.startsWith('https://tile.openstreetmap.org/'))).toBe(true);
+  await expect(page.getByText('OpenStreetMap').first()).toBeAttached();
+  expect(violations).toEqual([]);
+});

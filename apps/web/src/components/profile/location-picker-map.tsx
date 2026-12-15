@@ -17,10 +17,11 @@ function pickerPin(): L.DivIcon {
     className: 'bakulanku-picker-pin',
     iconSize: [34, 34],
     iconAnchor: [17, 34],
-    html: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 2px 4px rgba(43,33,24,0.3));">
-      <path d="M12 2C7.86 2 4.5 5.36 4.5 9.5C4.5 14.9 12 22 12 22C12 22 19.5 14.9 19.5 9.5C19.5 5.36 16.14 2 12 2Z" fill="#B5562E" stroke="#FFFFFF" stroke-width="1.8"/>
-      <circle cx="12" cy="9.5" r="3" fill="#FFFFFF"/>
-    </svg>`,
+    // Styled by classes in globals.css: the strict CSP refuses inline style attributes.
+    html: `<svg class="bk-picker-pin" width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path class="bk-picker-pin__body" d="M12 2C7.86 2 4.5 5.36 4.5 9.5C4.5 14.9 12 22 12 22C12 22 19.5 14.9 19.5 9.5C19.5 5.36 16.14 2 12 2Z" stroke-width="1.8"/>
+      <circle class="bk-picker-pin__dot" cx="12" cy="9.5" r="3"/>
+    </svg>`
   });
 }
 
@@ -44,10 +45,9 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
       scrollWheelZoom: true,
     });
 
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}', {
-      subdomains: ['0', '1', '2', '3'],
-      attribution: '&copy; Google Maps',
-      maxZoom: 20,
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
+      maxZoom: 19,
     }).addTo(map);
 
     map.on('click', (event: L.LeafletMouseEvent) => {
