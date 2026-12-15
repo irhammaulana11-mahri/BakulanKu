@@ -3,7 +3,7 @@
  * a drift (a role the setup does not make, a service that reads the wrong secret file) would only show on the server.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -184,5 +184,15 @@ describe('the nginx site behind the tunnel', () => {
     expect(site).not.toMatch(/^\s*listen (\[::\]:)?80;/m);
     expect(setup).toMatch(/BK_LISTEN:-127\.0\.0\.1:80/);
     expect(setup).toMatch(/s\|@LISTEN@\|\$listen\|g/);
+  });
+});
+
+describe('the deploy scripts', () => {
+  // Found on the first server (15 Des 2026): backup-request.sh was not executable, so the timer failed every minute with 203/EXEC.
+  it('are all executable, except lib.sh which is only sourced', () => {
+    const scripts = readdirSync(path.join(root, 'deploy')).filter((name) => name.endsWith('.sh') && name !== 'lib.sh');
+    expect(scripts.length).toBeGreaterThan(8);
+    const plain = scripts.filter((name) => (statSync(path.join(root, 'deploy', name)).mode & 0o111) === 0);
+    expect(plain).toEqual([]);
   });
 });
