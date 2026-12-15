@@ -58,6 +58,8 @@ sudo /var/www/bakulanku/src/deploy/update.sh      # build, migrasi, nyalakan, pe
 `setup.sh` berhenti **sebelum mengubah apa pun** kalau port, nama role, nama database, atau nomor database Redis
 sudah dipakai.
 
+Situs nginx mendengarkan di `127.0.0.1:80`, sama dengan situs lain di tunnel yang sama (nginx memilih server berdasarkan alamat dan port lebih dulu, baru nama; situs `listen 80` tidak akan pernah dijangkau di samping situs `127.0.0.1:80`). Hanya bila semua situs lain mendengarkan di semua alamat, pasang dengan `BK_LISTEN=80`.
+
 Lalu di Cloudflare:
 
 1. Tunnel → Public hostname: `bakulanku.bolinggo.org` → `http://localhost:80`.

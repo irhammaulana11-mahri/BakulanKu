@@ -175,3 +175,14 @@ describe('lib.sh on a first install', () => {
     expect(run.stdout.trim()).toBe('port=5433');
   });
 });
+
+describe('the nginx site behind the tunnel', () => {
+  const site = read('deploy/nginx/bakulanku.conf');
+  // Found on the first server (15 Des 2026): `listen 80` beside another site on 127.0.0.1:80 was never reached.
+  it('listens where the tunnel connects, not on every address, and setup fills it in', () => {
+    expect(site).toMatch(/^\s*listen @LISTEN@;$/m);
+    expect(site).not.toMatch(/^\s*listen (\[::\]:)?80;/m);
+    expect(setup).toMatch(/BK_LISTEN:-127\.0\.0\.1:80/);
+    expect(setup).toMatch(/s\|@LISTEN@\|\$listen\|g/);
+  });
+});

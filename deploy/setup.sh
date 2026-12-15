@@ -36,7 +36,9 @@ policy=$(redis-cli config get maxmemory-policy 2>/dev/null | tail -1 || true)
 [ "$policy" = noeviction ] || echo "PERINGATAN: maxmemory-policy Redis '$policy'. Antrean pesan butuh 'noeviction'."
 
 # --- Web server first: if nginx refuses the site, nothing else has been changed yet ------------------
-sed "s|@DOMAIN@|$DOMAIN|g" nginx/bakulanku.conf > /etc/nginx/sites-available/bakulanku
+listen=${BK_LISTEN:-127.0.0.1:80}
+[[ $listen =~ ^([0-9.]+:)?[0-9]{1,5}$ ]] || die "BK_LISTEN: tulis 127.0.0.1:80 atau 80"
+sed -e "s|@DOMAIN@|$DOMAIN|g" -e "s|@LISTEN@|$listen|g" nginx/bakulanku.conf > /etc/nginx/sites-available/bakulanku
 ln -sf /etc/nginx/sites-available/bakulanku /etc/nginx/sites-enabled/bakulanku
 nginx -t || { rm /etc/nginx/sites-enabled/bakulanku /etc/nginx/sites-available/bakulanku; die "nginx menolak situs ini"; }
 
