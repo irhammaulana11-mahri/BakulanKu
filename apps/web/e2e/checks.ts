@@ -20,6 +20,9 @@ export async function targetSizes(page: Page, scope: string) {
   return page.locator(scope).locator(INTERACTIVE).evaluateAll((elements) =>
     elements
       .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+      // Leaflet's own zoom buttons and tile-provider attribution links: fixed, tiny by the library and by the
+      // providers' terms, not a BakulanKu control. Pinch/scroll-wheel zoom works without them.
+      .filter((el) => !el.closest('.leaflet-control-container'))
       .map((el) => {
         const box = el.getBoundingClientRect();
         const name = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? el.tagName;

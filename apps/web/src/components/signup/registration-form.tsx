@@ -2,6 +2,7 @@
 
 import { GOODS_CATEGORIES } from '@bakulanku/shared';
 import { MapPin, RotateCw } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
@@ -12,6 +13,11 @@ import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { GOODS_LABELS } from '@/lib/goods';
 import { checkRegistration, OTHER_MARKET, storeNameErrorMessage, type FormErrors, type FormValues, type RegistrationBody } from '@/lib/registration-form';
 import { useHydrated } from '@/lib/use-hydrated';
+
+const LocationPickerMap = dynamic(
+  () => import('@/components/profile/location-picker-map').then((m) => m.LocationPickerMap),
+  { ssr: false, loading: () => <div className="h-56 w-full animate-pulse rounded-xl border bg-surface" /> },
+);
 
 const LINK = 'inline-flex min-h-12 items-center font-semibold text-primary-strong underline underline-offset-4';
 
@@ -141,24 +147,13 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
             Lokasi lapak tampil di peta &quot;Cari lapak&quot; supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.
           </p>
         </div>
-        {values.location ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-success-strong">
-              <MapPin aria-hidden className="size-4 shrink-0" />
-              Lokasi tersimpan
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                onChange({ ...values, location: null });
-                setLocationError(undefined);
-              }}
-            >
-              Hapus
-            </Button>
-          </div>
-        ) : (
+        {values.location && (
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-success-strong">
+            <MapPin aria-hidden className="size-4 shrink-0" />
+            Lokasi tersimpan
+          </span>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -170,7 +165,25 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
             <MapPin aria-hidden />
             Pakai lokasi saya sekarang
           </Button>
-        )}
+          {values.location && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                onChange({ ...values, location: null });
+                setLocationError(undefined);
+              }}
+              className="w-full text-destructive sm:w-auto"
+            >
+              Hapus titik
+            </Button>
+          )}
+        </div>
+        <LocationPickerMap
+          latitude={values.location?.latitude ?? null}
+          longitude={values.location?.longitude ?? null}
+          onChange={(lat, lng) => onChange({ ...values, location: { latitude: lat, longitude: lng } })}
+        />
         {locationError && (
           <p className="rounded-lg bg-primary-soft px-3 py-2 text-sm font-medium text-primary-strong">
             {locationError}
