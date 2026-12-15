@@ -59,9 +59,8 @@ describe('a message that belongs to a store', () => {
     const platformSender = platform();
     const stub = own();
     await handleNotification(message(a.storeId), platformSender, 'kunci-1', senders(stub));
-    // The platform's own address is trusted: no guarded fetch.
-    expect(stub.built).toEqual([{ provider: 'wazap', baseUrl: PLATFORM_URL, apiKey: KEY, sessionId: 'sesi-lapak', timeoutMs: 1000 }]);
-    expect(stub.built[0]!.fetch).toBeUndefined();
+    // Guarded like any other address (BE-03): an admin account is trusted, but its WAZAP address still comes from a form.
+    expect(stub.built).toEqual([{ provider: 'wazap', baseUrl: PLATFORM_URL, apiKey: KEY, sessionId: 'sesi-lapak', timeoutMs: 1000, fetch: GUARDED }]);
     expect(stub.sendText).toHaveBeenCalledWith({ to: '+6281234562210', text: 'Pesanan siap diambil', idempotencyKey: 'kunci-1' });
     expect(platformSender.sendText).not.toHaveBeenCalled();
   });

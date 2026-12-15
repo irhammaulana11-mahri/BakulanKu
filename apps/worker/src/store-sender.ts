@@ -80,7 +80,9 @@ export function createStoreSenders(deps: StoreSenderDeps) {
       let fetchFor: typeof fetch | undefined;
       if (row.penyedia === 'wazap' && config.baseUrl === undefined) {
         // A session from before addresses could be chosen: the platform's WAZAP server. The address may change while the worker
-        // runs (the admin page), so a function is asked for each message.
+        // runs (the admin page), so a function is asked for each message. Guarded like any other address: an admin account is
+        // trusted, but its WAZAP address still comes from a form, not from code (BE-03, found by the pentest's independent review).
+        fetchFor = guarded;
         const wazap = typeof deps.wazap === 'function' ? await deps.wazap() : deps.wazap;
         if (!wazap) throw new StoreSenderConfigurationError('Stores own WhatsApp sessions need WA_PROVIDER=wazap');
         baseUrl = wazap.baseUrl;

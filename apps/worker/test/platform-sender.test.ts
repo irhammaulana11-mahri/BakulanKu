@@ -69,7 +69,7 @@ describe('which sender sends', () => {
     wazapSend = fake('wazap');
     const { platform, fallback } = make();
     await platform.sender.sendText({ ...message, idempotencyKey: 'k1' });
-    expect(built).toEqual([{ baseUrl: URL_, apiKey: KEY, sessionId: 'sesi-1', timeoutMs: 8000 }]);
+    expect(built).toEqual([{ baseUrl: URL_, apiKey: KEY, sessionId: 'sesi-1', timeoutMs: 8000, fetch: GUARDED }]);
     expect(wazapSend.sendText).toHaveBeenCalledWith({ ...message, idempotencyKey: 'k1' });
     expect(fallback.sendText).not.toHaveBeenCalled();
   });

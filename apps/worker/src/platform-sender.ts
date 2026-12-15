@@ -31,7 +31,7 @@ export interface PlatformSenderDeps {
   now?: () => number;
   log?: (line: string) => void;
   /** Replaced in tests. */
-  buildWazap?: (options: { baseUrl: string; apiKey: string; sessionId: string; timeoutMs: number }) => WhatsAppSender;
+  buildWazap?: (options: { baseUrl: string; apiKey: string; sessionId: string; timeoutMs: number; fetch?: typeof fetch }) => WhatsAppSender;
   buildStarSender?: (options: { baseUrl: string; apiKey: string; timeoutMs: number; fetch: typeof fetch }) => WhatsAppSender;
   /** The `fetch` StarSender goes through: it refuses private addresses, so an address typed on the admin page cannot reach our own network. */
   guardedFetch?: typeof fetch;
@@ -93,7 +93,7 @@ export function createPlatformSender(deps: PlatformSenderDeps) {
       return { sender: buildStarSender({ baseUrl, apiKey, timeoutMs: row.batas_waktu_ms, fetch: guarded }), stamp: row.diubah_pada };
     }
     const wazap = { baseUrl, timeoutMs: row.batas_waktu_ms };
-    return { sender: buildWazap({ ...wazap, apiKey, sessionId: sessionId!, timeoutMs: row.batas_waktu_ms }), stamp: row.diubah_pada, wazap };
+    return { sender: buildWazap({ ...wazap, apiKey, sessionId: sessionId!, timeoutMs: row.batas_waktu_ms, fetch: guarded }), stamp: row.diubah_pada, wazap };
   }
 
   /** The active gateway, or undefined for the server's own setting. */
