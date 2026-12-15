@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ONE TIME, on a server that was set up before W-07d stage 3x-0: adds the worker's own database role, OS user and
 # /etc/bakulanku/worker.env, and the worker service unit. Run before the first update.sh that carries a migration for the worker.
-# Usage: sudo /opt/bakulanku/src/deploy/add-worker-role.sh
+# Usage: sudo /var/www/bakulanku/src/deploy/add-worker-role.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh

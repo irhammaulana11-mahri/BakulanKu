@@ -20,15 +20,15 @@ Bila ada baris: ubah nama salah satu toko lewat admin atau `UPDATE toko SET nama
 ## 2. Rilis
 
 ```bash
-sudo git -C /opt/bakulanku/src pull --ff-only
-sudo /opt/bakulanku/src/deploy/update.sh
+sudo git -C /var/www/bakulanku/src pull --ff-only
+sudo /var/www/bakulanku/src/deploy/update.sh
 ```
 
 `update.sh` menjalankan: cadangan jenis `sebelum_migrasi`, migrasi 0027–0047, membangun rilis, memasang unit systemd baru (`bakulanku-backup-request.service/.timer`), menyalakan timernya, dan me-restart `bakulanku-api`, `bakulanku-web`, `bakulanku-worker`. Restart worker sudah termasuk.
 
 ## 3. Sesudah rilis
 
-- `sudo /opt/bakulanku/src/deploy/check.sh` lulus.
+- `sudo /var/www/bakulanku/src/deploy/check.sh` lulus.
 - `systemctl list-timers | grep bakulanku-backup` menunjukkan timer permintaan cadangan (tiap menit) dan timer cadangan harian.
 - Masuk admin, buka **Pencadangan**: ada baris `sebelum_migrasi` berstatus berhasil. Tekan "Cadangkan sekarang": dalam sekitar semenit berubah ke berhasil.
 - Buka landing dan Bantuan: harga paket mengikuti setelan admin (bila belum diisi tampil "Harga belum diumumkan"). Isi harga di `/admin/pengaturan` bila perlu.

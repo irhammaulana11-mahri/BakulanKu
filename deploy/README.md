@@ -10,9 +10,9 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 
 | Tempat | Isi |
 |---|---|
-| `/opt/bakulanku/src` | kode dari GitHub dan skrip deploy, milik root |
-| `/opt/bakulanku/releases` | hasil build tiap rilis (tiga terbaru disimpan), milik root |
-| `/opt/bakulanku/app` | penunjuk ke rilis yang sedang berjalan |
+| `/var/www/bakulanku/src` | kode dari GitHub dan skrip deploy, milik root |
+| `/var/www/bakulanku/releases` | hasil build tiap rilis (tiga terbaru disimpan), milik root |
+| `/var/www/bakulanku/app` | penunjuk ke rilis yang sedang berjalan |
 | `/etc/bakulanku` | `app.env`, `worker.env` (login database worker, hanya dibaca layanan worker) dan `migrate.env` (secret, dibuat otomatis) |
 | `/srv/data/bakulanku/foto` | foto produk (`<toko>/<id>.jpg` atau `.webp`), ditulis API; `PHOTO_DIR` di `app.env` |
 | `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari; `backup/foto` menyalin foto yang belum ada (foto tidak pernah berubah, jadi salinan itu lengkap) |
@@ -24,7 +24,7 @@ membuat dump sebagai root lewat `backup.sh`. File dump **tidak** bisa diunduh le
 `/srv/data/bakulanku/backup/db` lewat server. Server yang sudah terpasang cukup menjalankan `update.sh` (memasang unit baru).
 
 ## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
-Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /opt/bakulanku/src/deploy/add-worker-role.sh`.
+Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /var/www/bakulanku/src/deploy/add-worker-role.sh`.
 Skrip membuat role `bakulanku_worker`, user `bakulanku-worker`, `worker.env`, dan memasang ulang unit worker. Pengembangan dengan volume
 Docker lama: buat role itu dengan tangan, atau kosongkan `WORKER_DATABASE_URL` di `.env`.
 
@@ -50,10 +50,10 @@ Sisanya (Cloudflare Tunnel, pemeriksaan alamat IP, `restore-test.sh`, pemantau l
 ## Pemasangan pertama
 
 ```bash
-sudo git clone git@github.com:irhammaulana11-mahri/BakulanKu.git /opt/bakulanku/src
-sudo /opt/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
+sudo git clone git@github.com:irhammaulana11-mahri/BakulanKu.git /var/www/bakulanku/src
+sudo /var/www/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
 sudo nano /etc/bakulanku/app.env          # WA_WAZAP_TOKEN, WA_WAZAP_SESSION_ID, ALERT_PHONE
-sudo /opt/bakulanku/src/deploy/update.sh      # build, migrasi, nyalakan, periksa
+sudo /var/www/bakulanku/src/deploy/update.sh      # build, migrasi, nyalakan, periksa
 ```
 
 `setup.sh` berhenti **sebelum mengubah apa pun** kalau port, nama role, nama database, atau nomor database Redis
@@ -67,8 +67,8 @@ Lalu di Cloudflare:
 Admin dan pasar (tanpa pasar, pedagang tidak bisa mendaftar):
 
 ```bash
-sudo /opt/bakulanku/src/deploy/admin.sh buat-admin --phone 08xxxxxxxxxx --name "Nama Anda"   # simpan kunci authenticator
-sudo /opt/bakulanku/src/deploy/admin.sh pasar "Nama pasar" "Kota"
+sudo /var/www/bakulanku/src/deploy/admin.sh buat-admin --phone 08xxxxxxxxxx --name "Nama Anda"   # simpan kunci authenticator
+sudo /var/www/bakulanku/src/deploy/admin.sh pasar "Nama pasar" "Kota"
 ```
 
 ## Wajib diperiksa setelah menyala
@@ -78,15 +78,15 @@ sudo /opt/bakulanku/src/deploy/admin.sh pasar "Nama pasar" "Kota"
    `127.0.0.1` atau `10.x`. Kalau bukan, batas OTP dipakai bersama semua orang: tambahkan alamat cloudflared ke
    `set_real_ip_from` di `/etc/nginx/sites-available/bakulanku`.
 2. Masuk lewat halaman admin tersendiri, `https://<domain>/admin/masuk` (OTP harus tiba di WhatsApp), lalu masukkan kode authenticator di `/admin`. Halaman ini tidak ditautkan dari situs publik.
-3. `sudo /opt/bakulanku/src/deploy/restore-test.sh` — backup yang belum pernah dipulihkan belum bisa dipercaya.
+3. `sudo /var/www/bakulanku/src/deploy/restore-test.sh` — backup yang belum pernah dipulihkan belum bisa dipercaya.
 4. Pasang pemantau dari luar (mis. UptimeRobot) ke `https://bakulanku.zuhd.dev/api/health/ready`. Pemeriksaan di
    server (tiap 5 menit, mengabari `ALERT_PHONE`) tidak bisa memberi tahu kalau servernya sendiri mati.
 
 ## Rilis berikutnya
 
 ```bash
-sudo git -C /opt/bakulanku/src pull --ff-only
-sudo /opt/bakulanku/src/deploy/update.sh      # backup dulu, baru migrasi
+sudo git -C /var/www/bakulanku/src pull --ff-only
+sudo /var/www/bakulanku/src/deploy/update.sh      # backup dulu, baru migrasi
 ```
 
 ## Kalau ada masalah
@@ -98,14 +98,14 @@ journalctl -u bakulanku-api -u bakulanku-web -u bakulanku-worker -n 100
 
 Kalau `update.sh` gagal saat build atau migrasi, rilis lama tetap berjalan.
 
-Kembali ke rilis sebelumnya: `sudo git -C /opt/bakulanku/src checkout <commit>`, lalu `update.sh`. Migrasi database
+Kembali ke rilis sebelumnya: `sudo git -C /var/www/bakulanku/src checkout <commit>`, lalu `update.sh`. Migrasi database
 tidak ikut mundur.
 
 Memulihkan database dari backup (**menimpa data sekarang**; data setelah waktu backup hilang):
 
 ```bash
-sudo /opt/bakulanku/src/deploy/restore.sh          # menampilkan daftar backup
-sudo /opt/bakulanku/src/deploy/restore.sh NAMA.dump
+sudo /var/www/bakulanku/src/deploy/restore.sh          # menampilkan daftar backup
+sudo /var/www/bakulanku/src/deploy/restore.sh NAMA.dump
 ```
 
 Kalau `/etc/bakulanku` ikut hilang, kembalikan dulu dari arsip terbaru, kalau tidak kunci admin tidak bisa dibuka:

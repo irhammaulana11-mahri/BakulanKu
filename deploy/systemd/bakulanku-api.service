@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 User=bakulanku
-WorkingDirectory=/opt/bakulanku/app/apps/api
+WorkingDirectory=@BASE_DIR@/app/apps/api
 ExecStart=@NODE@ dist/server.js
 EnvironmentFile=/etc/bakulanku/app.env
 Restart=always

@@ -2,7 +2,7 @@
 # ONE TIME, on a server that was set up before W-07d stage 3c: makes the key pair that seals the WhatsApp keys of stores.
 # The public half goes to app.env (the API can seal, not open); the private half goes to worker.env only (the worker opens).
 # Needs worker.env (add-worker-role.sh first). Run update.sh afterwards so the API and the worker start with the keys.
-# Usage: sudo /opt/bakulanku/src/deploy/add-wa-seal-keys.sh
+# Usage: sudo /var/www/bakulanku/src/deploy/add-wa-seal-keys.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh

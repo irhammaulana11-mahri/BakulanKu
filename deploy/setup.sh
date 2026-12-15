@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run ONCE on the server: sudo /opt/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
+# Run ONCE on the server: sudo /var/www/bakulanku/src/deploy/setup.sh bakulanku.zuhd.dev
 # Creates the system user, folders, database, secrets, services and the nginx site. Starts nothing.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -92,10 +92,8 @@ echo "DATABASE_MIGRATION_URL=postgres://bakulanku_owner:$owner_pw@127.0.0.1:$DB_
 umask 022
 
 # --- Services ------------------------------------------------------------------------
-sed "s|@NODE@|$node_path|g" systemd/bakulanku-api.service > /etc/systemd/system/bakulanku-api.service
-sed "s|@NODE@|$node_path|g" systemd/bakulanku-web.service > /etc/systemd/system/bakulanku-web.service
-sed "s|@NODE@|$node_path|g" systemd/bakulanku-worker.service > /etc/systemd/system/bakulanku-worker.service
-install -m 644 systemd/*.timer systemd/bakulanku-backup.service systemd/bakulanku-backup-request.service systemd/bakulanku-check.service /etc/systemd/system/
+NODE_PATH_FOR_UNITS=$node_path
+for unit_file in systemd/*.service systemd/*.timer; do install_unit "$unit_file"; done
 systemctl daemon-reload
 systemctl reload nginx
 

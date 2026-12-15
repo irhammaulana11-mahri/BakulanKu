@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts a backup back OVER the live database: sudo /opt/bakulanku/src/deploy/restore.sh NAMA.dump
+# Puts a backup back OVER the live database: sudo /var/www/bakulanku/src/deploy/restore.sh NAMA.dump
 # What was recorded after that backup is lost. The present state is backed up first.
 set -euo pipefail
 cd "$(dirname "$0")"

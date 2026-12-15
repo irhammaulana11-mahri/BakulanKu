@@ -1,10 +1,14 @@
 # Shared by the deploy scripts. Paths and names can be overridden to rehearse away from the server.
 #
-# /opt/bakulanku/src       the git checkout, owned by root: the scripts root runs live here
-# /opt/bakulanku/releases  one folder per release: built by BUILD_USER, then handed to root
-# /opt/bakulanku/app       link to the release that is running
+# /var/www/bakulanku/src   the git checkout, owned by root: the scripts root runs live here
+# /var/www/bakulanku/releases  one folder per release: built by BUILD_USER, then handed to root
+# /var/www/bakulanku/app       link to the release that is running
 # The application runs as APP_USER, which owns no code and cannot read the secret files.
-BASE_DIR=${BK_BASE_DIR:-/opt/bakulanku}
+# The base folder is where this checkout lives (…/src/deploy -> …), so every script and every unit agrees with where the
+# code really is. BK_BASE_DIR overrides it only for a rehearsal.
+_here=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+BASE_DIR=${BK_BASE_DIR:-$(dirname "$(dirname "$_here")")}
+[ -n "${BK_BASE_DIR:-}" ] || [ "$(basename "$(dirname "$_here")")" = src ] || BASE_DIR=/var/www/bakulanku
 SRC_DIR=$BASE_DIR/src
 RELEASES_DIR=$BASE_DIR/releases
 APP_DIR=$BASE_DIR/app
@@ -34,3 +38,6 @@ as_build() { runuser -u "$BUILD_USER" -- "$@"; }
 # Reads KEY=value files into the environment, so secrets never appear in a command line.
 load_env() { local file; set -a; for file in "$@"; do . "$file"; done; set +a; }
 env_value() { sed -n "s/^$1=//p" "$2"; }
+
+# Installs a systemd unit with the paths of this install filled in.
+install_unit() { sed -e "s|@BASE_DIR@|$BASE_DIR|g" -e "s|@NODE@|${NODE_PATH_FOR_UNITS:-/usr/bin/node}|g" "$1" > "/etc/systemd/system/$(basename "$1")"; chmod 644 "/etc/systemd/system/$(basename "$1")"; }

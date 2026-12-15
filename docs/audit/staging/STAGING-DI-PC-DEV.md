@@ -19,9 +19,9 @@ Staging untuk W-02 dan W-03 dipasang di PC dev, dipakai selama pentest, lalu dih
    ```
    (Agar bertahan setelah reboot, tambahkan baris bind mount ke `/etc/fstab`; untuk staging sementara boleh diulang manual.)
 3. Klaster PostgreSQL 16: `sudo pg_ctlcluster 16 main start`, lalu `pg_lsclusters` menunjukkan `online` di 5433.
-4. Kode di tempat yang diminta skrip: `sudo mkdir -p /opt/bakulanku && sudo git clone <repo> /opt/bakulanku/src` (atau `deploy/bootstrap.sh <hostname>` yang melakukan 2–5 sekaligus, lihat README).
-5. `sudo BK_DB_PORT=5433 /opt/bakulanku/src/deploy/setup.sh <hostname>`, isi `WA_WAZAP_TOKEN` dan `WA_WAZAP_SESSION_ID` di `/etc/bakulanku/app.env` (boleh dikosongkan bila WhatsApp tidak dipakai; OTP login lewat WhatsApp tidak akan terkirim, jadi untuk uji sebaiknya diisi dengan sesi uji).
-6. `sudo /opt/bakulanku/src/deploy/update.sh`, lalu `sudo deploy/admin.sh` untuk admin pertama dan pasar.
+4. Kode di tempat yang diminta skrip: `sudo mkdir -p /var/www/bakulanku && sudo git clone <repo> /var/www/bakulanku/src` (atau `deploy/bootstrap.sh <hostname>` yang melakukan 2–5 sekaligus, lihat README).
+5. `sudo BK_DB_PORT=5433 /var/www/bakulanku/src/deploy/setup.sh <hostname>`, isi `WA_WAZAP_TOKEN` dan `WA_WAZAP_SESSION_ID` di `/etc/bakulanku/app.env` (boleh dikosongkan bila WhatsApp tidak dipakai; OTP login lewat WhatsApp tidak akan terkirim, jadi untuk uji sebaiknya diisi dengan sesi uji).
+6. `sudo /var/www/bakulanku/src/deploy/update.sh`, lalu `sudo deploy/admin.sh` untuk admin pertama dan pasar.
 7. Isi `CHECKLIST.md` (bagian B–D) menjadi `HASIL-<tanggal>.md`. Gerbang W-02: `check.sh` lulus dan `restore-test.sh` berhasil.
 
 ## Akses penguji (perlu keputusan PO)
@@ -30,7 +30,7 @@ Staging untuk W-02 dan W-03 dipasang di PC dev, dipakai selama pentest, lalu dih
 - Apa pun pilihannya: batasi ke IP penguji bila bisa (Cloudflare Access atau aturan firewall), dan nyalakan hanya selama jendela uji.
 
 ## Membersihkan (setelah laporan diterima dan temuan diuji ulang)
-1. `sudo /opt/bakulanku/src/deploy/teardown.sh` (minta mengetik nama database). Menghapus layanan, timer, situs nginx, database `bakulanku` dan lima role, Redis nomor 3, `/opt/bakulanku` (kecuali `src`), `/etc/bakulanku`, dan tiga pengguna sistem.
+1. `sudo /var/www/bakulanku/src/deploy/teardown.sh` (minta mengetik nama database). Menghapus layanan, timer, situs nginx, database `bakulanku` dan lima role, Redis nomor 3, `/var/www/bakulanku` (kecuali `src`), `/etc/bakulanku`, dan tiga pengguna sistem.
 2. Hapus hostname di Cloudflare Tunnel (atau aturan firewall/VPN).
 3. `sudo umount /srv/data`, hapus `/media/data/staging-data` (berisi backup dan foto uji), dan hapus baris fstab bila ada.
 4. `sudo pg_ctlcluster 16 main stop` bila klaster 16 tidak dipakai lagi.

@@ -22,7 +22,7 @@ set -euo pipefail
 
 REPO=${BK_REPO:-git@github.com:irhammaulana11-mahri/BakulanKu.git}
 BRANCH=${BK_BRANCH:-main}
-BASE_DIR=${BK_BASE_DIR:-/opt/bakulanku}
+BASE_DIR=${BK_BASE_DIR:-/var/www/bakulanku}
 SRC_DIR=$BASE_DIR/src
 ETC_DIR=${BK_ETC_DIR:-/etc/bakulanku}
 DEPLOY_KEY=/root/.ssh/bakulanku_deploy

@@ -3,4 +3,4 @@ Description=BakulanKu health check
 
 [Service]
 Type=oneshot
-ExecStart=/opt/bakulanku/src/deploy/check.sh
+ExecStart=@BASE_DIR@/src/deploy/check.sh

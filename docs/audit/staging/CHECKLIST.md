@@ -9,7 +9,7 @@ Cara mengisi: salin berkas ini ke `docs/audit/staging/HASIL-<tanggal>.md`, isi k
 | Hal | Isi |
 |---|---|
 | Tanggal dan penguji | |
-| Commit yang dipasang (`git -C /opt/bakulanku/src rev-parse --short HEAD`) | |
+| Commit yang dipasang (`git -C /var/www/bakulanku/src rev-parse --short HEAD`) | |
 | Hostname staging | |
 | Versi Node / PostgreSQL / Redis / nginx | |
 
@@ -70,7 +70,7 @@ Diputuskan PO 10 Des 2026: pilihan 1. `bootstrap.sh` mencari klaster 16 lewat `p
 
 | # | Periksa | Hasil | Bukti |
 |---|---|---|---|
-| C1 | `deploy/check.sh` keluar dengan kode 0 (`BK_NO_ALERT=1 sudo /opt/bakulanku/src/deploy/check.sh; echo $?`). Catatan: skrip ini memeriksa layanan, `/health/ready`, halaman web, backup <26 jam, disk <90% | | keluaran + kode keluar |
+| C1 | `deploy/check.sh` keluar dengan kode 0 (`BK_NO_ALERT=1 sudo /var/www/bakulanku/src/deploy/check.sh; echo $?`). Catatan: skrip ini memeriksa layanan, `/health/ready`, halaman web, backup <26 jam, disk <90% | | keluaran + kode keluar |
 | C2 | Ada minimal satu backup (`ls /srv/data/bakulanku/backup/db/*.dump`); timer backup aktif (`systemctl list-timers 'bakulanku-*'`) | | |
 | C3 | `deploy/restore-test.sh` berhasil dan menampilkan hitungan toko/pengguna/pesanan/kas; database uji dibuang otomatis | | keluaran |
 | C4 | Pemulihan konfigurasi: arsip `/srv/data/bakulanku/backup/config/etc-*.tar.gz` ada | | |

@@ -4,4 +4,4 @@ RequiresMountsFor=/srv/data
 
 [Service]
 Type=oneshot
-ExecStart=/opt/bakulanku/src/deploy/backup-request.sh
+ExecStart=@BASE_DIR@/src/deploy/backup-request.sh

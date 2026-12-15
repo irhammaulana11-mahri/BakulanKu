@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 # Its own user, not the API's: the API cannot read this process' environment (the worker's database password).
 User=bakulanku-worker
-WorkingDirectory=/opt/bakulanku/app/apps/worker
+WorkingDirectory=@BASE_DIR@/app/apps/worker
 ExecStart=@NODE@ dist/main.js
 EnvironmentFile=/etc/bakulanku/app.env
 EnvironmentFile=/etc/bakulanku/worker.env

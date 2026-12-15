@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# First start and every later release: sudo /opt/bakulanku/src/deploy/update.sh
+# First start and every later release: sudo /var/www/bakulanku/src/deploy/update.sh
 # Fetch the code first (see README). The new release is built beside the running one; only when it is built,
 # the database backed up and migrated, does the application switch to it.
 # The whole script is one block so that replacing this file while it runs cannot change what runs.
@@ -46,7 +46,7 @@ trap - EXIT
 systemctl enable --quiet bakulanku-api bakulanku-web bakulanku-worker
 systemctl restart bakulanku-api bakulanku-web bakulanku-worker
 # Units added after the first setup (the admin's backup menu) are installed here too.
-install -m 644 "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.service "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.timer /etc/systemd/system/
+for unit_file in "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.service "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.timer; do install_unit "$unit_file"; done
 systemctl daemon-reload
 systemctl enable --quiet --now bakulanku-backup.timer bakulanku-check.timer bakulanku-backup-request.timer
 for _ in $(seq 30); do

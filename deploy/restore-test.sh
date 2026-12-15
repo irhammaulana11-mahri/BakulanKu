@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proves the newest backup can be restored: sudo /opt/bakulanku/src/deploy/restore-test.sh
+# Proves the newest backup can be restored: sudo /var/www/bakulanku/src/deploy/restore-test.sh
 # Restores into a separate database, counts what came back, and removes it. The live database is not touched.
 set -euo pipefail
 cd "$(dirname "$0")"

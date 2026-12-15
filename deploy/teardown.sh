@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Removes what setup.sh and update.sh installed, for a temporary staging (for example on a dev PC during a pentest):
-#   sudo /opt/bakulanku/src/deploy/teardown.sh [--yes]
+#   sudo /var/www/bakulanku/src/deploy/teardown.sh [--yes]
 # Removes: the three services and timers, the nginx site, the application database and its five roles, the Redis database
-# of this app, /opt/bakulanku (releases, build home, app link), /etc/bakulanku and the system users.
-# Keeps: PostgreSQL itself, Redis itself, nginx, Node, other databases and sites, the git checkout in /opt/bakulanku/src,
+# of this app, /var/www/bakulanku (releases, build home, app link), /etc/bakulanku and the system users.
+# Keeps: PostgreSQL itself, Redis itself, nginx, Node, other databases and sites, the git checkout in /var/www/bakulanku/src,
 # and the backups in $DATA_DIR/backup (delete those by hand once nobody needs them; they hold real data).
 # Asks first. It refuses to touch a database whose name is not the one this install created.
 set -euo pipefail

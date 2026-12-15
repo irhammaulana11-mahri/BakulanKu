@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 User=bakulanku
-WorkingDirectory=/opt/bakulanku/app/apps/web
+WorkingDirectory=@BASE_DIR@/app/apps/web
 ExecStart=@NODE@ node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3200
 Environment=NODE_ENV=production
 Restart=always
@@ -19,7 +19,7 @@ PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
-ReadWritePaths=-/opt/bakulanku/app/apps/web/.next/cache
+ReadWritePaths=-@BASE_DIR@/app/apps/web/.next/cache
 
 [Install]
 WantedBy=multi-user.target
