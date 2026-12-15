@@ -30,7 +30,7 @@ describe('CSP builder', () => {
     expect(directives.get('connect-src')).toBe("'self'");
     expect(directives.get('manifest-src')).toBe("'self'");
     expect(directives.get('worker-src')).toBe("'self'");
-    expect(directives.get('img-src')).toBe("'self' blob: data: https://tile.openstreetmap.org");
+    expect(directives.get('img-src')).toBe("'self' blob: data: https://api.maptiler.com");
 
     const scriptSrc = directives.get('script-src') ?? '';
     expect(scriptSrc).toContain("'self'");

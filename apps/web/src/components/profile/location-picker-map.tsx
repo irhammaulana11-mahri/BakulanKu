@@ -3,6 +3,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
+import { MAPTILER_ATTRIBUTION, MAPTILER_KEY, MAPTILER_TILE_URL } from '@/lib/map-tiles';
 
 interface Props {
   latitude: number | null;
@@ -25,7 +26,7 @@ function pickerPin(): L.DivIcon {
   });
 }
 
-/** Interactive OpenStreetMap picker: click anywhere on the map to set the stall coordinates. */
+/** Interactive map picker: click anywhere on the map to set the stall coordinates. */
 export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -35,7 +36,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || mapRef.current) return;
+    if (!el || mapRef.current || !MAPTILER_KEY) return;
 
     const hasCoords = latitude !== null && longitude !== null;
     const map = L.map(el, {
@@ -45,10 +46,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
       scrollWheelZoom: true,
     });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
-      maxZoom: 19,
-    }).addTo(map);
+    L.tileLayer(MAPTILER_TILE_URL, { attribution: MAPTILER_ATTRIBUTION, maxZoom: 19 }).addTo(map);
 
     map.on('click', (event: L.LeafletMouseEvent) => {
       const lat = Number(event.latlng.lat.toFixed(6));
@@ -93,6 +91,14 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
       markerRef.current = null;
     }
   }, [latitude, longitude]);
+
+  if (!MAPTILER_KEY) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center rounded-xl border bg-surface p-6 text-center text-sm text-muted-foreground sm:h-72" role="status">
+        Peta sedang tidak bisa dimuat. Anda tetap bisa lanjut tanpa menandai titik lapak.
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-64 w-full overflow-hidden rounded-xl border bg-surface sm:h-72">

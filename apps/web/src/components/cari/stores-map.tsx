@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { Crosshair } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResponseOf } from '@/lib/api';
+import { MAPTILER_ATTRIBUTION, MAPTILER_KEY, MAPTILER_TILE_URL } from '@/lib/map-tiles';
 
 type StoreItem = ResponseOf<'searchStores'>['items'][number];
 
@@ -108,11 +109,7 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    // OpenStreetMap's own tile server, with the credit its usage policy asks for.
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
-      maxZoom: 19,
-    }).addTo(map);
+    L.tileLayer(MAPTILER_TILE_URL, { attribution: MAPTILER_ATTRIBUTION, maxZoom: 19 }).addTo(map);
 
     const userLayer = L.layerGroup().addTo(map);
     const layer = L.layerGroup().addTo(map);
@@ -186,6 +183,14 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
     if (!target) return;
     map.setView([target.latitude, target.longitude], Math.max(map.getZoom(), 16), { animate: true });
   }, [selectedSlug, located]);
+
+  if (!MAPTILER_KEY) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-surface p-6 text-center text-sm text-muted-foreground" role="status">
+        Peta sedang tidak bisa dimuat. Daftar toko di bawah tetap bisa dipakai.
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-full w-full bg-surface">

@@ -39,16 +39,18 @@ test('says plainly when nothing is found', async ({ page }) => {
   await expect(page.getByText('Lapak tidak ditemukan')).toBeVisible();
 });
 
-test('the map takes its tiles from OpenStreetMap only, and the pins are styled under the strict CSP', async ({ page }) => {
+test('the map takes its tiles from MapTiler only, and the pins are styled under the strict CSP', async ({ page }) => {
+  // OpenStreetMap's own tile server forbids exactly this use (a distributed production app) and already blocks it; see
+  // apps/web/src/lib/map-tiles.ts. This needs NEXT_PUBLIC_MAPTILER_KEY set at `pnpm build` time, not just at runtime.
   const ONE_PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
   const requested: string[] = [];
   const violations: string[] = [];
   page.on('console', (message) => { if (/Content Security Policy/i.test(message.text())) violations.push(message.text()); });
-  await page.route('https://tile.openstreetmap.org/**', (route) => {
+  await page.route('https://api.maptiler.com/**', (route) => {
     requested.push(route.request().url());
     return route.fulfill({ contentType: 'image/png', body: ONE_PIXEL_PNG });
   });
-  page.on('request', (request) => { if (/google/.test(new URL(request.url()).hostname)) requested.push(request.url()); });
+  page.on('request', (request) => { if (/google|openstreetmap/.test(new URL(request.url()).hostname)) requested.push(request.url()); });
   await mockApi(page, {
     'GET /v1/markets': () => ok(apiSchema.marketList, { items: [] }),
     'GET /v1/search/stores': () => ok(apiSchema.storeSearchResult, { items: [{ ...item, latitude: -6.9175, longitude: 107.6191 }], nextCursor: null }),
@@ -60,7 +62,7 @@ test('the map takes its tiles from OpenStreetMap only, and the pins are styled u
   expect(await ring.evaluate((el) => getComputedStyle(el).width)).toBe('34px');
   await expect(page.locator('.bk-pin__label').first()).toHaveText('Sayur Segar Bu Siti');
   await expect.poll(() => requested.length).toBeGreaterThan(0);
-  expect(requested.every((url) => url.startsWith('https://tile.openstreetmap.org/'))).toBe(true);
-  await expect(page.getByText('OpenStreetMap').first()).toBeAttached();
+  expect(requested.every((url) => url.startsWith('https://api.maptiler.com/'))).toBe(true);
+  await expect(page.getByText('MapTiler').first()).toBeAttached();
   expect(violations).toEqual([]);
 });

@@ -17,7 +17,7 @@ export function buildCspHeader({ nonce, isDev = false, upgradeInsecureRequests =
     "default-src 'self'",
     `script-src ${scriptSrc.join(' ')}`,
     `style-src ${styleSrc.join(' ')}`,
-    "img-src 'self' blob: data: https://tile.openstreetmap.org",
+    "img-src 'self' blob: data: https://api.maptiler.com",
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",
