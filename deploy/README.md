@@ -23,6 +23,8 @@ hanya mencatat permintaan di tabel `cadangan_database`; `bakulanku-backup-reques
 membuat dump sebagai root lewat `backup.sh`. File dump **tidak** bisa diunduh lewat web (isinya data semua toko); ambil dari
 `/srv/data/bakulanku/backup/db` lewat server. Server yang sudah terpasang cukup menjalankan `update.sh` (memasang unit baru).
 
+`update.sh` mengambil cadangan `sebelum_migrasi` lebih dulu, dan setelah rilis sehat menghapus cadangan `sebelum_migrasi` yang lebih lama (hanya yang terbaru disimpan, berkas konfigurasi pasangannya ikut). Cadangan harian dan yang diminta dari menu tetap disimpan 30 hari. Riwayat di menu tidak dihapus.
+
 ## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
 Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /var/www/bakulanku/src/deploy/add-worker-role.sh`.
 Skrip membuat role `bakulanku_worker`, user `bakulanku-worker`, `worker.env`, dan memasang ulang unit worker. Pengembangan dengan volume

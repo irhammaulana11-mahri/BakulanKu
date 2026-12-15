@@ -57,6 +57,8 @@ done
 BK_NO_ALERT=1 "$SRC_DIR/deploy/check.sh" || die "layanan belum sehat; lihat: journalctl -u 'bakulanku-*' -n 50"
 # The three newest releases are kept.
 find "$RELEASES_DIR" -mindepth 1 -maxdepth 1 -type d -name '2*' | sort -r | tail -n +4 | xargs -r rm -rf --
+# The release is healthy: the pre-migration backups of earlier releases are no longer needed, only the newest stays.
+"$SRC_DIR/deploy/prune-backups.sh" || echo "Peringatan: cadangan lama tidak dirapikan (tidak mengganggu rilis)."
 echo "Rilis $(git -C "$SRC_DIR" rev-parse --short HEAD) berjalan."
 exit
 }

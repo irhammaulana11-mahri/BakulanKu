@@ -3,6 +3,8 @@
  * a drift (a role the setup does not make, a service that reads the wrong secret file) would only show on the server.
  */
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -194,5 +196,48 @@ describe('the deploy scripts', () => {
     expect(scripts.length).toBeGreaterThan(8);
     const plain = scripts.filter((name) => (statSync(path.join(root, 'deploy', name)).mode & 0o111) === 0);
     expect(plain).toEqual([]);
+  });
+});
+
+describe('prune-backups.sh', () => {
+  const run = (names: string[], files: string[]) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bk-prune-'));
+    for (const sub of ['db', 'config']) mkdirSync(path.join(dir, 'backup', sub), { recursive: true });
+    for (const file of files) writeFileSync(path.join(dir, 'backup', file), 'x');
+    const stub = path.join(dir, 'psql-stub.sh');
+    writeFileSync(stub, `#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' ${names.map((n) => `'${n}'`).join(' ')}\n`, { mode: 0o755 });
+    const result = spawnSync('bash', [path.join(root, 'deploy/prune-backups.sh')], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, BK_DATA_DIR: dir, BK_SKIP_MOUNT_CHECK: '1', BK_PG_AS: stub, BK_ETC_DIR: path.join(dir, 'etc') },
+    });
+    return { dir, result };
+  };
+  const has = (dir: string, file: string) => existsSync(path.join(dir, 'backup', file));
+
+  it('removes the older pre-migration backups and their configuration copy, and nothing else', () => {
+    // The history lists the older ones (the newest is skipped by the query itself); a daily backup is not in the list.
+    const { dir, result } = run(
+      ['bakulanku-20261215-112848.dump', 'bakulanku-20261214-090000.dump'],
+      ['db/bakulanku-20261215-112848.dump', 'config/etc-20261215-112848.tar.gz', 'db/bakulanku-20261214-090000.dump',
+        'db/bakulanku-20261215-115709.dump', 'config/etc-20261215-115709.tar.gz', 'db/bakulanku-20261213-030000.dump'],
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(has(dir, 'db/bakulanku-20261215-112848.dump')).toBe(false);
+    expect(has(dir, 'config/etc-20261215-112848.tar.gz')).toBe(false);
+    expect(has(dir, 'db/bakulanku-20261214-090000.dump')).toBe(false);
+    expect(has(dir, 'db/bakulanku-20261215-115709.dump')).toBe(true);
+    expect(has(dir, 'config/etc-20261215-115709.tar.gz')).toBe(true);
+    expect(has(dir, 'db/bakulanku-20261213-030000.dump')).toBe(true);
+  });
+
+  it('ignores a name that is not a backup file, so a bad row cannot make it delete something else', () => {
+    const { dir, result } = run(['../../etc/passwd', 'bakulanku-x.dump', ''], ['db/bakulanku-20261215-115709.dump']);
+    expect(result.status, result.stderr).toBe(0);
+    expect(has(dir, 'db/bakulanku-20261215-115709.dump')).toBe(true);
+    expect(result.stdout).toMatch(/: 0 berkas/);
+  });
+
+  it('is run by update.sh only after the release is healthy', () => {
+    const update = read('deploy/update.sh');
+    expect(update.indexOf('prune-backups.sh')).toBeGreaterThan(update.indexOf('deploy/check.sh'));
   });
 });
