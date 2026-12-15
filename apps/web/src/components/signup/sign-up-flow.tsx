@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { OtpStep } from '@/components/auth/otp-step';
 import { ErrorBlock } from '@/components/error-block';
+import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ApiError, api, errorMessage, type ResponseOf } from '@/lib/api';
@@ -32,11 +33,21 @@ const stored = {
 type Status = ResponseOf<'getRegistration'>;
 type View =
   | { step: 'form' }
-  | { step: 'photo'; id: string; wait: number; phone?: string; error?: string }
-  | { step: 'code'; id: string; wait: number; phone?: string }
+  | { step: 'photo'; id: string; phone?: string; error?: string }
+  | { step: 'code'; id: string; wait: number; phone?: string; error?: string }
   | { step: 'status'; id: string; registration: Status }
   | { step: 'taken'; message: string }
   | { step: 'failed'; id: string; error: unknown };
+
+function waitFromRateLimit(error: ApiError): number {
+  if (error.retryAfterSeconds && error.retryAfterSeconds > 0) return error.retryAfterSeconds;
+  const match = /(\d+)\s*detik/i.exec(error.message);
+  if (match) {
+    const seconds = Number(match[1]);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds;
+  }
+  return 45;
+}
 
 const STEPS = {
   form: [1, 'Data lapak'],
@@ -64,7 +75,7 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string>();
   // Sending unchanged data again would only hit the resend limit: go back to the photo/code instead.
-  const sent = useRef<{ data: string; id: string; resendAt: number; phone: string; photoUploaded: boolean }>(undefined);
+  const sent = useRef<{ data: string; id: string; resendAt: number; phone: string; photoUploaded: boolean; otpRequested: boolean }>(undefined);
 
   const restart = useCallback(() => {
     stored.clear();
@@ -95,31 +106,62 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
     const data = JSON.stringify(body);
     const previous = sent.current;
     if (previous?.data === data) {
-      const wait = Math.max(0, Math.ceil((previous.resendAt - Date.now()) / 1000));
+      const wait = previous.resendAt ? Math.max(0, Math.ceil((previous.resendAt - Date.now()) / 1000)) : 0;
       stored.set(previous.id);
       return setView(
-        previous.photoUploaded
+        previous.photoUploaded && previous.otpRequested
           ? { step: 'code', id: previous.id, wait, phone: previous.phone }
-          : { step: 'photo', id: previous.id, wait, phone: previous.phone },
+          : { step: 'photo', id: previous.id, phone: previous.phone },
       );
     }
-    const created = await api.request('createRegistration', { body });
-    const { registrationId: id, resendAfterSeconds: wait } = created;
-    sent.current = { data, id, resendAt: Date.now() + wait * 1000, phone: values.phone, photoUploaded: false };
+    const { registrationId: id } = await api.request('createRegistration', { body });
+    sent.current = { data, id, resendAt: 0, phone: values.phone, photoUploaded: false, otpRequested: false };
     stored.set(id);
-    setView({ step: 'photo', id, wait, phone: values.phone });
+    setView({ step: 'photo', id, phone: values.phone });
+  }
+
+  async function requestOtpAfterPhoto(id: string, phone?: string) {
+    if (sent.current?.id === id) sent.current.photoUploaded = true;
+    try {
+      const { resendAfterSeconds } = await api.request('resendRegistrationOtp', { params: { registrationId: id } });
+      if (sent.current?.id === id) {
+        sent.current.resendAt = Date.now() + resendAfterSeconds * 1000;
+        sent.current.otpRequested = true;
+      }
+      setView({ step: 'code', id, wait: resendAfterSeconds, phone });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'terlalu_sering') {
+        const wait = waitFromRateLimit(error);
+        if (sent.current?.id === id) {
+          sent.current.resendAt = Date.now() + wait * 1000;
+          sent.current.otpRequested = true;
+        }
+        setView({ step: 'code', id, wait, phone, error: error.message });
+        return;
+      }
+      if (error instanceof ApiError && error.code === 'sudah_terverifikasi') {
+        await resume(id);
+        return;
+      }
+      throw error;
+    }
   }
 
   async function verify(id: string, code: string) {
+    if (view.step === 'code' && view.error) {
+      setView({ ...view, error: undefined });
+    }
     try {
       show(id, await api.request('verifyRegistration', { params: { registrationId: id }, body: { code } }));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'foto_belum_ada') {
-        if (sent.current?.id === id) sent.current.photoUploaded = false;
+        if (sent.current?.id === id) {
+          sent.current.photoUploaded = false;
+          sent.current.otpRequested = false;
+        }
         setView({
           step: 'photo',
           id,
-          wait: view.step === 'code' ? view.wait : 0,
           phone: view.step === 'code' ? view.phone : undefined,
           error: error.message,
         });
@@ -132,9 +174,30 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
   }
 
   async function resend(id: string) {
+    if (view.step === 'code' && view.error) {
+      setView({ ...view, error: undefined });
+    }
     try {
-      return await api.request('resendRegistrationOtp', { params: { registrationId: id } });
+      const sentOtp = await api.request('resendRegistrationOtp', { params: { registrationId: id } });
+      if (sent.current?.id === id) {
+        sent.current.resendAt = Date.now() + sentOtp.resendAfterSeconds * 1000;
+        sent.current.otpRequested = true;
+      }
+      return sentOtp;
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'foto_belum_ada') {
+        if (sent.current?.id === id) {
+          sent.current.photoUploaded = false;
+          sent.current.otpRequested = false;
+        }
+        setView({
+          step: 'photo',
+          id,
+          phone: view.step === 'code' ? view.phone : undefined,
+          error: error.message,
+        });
+        return { resendAfterSeconds: 0, expiresInSeconds: 0 };
+      }
       if (error instanceof ApiError && error.code === 'sudah_terverifikasi') await resume(id);
       throw error;
     }
@@ -160,10 +223,7 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
         key={view.id}
         registrationId={view.id}
         initialError={view.error}
-        onUploaded={() => {
-          if (sent.current?.id === view.id) sent.current.photoUploaded = true;
-          setView({ step: 'code', id: view.id, wait: view.wait, phone: view.phone });
-        }}
+        onUploaded={() => requestOtpAfterPhoto(view.id, view.phone)}
         onBack={() => {
           stored.clear();
           setView({ step: 'form' });
@@ -172,19 +232,22 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
     );
   } else if (view.step === 'code') {
     content = (
-      <OtpStep
-        key={view.id}
-        phone={view.phone}
-        resendAfterSeconds={view.wait}
-        submitLabel="Verifikasi"
-        backLabel="Ubah data"
-        onVerify={(code) => verify(view.id, code)}
-        onResend={() => resend(view.id)}
-        onBack={() => {
-          stored.clear();
-          setView({ step: 'form' });
-        }}
-      />
+      <div className="flex flex-col gap-4">
+        <FormError message={view.error} />
+        <OtpStep
+          key={view.id}
+          phone={view.phone}
+          resendAfterSeconds={view.wait}
+          submitLabel="Verifikasi"
+          backLabel="Ubah data"
+          onVerify={(code) => verify(view.id, code)}
+          onResend={() => resend(view.id)}
+          onBack={() => {
+            stored.clear();
+            setView({ step: 'form' });
+          }}
+        />
+      </div>
     );
   } else if (view.step === 'failed') content = <ErrorBlock error={view.error} onRetry={() => resume(view.id)} />;
   else if (view.step === 'taken') {

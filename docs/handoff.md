@@ -723,3 +723,5 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - 15 Des 2026 (BE-01): izin baru `toko.blokir_nomor` (pemilik saja, sensitif, kode WhatsApp baru, audit kategori `pengaturan`) untuk `POST` dan `DELETE /blocked-numbers`; `GET` tetap `toko.pengaturan`. Tanpa migrasi (izin pemilik dihitung dari kode).
 
 - 15 Des 2026: domain produksi diganti PO menjadi `bakulanku.bolinggo.org` (sebelumnya `bakulanku.zuhd.dev`). ID paket Android `dev.zuhd.bakulanku` tidak berubah. Berkas deploy, TWA, dan dokumen sudah disesuaikan.
+
+- 15 Des 2026: kode OTP pendaftaran pedagang dikirim SETELAH foto lapak diterima (keputusan PO). `POST /v1/merchant-registrations` hanya menjawab `{ registrationId }`; kode diminta lewat `POST …/otp`, yang menolak 409 `foto_belum_ada` bila foto belum ada. Batas satu kode per 45 detik per nomor kini ada di permintaan kode. Tanpa migrasi.

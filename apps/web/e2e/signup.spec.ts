@@ -12,8 +12,9 @@ const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADU
 
 const routes: Record<string, Responder> = {
   'GET /v1/markets': () => ok(apiSchema.marketList, { items: [{ id: uuid(1), name: 'Pasar Legi', city: 'Solo' }] }),
-  [`POST ${R}`]: () => ok(apiSchema.registrationCreated, { registrationId: ID, ...OTP_SENT }, 201),
+  [`POST ${R}`]: () => ok(apiSchema.registrationCreated, { registrationId: ID }, 201),
   [`POST ${R}/${ID}/photo`]: () => ({ status: 204 }),
+  [`POST ${R}/${ID}/otp`]: () => ok(apiSchema.otpSent, OTP_SENT),
   [`POST ${R}/${ID}/verify`]: () => ok(apiSchema.registrationStatus, waiting),
   [`GET ${R}/${ID}`]: () => ok(apiSchema.registrationStatus, waiting),
 };
@@ -60,6 +61,7 @@ test('signs a merchant up in four steps with location and stall photo, keeping n
 
   await expect(page.getByText('Langkah 2 dari 4')).toBeVisible();
   await expect(page.getByText('Foto lapak hanya dilihat tim BakulanKu untuk memastikan lapak Anda nyata. Tidak tampil di toko.')).toBeVisible();
+  expect(calls.some((c) => c.key === `POST ${R}/${ID}/otp`)).toBe(false);
   expect(calls.find((c) => c.key === `POST ${R}`)?.body).toEqual({
     name: 'Sri Wahyuni',
     phone: '+6281234567890',
@@ -75,6 +77,10 @@ test('signs a merchant up in four steps with location and stall photo, keeping n
   const photoBody = calls.find((c) => c.key === `POST ${R}/${ID}/photo`)?.body as { contentType: string; data: string } | undefined;
   expect(photoBody?.contentType).toBe('image/jpeg');
   expect(photoBody?.data.length).toBeGreaterThanOrEqual(100);
+  const photoIndex = calls.findIndex((c) => c.key === `POST ${R}/${ID}/photo`);
+  const otpIndex = calls.findIndex((c) => c.key === `POST ${R}/${ID}/otp`);
+  expect(photoIndex).toBeGreaterThan(-1);
+  expect(otpIndex).toBeGreaterThan(photoIndex);
 
   await expect(page.getByText('Langkah 3 dari 4')).toBeVisible();
   expect(await storage(page)).not.toMatch(/81234|Sri/);
@@ -102,6 +108,7 @@ test('going back without changes returns to the code instead of asking for a new
   await send(page);
   await expect(page.getByLabel('Kode 6 angka')).toBeVisible();
   expect(calls.filter((c) => c.key === `POST ${R}`)).toHaveLength(1);
+  expect(calls.filter((c) => c.key === `POST ${R}/${ID}/otp`)).toHaveLength(1);
 });
 
 test('returns to the photo step when verify answers 409 foto_belum_ada', async ({ page }) => {
@@ -166,22 +173,55 @@ test('explains when the number already has a registration being checked', async 
 test('shows the API messages for a wrong code and a code asked too soon', async ({ page }) => {
   await mockApi(page, {
     ...routes,
-    [`POST ${R}`]: () => refused(429, 'terlalu_sering', 'Tunggu 20 detik sebelum minta kode lagi.', { 'retry-after': '20' }),
+    [`POST ${R}/${ID}/otp`]: () => refused(429, 'terlalu_sering', 'Tunggu 20 detik sebelum minta kode lagi.', { 'retry-after': '20' }),
+    [`POST ${R}/${ID}/verify`]: () => refused(400, 'kode_salah', 'Kode salah. Masih bisa coba 4 kali lagi.'),
   });
   await page.goto('/daftar');
   await fill(page);
   await send(page);
+  await uploadPhoto(page);
+  await expect(page.getByText('Langkah 3 dari 4')).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'Tunggu 20 detik' })).toBeVisible();
 
-  await page.unroute('**/api/**');
-  await mockApi(page, {
-    ...routes, [`POST ${R}/${ID}/verify`]: () => refused(400, 'kode_salah', 'Kode salah. Masih bisa coba 4 kali lagi.'),
-  });
-  await send(page);
-  await uploadPhoto(page);
   await page.getByLabel('Kode 6 angka').fill('000000');
   await check(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Kode salah' })).toBeVisible();
+});
+
+test('stays on the photo step on otp failure and retries otp without re-uploading the photo', async ({ page }) => {
+  let otpTries = 0;
+  const calls = await mockApi(page, {
+    ...routes,
+    [`POST ${R}/${ID}/otp`]: () => (++otpTries === 1
+      ? refused(503, 'server_bermasalah', 'Server sedang bermasalah. Coba lagi sebentar lagi.')
+      : ok(apiSchema.otpSent, OTP_SENT)),
+  });
+  await page.goto('/daftar');
+  await fill(page);
+  await send(page);
+  await uploadPhoto(page);
+  await expect(page.getByText('Langkah 2 dari 4')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Server sedang bermasalah' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Kirim foto & lanjut' }).click();
+  await expect(page.getByText('Langkah 3 dari 4')).toBeVisible();
+  expect(calls.filter((c) => c.key === `POST ${R}/${ID}/photo`)).toHaveLength(1);
+  expect(calls.filter((c) => c.key === `POST ${R}/${ID}/otp`)).toHaveLength(2);
+});
+
+test('returns to the photo step when resend answers 409 foto_belum_ada', async ({ page }) => {
+  await mockApi(page, {
+    ...routes,
+    [`GET ${R}/${ID}`]: () => ok(apiSchema.registrationStatus, { ...waiting, status: 'menunggu_otp' }),
+    [`POST ${R}/${ID}/otp`]: () => refused(409, 'foto_belum_ada', 'Unggah foto lapak dulu sebelum minta kode.'),
+  });
+  await page.goto('/daftar');
+  await page.evaluate((id) => sessionStorage.setItem('bakulanku:pendaftaran', id), ID);
+  await page.reload();
+  await expect(page.getByText('Langkah 3 dari 4')).toBeVisible();
+  await page.getByRole('button', { name: 'Kirim ulang kode' }).click();
+  await expect(page.getByText('Langkah 2 dari 4')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Unggah foto lapak dulu' })).toBeVisible();
 });
 
 test('lets the visitor retry when the list of markets cannot be loaded', async ({ page }) => {

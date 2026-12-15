@@ -10,7 +10,7 @@ import { StallPhotoError, prepareStallPhoto, type StallPhotoBody } from '@/lib/s
 interface Props {
   registrationId: string;
   initialError?: string;
-  onUploaded: () => void;
+  onUploaded: () => Promise<void>;
   onBack: () => void;
 }
 
@@ -36,6 +36,7 @@ export function StallPhotoStep({ registrationId, initialError, onUploaded, onBac
   const [prepared, setPrepared] = useState<{ body: StallPhotoBody; previewUrl: string }>();
   const [preparing, setPreparing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
   const [error, setError] = useState<string | undefined>(initialError);
 
   useEffect(() => {
@@ -54,6 +55,7 @@ export function StallPhotoStep({ registrationId, initialError, onUploaded, onBac
     try {
       const next = await prepareStallPhoto(file);
       setPrepared(next);
+      setUploaded(false);
     } catch (failure) {
       setError(uploadErrorMessage(failure));
     } finally {
@@ -62,16 +64,22 @@ export function StallPhotoStep({ registrationId, initialError, onUploaded, onBac
   }
 
   async function submitPhoto() {
-    if (!prepared) return;
+    if (!prepared || uploading || preparing) return;
     setError(undefined);
     setUploading(true);
     try {
-      await api.request('merchantRegistrationPhoto', {
-        params: { registrationId },
-        body: prepared.body,
-      });
-      onUploaded();
+      if (!uploaded) {
+        await api.request('merchantRegistrationPhoto', {
+          params: { registrationId },
+          body: prepared.body,
+        });
+        setUploaded(true);
+      }
+      await onUploaded();
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'foto_belum_ada') {
+        setUploaded(false);
+      }
       setError(uploadErrorMessage(failure));
     } finally {
       setUploading(false);
@@ -85,7 +93,7 @@ export function StallPhotoStep({ registrationId, initialError, onUploaded, onBac
       <div className="space-y-1">
         <p className="text-base font-bold text-foreground">Unggah foto lapak Anda</p>
         <p className="text-sm text-muted-foreground">
-          Foto lapak hanya dilihat tim BakulanKu untuk memastikan lapak Anda nyata. Tidak tampil di toko.
+          Foto lapak hanya dilihat tim BakulanKu untuk memastikan lapak Anda nyata. Tidak tampil di toko. Setelah foto terkirim, kami kirim kode lewat WhatsApp.
         </p>
       </div>
 
