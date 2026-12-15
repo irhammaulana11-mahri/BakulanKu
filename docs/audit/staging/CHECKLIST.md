@@ -41,6 +41,7 @@ Diputuskan PO 10 Des 2026: pilihan 1. `bootstrap.sh` mencari klaster 16 lewat `p
 | Keputusan | Tanggal | PO |
 |---|---|---|
 | PostgreSQL untuk staging: **16 berdampingan di port lain (5433)**, klaster 18 tidak disentuh | 10 Des 2026 | PO |
+| PostgreSQL untuk server pertama: **memakai klaster 18 yang sudah ada** (menggantikan keputusan 10 Des). Syarat dari bagian 0 dipenuhi 15 Des 2026: `db`, `api`, `worker`, `shared` lulus penuh di PostgreSQL 18.7 (2735 tes). `pnpm test:e2e:full` belum dijalankan di 18 | 15 Des 2026 | PO |
 
 ## A. Prasyarat
 

@@ -22,7 +22,8 @@ WORKER_USER=bakulanku-worker
 BUILD_USER=bakulanku-build
 # The PostgreSQL port is kept by setup.sh in deploy.conf (no secrets), so timers and later scripts find the same cluster
 # when PostgreSQL 16 runs beside another version on a port other than 5432. Read as data, never sourced as shell.
-saved_port=$(sed -n 's/^BK_DB_PORT=//p' "$ETC_DIR/deploy.conf" 2>/dev/null | head -1)
+# The file does not exist on a first install, and sed then exits 2: under `set -e -o pipefail` that would end the script without a word.
+saved_port=$(sed -n 's/^BK_DB_PORT=//p' "$ETC_DIR/deploy.conf" 2>/dev/null | head -1 || true)
 DB_PORT=${BK_DB_PORT:-${saved_port:-5432}}
 [[ $DB_PORT =~ ^[0-9]{1,5}$ ]] && [ "$DB_PORT" -ge 1 ] && [ "$DB_PORT" -le 65535 ] || { echo "GAGAL: port PostgreSQL '$DB_PORT' tidak valid" >&2; exit 1; }
 API_PORT=4000

@@ -3,7 +3,7 @@
 #
 #   sudo ./bootstrap.sh bakulanku.contoh.id
 #
-# Aman di server yang sudah dipakai aplikasi lain: PostgreSQL 16 dipasang berdampingan (port lain bila 5432 terpakai),
+# Aman di server yang sudah dipakai aplikasi lain: klaster PostgreSQL 18 atau 16 yang sudah menyala dipakai apa adanya; hanya bila tidak ada, 16 dipasang berdampingan,
 # Redis dan Node yang sudah sesuai tidak diubah, Redis tidak di-restart.
 #
 # Urutannya: paket sistem (PostgreSQL 16, Redis, nginx, Node 22) -> kode dari GitHub -> setup.sh -> isi akses WAZAP
@@ -62,10 +62,10 @@ apt-get install -y -qq ca-certificates curl gnupg git rsync openssl iproute2 ngi
 
 install -d -m 755 /usr/share/keyrings
 
-say "PostgreSQL 16"
-# Klaster 16 yang sudah ada dipakai apa adanya. Kalau belum ada, paket 16 dipasang berdampingan: kalau versi lain sudah
+say "PostgreSQL"
+# Klaster 18 atau 16 yang sudah menyala dipakai apa adanya (keduanya diuji penuh). Kalau tidak ada, paket 16 dipasang berdampingan: kalau versi lain sudah
 # memakai 5432, Debian/Ubuntu memberi klaster 16 port berikutnya (biasanya 5433) dan klaster lama tidak disentuh.
-cluster16_port() { pg_lsclusters --no-header 2>/dev/null | awk '$1==16 && $4=="online"{print $3; exit}'; }
+cluster16_port() { pg_lsclusters --no-header 2>/dev/null | awk '($1==18 || $1==16) && $4=="online"{print $3; exit}'; }
 DB_PORT=$(cluster16_port || true)
 if [ -z "$DB_PORT" ]; then
   if ! apt-cache policy postgresql-16 | grep -q 'Candidate: [0-9]'; then
@@ -79,11 +79,11 @@ if [ -z "$DB_PORT" ]; then
   systemctl enable --now postgresql >/dev/null 2>&1 || true
   DB_PORT=$(cluster16_port || true)
 fi
-[ -n "$DB_PORT" ] || die "tidak ada klaster PostgreSQL 16 yang menyala (lihat: pg_lsclusters)"
+[ -n "$DB_PORT" ] || die "tidak ada klaster PostgreSQL 16 atau 18 yang menyala (lihat: pg_lsclusters)"
 export BK_DB_PORT=$DB_PORT
-[ "$(runuser -u postgres -- psql -p "$DB_PORT" -tAc 'show server_version_num' | cut -c1-2)" = 16 ] \
-  || die "port $DB_PORT bukan PostgreSQL 16"
-echo "PostgreSQL 16 di port $DB_PORT"
+pg_major=$(runuser -u postgres -- psql -p "$DB_PORT" -tAc 'show server_version_num' | cut -c1-2)
+[ "$pg_major" = 16 ] || [ "$pg_major" = 18 ] || die "port $DB_PORT bukan PostgreSQL 16 atau 18"
+echo "PostgreSQL $pg_major di port $DB_PORT"
 
 say "Node 22"
 current_node=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)

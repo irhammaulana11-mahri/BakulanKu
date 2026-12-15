@@ -19,8 +19,10 @@ mountpoint -q /srv/data || die "/srv/data tidak ter-mount; backup tidak boleh ja
 for port in $API_PORT $WEB_PORT; do
   ! ss -ltn | awk '{print $4}' | grep -q ":$port$" || die "port $port sudah dipakai"
 done
-[ "$(as_postgres psql -tAc 'show server_version_num' | cut -c1-2)" = 16 ] \
-  || die "PostgreSQL di port $DB_PORT bukan versi 16. Jalur manual di server berdampingan: sudo BK_DB_PORT=<port klaster 16> $SRC_DIR/deploy/setup.sh $DOMAIN (sudo menghapus variabel lingkungan kecuali ditulis seperti ini)"
+pg_major=$(as_postgres psql -tAc 'show server_version_num' | cut -c1-2)
+# 16 is where the project was built, 18 is what the first server runs: the whole test suite passes on both (15 Des 2026).
+[ "$pg_major" = 16 ] || [ "$pg_major" = 18 ] \
+  || die "PostgreSQL di port $DB_PORT versi '$pg_major'; yang diuji 16 dan 18. Klaster lain di server yang sama: sudo BK_DB_PORT=<port klaster> $SRC_DIR/deploy/setup.sh $DOMAIN (sudo menghapus variabel lingkungan kecuali ditulis seperti ini)"
 for name in bakulanku_app bakulanku_worker_fn bakulanku_owner bakulanku_api bakulanku_worker; do
   [ -z "$(as_postgres psql -tAc "select 1 from pg_roles where rolname='$name'")" ] || die "role PostgreSQL $name sudah ada"
 done

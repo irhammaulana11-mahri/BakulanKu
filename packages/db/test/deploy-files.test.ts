@@ -2,6 +2,7 @@
  * W-07d stage 3x-0: the deploy files must agree with each other about the worker role. They are never run in the tests, so
  * a drift (a role the setup does not make, a service that reads the wrong secret file) would only show on the server.
  */
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -135,7 +136,9 @@ describe('bootstrap.sh, the install on an empty server', () => {
     expect(boot).not.toMatch(/cat "\$DEPLOY_KEY"(?!\.)/);
   });
 
-  it('runs PostgreSQL 16 beside another version, and keeps the port for every later script', () => {
+  it('uses an existing PostgreSQL 16 or 18 cluster, and keeps the port for every later script', () => {
+    expect(boot).toMatch(/\$1==18 \|\| \$1==16/);
+    expect(setup).toMatch(/\[ "\$pg_major" = 16 \] \|\| \[ "\$pg_major" = 18 \]/);
     expect(boot).toMatch(/pg_lsclusters --no-header/);
     expect(boot).toMatch(/export BK_DB_PORT=\$DB_PORT/);
     expect(setup).toMatch(/BK_DB_PORT=\$DB_PORT" > "\$ETC_DIR\/deploy\.conf"/);
@@ -150,5 +153,25 @@ describe('bootstrap.sh, the install on an empty server', () => {
     expect(boot).toMatch(/Lanjut mengganti\? \[y\/N\]/);
     expect(boot).not.toMatch(/systemctl restart redis/);
     expect(boot).toMatch(/redis-cli config set maxmemory-policy noeviction/);
+  });
+});
+
+describe('lib.sh on a first install', () => {
+  // Found on the first real server (15 Des 2026): without /etc/bakulanku/deploy.conf, setup.sh ended with exit code 2 and no message.
+  it('can be sourced under set -euo pipefail when the folder of the saved settings does not exist yet', () => {
+    const run = spawnSync('bash', ['-c', 'set -euo pipefail; cd deploy; . ./lib.sh; echo "port=$DB_PORT"'], {
+      cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, BK_ETC_DIR: '/nonexistent/bakulanku-etc', BK_BASE_DIR: '/nonexistent/base' },
+    });
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.stdout.trim()).toBe('port=5432');
+  });
+
+  it('still reads the saved port when the file exists', () => {
+    const run = spawnSync('bash', ['-c', 'set -euo pipefail; d=$(mktemp -d); echo BK_DB_PORT=5433 > $d/deploy.conf; BK_ETC_DIR=$d; cd deploy; . ./lib.sh; echo "port=$DB_PORT"; rm -r $d'], {
+      cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, BK_BASE_DIR: '/nonexistent/base' },
+    });
+    expect(run.status).toBe(0);
+    expect(run.stdout.trim()).toBe('port=5433');
   });
 });

@@ -2,6 +2,7 @@
 
 Disusun BK-BE, 15 Des 2026. **Dijalankan oleh PO di server**; agen tidak punya akses server atau secret (aturan 8). Berkas ini hanya urutan kerja.
 Daftar periksa yang diisi tetap `CHECKLIST.md` (salin ke `HASIL-<tanggal>.md`). Kode yang dipasang: `main` terbaru (migrasi `0000`–`0048`, 49 berkas).
+PostgreSQL: dipakai klaster 18 yang sudah ada (keputusan PO 15 Des 2026), tidak memasang 16.
 Karena servernya dipakai bersama WAZAP dan aplikasi lain, `bootstrap.sh` dan `setup.sh` berhenti **sebelum mengubah apa pun** bila ada yang bentrok.
 
 ## Siapkan dulu (tanpa menyentuh server)
