@@ -11,7 +11,7 @@ Karena servernya dipakai bersama WAZAP dan aplikasi lain, `bootstrap.sh` dan `se
 | 1 | Hostname, mis. `bakulanku.bolinggo.org`, dan izin menambah public hostname di Cloudflare Tunnel | PO |
 | 2 | WAZAP: satu sesi `CONNECTED` dan satu API key scope `messages:send` (jangan dikirim ke agen) | PO |
 | 3 | Nomor `ALERT_PHONE` untuk peringatan server | PO |
-| 4 | Nomor HP dan nama admin pertama, dan satu HP dengan aplikasi authenticator | PO |
+| 4 | Nomor HP, nama, dan email admin pertama; kata sandi dipilih saat dibuat; satu HP dengan aplikasi authenticator | PO |
 | 5 | Nama pasar pertama dan kotanya (tanpa pasar, pedagang tidak bisa mendaftar) | PO |
 | 6 | Akun UptimeRobot (atau sejenis) untuk `/api/health/ready` | PO |
 
@@ -20,7 +20,7 @@ Karena servernya dipakai bersama WAZAP dan aplikasi lain, `bootstrap.sh` dan `se
 2. **Cloudflare.** Tunnel, Public hostname `<hostname>` ke `http://localhost:80`; SSL/TLS, Always Use HTTPS aktif.
 3. **Alamat IP asli.** Buka situs dari HP dengan data seluler, lalu `sudo tail -3 /var/log/nginx/bakulanku.access.log`. Alamat di awal baris harus alamat HP, bukan `127.0.0.1` atau `10.x`. Bila bukan, batas OTP dipakai bersama semua orang: tambahkan alamat cloudflared ke `set_real_ip_from` di `/etc/nginx/sites-available/bakulanku`.
 4. **Unggahan 5 MB lewat nginx (BE-04).** Dari situs, daftar sebagai pedagang uji sampai langkah foto lapak dan unggah foto sekitar 4–5 MB. Harus berhasil, bukan 413. Satu foto di atas 8 MB harus ditolak dengan pesan yang jelas.
-5. **Masuk admin.** `https://<hostname>/admin/masuk`, OTP tiba di WhatsApp, lalu kode authenticator di `/admin`.
+5. **Masuk admin.** `https://<hostname>/admin/masuk` dengan email, kata sandi, dan kode authenticator (tanpa OTP WhatsApp).
 6. **Cadangan dan pulih.** Di menu Pencadangan tekan "Cadangkan sekarang" (baris `atas_permintaan` berhasil dalam sekitar 1 menit), lalu `sudo /var/www/bakulanku/src/deploy/restore-test.sh`. Cadangan yang belum pernah dipulihkan belum bisa dipercaya.
 7. **Pemeriksaan otomatis.** `sudo /var/www/bakulanku/src/deploy/check.sh`; simpan keluarannya.
 8. **Pemantau luar.** Pasang UptimeRobot ke `https://<hostname>/api/health/ready`.

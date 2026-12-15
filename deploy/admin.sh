@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Commands that need the table owner:
-#   sudo deploy/admin.sh buat-admin --phone 08xx --name "Nama"   (prints the authenticator key once)
+#   sudo deploy/admin.sh buat-admin --phone 08xx --name "Nama" --email nama@contoh.id   (asks for the password; prints the authenticator key once)
 #   sudo deploy/admin.sh ganti-kunci --phone 08xx                (admin lost the phone)
 #   sudo deploy/admin.sh pasar "Pasar Dringu" "Probolinggo"      (merchants pick a market when signing up)
 set -euo pipefail

@@ -206,10 +206,12 @@ if [ "${admins:-0}" = 0 ]; then
   if [[ $yes =~ ^[yY]$ ]]; then
     read -rp "Nomor HP admin (08...): " phone
     read -rp "Nama admin: " name
+    read -rp "Email admin (untuk masuk): " email
     [[ $phone =~ ^(\+62|62|0)8[0-9]{8,12}$ ]] || die "nomor HP tidak dikenal"
     [ -n "$name" ] || die "nama admin tidak boleh kosong"
-    echo "Kunci authenticator ditampilkan SEKALI. Catat sekarang."
-    "$SRC_DIR/deploy/admin.sh" buat-admin --phone "$phone" --name "$name"
+    [[ $email =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "email admin tidak valid"
+    echo "Kata sandi ditanyakan di terminal. Kunci authenticator ditampilkan SEKALI. Catat sekarang."
+    "$SRC_DIR/deploy/admin.sh" buat-admin --phone "$phone" --name "$name" --email "$email"
   fi
 else
   echo "Admin sudah ada: dilewati."
