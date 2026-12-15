@@ -72,6 +72,7 @@ function MerchantProfileInner() {
   const [showManualCoords, setShowManualCoords] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>('user');
   const [locating, setLocating] = useState(false);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [savingStore, setSavingStore] = useState(false);
   const [storeNameError, setStoreNameError] = useState<string>();
   const [storeFeedback, setStoreFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
@@ -119,6 +120,7 @@ function MerchantProfileInner() {
       (pos) => {
         setLatitude(Number(pos.coords.latitude.toFixed(6)));
         setLongitude(Number(pos.coords.longitude.toFixed(6)));
+        setLocationAccuracy(pos.coords.accuracy);
         setLocating(false);
       },
       () => {
@@ -363,6 +365,7 @@ function MerchantProfileInner() {
                               onClick={() => {
                                 setLatitude(null);
                                 setLongitude(null);
+                                setLocationAccuracy(null);
                               }}
                               className="w-full gap-1.5 text-sm text-destructive hover:bg-primary-soft/40 sm:w-auto"
                             >
@@ -375,11 +378,18 @@ function MerchantProfileInner() {
                         <LocationPickerMap
                           latitude={latitude}
                           longitude={longitude}
+                          accuracyMeters={locationAccuracy}
                           onChange={(lat, lng) => {
                             setLatitude(lat);
                             setLongitude(lng);
+                            setLocationAccuracy(null);
                           }}
                         />
+                        {locationAccuracy !== null && locationAccuracy > 20 && (
+                          <p className="text-sm text-muted-foreground">
+                            GPS memperkirakan lokasi Anda meleset sampai {Math.round(locationAccuracy)} meter (lingkaran di peta). Geser pin ke titik lapak yang sebenarnya.
+                          </p>
+                        )}
 
                         <div>
                           <button
@@ -404,6 +414,7 @@ function MerchantProfileInner() {
                                 onChange={(e) => {
                                   const raw = e.target.value.trim();
                                   setLatitude(raw === '' ? null : Number(raw));
+                                  setLocationAccuracy(null);
                                 }}
                               />
                               <TextField
@@ -415,6 +426,7 @@ function MerchantProfileInner() {
                                 onChange={(e) => {
                                   const raw = e.target.value.trim();
                                   setLongitude(raw === '' ? null : Number(raw));
+                                  setLocationAccuracy(null);
                                 }}
                               />
                             </div>

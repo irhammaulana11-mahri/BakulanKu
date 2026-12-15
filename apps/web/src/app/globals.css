@@ -167,3 +167,4 @@
 .bk-picker-pin { filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--earth) 30%, transparent)); }
 .bk-picker-pin__body { fill: var(--terracotta); stroke: var(--white); }
 .bk-picker-pin__dot { fill: var(--white); }
+.bk-picker-accuracy { stroke: var(--terracotta); stroke-width: 1.5; fill: var(--terracotta); fill-opacity: 0.12; }

@@ -9,6 +9,8 @@ interface Props {
   latitude: number | null;
   longitude: number | null;
   onChange: (lat: number, lng: number) => void;
+  /** GPS's own reported accuracy in meters, when the point came from "Pakai lokasi saya sekarang". Shown as a circle, since the stall is usually somewhere inside it, not exactly at the pin. */
+  accuracyMeters?: number | null;
 }
 
 const DEFAULT_CENTER: [number, number] = [-7.2575, 112.7521];
@@ -27,10 +29,11 @@ function pickerPin(): L.DivIcon {
 }
 
 /** Interactive map picker: click anywhere on the map to set the stall coordinates. */
-export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
+export function LocationPickerMap({ latitude, longitude, onChange, accuracyMeters }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const accuracyCircleRef = useRef<L.Circle | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -41,7 +44,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
     const hasCoords = latitude !== null && longitude !== null;
     const map = L.map(el, {
       center: hasCoords ? [latitude, longitude] : DEFAULT_CENTER,
-      zoom: hasCoords ? 16 : 6,
+      zoom: hasCoords ? 18 : 6,
       zoomControl: true,
       scrollWheelZoom: true,
     });
@@ -68,6 +71,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
+      accuracyCircleRef.current = null;
     };
   }, []);
 
@@ -85,12 +89,26 @@ export function LocationPickerMap({ latitude, longitude, onChange }: Props) {
       } else {
         markerRef.current.setLatLng([latitude, longitude]);
       }
-      map.setView([latitude, longitude], Math.max(map.getZoom(), 16), { animate: true });
+      map.setView([latitude, longitude], Math.max(map.getZoom(), 18), { animate: true });
     } else if (markerRef.current) {
       markerRef.current.remove();
       markerRef.current = null;
     }
-  }, [latitude, longitude]);
+
+    if (accuracyMeters && latitude !== null && longitude !== null) {
+      if (!accuracyCircleRef.current) {
+        accuracyCircleRef.current = L.circle([latitude, longitude], {
+          radius: accuracyMeters,
+          className: 'bk-picker-accuracy',
+        }).addTo(map);
+      } else {
+        accuracyCircleRef.current.setLatLng([latitude, longitude]).setRadius(accuracyMeters);
+      }
+    } else if (accuracyCircleRef.current) {
+      accuracyCircleRef.current.remove();
+      accuracyCircleRef.current = null;
+    }
+  }, [latitude, longitude, accuracyMeters]);
 
   if (!MAPTILER_KEY) {
     return (

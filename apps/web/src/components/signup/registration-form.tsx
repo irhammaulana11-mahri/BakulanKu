@@ -41,6 +41,7 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
   const [sending, setSending] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string>();
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
 
   const loadMarkets = useCallback(async () => {
     setMarketError(undefined);
@@ -77,6 +78,7 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
             longitude: position.coords.longitude,
           },
         });
+        setLocationAccuracy(position.coords.accuracy);
         setLocating(false);
       },
       () => {
@@ -172,6 +174,7 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
               onClick={() => {
                 onChange({ ...values, location: null });
                 setLocationError(undefined);
+                setLocationAccuracy(null);
               }}
               className="w-full text-destructive sm:w-auto"
             >
@@ -182,8 +185,17 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
         <LocationPickerMap
           latitude={values.location?.latitude ?? null}
           longitude={values.location?.longitude ?? null}
-          onChange={(lat, lng) => onChange({ ...values, location: { latitude: lat, longitude: lng } })}
+          accuracyMeters={locationAccuracy}
+          onChange={(lat, lng) => {
+            onChange({ ...values, location: { latitude: lat, longitude: lng } });
+            setLocationAccuracy(null);
+          }}
         />
+        {locationAccuracy !== null && locationAccuracy > 20 && (
+          <p className="text-sm text-muted-foreground">
+            GPS memperkirakan lokasi Anda meleset sampai {Math.round(locationAccuracy)} meter (lingkaran di peta). Geser pin ke titik lapak yang sebenarnya.
+          </p>
+        )}
         {locationError && (
           <p className="rounded-lg bg-primary-soft px-3 py-2 text-sm font-medium text-primary-strong">
             {locationError}
