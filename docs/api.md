@@ -49,7 +49,7 @@
 |---|---|---|
 | `GET /v1/markets` | Daftar pasar | publik |
 | `POST /v1/merchant-registrations` | Daftar sebagai pedagang | publik |
-| `POST /v1/merchant-registrations/{registrationId}/otp` | Kirim ulang OTP | publik |
+| `POST /v1/merchant-registrations/{registrationId}/otp` | Kirim kode OTP ke nomor pendaftar (setelah foto lapak diterima; juga untuk kirim ulang) | publik |
 | `POST /v1/merchant-registrations/{registrationId}/photo` | Kirim satu foto lapak (JPEG, PNG atau WebP, maksimal 5 MB; hanya dilihat admin) | publik |
 | `POST /v1/merchant-registrations/{registrationId}/verify` | Verifikasi nomor pendaftar | publik |
 | `GET /v1/merchant-registrations/{registrationId}` | Status pendaftaran | publik |

@@ -134,7 +134,8 @@ export const stallPhotoBody = z.strictObject({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
   data: z.string().min(100).max(Math.ceil((PROOF_MAX_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Foto tidak terbaca'),
 });
-export const registrationCreated = otpSent.extend({ registrationId: id });
+/** Sign-up only makes the registration; the code is asked for after the photo is in (`POST …/otp`), which answers with `otpSent`. */
+export const registrationCreated = z.object({ registrationId: id });
 export const registrationVerifyBody = z.strictObject({ code: otpCode });
 export const registrationStatus = z.object({
   status: z.enum(REGISTRATION_STATUSES), storeName: z.string(), rejectionReason: z.string().nullable(),

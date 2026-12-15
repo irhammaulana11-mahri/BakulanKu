@@ -69,8 +69,11 @@ const form = (overrides: Record<string, unknown> = {}) => ({
 });
 async function register(body: Record<string, unknown> = form(), withPhoto = true) {
   const response = await post(R, body);
-  // The photo of the stall comes before the code is checked, as the sign-up screen does it.
-  if (response.statusCode === 201 && withPhoto) expect((await post(`${R}/${response.json().registrationId}/photo`, photoBody())).statusCode).toBe(204);
+  // The photo of the stall comes first, then the code is asked for, as the sign-up screen does it.
+  if (response.statusCode === 201 && withPhoto) {
+    expect((await post(`${R}/${response.json().registrationId}/photo`, photoBody())).statusCode).toBe(204);
+    expect((await post(`${R}/${response.json().registrationId}/otp`)).statusCode).toBe(200);
+  }
   return { body, response, id: response.json().registrationId as string, phone: body.phone as string };
 }
 const messagesTo = (phone: string) => outbox.filter((m) => m.to === e164(phone));
@@ -114,7 +117,7 @@ describe('signing up', () => {
     const body = form({ referralCode: 'WAGE01' });
     const { response, id, phone } = await register(body);
     expect(response.statusCode).toBe(201);
-    expect(response.json()).toEqual({ registrationId: id, resendAfterSeconds: 45, expiresInSeconds: 300 });
+    expect(response.json()).toEqual({ registrationId: id });
 
     const sent = messagesTo(phone);
     expect(sent).toHaveLength(1);
@@ -165,13 +168,30 @@ describe('signing up', () => {
 
   it('asks to wait when the same number signs up again too soon, without keeping a second registration', async () => {
     const first = await register();
-    const again = await register(form({ phone: first.phone }));
-    expect(again.response.statusCode).toBe(429);
-    expect(again.response.json().error).toMatchObject({ code: 'terlalu_sering' });
-    expect(again.response.json().error.message).toMatch(/detik/);
-    expect(Number(again.response.headers['retry-after'])).toBeGreaterThan(0);
-    expect(await rowsFor(first.phone)).toHaveLength(1);
+    // The second sign-up is only a row until its code is asked for; it is the code that is limited per number.
+    const again = await register(form({ phone: first.phone }), false);
+    expect(again.response.statusCode).toBe(201);
+    expect((await post(`${R}/${again.id}/photo`, photoBody())).statusCode).toBe(204);
+    const tooSoon = await resend(again.id);
+    expect(tooSoon.statusCode).toBe(429);
+    expect(tooSoon.json().error).toMatchObject({ code: 'terlalu_sering' });
+    expect(tooSoon.json().error.message).toMatch(/detik/);
+    expect(Number(tooSoon.headers['retry-after'])).toBeGreaterThan(0);
     expect(messagesTo(first.phone)).toHaveLength(1);
+  });
+
+  it('sends no code at the first step, none before the photo is in, and one after it', async () => {
+    const { id, phone } = await register(form(), false);
+    expect(messagesTo(phone)).toHaveLength(0);
+    const early = await resend(id);
+    expect([early.statusCode, early.json().error.code]).toEqual([409, 'foto_belum_ada']);
+    expect(messagesTo(phone)).toHaveLength(0);
+    expect((await post(`${R}/${id}/photo`, photoBody())).statusCode).toBe(204);
+    expect(messagesTo(phone)).toHaveLength(0);
+    const sent = await resend(id);
+    expect(sent.statusCode).toBe(200);
+    expect(sent.json()).toEqual({ resendAfterSeconds: 45, expiresInSeconds: 300 });
+    expect(messagesTo(phone)).toHaveLength(1);
   });
 
   it(`takes at most ${OTP_MAX_REQUESTS_PER_HOUR} sign-ups an hour from one address`, async () => {
@@ -381,10 +401,13 @@ describe('the photo of the stall', () => {
 
   it('is needed before the code counts: the code is not spent without it', async () => {
     const { id, phone } = await register(form(), false);
-    const early = await verify(id, codeFor(phone));
+    // The code is not even sent without the photo; a guessed one is refused for the same reason, before it is looked at.
+    const early = await verify(id, '123456');
     expect([early.statusCode, early.json().error.code]).toEqual([409, 'foto_belum_ada']);
+    expect((await resend(id)).json().error.code).toBe('foto_belum_ada');
     expect((await row(id))!.status).toBe('menunggu_otp');
     expect((await photo(id)).statusCode).toBe(204);
+    expect((await resend(id)).statusCode).toBe(200);
     expect((await verify(id, codeFor(phone))).statusCode).toBe(200);
   });
 
@@ -393,6 +416,7 @@ describe('the photo of the stall', () => {
     expect((await photo(id)).statusCode).toBe(204);
     expect((await photo(id, photoBody(Buffer.concat([Buffer.from('RIFF'), Buffer.from([0, 0, 0, 0]), Buffer.from('WEBP'), Buffer.alloc(200)]), 'image/webp'))).statusCode).toBe(204);
     expect((await row(id))!.stallPhotoType).toBe('image/webp');
+    expect((await resend(id)).statusCode).toBe(200);
     expect((await verify(id, codeFor(phone))).statusCode).toBe(200);
     const late = await photo(id);
     expect([late.statusCode, late.json().error.code]).toEqual([409, 'sudah_terverifikasi']);

@@ -94,10 +94,9 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
           latitude: body.location?.latitude.toFixed(6), longitude: body.location?.longitude.toFixed(6),
           deviceTrace: traceOf(deps.deviceSecret ?? 'dev-only-device-secret', request.ip),
         });
-        // Last: when the code cannot be sent (too soon, queue down) the registration is rolled back.
-        const sent = await deps.otp.request('pendaftaran', body.phone);
+        // No code yet: it is sent after the photo is in (`POST …/otp`), so a sign-up that stops at the first step costs no message.
         reply.status(201);
-        return { registrationId, ...sent };
+        return { registrationId };
       });
     },
 
@@ -107,6 +106,8 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
         if (registration.status !== 'menunggu_otp') {
           throw new Refused(409, 'sudah_terverifikasi', 'Nomor ini sudah diverifikasi, tidak perlu kode lagi.');
         }
+        // The code is the last step: without the photo of the stall it is not sent (and could not be used: see verify).
+        if (!registration.stallPhotoType) throw new Refused(409, 'foto_belum_ada', 'Foto lapak belum dikirim. Kirim satu foto lapak Anda dulu.');
         return deps.otp.request('pendaftaran', registration.phone);
       }),
 

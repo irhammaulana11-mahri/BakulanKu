@@ -62,7 +62,7 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/markets', tag: 'Pendaftaran', summary: 'Daftar pasar', auth: 'public', success: ok(s.marketList) },
   { method: 'POST', url: '/v1/merchant-registrations', tag: 'Pendaftaran', summary: 'Daftar sebagai pedagang', auth: 'public',
     body: s.registrationBody, success: created(s.registrationCreated), rateLimit: otpLimit },
-  { method: 'POST', url: '/v1/merchant-registrations/:registrationId/otp', tag: 'Pendaftaran', summary: 'Kirim ulang OTP', auth: 'public',
+  { method: 'POST', url: '/v1/merchant-registrations/:registrationId/otp', tag: 'Pendaftaran', summary: 'Kirim kode OTP ke nomor pendaftar (setelah foto lapak diterima; juga untuk kirim ulang)', auth: 'public',
     params: s.params.registrationId, success: ok(s.otpSent), rateLimit: otpLimit },
   { method: 'POST', url: '/v1/merchant-registrations/:registrationId/photo', tag: 'Pendaftaran', summary: 'Kirim satu foto lapak (JPEG, PNG atau WebP, maksimal 5 MB; hanya dilihat admin)', auth: 'public',
     params: s.params.registrationId, body: s.stallPhotoBody, success: noContent, bodyLimit: 7 * 1024 * 1024, rateLimit: { max: 10, timeWindow: '10 minutes' } },

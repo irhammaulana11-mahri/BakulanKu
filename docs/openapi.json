@@ -3063,16 +3063,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "resendAfterSeconds": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "expiresInSeconds": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
                     "registrationId": {
                       "type": "string",
                       "format": "uuid",
@@ -3080,8 +3070,6 @@
                     }
                   },
                   "required": [
-                    "resendAfterSeconds",
-                    "expiresInSeconds",
                     "registrationId"
                   ],
                   "additionalProperties": false
@@ -3350,7 +3338,7 @@
     },
     "/v1/merchant-registrations/{registrationId}/otp": {
       "post": {
-        "summary": "Kirim ulang OTP",
+        "summary": "Kirim kode OTP ke nomor pendaftar (setelah foto lapak diterima; juga untuk kirim ulang)",
         "tags": [
           "Pendaftaran"
         ],

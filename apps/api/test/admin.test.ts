@@ -96,6 +96,7 @@ async function signUp(overrides: Record<string, unknown> = {}, verify = true) {
   const id = created.json().registrationId as string;
   expect((await inject('POST', `${R}/${id}/photo`, '', photoBody())).statusCode).toBe(204);
   if (verify) {
+    expect((await inject('POST', `${R}/${id}/otp`, '')).statusCode).toBe(200);
     const checked = await inject('POST', `${R}/${id}/verify`, '', { code: codeFor(body.phone, /pendaftaran/i) });
     expect(checked.statusCode).toBe(200);
   }
