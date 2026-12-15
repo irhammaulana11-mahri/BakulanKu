@@ -191,7 +191,7 @@ test('the cash book shows the three sales, and an expense can be recorded and vo
   const confirm = merchant.locator('dialog[open]', { hasText: 'Verifikasi Keamanan' });
   await confirm.getByLabel('Kode 6 angka').fill(await whatsApp(MERCHANT, /Kode konfirmasi aksi di BakulanKu: (\d{6})/));
   await confirm.getByRole('button', { name: 'Konfirmasi' }).click();
-  await expect(merchant.getByText('Dibatalkan')).toBeVisible();
+  await expect(merchant.getByText('Dibatalkan').first()).toBeVisible();
   // Money out is back to nothing, so what is left over equals the sales again.
   await expect(merchant.getByText('Rp36.500')).toHaveCount(0);
   await expect(sales).toBeVisible();
