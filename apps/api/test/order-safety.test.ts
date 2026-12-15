@@ -150,6 +150,11 @@ describe('limits', () => {
     expect((await place({ buyerPhone })).statusCode).toBe(201);
     const audits = await h.t.owner.db.select().from(h.s.auditLogs).where(eq(h.s.auditLogs.storeId, A.storeId));
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['nomor.diblokir', 'nomor.dibuka_blokir']));
+    // The two refusals (blocking a number twice, lifting a block another store owns) are in the log as well.
+    const refusals = await h.t.owner.db.select().from(h.s.auditLogs).where(eq(h.s.auditLogs.result, 'ditolak'));
+    expect(refusals.filter((a) => a.action === 'nomor.diblokir' && a.storeId === A.storeId).map((a) => a.detail)).toContainEqual({ code: 'sudah_diblokir' });
+    expect(refusals.filter((a) => a.action === 'nomor.dibuka_blokir' && a.storeId === B.storeId).map((a) => a.detail)).toContainEqual({ code: 'tidak_ditemukan' });
+    expect(JSON.stringify(refusals.map((a) => a.detail))).not.toContain(buyerPhone);
   });
 
   it('is for the owner’s settings only', async () => {

@@ -19,7 +19,7 @@ import { hashSessionToken as hashToken } from '../session';
 import { trimDecimal } from '../store-time';
 import type { Handler, Services } from './auth';
 import { fail } from './errors';
-import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
+import { context, inStore, M, Refused, type RefusalAudit, type StoreDeps } from './store-scope';
 
 export interface MerchantOrderDeps extends StoreDeps {
   notify?: Services['notify'];
@@ -335,7 +335,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
    * A queue that is down must not undo a decision already made, so it is only logged.
    */
   async function change(request: FastifyRequest, reply: FastifyReply,
-    work: (tx: Transaction, order: Order, today: string) => Promise<void>) {
+    work: (tx: Transaction, order: Order, today: string) => Promise<void>, onRefusal?: RefusalAudit) {
     const { orderId } = request.params as { orderId: string };
     const { store } = context(request);
     let notice: { to: string; text: string; storeId: string; orderId: string } | undefined;
@@ -349,7 +349,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
         notice = { to: after!.buyerPhone, text: message(after!, result.storeName), storeId: store.storeId, orderId };
       }
       return result;
-    });
+    }, onRefusal && { ...onRefusal, objectId: orderId });
     if (notice && deps.notify) {
       await deps.notify(notice).catch(() => request.log.warn({ orderId }, 'order notification was not queued'));
     }
@@ -504,6 +504,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
         actorUserId: userId, actorRole: store.role, action: 'pesanan.batalkan', category: 'keuangan', storeId: store.storeId,
         objectType: 'pesanan', objectId: order.id, reason, detail: { from, reversedCashEntry: reversed, noShow },
       });
-    }),
+    }, { action: 'pesanan.batalkan', category: 'keuangan', objectType: 'pesanan',
+      reason: (request.body as z.infer<typeof apiSchema.merchantCancelBody>).reason }),
   };
 }

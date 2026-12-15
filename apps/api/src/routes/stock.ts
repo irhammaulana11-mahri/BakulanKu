@@ -204,6 +204,9 @@ export function stockHandlers(deps: StoreDeps): Record<string, Handler> {
         detail: { kind: body.kind, quantity, before: formatStock(before), after },
       });
       return { stock: after, movement: await movementById(tx, movement!.id) };
+    }, {
+      action: 'stok.koreksi', category: 'keuangan', objectType: 'produk',
+      objectId: (request.body as Adjustment).productId, reason: (request.body as Adjustment).reason,
     }),
   };
 }

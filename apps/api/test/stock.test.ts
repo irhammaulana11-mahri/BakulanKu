@@ -30,6 +30,21 @@ const audits = (productId: string) => h.t.owner.db.select().from(h.s.auditLogs)
   .where(and(eq(h.s.auditLogs.objectId, productId), eq(h.s.auditLogs.result, 'berhasil')));
 const packaged = (name: string, initialStock = '0') => product({ name, kind: 'kemasan', unit: 'pcs', price: 3500, initialStock });
 
+describe('a refused adjustment', () => {
+  it('is written to the audit log with its code, and changes nothing', async () => {
+    const p = await packaged('Kecap manis', '10');
+    const response = await adjust({ productId: p.id, kind: 'masuk', quantity: '5', reason: 'Beli di toko lain' });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('pakai_kulakan');
+    expect((await balance(p.id)).onHand).toBe('10.000');
+    const refused = await h.t.owner.db.select().from(h.s.auditLogs)
+      .where(and(eq(h.s.auditLogs.objectId, p.id), eq(h.s.auditLogs.result, 'ditolak')));
+    expect(refused).toEqual([expect.objectContaining({
+      action: 'stok.koreksi', category: 'keuangan', actorUserId: A.owner.id, reason: 'Beli di toko lain', detail: { code: 'pakai_kulakan' },
+    })]);
+  });
+});
+
 describe('stock adjustments', () => {
   // Goods in is refused where purchasing exists (every plan now): stock goes up by a recount, or by Kulakan.
   it('a recount sets the stock, keeps a movement and writes the audit log in the same go', async () => {

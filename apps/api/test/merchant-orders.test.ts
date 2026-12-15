@@ -239,5 +239,9 @@ describe('preparing and cancelling', () => {
     ]);
     expect(logs.some((l) => l.result === 'ditolak' && l.actorUserId === staff.user.id)).toBe(true);
     refused(await act(order, 'cancel', { reason: 'Sekali lagi' }), 409, 'status_tidak_cocok');
+    // A refusal for a business reason (not only a missing permission) is audited too, with its code and without the order's data.
+    const after = await h.t.owner.db.select().from(h.s.auditLogs).where(and(
+      eq(h.s.auditLogs.objectId, order.id), eq(h.s.auditLogs.action, 'pesanan.batalkan'), eq(h.s.auditLogs.result, 'ditolak')));
+    expect(after).toEqual([expect.objectContaining({ actorUserId: A.owner.id, reason: 'Sekali lagi', detail: { code: 'status_tidak_cocok' } })]);
   });
 });

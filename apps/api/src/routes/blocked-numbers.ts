@@ -26,7 +26,7 @@ export function blockedNumberHandlers(deps: StoreDeps): Record<string, Handler> 
           objectType: 'nomor_diblokir', objectId: row.id, reason: body.reason ?? null,
         });
         return shown(row);
-      });
+      }, { action: 'nomor.diblokir', category: 'akun', objectType: 'nomor_diblokir', reason: body.reason });
       if (!reply.sent && answer && typeof answer === 'object' && 'id' in answer) reply.status(201);
       return answer;
     },
@@ -43,7 +43,7 @@ export function blockedNumberHandlers(deps: StoreDeps): Record<string, Handler> 
           objectType: 'nomor_diblokir', objectId: row.id,
         });
         return true;
-      });
+      }, { action: 'nomor.dibuka_blokir', category: 'akun', objectType: 'nomor_diblokir', objectId: blockedId });
       return done === true ? reply.status(204).send() : done;
     },
   };
