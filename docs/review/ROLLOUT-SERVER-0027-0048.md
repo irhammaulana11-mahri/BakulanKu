@@ -1,4 +1,4 @@
-# Rilis ke staging/produksi: migrasi 0027–0047
+# Rilis ke staging/produksi: migrasi 0027–0048
 
 Disetujui PO (15 Des 2026). Agen tidak punya akses ke server (aturan 8), jadi langkah ini dijalankan oleh pemilik server. Urutan di bawah memakai `deploy/update.sh`, yang sudah membuat cadangan sebelum migrasi.
 
@@ -24,7 +24,7 @@ sudo git -C /var/www/bakulanku/src pull --ff-only
 sudo /var/www/bakulanku/src/deploy/update.sh
 ```
 
-`update.sh` menjalankan: cadangan jenis `sebelum_migrasi`, migrasi 0027–0047, membangun rilis, memasang unit systemd baru (`bakulanku-backup-request.service/.timer`), menyalakan timernya, dan me-restart `bakulanku-api`, `bakulanku-web`, `bakulanku-worker`. Restart worker sudah termasuk.
+`update.sh` menjalankan: cadangan jenis `sebelum_migrasi`, migrasi 0027–0048, membangun rilis, memasang unit systemd baru (`bakulanku-backup-request.service/.timer`), menyalakan timernya, dan me-restart `bakulanku-api`, `bakulanku-web`, `bakulanku-worker`. Restart worker sudah termasuk.
 
 ## 3. Sesudah rilis
 
