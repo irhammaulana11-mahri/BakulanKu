@@ -352,7 +352,7 @@ export const contract: RouteContract[] = [
   { method: 'PUT', url: `${M}/qris`, tag: 'Pengaturan toko',
     summary: 'Simpan QRIS statis toko. Aksi sensitif: autentikasi ulang dan diaudit. Kode dinamis atau bernominal ditolak', auth: 'session',
     permission: 'rekening.ubah', params: s.params.storeId, body: s.storeQrisBody, success: ok(s.storeQris) },
-  { method: 'DELETE', url: `${M}/qris`, tag: 'Pengaturan toko', summary: 'Hapus QRIS toko (aksi sensitif, diaudit)', auth: 'session',
+  { method: 'DELETE', url: `${M}/qris`, tag: 'Pengaturan toko', summary: 'Hapus QRIS toko (aksi sensitif, diaudit). Ditolak (409) bila masih ada pesanan bayar di muka yang belum selesai, atau pengiriman menyala dan toko belum punya rekening', auth: 'session',
     permission: 'rekening.ubah', params: s.params.storeId, success: noContent },
   { method: 'GET', url: `${M}/wa-settings`, tag: 'Pengaturan toko', summary: 'WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan)', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.waSettings) },

@@ -72,6 +72,43 @@ describe('details', () => {
   });
 });
 
+describe('removing it while buyers still depend on it', () => {
+  async function storeWithQris(slug: string) {
+    const C = await h.store(slug);
+    await h.t.owner.db.delete(h.s.storeBankAccounts).where(eq(h.s.storeBankAccounts.storeId, C.storeId));
+    expect((await put(qris({ name: slug.toUpperCase() }), C)).statusCode).toBe(200);
+    return C;
+  }
+  const still = async (C: typeof A) => (await h.request('GET', M(C.storeId), C.cookie)).json().configured;
+
+  it('is refused and audited while delivery is on and there is no bank account to take its place, and allowed once delivery is off', async () => {
+    const C = await storeWithQris('qris-kirim');
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: true, deliveryRadiusKm: '1.00', deliveryFee: 2000, latitude: '-7.25', longitude: '112.75' }).where(eq(h.s.stores.id, C.storeId));
+    const refused = await h.request('DELETE', M(C.storeId), C.cookie);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json().error.code).toBe('pengiriman_butuh_bayar_di_muka');
+    expect(await still(C)).toBe(true);
+    expect((await audits(C)).some((a) => a.action === 'qris.hapus_ditolak' && a.result === 'ditolak')).toBe(true);
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: false }).where(eq(h.s.stores.id, C.storeId));
+    expect((await h.request('DELETE', M(C.storeId), C.cookie)).statusCode).toBe(204);
+    expect(await still(C)).toBe(false);
+  });
+
+  it('is refused while a prepaid order is unfinished, and allowed once it is settled', async () => {
+    const C = await storeWithQris('qris-bayar');
+    const [open] = await h.t.owner.db.insert(h.s.orders).values({
+      storeId: C.storeId, buyerName: 'Rina', buyerPhone: '+6281290000077', source: 'web', paymentMethod: 'qris', status: 'menunggu_bayar',
+      estimatedTotal: 10_000, finalTotal: 10_000, trackingTokenHash: crypto.randomUUID(),
+    }).returning();
+    const refused = await h.request('DELETE', M(C.storeId), C.cookie);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json().error.code).toBe('masih_ada_bayar_di_muka');
+    expect(await still(C)).toBe(true);
+    await h.t.owner.db.update(h.s.orders).set({ status: 'dibatalkan' }).where(eq(h.s.orders.id, open!.id));
+    expect((await h.request('DELETE', M(C.storeId), C.cookie)).statusCode).toBe(204);
+  });
+});
+
 describe('who may', () => {
   it('refuses an employee and audits the attempt, and keeps stores apart', async () => {
     const staff = await h.member(B.storeId, 'karyawan', { 'toko.pengaturan': true });

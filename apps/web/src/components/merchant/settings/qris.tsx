@@ -295,7 +295,7 @@ function Summary({ initial }: { initial: Qris }) {
       <ConfirmDialog
         open={confirmRemove}
         title="Hapus QRIS dari toko ini?"
-        description="Pembeli tidak lagi melihat kode QRIS ini saat mengambil pesanan."
+        description="Pembeli tidak lagi melihat kode QRIS ini. QRIS tidak bisa dihapus selama masih ada pesanan bayar di muka yang belum selesai, atau pengiriman masih menyala dan toko belum punya rekening."
         confirmLabel="Ya, hapus QRIS"
         cancelLabel="Batal"
         tone="destructive"

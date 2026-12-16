@@ -61038,7 +61038,7 @@
         }
       },
       "delete": {
-        "summary": "Hapus QRIS toko (aksi sensitif, diaudit)",
+        "summary": "Hapus QRIS toko (aksi sensitif, diaudit). Ditolak (409) bila masih ada pesanan bayar di muka yang belum selesai, atau pengiriman menyala dan toko belum punya rekening",
         "tags": [
           "Pengaturan toko"
         ],

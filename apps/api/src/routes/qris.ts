@@ -6,10 +6,11 @@
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { checkStaticQris, QRIS_REFUSALS, type apiSchema } from '@bakulanku/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq, notInArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import { sessionIsLive } from '../session';
 import type { Handler } from './auth';
+import { fail } from './errors';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 type Body = z.infer<typeof apiSchema.storeQrisBody>;
@@ -50,6 +51,27 @@ export function qrisHandlers(deps: StoreDeps): Record<string, Handler> {
         await tx.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.id, store.storeId)).for('update');
         // The guard checked the session before this transaction; check again now that we hold the lock.
           if (!(await sessionIsLive(tx, request.session!, deps.now()))) throw new Refused(401, 'perlu_masuk', 'Sesi Anda sudah berakhir. Silakan masuk lagi.');
+        const [current] = await tx.select({ id: s.storeQris.storeId }).from(s.storeQris).where(eq(s.storeQris.storeId, store.storeId));
+        if (current) {
+          // Buyers may still be paying to this QRIS, and delivery orders can only be prepaid: do not pull it out from under them.
+          const [unfinished] = await tx.select({ id: s.orders.id }).from(s.orders)
+            .where(and(eq(s.orders.storeId, store.storeId), eq(s.orders.paymentMethod, 'qris'), notInArray(s.orders.status, ['selesai', 'dibatalkan']))).limit(1);
+          const [bank] = await tx.select({ id: s.storeBankAccounts.storeId }).from(s.storeBankAccounts).where(eq(s.storeBankAccounts.storeId, store.storeId));
+          const [shop] = await tx.select({ delivery: s.stores.deliveryEnabled }).from(s.stores).where(eq(s.stores.id, store.storeId));
+          const refusal = unfinished
+            ? new Refused(409, 'masih_ada_bayar_di_muka', 'Masih ada pesanan bayar di muka yang belum selesai. Selesaikan atau batalkan dulu, lalu hapus QRIS.')
+            : shop?.delivery && !bank
+              ? new Refused(409, 'pengiriman_butuh_bayar_di_muka', 'Pengiriman masih menyala dan toko belum punya rekening, padahal pesanan kirim wajib dibayar di muka. Matikan pengiriman atau tambahkan rekening dulu, baru hapus QRIS.')
+              : null;
+          if (refusal) {
+            // Returned, not thrown, so the audit row of the refused attempt is kept (rule 4).
+            await tx.insert(s.auditLogs).values({
+              actorUserId: userId, actorRole: store.role, action: 'qris.hapus_ditolak', result: 'ditolak', category: 'keuangan', storeId: store.storeId,
+              objectType: 'qris_toko', objectId: store.storeId, detail: { code: refusal.code },
+            });
+            return refusal;
+          }
+        }
         const removed = await tx.delete(s.storeQris).where(eq(s.storeQris.storeId, store.storeId)).returning({ name: s.storeQris.merchantName });
         if (removed.length) {
           await tx.insert(s.auditLogs).values({
@@ -59,6 +81,7 @@ export function qrisHandlers(deps: StoreDeps): Record<string, Handler> {
         }
         return true;
       });
+      if (done instanceof Refused) return fail(reply, done.status, done.code, done.answer);
       return done === true ? reply.status(204).send() : done;
     },
   };
