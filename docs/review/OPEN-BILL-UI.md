@@ -52,3 +52,19 @@ Branch: `feature/open-bill-kasir-fe`
 2. Pembacaan `finalTotal` di daftar bill, rincian bill, pembayaran, dan struk.
 3. Ekstraksi `pos-payment.tsx` agar `PosCheckout` dan `PosBillDetail` memakai komponen pembayaran yang sama.
 4. Uji coba dengan backend asli (`test:e2e:full` / staging) setelah branch FE digabung dengan branch backend.
+
+## Perbaikan putaran 1
+
+- **Pemisahan keranjang penjualan biasa dan bill (`pos-screen.tsx`)**: `saleLines` dipisahkan dari `billLines` sehingga masuk/keluar mode `Bill baru` atau `Tambah barang` tidak menghapus keranjang penjualan Kasir biasa.
+- **Struk bill tetap tampil saat daftar dimuat ulang (`pos-screen.tsx`, `pos-bill-detail.tsx`)**: `PosBillDetail` dibuka berdasarkan `selectedBillId !== null` dan menyimpan `latchedBill` selama drawer terbuka, sehingga ketika `bills.reload()` selesai setelah `payPosBill` dan bill hilang dari daftar terbuka, struk dan kembalian tetap tampil sampai kasir menutupnya.
+- **Reset kunci idempotensi & muat ulang galat data basi (`pos-screen.tsx`, `pos-bill-detail.tsx`, `bill.ts`)**:
+  - Tombol `"Muat ulang daftar bill"` di keranjang maupun drawer pembayaran mereset `billKey.current = null` / `payKey.current = null`.
+  - `needsReload` di `pos-bill-detail.tsx` mencakup `kunci_dipakai`, `bill_sudah_ditutup`, `baris_sudah_dibatalkan`, dan `baris_tidak_ada`; banner error keranjang bill juga menawarkan muat ulang untuk `bill_sudah_ditutup`.
+  - `billErrorMessage` menambahkan pesan ramah Bahasa Indonesia ("Anda") untuk `baris_tidak_ada` dan `bill_belum_dibayar`.
+  - `paySignature` menyertakan `total` dan jumlah baris aktif, dan `handlePay` menjaga `if (paying || !activeBill) return`.
+- **Tes & Verifikasi Putaran 1**:
+  - `pnpm --filter @bakulanku/web test`: **lulus** (46 berkas, 436 lulus, 1 skip bawaan `qr.test.ts`).
+  - `npx eslint apps/web --max-warnings 0`: **lulus** (0 galat, 0 peringatan).
+  - `pnpm --filter @bakulanku/web typecheck`: **lulus**.
+  - `NEXT_PUBLIC_MAPTILER_KEY=dummy npx next build`: **lulus** (52 rute).
+  - `API_INTERNAL_URL=http://localhost:4999 E2E_PORT=3300 NEXT_PUBLIC_MAPTILER_KEY=dummy npx playwright test e2e/kasir.spec.ts e2e/kasir-open-bill.spec.ts`: **lulus** (18/18 lulus, termasuk 3 skenario baru: keranjang biasa tetap utuh, struk tetap tampil saat `GET /pos-bills` memuat ulang daftar tanpa bill tersebut, serta kunci idempotensi sama saat retry dan baru setelah muat ulang).

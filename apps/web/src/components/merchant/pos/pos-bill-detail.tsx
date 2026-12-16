@@ -79,14 +79,24 @@ export function PosBillDetail({
 
   const payKey = useRef<{ for: string; value: string } | null>(null);
 
-  const total = bill ? billDisplayTotal(bill) : 0;
-  const activeItems = bill ? activeBillItems(bill) : [];
+  const [latchedBill, setLatchedBill] = useState<PosBill | null>(bill);
+  const activeBill = bill ?? latchedBill;
+
+  const total = activeBill ? billDisplayTotal(activeBill) : 0;
+  const activeItems = activeBill ? activeBillItems(activeBill) : [];
   const payment = usePosPayment({ storeId, open: open && step === 'pay', total });
   const resetPayment = payment.reset;
 
   useEffect(() => {
+    if (open && bill) {
+      setLatchedBill(bill);
+    }
+  }, [open, bill]);
+
+  useEffect(() => {
     if (!open) {
       setStep('detail');
+      setLatchedBill(null);
       setConfirmItemId(null);
       setCancellingItemId(null);
       setItemError(null);
@@ -96,23 +106,30 @@ export function PosBillDetail({
       payKey.current = null;
       resetPayment();
     }
-  }, [open, bill?.id, resetPayment]);
+  }, [open, resetPayment]);
 
-  if (!bill && !receipt) return null;
+  if (!activeBill && !receipt) return null;
 
-  const yesterday = bill ? isBillFromYesterday(bill.createdAt) : false;
-  const paySignature = bill ? JSON.stringify([bill.id, payment.channel, payment.customerId]) : '';
+  const yesterday = activeBill ? isBillFromYesterday(activeBill.createdAt) : false;
+  const paySignature = activeBill
+    ? JSON.stringify([activeBill.id, total, activeItems.length, payment.channel, payment.customerId])
+    : '';
   const needsReload = (err: unknown) =>
-    err instanceof ApiError && (err.code === 'kunci_dipakai' || err.code === 'bill_sudah_ditutup');
+    err instanceof ApiError &&
+    (err.code === 'kunci_dipakai' ||
+      err.code === 'bill_sudah_ditutup' ||
+      err.code === 'baris_sudah_dibatalkan' ||
+      err.code === 'baris_tidak_ada');
 
   async function handleCancelItem(itemId: string) {
-    if (!bill) return;
+    if (!activeBill) return;
     setItemError(null);
     setCancellingItemId(itemId);
     try {
       const updated = await api.request('cancelPosBillItem', {
-        params: { storeId, orderId: bill.id, itemId },
+        params: { storeId, orderId: activeBill.id, itemId },
       });
+      setLatchedBill(updated);
       setConfirmItemId(null);
       onBillUpdated(updated);
     } catch (err) {
@@ -123,7 +140,7 @@ export function PosBillDetail({
   }
 
   async function handlePay() {
-    if (!bill) return;
+    if (paying || !activeBill) return;
     setPayFailure(null);
     setPaying(true);
     if (payKey.current?.for !== paySignature) {
@@ -131,7 +148,7 @@ export function PosBillDetail({
     }
     try {
       const paid = await api.request('payPosBill', {
-        params: { storeId, orderId: bill.id },
+        params: { storeId, orderId: activeBill.id },
         body: {
           paymentChannel: payment.channel,
           ...(payment.channel === 'bon' && payment.customerId ? { customerId: payment.customerId } : {}),
@@ -147,6 +164,7 @@ export function PosBillDetail({
         customerName: payment.debtor?.name ?? null,
       });
       setStep('receipt');
+      onReloadBills();
     } catch (err) {
       setPayFailure(err);
     } finally {
@@ -154,8 +172,8 @@ export function PosBillDetail({
     }
   }
 
-  const billLabel = bill?.buyerName ?? receipt?.order.buyerName ?? '';
-  const billNumber = bill?.number ?? receipt?.order.number ?? '';
+  const billLabel = activeBill?.buyerName ?? receipt?.order.buyerName ?? '';
+  const billNumber = activeBill?.number ?? receipt?.order.number ?? '';
 
   const drawerTitle =
     step === 'receipt' && receipt
@@ -165,9 +183,9 @@ export function PosBillDetail({
         : `Bill ${billLabel}`;
 
   const drawerSubtitle =
-    step === 'receipt' || !bill
+    step === 'receipt' || !activeBill
       ? undefined
-      : `#${bill.number} · Dibuka ${formatBillAge(bill.createdAt)}${yesterday ? ' · Dari kemarin' : ''}`;
+      : `#${activeBill.number} · Dibuka ${formatBillAge(activeBill.createdAt)}${yesterday ? ' · Dari kemarin' : ''}`;
 
   const closeDrawer = (next: boolean) => {
     if (paying || cancellingItemId !== null) return;
@@ -213,7 +231,7 @@ export function PosBillDetail({
           <div className="space-y-2">
             <FormError message={billErrorMessage(payFailure)} />
             {needsReload(payFailure) && (
-              <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => { onReloadBills(); onOpenChange(false); }}>
+              <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => { payKey.current = null; onReloadBills(); onOpenChange(false); }}>
                 Muat ulang daftar bill
               </Button>
             )}
@@ -249,8 +267,8 @@ export function PosBillDetail({
             type="button"
             variant="outline"
             size="lg"
-            disabled={cancellingItemId !== null || !bill}
-            onClick={() => bill && onAddItems(bill)}
+            disabled={cancellingItemId !== null || !activeBill}
+            onClick={() => activeBill && onAddItems(activeBill)}
           >
             <Plus className="size-4" aria-hidden="true" />
             Tambah barang
@@ -299,7 +317,7 @@ export function PosBillDetail({
             storeMeta={storeMeta}
             printError={printError}
           />
-        ) : step === 'pay' && bill ? (
+        ) : step === 'pay' && activeBill ? (
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-between rounded-2xl border border-border bg-surface/70 px-4 py-3.5">
               <div>
@@ -307,13 +325,13 @@ export function PosBillDetail({
                 <p className="text-2xl font-extrabold tabular-nums text-foreground">{formatRupiah(total)}</p>
               </div>
               <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground">
-                {bill.buyerName}
+                {activeBill.buyerName}
               </span>
             </div>
 
             <PosPaymentFields canCredit={canCredit} total={total} payment={payment} radioName="bayar-bill" />
           </div>
-        ) : bill ? (
+        ) : activeBill ? (
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between rounded-2xl border border-border bg-surface/70 px-4 py-3.5">
               <div>
@@ -344,7 +362,7 @@ export function PosBillDetail({
             )}
 
             <ul className="divide-y rounded-2xl border border-border bg-card">
-              {bill.items.map((item) => {
+              {activeBill.items.map((item) => {
                 const cancelled = item.status === 'dibatalkan';
                 const confirming = confirmItemId === item.id;
                 const busy = cancellingItemId === item.id;
@@ -420,21 +438,21 @@ export function PosBillDetail({
         ) : null}
       </PreviewDrawer>
 
-      {bill && (
+      {activeBill && (
         <ReasonSheet
           open={cancellingBill}
           onOpenChange={setCancellingBill}
-          title={`Batalkan bill ${bill.buyerName}?`}
+          title={`Batalkan bill ${activeBill.buyerName}?`}
           description="Semua barang di bill ini akan dikembalikan ke stok. Pembatalan bill tercatat di riwayat aktivitas."
           label="Alasan pembatalan"
           placeholder="Contoh: Pelanggan batal pesan"
           submitLabel="Ya, batalkan bill"
           onSubmitReason={async (reason) => {
             await api.request('cancelPosBill', {
-              params: { storeId, orderId: bill.id },
+              params: { storeId, orderId: activeBill.id },
               body: { reason },
             });
-            onBillClosed(`Bill ${bill.buyerName} (#${bill.number}) dibatalkan.`);
+            onBillClosed(`Bill ${activeBill.buyerName} (#${activeBill.number}) dibatalkan.`);
           }}
         />
       )}

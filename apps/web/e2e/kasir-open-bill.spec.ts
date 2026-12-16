@@ -150,6 +150,12 @@ test.describe('Kasir Open Bill', () => {
 
     await expect(page.getByRole('heading', { name: 'Penjualan #88 selesai' })).toBeVisible();
     await expect(page.getByText('Kembalian Rp5.500').first()).toBeVisible();
+    // Even after GET /pos-bills reloads and returns [] (without this paid bill), the receipt stays visible until closed.
+    await expect(page.getByRole('button', { name: 'Tutup', exact: true })).toBeVisible();
+    const getBillCalls = calls.filter((c) => c.path === `GET ${storePath('/pos-bills')}`);
+    expect(getBillCalls.length).toBeGreaterThanOrEqual(2);
+    await page.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     const openCall = calls.find((c) => c.path === `POST ${storePath('/pos-bills')}`)!;
     const addCall = calls.find((c) => c.path === `POST ${storePath(`/pos-bills/${BILL_ID}/items`)}`)!;
@@ -276,5 +282,62 @@ test.describe('Kasir Open Bill', () => {
 
     await expect(page.getByText(/Muat ulang halaman/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Muat ulang daftar bill' })).toBeVisible();
+  });
+
+  test('keeps ordinary Kasir cart intact after entering and cancelling bill mode', async ({ page }) => {
+    await mockApi(page, merchantRoutes({
+      [`GET ${storePath('/pos-bills')}`]: () => apiSchema.posBillList.parse({ items: [], max: 5 }),
+    }));
+
+    await page.goto('/pedagang/kasir');
+    await page.getByRole('button', { name: /Kopi sachet/ }).click();
+    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+
+    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByRole('button', { name: 'Bill baru' }).click();
+    await page.getByRole('button', { name: /Kangkung/ }).click();
+    await page.getByRole('button', { name: 'Batal' }).click();
+
+    await page.getByRole('tab', { name: /^Kasir$/ }).click();
+    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+  });
+
+  test('reuses idempotency key on retry after failure and uses a new key after reload', async ({ page }) => {
+    let openTries = 0;
+    const calls = await mockApi(page, merchantRoutes({
+      [`GET ${storePath('/pos-bills')}`]: () => apiSchema.posBillList.parse({ items: [], max: 5 }),
+      [`POST ${storePath('/pos-bills')}`]: (r) => {
+        openTries += 1;
+        if (openTries === 1) return fail(500, 'server_bermasalah', 'Server sedang bermasalah.');
+        if (openTries === 2) return fail(409, 'kunci_dipakai', 'Kunci sudah dipakai');
+        const body = r.postDataJSON() as { buyerName: string };
+        return { status: 201, body: makeBill({ buyerName: body.buyerName }) };
+      },
+    }));
+
+    await page.goto('/pedagang/kasir');
+    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByRole('button', { name: 'Bill baru' }).click();
+    await page.getByLabel('Nama pemesan').fill('Meja 4');
+    await page.getByRole('button', { name: /Kopi sachet/ }).click();
+
+    // 1st attempt fails (500)
+    await page.getByRole('button', { name: /Simpan bill/ }).click();
+    await expect(page.getByText('Server sedang bermasalah.')).toBeVisible();
+
+    // 2nd attempt (retry) must reuse the exact same idempotency-key; returns kunci_dipakai
+    await page.getByRole('button', { name: /Simpan bill/ }).click();
+    await expect(page.getByRole('button', { name: 'Muat ulang daftar bill' })).toBeVisible();
+
+    // Clicking "Muat ulang daftar bill" resets the idempotency key so the 3rd attempt gets a fresh key
+    await page.getByRole('button', { name: 'Muat ulang daftar bill' }).click();
+    await page.getByRole('button', { name: /Simpan bill/ }).click();
+    await expect(page.getByText('Bill Meja 4 (#88) dibuka.')).toBeVisible();
+
+    const openCalls = calls.filter((c) => c.path === `POST ${storePath('/pos-bills')}`);
+    expect(openCalls).toHaveLength(3);
+    expect(openCalls[0]!.headers['idempotency-key']).toBeTruthy();
+    expect(openCalls[1]!.headers['idempotency-key']).toBe(openCalls[0]!.headers['idempotency-key']);
+    expect(openCalls[2]!.headers['idempotency-key']).not.toBe(openCalls[0]!.headers['idempotency-key']);
   });
 });

@@ -56,6 +56,10 @@ export function billErrorMessage(error: unknown): string {
         return error.message || 'Bill ini sudah dibayar atau dibatalkan. Muat ulang daftar bill Anda.';
       case 'baris_sudah_dibatalkan':
         return error.message || 'Barang ini sudah dibatalkan sebelumnya.';
+      case 'baris_tidak_ada':
+        return error.message || 'Barang di bill ini tidak ditemukan. Muat ulang daftar bill Anda.';
+      case 'bill_belum_dibayar':
+        return error.message || 'Bill ini belum dibayar. Gunakan Batalkan bill bila ingin membatalkannya.';
       case 'kunci_dipakai':
         return 'Permintaan sebelumnya berbeda atau sudah diproses. Muat ulang halaman lalu coba lagi.';
       case 'transaksi_penuh':

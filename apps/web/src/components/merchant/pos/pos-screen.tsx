@@ -105,8 +105,11 @@ export function PosScreen() {
   );
   const openBills = bills.data?.items ?? [];
   const maxBills = bills.data?.max ?? 5;
-  const [lines, setLines] = useState<SaleLine[]>([]);
+  const [saleLines, setSaleLines] = useState<SaleLine[]>([]);
+  const [billLines, setBillLines] = useState<SaleLine[]>([]);
   const [cartMode, setCartMode] = useState<CartMode>('sale');
+  const lines = cartMode === 'sale' ? saleLines : billLines;
+  const setLines = cartMode === 'sale' ? setSaleLines : setBillLines;
   const [buyerName, setBuyerName] = useState('');
   const [buyerNameError, setBuyerNameError] = useState<string | null>(null);
   const [savingBill, setSavingBill] = useState(false);
@@ -131,6 +134,7 @@ export function PosScreen() {
   }, [added]);
 
   const products = catalog.data?.products ?? [];
+  const salePriced = useMemo(() => priceSale(saleLines, products), [saleLines, products]);
   const priced = useMemo(() => priceSale(lines, products), [lines, products]);
   const count = priced.lines.length;
   const selectedBill = openBills.find((b) => b.id === selectedBillId) ?? null;
@@ -138,7 +142,7 @@ export function PosScreen() {
   function cancelBillCartMode() {
     const returnToBillId = typeof cartMode === 'object' ? cartMode.bill.id : null;
     setCartMode('sale');
-    setLines([]);
+    setBillLines([]);
     setBuyerName('');
     setBuyerNameError(null);
     setBillSubmitError(null);
@@ -176,7 +180,7 @@ export function PosScreen() {
           idempotencyKey: billKey.current.value,
         });
         billKey.current = null;
-        setLines([]);
+        setBillLines([]);
         setBuyerName('');
         setCartMode('sale');
         setBillNotice(`Bill ${created.buyerName} (#${created.number}) dibuka.`);
@@ -204,7 +208,7 @@ export function PosScreen() {
         idempotencyKey: billKey.current.value,
       });
       billKey.current = null;
-      setLines([]);
+      setBillLines([]);
       setCartMode('sale');
       setBillNotice(`Barang ditambahkan ke bill ${updated.buyerName}.`);
       setTab('bill');
@@ -883,7 +887,7 @@ export function PosScreen() {
             error={bills.error}
             onRetry={bills.reload}
             onNewBill={() => {
-              setLines([]);
+              setBillLines([]);
               setBuyerName('');
               setBuyerNameError(null);
               setBillSubmitError(null);
@@ -934,10 +938,25 @@ export function PosScreen() {
               {billSubmitError !== null && (
                 <div className="space-y-2">
                   <FormError message={billErrorMessage(billSubmitError)} />
-                  {billSubmitError instanceof ApiError && billSubmitError.code === 'kunci_dipakai' && (
-                    <Button type="button" variant="outline" size="lg" onClick={() => { bills.reload(); setBillSubmitError(null); }}>
-                      Muat ulang daftar bill
-                    </Button>
+                  {billSubmitError instanceof ApiError &&
+                    (billSubmitError.code === 'kunci_dipakai' || billSubmitError.code === 'bill_sudah_ditutup') && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={() => {
+                          billKey.current = null;
+                          bills.reload();
+                          setBillSubmitError(null);
+                          if (billSubmitError.code === 'bill_sudah_ditutup') {
+                            setBillLines([]);
+                            setCartMode('sale');
+                            setTab('bill');
+                          }
+                        }}
+                      >
+                        Muat ulang daftar bill
+                      </Button>
                   )}
                 </div>
               )}
@@ -982,22 +1001,22 @@ export function PosScreen() {
         storeName={store.name}
         canVoid={store.permissions.includes('pesanan.batalkan')}
         canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
-        lines={priced.lines}
-        total={priced.total}
-        onChange={(next) => { setLines(next); if (next.length === 0) setPaying(false); }}
-        onDone={() => { setLines([]); setPaying(false); setAdded(null); catalog.reload(); }}
+        lines={salePriced.lines}
+        total={salePriced.total}
+        onChange={(next) => { setSaleLines(next); if (next.length === 0) setPaying(false); }}
+        onDone={() => { setSaleLines([]); setPaying(false); setAdded(null); catalog.reload(); }}
       />
 
       <PosBillDetail
         bill={selectedBill}
-        open={selectedBill !== null}
+        open={selectedBillId !== null}
         onOpenChange={(open) => { if (!open) setSelectedBillId(null); }}
         storeId={store.storeId}
         storeName={store.name}
         canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
         onAddItems={(bill) => {
           setSelectedBillId(null);
-          setLines([]);
+          setBillLines([]);
           setBillSubmitError(null);
           billKey.current = null;
           setCartMode({ kind: 'add-to-bill', bill });

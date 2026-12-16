@@ -67,6 +67,8 @@ describe('open bill helpers', () => {
   it('maps open-bill error codes and network errors to friendly Indonesian messages', () => {
     expect(billErrorMessage(new ApiError(409, 'bill_penuh', 'penuh'))).toBe(BILL_FULL_MESSAGE);
     expect(billErrorMessage(new ApiError(409, 'kunci_dipakai', 'conflict'))).toContain('Muat ulang');
+    expect(billErrorMessage(new ApiError(404, 'baris_tidak_ada', ''))).toContain('Muat ulang');
+    expect(billErrorMessage(new ApiError(409, 'bill_belum_dibayar', ''))).toContain('Batalkan bill');
     expect(billErrorMessage(new ApiError(409, 'stok_kurang', 'Stok Kopi tidak cukup'))).toBe('Stok Kopi tidak cukup');
     expect(billErrorMessage(new ConnectionError('network'))).toContain('Anda');
   });
