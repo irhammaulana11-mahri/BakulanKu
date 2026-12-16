@@ -35,11 +35,16 @@ async function profileOf(tx: Transaction, storeId: string) {
     status: s.stores.status,
     deactivatedBy: s.stores.deactivatedBy,
     deactivationReason: s.stores.deactivationReason,
+    deliveryEnabled: s.stores.deliveryEnabled,
+    deliveryRadiusKm: s.stores.deliveryRadiusKm,
+    deliveryFee: s.stores.deliveryFee,
   }).from(s.stores).leftJoin(s.markets, eq(s.markets.id, s.stores.marketId)).where(eq(s.stores.id, storeId));
+  const { deliveryEnabled, deliveryRadiusKm, deliveryFee, ...rest } = row!;
   return {
-    ...row!,
-    latitude: row!.latitude != null ? Number(row!.latitude) : null,
-    longitude: row!.longitude != null ? Number(row!.longitude) : null,
+    ...rest,
+    latitude: rest.latitude != null ? Number(rest.latitude) : null,
+    longitude: rest.longitude != null ? Number(rest.longitude) : null,
+    delivery: { enabled: deliveryEnabled, radiusKm: deliveryRadiusKm === null ? null : Number(deliveryRadiusKm), fee: deliveryFee },
   };
 }
 
@@ -76,6 +81,21 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
         return refuse(409, 'nama_toko_dipakai', NAME_TAKEN, 'nama_toko_dipakai');
       }
       const before = await profileOf(tx, storeId);
+      // A store cannot end up with delivery on and no point on the map.
+      if (before.delivery.enabled && (body.latitude === null || body.longitude === null)) {
+        return refuse(409, 'nonaktifkan_kirim_dulu', 'Matikan pengiriman dulu sebelum menghapus titik lokasi.', 'nonaktifkan_kirim_dulu');
+      }
+      if (body.delivery?.enabled === true) {
+        const latAfter = body.latitude !== undefined ? body.latitude : before.latitude;
+        const lngAfter = body.longitude !== undefined ? body.longitude : before.longitude;
+        if (latAfter === null || lngAfter === null) {
+          return refuse(409, 'lokasi_toko_belum_diisi', 'Isi titik lokasi lapak dulu sebelum menyalakan pengiriman.', 'lokasi_toko_belum_diisi');
+        }
+        const bisaBayarDiMuka = (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${storeId}) as ok`)).rows[0]?.ok === true;
+        if (!bisaBayarDiMuka) {
+          return refuse(409, 'bayar_di_muka_belum_diatur', 'Atur QRIS atau rekening toko dulu sebelum menyalakan pengiriman.', 'bayar_di_muka_belum_diatur');
+        }
+      }
       const patch: Partial<typeof s.stores.$inferInsert> = {};
       if (body.name !== undefined) patch.name = body.name;
       if (body.marketId !== undefined) patch.marketId = body.marketId;
@@ -83,6 +103,11 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
       if (body.goodsCategory !== undefined) patch.goodsCategory = body.goodsCategory;
       if (body.latitude !== undefined) patch.latitude = body.latitude === null ? null : body.latitude.toFixed(6);
       if (body.longitude !== undefined) patch.longitude = body.longitude === null ? null : body.longitude.toFixed(6);
+      if (body.delivery !== undefined) {
+        patch.deliveryEnabled = body.delivery.enabled;
+        patch.deliveryRadiusKm = body.delivery.radiusKm === null ? null : body.delivery.radiusKm.toFixed(2);
+        patch.deliveryFee = body.delivery.fee;
+      }
       if (Object.keys(patch).length > 0) {
         await tx.update(s.stores).set(patch).where(eq(s.stores.id, storeId));
       }
@@ -95,6 +120,9 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
       if (before.goodsCategory !== after.goodsCategory) changes.goodsCategory = { from: before.goodsCategory, to: after.goodsCategory };
       if (before.latitude !== after.latitude || before.longitude !== after.longitude) {
         changes.point = { from: before.latitude === null ? null : [before.latitude, before.longitude], to: after.latitude === null ? null : [after.latitude, after.longitude] };
+      }
+      if (before.delivery.enabled !== after.delivery.enabled || before.delivery.radiusKm !== after.delivery.radiusKm || before.delivery.fee !== after.delivery.fee) {
+        changes.delivery = { from: before.delivery, to: after.delivery };
       }
       if (Object.keys(changes).length > 0) {
         await tx.insert(s.auditLogs).values({

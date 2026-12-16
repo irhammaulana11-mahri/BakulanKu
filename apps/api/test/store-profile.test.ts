@@ -107,6 +107,45 @@ describe('the profile of a stall', () => {
     expect(item).toMatchObject({ latitude: -7.43, longitude: 109.25 });
     expect(JSON.stringify(found)).not.toMatch(/\+62|08\d{8}/);
   });
+
+  it('refuses to turn delivery on without a map point', async () => {
+    await change({ latitude: null, longitude: null });
+    const res = await change({ delivery: { enabled: true, radiusKm: 3, fee: 0 } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('lokasi_toko_belum_diisi');
+  });
+
+  it('refuses to turn delivery on without QRIS/rekening', async () => {
+    await h.t.owner.db.update(h.s.stores).set({ latitude: '-7.250000', longitude: '112.750000' }).where(eq(h.s.stores.id, A.storeId));
+    await h.t.owner.db.delete(h.s.storeQris).where(eq(h.s.storeQris.storeId, A.storeId));
+    await h.t.owner.db.delete(h.s.storeBankAccounts).where(eq(h.s.storeBankAccounts.storeId, A.storeId));
+    const res = await change({ delivery: { enabled: true, radiusKm: 3, fee: 0 } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('bayar_di_muka_belum_diatur');
+  });
+
+  it('turns delivery on once location and prepayment are ready, and reads it back', async () => {
+    await h.t.owner.db.insert(h.s.storeQris).values({ storeId: A.storeId, payload: '0'.repeat(60), merchantName: 'profil-satu', updatedBy: A.owner.id });
+    await h.t.owner.db.update(h.s.stores).set({ latitude: '-7.250000', longitude: '112.750000' }).where(eq(h.s.stores.id, A.storeId));
+    const res = await change({ delivery: { enabled: true, radiusKm: 3, fee: 2000 } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().delivery).toEqual({ enabled: true, radiusKm: 3, fee: 2000 });
+  });
+
+  it('turning delivery off needs no location or prepayment', async () => {
+    const res = await change({ delivery: { enabled: false, radiusKm: null, fee: 0 } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().delivery).toEqual({ enabled: false, radiusKm: null, fee: 0 });
+  });
+
+  it('refuses to clear the map point while delivery is already on', async () => {
+    await h.t.owner.db.update(h.s.stores)
+      .set({ latitude: '-7.250000', longitude: '112.750000', deliveryEnabled: true, deliveryRadiusKm: '3.00' })
+      .where(eq(h.s.stores.id, A.storeId));
+    const res = await change({ latitude: null, longitude: null });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('nonaktifkan_kirim_dulu');
+  });
 });
 
 describe('POST .../reactivate', () => {
