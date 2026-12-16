@@ -432,6 +432,9 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
           const [created] = await tx.insert(s.orders).values({
             storeId: store.id, buyerUserId: request.session?.user.id ?? null, buyerName: parent.buyerName, buyerPhone: parent.buyerPhone, source: parent.source,
             paymentMethod: parent.paymentMethod, pickupAt: parent.pickupAt, note: body.note, parentOrderId: parent.id,
+            // Goes out with the first order, to the same place; the fee was charged once, on the first order.
+            deliveryMethod: parent.deliveryMethod, deliveryAddress: parent.deliveryAddress, deliveryLatitude: parent.deliveryLatitude,
+            deliveryLongitude: parent.deliveryLongitude, deliveryDistanceKm: parent.deliveryDistanceKm, deliveryFee: 0,
             estimatedTotal: sumRupiah(lines.map((l) => l.estimatedSubtotal)), trackingTokenHash, idempotencyKey: key, createdAt: now(),
           }).returning({ id: s.orders.id });
           await tx.insert(s.orderItems).values(lines.map((line) => ({ ...line, orderId: created!.id })));
