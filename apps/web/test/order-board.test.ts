@@ -1,6 +1,6 @@
 import { ORDER_STATUSES, type Permission } from '@bakulanku/shared';
 import { describe, expect, it } from 'vitest';
-import { BOARD_TABS, itemsSummary, uniqueOrders, nextAction, orderChip, sortForTab } from '@/lib/orders/board';
+import { BOARD_TABS, deliveryMapUrl, itemsSummary, uniqueOrders, nextAction, orderChip, sortForTab } from '@/lib/orders/board';
 import { order, orderLine } from './support/orders';
 
 const ALL: Permission[] = ['pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan'];
@@ -77,5 +77,14 @@ describe('card text', () => {
     expect(orderChip(order({ canAcceptDirectly: true })).label).toBe('Siap diterima');
     expect(orderChip(order({ status: 'konfirmasi_harga' })).label).toBe('Menunggu jawaban pembeli');
     expect(orderChip(order({ status: 'dibatalkan' })).label).toBe('Dibatalkan');
+  });
+});
+
+describe('the buyer\'s pinned point on a delivery order', () => {
+  it('opens in a map only for a delivery order that has a point', () => {
+    const kirim = { method: 'kirim' as const, address: 'Jl. Mawar 1', latitude: -7.251, longitude: 112.751, distanceKm: 0.16, fee: 2000 };
+    expect(deliveryMapUrl(order({ delivery: kirim }))).toBe('https://www.google.com/maps?q=-7.251,112.751');
+    expect(deliveryMapUrl(order({ delivery: { ...kirim, latitude: null, longitude: null } }))).toBeNull();
+    expect(deliveryMapUrl(order())).toBeNull();
   });
 });

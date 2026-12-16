@@ -597,6 +597,7 @@ export function CartSheet({
                 onChange={(event) =>
                   updateForm('delivery', { ...form.delivery, address: event.target.value })
                 }
+                error={errors.deliveryAddress}
               />
               {errors.delivery && <FormError message={errors.delivery} />}
             </div>

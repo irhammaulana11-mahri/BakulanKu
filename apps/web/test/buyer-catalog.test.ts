@@ -219,6 +219,18 @@ describe('delivery checkout', () => {
     expect(validateCheckout(inRange, lines, storeWithDelivery, now).delivery).toBeUndefined();
   });
 
+  it('validateCheckout requires an address a courier can follow, but only for delivery', () => {
+    const lines = hydrateCart([{ productId: ID.cabai, unitId: ID.cabaiKg, quantity: '1', allowSubstitute: false }], PRODUCTS);
+    const base = { ...EMPTY_FORM, buyerName: 'Bu Rina', buyerPhone: '0812 3456 7890' };
+    const point = { latitude: STORE.latitude!, longitude: STORE.longitude! };
+    for (const address of ['', '   ', 'ab']) {
+      const checked = validateCheckout({ ...base, delivery: { method: 'kirim' as const, address, ...point } }, lines, storeWithDelivery, now);
+      expect(checked.deliveryAddress).toBe('Alamat kirim wajib diisi.');
+    }
+    expect(validateCheckout({ ...base, delivery: { method: 'kirim' as const, address: 'Jl.', ...point } }, lines, storeWithDelivery, now).deliveryAddress).toBeUndefined();
+    expect(validateCheckout({ ...base, delivery: { method: 'ambil_sendiri' as const, address: '', latitude: null, longitude: null } }, lines, storeWithDelivery, now).deliveryAddress).toBeUndefined();
+  });
+
   it('buildCreateOrderBody carries the delivery point through', () => {
     const lines = hydrateCart([{ productId: ID.cabai, unitId: ID.cabaiKg, quantity: '1', allowSubstitute: false }], PRODUCTS);
     const values = {

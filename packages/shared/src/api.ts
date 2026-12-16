@@ -486,6 +486,10 @@ export const createOrderBody = z.strictObject({
   }).refine(
     (d) => d.method === 'ambil_sendiri' || (d.address !== undefined && d.latitude !== undefined && d.longitude !== undefined),
     'Alamat dan titik lokasi wajib diisi untuk pesanan kirim.',
+  ).refine(
+    // A courier needs something to go on; the address is trimmed above, so spaces alone do not count.
+    (d) => d.method === 'ambil_sendiri' || d.address === undefined || d.address.length >= 3,
+    { message: 'Alamat kirim wajib diisi.', path: ['address'] },
   ).default({ method: 'ambil_sendiri' }),
 });
 export const orderItem = z.object({

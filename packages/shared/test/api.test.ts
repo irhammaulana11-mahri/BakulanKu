@@ -515,6 +515,15 @@ describe('delivery', () => {
     expect(accepts(api.createOrderBody, { ...order(line), delivery: { method: 'kirim', address: 'Jl. Mawar 1', latitude: -7.1, longitude: 112.7 } })).toBe(true);
   });
 
+  it('a delivery order\'s address cannot be empty or too short for a courier to find', () => {
+    for (const address of ['', '   ', 'ab', ' a ']) {
+      expect(accepts(api.createOrderBody, { ...order(line), delivery: { method: 'kirim', address, latitude: -7.1, longitude: 112.7 } })).toBe(false);
+    }
+    expect(accepts(api.createOrderBody, { ...order(line), delivery: { method: 'kirim', address: 'Jl.', latitude: -7.1, longitude: 112.7 } })).toBe(true);
+    // A pickup order carries no address, so none is checked.
+    expect(accepts(api.createOrderBody, { ...order(line), delivery: { method: 'ambil_sendiri', address: '' } })).toBe(true);
+  });
+
   it('turning delivery on needs a radius', () => {
     expect(accepts(api.storeProfileBody, { delivery: { enabled: true, radiusKm: null, fee: 0 } })).toBe(false);
     expect(accepts(api.storeProfileBody, { delivery: { enabled: true, radiusKm: 3, fee: 0 } })).toBe(true);

@@ -66,3 +66,10 @@ export function itemsSummary(items: readonly OrderLine[]): string {
 const SOURCE_LABELS: Record<Order['source'], string> = { web: 'Web', whatsapp: 'WA', aplikasi: 'Aplikasi', kasir: 'Kasir' };
 
 export const sourceLabel = (source: Order['source']) => SOURCE_LABELS[source];
+
+/** Where the buyer pinned a delivery order, as a map link (the same Google Maps form as "Cari lapak"); null when there is no point. */
+export function deliveryMapUrl(order: Order): string | null {
+  const { method, latitude, longitude } = order.delivery;
+  if (method !== 'kirim' || latitude === null || longitude === null) return null;
+  return `https://www.google.com/maps?q=${latitude},${longitude}`;
+}

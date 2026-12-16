@@ -44,7 +44,7 @@ export const EMPTY_FORM: CheckoutFormValues = {
 };
 
 export type CheckoutErrors = Partial<
-  Record<'buyerName' | 'buyerPhone' | 'pickupTime' | 'note' | 'cart' | 'delivery', string>
+  Record<'buyerName' | 'buyerPhone' | 'pickupTime' | 'note' | 'cart' | 'delivery' | 'deliveryAddress', string>
 >;
 
 export type DeliveryPreviewResult =
@@ -187,6 +187,8 @@ export function validateCheckout(
   if (values.note.trim().length > 500) errors.note = 'Catatan paling banyak 500 huruf';
 
   if (values.delivery.method === 'kirim') {
+    // The same rule as createOrderBody: a courier needs something to go on.
+    if (values.delivery.address.trim().length < 3) errors.deliveryAddress = 'Alamat kirim wajib diisi.';
     if (values.delivery.latitude == null || values.delivery.longitude == null) {
       errors.delivery = 'Tandai lokasi pengiriman di peta.';
     } else if (

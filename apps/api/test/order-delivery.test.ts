@@ -143,3 +143,83 @@ describe('ordering with delivery', () => {
     await h.t.owner.db.update(h.s.stores).set({ deliveryFee: 2000, deliveryRadiusKm: '1.00' }).where(eq(h.s.stores.id, A.storeId));
   });
 });
+
+describe('the delivery fee stays in the final total on every path that sets it', () => {
+  const near = { method: 'kirim', address: 'Jl. Dekat 2', latitude: -7.251, longitude: 112.751 };
+  const confirmTokenIn = (text: string) => /[#&]c=([\w-]+)/.exec(text)![1]!;
+
+  it('an order the store accepts by itself, at the buyer\'s confirmation, keeps the fee', async () => {
+    await h.t.owner.db.update(h.s.stores).set({ autoAccept: true }).where(eq(h.s.stores.id, A.storeId));
+    try {
+      const res = await order({ paymentMethod: 'qris', delivery: near });
+      expect(res.statusCode, res.body).toBe(201);
+      const { order: made, trackingToken } = res.json();
+      const confirmed = await h.app.inject({
+        method: 'POST', url: `/v1/orders/${made.id}/confirm-phone`, payload: { confirmToken: confirmTokenIn(h.sent.at(-1)!.text) },
+        headers: { origin: WEB, 'x-order-token': trackingToken },
+      });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+      expect(confirmed.json()).toMatchObject({ status: 'menunggu_bayar', finalTotal: itemsTotal + 2000 });
+    } finally {
+      await h.t.owner.db.update(h.s.stores).set({ autoAccept: false }).where(eq(h.s.stores.id, A.storeId));
+    }
+  });
+
+  it('a substitute the buyer accepts keeps the fee in the final total', async () => {
+    const make = async (payload: object) => {
+      const r = await h.request('POST', `${M(A.storeId)}/products`, A.cookie, payload);
+      expect(r.statusCode, r.body).toBe(201);
+      return r.json() as Product;
+    };
+    const shallot = await make({ name: 'Bawang merah', kind: 'timbang', unit: 'kg', price: 40_000 });
+    const garlic = await make({ name: 'Bawang putih', kind: 'timbang', unit: 'kg', price: 38_000 });
+    const res = await order({
+      paymentMethod: 'qris', delivery: near,
+      items: [{ productId: shallot.id, unitId: shallot.units[0]!.id, quantity: '1', allowSubstitute: true }, { productId: item.id, unitId: item.units[0]!.id, quantity: '1' }],
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const { order: made, trackingToken } = res.json();
+    await h.confirmNumber(made.id);
+    const lineOf = (p: Product) => (made.items as { id: string; productId: string }[]).find((i) => i.productId === p.id)!.id;
+    const priced = await h.request('POST', `${M(A.storeId)}/orders/${made.id}/confirm-price`, A.cookie, { items: [
+      { itemId: lineOf(shallot), status: 'diganti', productId: garlic.id, unitId: garlic.units[0]!.id, finalQuantity: '0.5' },
+      { itemId: lineOf(item), status: 'tersedia', finalQuantity: '1' },
+    ] });
+    expect(priced.statusCode, priced.body).toBe(200);
+    expect(priced.json().finalTotal).toBe(19_000 + itemsTotal + 2000);
+    const substitute = priced.json().items.find((i: { approval: string | null }) => i.approval === 'menunggu').id as string;
+    const answered = await h.app.inject({
+      method: 'POST', url: `/v1/orders/${made.id}/substitutions`, payload: { answers: [{ itemId: substitute, approve: true }] },
+      headers: { origin: WEB, 'x-order-token': trackingToken },
+    });
+    expect(answered.statusCode, answered.body).toBe(200);
+    expect(answered.json()).toMatchObject({ status: 'menunggu_bayar', finalTotal: 19_000 + itemsTotal + 2000 });
+  });
+});
+
+describe('an add-on to a delivery order', () => {
+  it('is delivered too, to the same address and point, with no second delivery fee', async () => {
+    const res = await order({ paymentMethod: 'qris', delivery: { method: 'kirim', address: 'Jl. Melati 3', latitude: -7.251, longitude: 112.751 } });
+    expect(res.statusCode, res.body).toBe(201);
+    const { order: parent, trackingToken } = res.json();
+    await h.confirmNumber(parent.id);
+    const added = await h.app.inject({
+      method: 'POST', url: `/v1/orders/${parent.id}/add-on`, remoteAddress: `10.4.11.${++ip}`,
+      payload: { items: [{ productId: item.id, unitId: item.units[0]!.id, quantity: '1' }] },
+      headers: { origin: WEB, 'x-order-token': trackingToken },
+    });
+    expect(added.statusCode, added.body).toBe(201);
+    const child = added.json().order;
+    expect(child.delivery).toEqual({ method: 'kirim', address: 'Jl. Melati 3', latitude: -7.251, longitude: 112.751, distanceKm: parent.delivery.distanceKm, fee: 0 });
+    expect(child.estimatedTotal).toBe(itemsTotal);
+  });
+});
+
+describe('the address of a delivery order', () => {
+  it('is required', async () => {
+    for (const address of [undefined, '', '  ', 'ab']) {
+      const res = await order({ paymentMethod: 'qris', delivery: { method: 'kirim', address, latitude: -7.251, longitude: 112.751 } });
+      expect(res.statusCode, `${String(address)}: ${res.body}`).toBe(400);
+    }
+  });
+});

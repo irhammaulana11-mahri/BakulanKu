@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
+  MapPin,
   MessageCircle,
   Package,
   Phone,
@@ -34,7 +35,7 @@ import {
   type ReceiptStoreMeta,
 } from '@/lib/merchant/printer';
 import { isStep, runAction } from '@/lib/orders/actions';
-import { nextAction, orderChip, sourceLabel, type Order, type OrderLine } from '@/lib/orders/board';
+import { deliveryMapUrl, nextAction, orderChip, sourceLabel, type Order, type OrderLine } from '@/lib/orders/board';
 import { pickupHref } from '@/lib/orders/pickup';
 import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
@@ -742,6 +743,19 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         <div className="py-2">
                           <dt className="text-xs font-semibold text-muted-foreground">Alamat kirim</dt>
                           <dd className="mt-0.5 text-sm text-foreground">{order.delivery.address || '-'}</dd>
+                          {deliveryMapUrl(order) && (
+                            <dd className="mt-1">
+                              <a
+                                href={deliveryMapUrl(order)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-12 items-center gap-1.5 text-sm font-bold text-primary-strong underline-offset-2 hover:underline"
+                              >
+                                <MapPin aria-hidden className="size-4" />
+                                Buka di peta
+                              </a>
+                            </dd>
+                          )}
                         </div>
                         {order.delivery.distanceKm !== null && (
                           <div className="flex items-center justify-between gap-3 py-2">
