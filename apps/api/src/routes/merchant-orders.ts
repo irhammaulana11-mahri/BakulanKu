@@ -6,7 +6,8 @@ import { randomInt } from 'node:crypto';
 import { schema as s, type Transaction } from '@bakulanku/db';
 import {
   acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, orderCancelledMessage, orderReceivedMessage, parseQuantity,
-  parseStock, paymentAcceptedMessage, paymentRefusedMessage, priceLine, readyForPickupMessage, STOCK_RESERVING_STATUSES, sumRupiah, toBaseQuantity, totalConfirmedMessage,
+  parseStock, paymentAcceptedMessage, paymentRefusedMessage, priceLine, readyForDeliveryMessage, readyForPickupMessage, STOCK_RESERVING_STATUSES,
+  sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
 } from '@bakulanku/shared';
 import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
@@ -129,6 +130,13 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
       history: history.filter((x) => x.orderId === order.id).map((x) => ({ status: x.status, at: x.at.toISOString() })),
       createdAt: order.createdAt.toISOString(),
       review: (() => { const r = reviews.find((v) => v.orderId === order.id); return r ? { rating: r.rating, comment: r.comment } : null; })(),
+      delivery: {
+        method: order.deliveryMethod, address: order.deliveryAddress,
+        latitude: order.deliveryLatitude === null ? null : Number(order.deliveryLatitude),
+        longitude: order.deliveryLongitude === null ? null : Number(order.deliveryLongitude),
+        distanceKm: order.deliveryDistanceKm === null ? null : Number(order.deliveryDistanceKm),
+        fee: order.deliveryFee,
+      },
     };
   });
 }
@@ -149,7 +157,7 @@ async function move(tx: Transaction, order: Order, to: OrderStatus, actor: 'peda
 /** After the lines are priced or an offer is withdrawn: wait for the buyer, move on, or give up. */
 async function settle(tx: Transaction, order: Order) {
   const items = await itemsOf(tx, [order.id]);
-  const finalTotal = sumRupiah(items.map((i) => i.finalSubtotal ?? 0));
+  const finalTotal = sumRupiah([...items.map((i) => i.finalSubtotal ?? 0), order.deliveryFee]);
   if (order.status === 'baru') await move(tx, order, 'konfirmasi_harga', 'pedagang', { finalTotal });
   else await tx.update(s.orders).set({ finalTotal, updatedAt: new Date() }).where(eq(s.orders.id, order.id));
   if (items.some((i) => i.approval === 'menunggu')) return;
@@ -266,7 +274,11 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
   const message = (order: Order, storeName: string) => {
     const base = { storeName, orderNumber: order.code };
     if (order.status === 'dibatalkan') return orderCancelledMessage({ ...base, reason: order.cancelReason ?? undefined });
-    if (order.status === 'siap_diambil') return readyForPickupMessage({ ...base, pickupCode: order.pickupCode! });
+    if (order.status === 'siap_diambil') {
+      return order.deliveryMethod === 'kirim'
+        ? readyForDeliveryMessage({ ...base, pickupCode: order.pickupCode! })
+        : readyForPickupMessage({ ...base, pickupCode: order.pickupCode! });
+    }
     return totalConfirmedMessage({ ...base, total: order.finalTotal!, orderUrl: link(order), prepay: order.paymentMethod === 'qris' });
   };
 
@@ -444,7 +456,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       await tx.update(s.orderItems)
         .set({ finalQuantity: sql`${s.orderItems.requestedQuantity}`, finalSubtotal: sql`${s.orderItems.estimatedSubtotal}` })
         .where(eq(s.orderItems.orderId, order.id));
-      const finalTotal = sumRupiah(items.map((i) => i.estimatedSubtotal));
+      const finalTotal = sumRupiah([...items.map((i) => i.estimatedSubtotal), order.deliveryFee]);
       order.finalTotal = finalTotal;
       await move(tx, order, acceptedStatus(order.paymentMethod), 'pedagang', { finalTotal }, { stockCoversPackagedOrder: true });
     }),

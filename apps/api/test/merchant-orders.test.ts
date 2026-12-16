@@ -245,3 +245,82 @@ describe('preparing and cancelling', () => {
     expect(after).toEqual([expect.objectContaining({ actorUserId: A.owner.id, reason: 'Sekali lagi', detail: { code: 'status_tidak_cocok' } })]);
   });
 });
+
+describe('delivery orders (CR gratis ongkir, Task 7)', () => {
+  let repeatPhone = 0;
+  const deliveryBody = (extra: object = {}) => ({ method: 'kirim' as const, address: 'Dekat', latitude: -7.251, longitude: 112.751, ...extra });
+
+  async function placeDelivery(items: object[], extra: object = {}) {
+    const response = await h.app.inject({
+      method: 'POST', url: '/v1/stores/lapak-bu-ani/orders', remoteAddress: `10.2.1.${++ip}`,
+      payload: {
+        buyerName: 'Rina', buyerPhone: `+62812902${String(phone++).padStart(5, '0')}`,
+        items, paymentMethod: 'qris', delivery: deliveryBody(), ...extra,
+      },
+      headers: { origin: WEB, 'idempotency-key': crypto.randomUUID() },
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    const body = response.json();
+    await h.confirmNumber(body.order.id);
+    return { id: body.order.id as string, token: body.trackingToken as string, items: body.order.items as { id: string; productId: string }[],
+      item: (p: Product) => body.order.items.find((i: { productId: string }) => i.productId === p.id).id as string };
+  }
+
+  /** Backdated history rows so a phone counts as a repeat online buyer, letting it skip the delivery prepayment requirement. */
+  async function completedRows(phone: string, count: number) {
+    await h.t.owner.db.insert(h.s.orders).values(Array.from({ length: count }, () => ({
+      storeId: A.storeId, buyerName: 'Pelanggan lama', buyerPhone: phone, source: 'web' as const, status: 'selesai' as const,
+      estimatedTotal: 10_000, finalTotal: 10_000, trackingTokenHash: crypto.randomUUID(),
+    })));
+  }
+
+  beforeAll(async () => {
+    await h.t.owner.db.update(h.s.stores).set({
+      deliveryEnabled: true, deliveryRadiusKm: '1.00', deliveryFee: 2000,
+      latitude: '-7.250000', longitude: '112.750000',
+    }).where(eq(h.s.stores.id, A.storeId));
+  });
+
+  it('shows delivery info on a merchant order, and includes the fee in the final total (direct accept)', async () => {
+    const order = await placeDelivery([line(noodles, '1')]);
+    ok(await act(order, 'accept'));
+    const view = await detail(order);
+    expect(view.delivery).toMatchObject({ method: 'kirim', fee: 2000 });
+    expect(view.finalTotal).toBe(3500 + 2000);
+    await act(order, 'cancel', { reason: 'Bereskan stok' });
+  });
+
+  it('includes the fee in the final total when the price is confirmed instead of accepted directly', async () => {
+    const order = await placeDelivery([line(rice, '1')]);
+    const response = await act(order, 'confirm-price', { items: [{ itemId: order.item(rice), status: 'tersedia', finalQuantity: '1' }] });
+    ok(response);
+    expect(response.json()).toMatchObject({ finalTotal: 13000 + 2000 });
+    expect(response.json().delivery).toMatchObject({ method: 'kirim', fee: 2000 });
+  });
+
+  it('sends the delivery WA text, not the pickup one, when a delivery order becomes ready', async () => {
+    const phone = `+62812903${String(repeatPhone++).padStart(5, '0')}`;
+    await completedRows(phone, 4);
+    const order = await placeDelivery([line(noodles, '1')], { buyerPhone: phone, paymentMethod: 'bayar_saat_ambil' });
+    ok(await act(order, 'accept'));
+    ok(await act(order, 'status', { status: 'disiapkan' }));
+    h.sent.length = 0;
+    const ready = await act(order, 'status', { status: 'siap_diambil' });
+    ok(ready);
+    const code = (await buyerView(order)).pickupCode as string;
+    expect(h.sent[0]!.text).toContain(code);
+    expect(h.sent[0]!.text).not.toMatch(/datang|ambil di/i);
+    await act(order, 'cancel', { reason: 'Bereskan stok' });
+  });
+
+  it('an in-flight delivery order keeps its delivery info and fee after the store turns delivery off', async () => {
+    const order = await placeDelivery([line(noodles, '1')]);
+    ok(await act(order, 'accept'));
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: false }).where(eq(h.s.stores.id, A.storeId));
+    const view = await detail(order);
+    expect(view.delivery).toMatchObject({ method: 'kirim', fee: 2000 });
+    expect(view.finalTotal).toBe(3500 + 2000);
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: true }).where(eq(h.s.stores.id, A.storeId));
+    await act(order, 'cancel', { reason: 'Bereskan stok' });
+  });
+});
