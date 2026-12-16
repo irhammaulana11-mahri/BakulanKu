@@ -386,6 +386,13 @@
       "when": 1799159803972,
       "tag": "0054_open_bill_kasir",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1799159804972,
+      "tag": "0055_admin_aktivitas_tanpa_bill_terbuka",
+      "breakpoints": true
     }
   ]
 }

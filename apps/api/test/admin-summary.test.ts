@@ -306,6 +306,20 @@ describe('the daily activity of the platform', () => {
     expect(JSON.stringify(daily)).not.toMatch(/5000|Total|amount/i);
   });
 
+  it('does not count an open bill, and counts a paid bill on the day it was paid', async () => {
+    const a = (await t.owner.db.select({ id: s.stores.id }).from(s.stores).where(eq(s.stores.slug, 'toko-a')).limit(1))[0]!.id;
+    const kasir = (at: string, status: 'bill_terbuka' | 'selesai', completedAt: string | null) => ({
+      ...order(a, at, 'selesai'), source: 'kasir' as const, status, finalTotal: 5_000, completedAt: completedAt ? new Date(completedAt) : null,
+    });
+    await t.owner.db.insert(s.orders).values([
+      kasir('2026-12-05T01:00:00Z', 'bill_terbuka', null),               // still open: not a transaction yet
+      kasir('2026-12-05T02:00:00Z', 'selesai', '2026-12-06T03:00:00Z'),  // opened on the 5th, paid on the 6th
+    ]);
+    const daily = (await summary()).dailyActivity;
+    expect(daily.find((d) => d.date === '2026-12-05')).toEqual({ date: '2026-12-05', transactions: 0, activeStores: 0 });
+    expect(daily.find((d) => d.date === '2026-12-06')).toEqual({ date: '2026-12-06', transactions: 1, activeStores: 1 });
+  });
+
   it('is empty for anyone who is not an admin: the database answers no rows', async () => {
     const asOwner = await withContext(t.app.db, { userId: (await t.owner.db.select({ id: s.users.id }).from(s.users).where(eq(s.users.isPlatformAdmin, false)).limit(1))[0]!.id }, (tx) =>
       tx.execute(sql`select * from admin_daily_platform_activity(${DAY_START.toISOString()}::timestamptz, ${DAY_END.toISOString()}::timestamptz)`));
