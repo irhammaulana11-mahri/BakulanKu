@@ -24,7 +24,7 @@ type SaleBody = z.infer<typeof apiSchema.posSaleBody>;
 export const WALK_IN_BUYER = 'Pembeli di lapak';
 
 /** The lines as the store sells them right now. Unlike an online order, tobacco is allowed, since the buyer is standing there. */
-async function priceLines(tx: Transaction, storeId: string, today: string, items: SaleBody['items']) {
+export async function priceLines(tx: Transaction, storeId: string, today: string, items: SaleBody['items']) {
   const rows = await tx.select({ unit: s.productUnits, product: s.products }).from(s.productUnits)
     .innerJoin(s.products, eq(s.products.id, s.productUnits.productId))
     .where(and(inArray(s.productUnits.id, items.map((i) => i.unitId)), eq(s.products.storeId, storeId),
@@ -58,7 +58,7 @@ async function priceLines(tx: Transaction, storeId: string, today: string, items
 }
 
 /** Stock counts what is on the shelf: the goods are in the buyer's hands, so none of it can be spoken for. */
-async function checkShelf(tx: Transaction, lines: Awaited<ReturnType<typeof priceLines>>) {
+export async function checkShelf(tx: Transaction, lines: Awaited<ReturnType<typeof priceLines>>) {
   const needed = new Map<string, { name: string; base: bigint }>();
   for (const line of lines.filter((l) => l.tracksStock)) {
     const entry = needed.get(line.productId) ?? { name: line.productName, base: 0n };
