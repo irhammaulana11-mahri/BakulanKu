@@ -104,6 +104,7 @@ async function signUp(overrides: Record<string, unknown> = {}, verify = true) {
 }
 const approve = (id: string, slug: string, cookie = cookies.admin!) => inject('POST', `${A}/${id}/approve`, cookie, { slug });
 const reject = (id: string, reason: string, cookie = cookies.admin!) => inject('POST', `${A}/${id}/reject`, cookie, { reason });
+const cancel = (id: string, reason: string, cookie = cookies.admin!) => inject('POST', `${A}/${id}/cancel`, cookie, { reason });
 const queue = (query = '', cookie = cookies.admin!) => inject('GET', `${A}${query}`, cookie);
 const row = async (id: string) =>
   (await t.owner.db.select().from(s.merchantRegistrations).where(eq(s.merchantRegistrations.id, id)))[0]!;
@@ -631,5 +632,42 @@ describe('suggested store links', () => {
     const one = await signUp({ storeName: 'Toko Saran Rahasia' });
     for (const who of ['owner', 'staff', 'buyer', 'nobody']) expect((await suggestions(one.id, cookies[who]!)).statusCode).toBe(403);
     expect((await suggestions(crypto.randomUUID())).statusCode).toBe(404);
+  });
+});
+
+describe('cancelling a registration that never entered its WhatsApp code', () => {
+  it('records the reason and the audit entry, and sends no message to the unverified number', async () => {
+    const { id, phone } = await signUp({}, false);
+    expect((await row(id)).status).toBe('menunggu_otp');
+    const before = messagesTo(phone).length;
+    expect((await cancel(id, 'Tidak pernah mengisi kode')).statusCode).toBe(204);
+    expect(await row(id)).toMatchObject({ status: 'ditolak', rejectionReason: 'Tidak pernah mengisi kode', processedBy: adminId, storeId: null });
+    expect(await auditOf(id)).toMatchObject([{
+      action: 'pendaftaran.dibatalkan', actorUserId: adminId, actorRole: 'admin_platform', category: 'akun', result: 'berhasil', reason: 'Tidak pernah mengisi kode',
+    }]);
+    expect(messagesTo(phone)).toHaveLength(before);
+  });
+
+  it('is refused once the code was entered (that one is decided with approve or reject), and happens once', async () => {
+    const verified = await signUp();
+    const refused = await cancel(verified.id, 'Terlalu cepat');
+    expect([refused.statusCode, refused.json().error.code]).toEqual([409, 'sudah_diverifikasi']);
+    expect((await row(verified.id)).status).toBe('menunggu_verifikasi');
+    const waiting = await signUp({}, false);
+    expect((await cancel(waiting.id, 'Pertama')).statusCode).toBe(204);
+    expect((await cancel(waiting.id, 'Kedua')).statusCode).toBe(409);
+    expect((await row(waiting.id)).rejectionReason).toBe('Pertama');
+  });
+
+  it.each([
+    ['without a session', '', 401],
+    ['a store owner', 'owner', 403],
+    ['a store employee', 'staff', 403],
+    ['a buyer', 'buyer', 403],
+  ])('%s cannot cancel', async (_label, who, status) => {
+    const { id } = await signUp({}, false);
+    const response = await cancel(id, 'Coba saja', who ? cookies[who]! : '');
+    expect(response.statusCode).toBe(status);
+    expect((await row(id)).status).toBe('menunggu_otp');
   });
 });

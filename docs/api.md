@@ -66,6 +66,7 @@
 | `GET /v1/admin/merchant-registrations/{registrationId}/slug-suggestions` | Link toko yang masih bebas untuk sebuah pendaftaran, terbaik dulu | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/approve` | Setujui: buat toko, pemilik, uji coba 30 hari, kirim link onboarding | admin |
 | `POST /v1/admin/merchant-registrations/{registrationId}/reject` | Tolak pendaftaran | admin |
+| `POST /v1/admin/merchant-registrations/{registrationId}/cancel` | Batalkan pendaftaran yang tidak pernah memasukkan kode WhatsApp (tanpa pesan ke nomornya, diaudit) | admin |
 | `GET /v1/admin/stores` | Daftar toko, bisa dicari dan disaring | admin |
 | `GET /v1/admin/stores/{targetStoreId}` | Detail toko tanpa data keuangan (pembukaan dicatat di audit) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/status` | Nonaktifkan atau aktifkan toko (alasan wajib, diaudit, pemilik dikabari lewat WhatsApp) | admin |

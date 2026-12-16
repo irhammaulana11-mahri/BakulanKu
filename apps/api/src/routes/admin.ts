@@ -152,10 +152,10 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
     [`POST ${A}/:registrationId/approve`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
       const { slug } = request.body as z.infer<typeof apiSchema.approveBody>;
       const id = idOf(request);
-      // The update policy lets an admin lock only a registration still waiting, so a second approval,
-      // even at the same moment, waits here and then finds nothing.
+      // A second approval, even at the same moment, waits here for the lock and then finds the status changed. The status is checked
+      // too: the admin's update policies also let this lock a registration that has not entered its code yet.
       const [registration] = await tx.select().from(r).where(eq(r.id, id)).for('update');
-      if (!registration) throw await notWaiting(tx, id);
+      if (!registration || registration.status !== 'menunggu_verifikasi') throw await notWaiting(tx, id);
       if ((await tx.execute<{ taken: boolean }>(sql`select nama_toko_dipakai(${registration.storeName}, null) as taken`)).rows[0]?.taken) {
         throw new Refused(409, 'nama_toko_dipakai', 'Nama toko ini sudah dipakai lapak lain. Tolak pendaftaran ini dengan alasan, supaya pendaftar memakai nama yang berbeda.');
       }
@@ -194,6 +194,32 @@ export function adminHandlers(deps: AdminDeps): Record<string, Handler> {
         text: registrationRejectedMessage({ storeName: rejected.storeName, reason, link: link(SIGN_UP_PATH) }),
       });
       // Only set the status here: sending now would answer before the transaction commits.
+      reply.status(204);
+      return null;
+    }),
+
+    // A registration stuck before the WhatsApp code: closed without a message, since that number never proved to be the applicant's.
+    [`POST ${A}/:registrationId/cancel`]: (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+      const id = idOf(request);
+      const adminId = adminOf(request);
+      const photoType = (await tx.select({ type: r.stallPhotoType }).from(r).where(eq(r.id, id)))[0]?.type;
+      const [cancelled] = await tx.update(r)
+        .set({ status: 'ditolak', rejectionReason: reason, processedBy: adminId, processedAt: deps.now(), stallPhotoType: null })
+        .where(and(eq(r.id, id), eq(r.status, 'menunggu_otp'))).returning();
+      if (!cancelled) {
+        const [current] = await tx.select({ status: r.status }).from(r).where(eq(r.id, id));
+        if (!current) throw new Refused(404, 'pendaftaran_tidak_ditemukan', 'Pendaftaran tidak ditemukan.');
+        if (current.status === 'menunggu_verifikasi') {
+          throw new Refused(409, 'sudah_diverifikasi', 'Pendaftar sudah memasukkan kode WhatsApp. Putuskan lewat Setujui atau Tolak.');
+        }
+        throw new Refused(409, 'sudah_diproses', current.status === 'disetujui' ? 'Pendaftaran ini sudah disetujui.' : 'Pendaftaran ini sudah ditolak.');
+      }
+      await tx.insert(s.auditLogs).values({
+        actorUserId: adminId, actorRole: 'admin_platform', action: 'pendaftaran.dibatalkan', category: 'akun',
+        objectType: 'pendaftaran_pedagang', objectId: id, reason,
+      });
+      if (deps.proofs && photoType) await deps.proofs.remove({ storeId: id, id, type: photoType as 'image/jpeg' });
       reply.status(204);
       return null;
     }),

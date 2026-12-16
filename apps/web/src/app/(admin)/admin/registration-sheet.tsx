@@ -18,7 +18,10 @@ import type { Registration } from './registration-queue';
 import { RegistrationWarnings } from '@/components/admin/registration-warnings';
 
 /** The registration is no longer waiting: the list on screen is out of date. */
-const STALE = ['sudah_diproses', 'pendaftaran_tidak_ditemukan'];
+const STALE = ['sudah_diproses', 'sudah_diverifikasi', 'pendaftaran_tidak_ditemukan'];
+const CANCEL_PRESETS = ['Tidak pernah mengisi kode', 'Salah nomor atau daftar ganda'];
+/** The server removes a registration without a code after this many days (migration 0009). */
+const CODE_WAIT_DAYS = 7;
 const REJECT_PRESETS = ['Data belum lengkap', 'Duplikat lapak', 'Di luar jangkauan pasar'];
 
 function initials(name: string): string {
@@ -36,6 +39,14 @@ interface Props {
   /** Without an id the list is loaded again. */
   onDecided: (message: string, id?: string) => void;
   onAccessLost: (error: unknown) => void;
+}
+
+/** How long until the server removes a registration that never entered its code, in words. */
+function codeWaitNote(createdAt: string): string {
+  const age = Math.floor((Date.now() - new Date(createdAt).getTime()) / 86_400_000);
+  const left = CODE_WAIT_DAYS - age;
+  const since = age < 1 ? 'Mendaftar hari ini.' : `Mendaftar ${age} hari lalu.`;
+  return left > 0 ? `${since} Otomatis dihapus dalam ${left} hari bila tetap tidak diisi.` : `${since} Akan segera dihapus otomatis.`;
 }
 
 export function RegistrationSheet({ registration, onClose, onDecided, onAccessLost }: Props) {
@@ -114,6 +125,15 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
       `${storeName} ditolak.`);
   }
 
+  function cancel(event: FormEvent) {
+    event.preventDefault();
+    const parsed = apiSchema.reasonBody.safeParse({ reason });
+    setFieldError(parsed.success ? undefined : 'Tulis alasannya, minimal 3 huruf.');
+    if (!parsed.success) return;
+    void send(() => api.request('cancelRegistration', { params: { registrationId: id }, body: parsed.data }),
+      `Pendaftaran ${storeName} dibatalkan.`);
+  }
+
   function switchTo(next: boolean) {
     setRejecting(next);
     setFieldError(undefined);
@@ -172,6 +192,31 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
               </Button>
             </div>
           )
+        ) : status === 'menunggu_otp' ? (
+          rejecting ? (
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button type="button" variant="outline" disabled={busy} onClick={() => switchTo(false)}>
+                Kembali
+              </Button>
+              <Button type="submit" form={formId} variant="destructive" loading={busy}>
+                Batalkan pendaftaran
+              </Button>
+            </div>
+          ) : (
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Tutup
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => switchTo(true)}
+                className="border-border text-destructive hover:bg-primary-soft/40"
+              >
+                Batalkan
+              </Button>
+            </div>
+          )
         ) : (
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onClose}>
             Tutup
@@ -204,6 +249,16 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
             </a>
           </Button>
         </div>
+
+        {status === 'menunggu_otp' && !rejecting && (
+          <div role="note" className="space-y-1 rounded-2xl border border-border bg-surface p-4 text-sm">
+            <p className="font-bold text-foreground">Menunggu pendaftar memasukkan kode WhatsApp</p>
+            <p className="text-muted-foreground">
+              Anda belum bisa menyetujui atau menolak, karena nomor ini belum terbukti milik pendaftar. {codeWaitNote(registration.createdAt)}
+              {' '}Ingatkan lewat Chat WA, atau batalkan bila sudah tidak perlu.
+            </p>
+          </div>
+        )}
 
         <RegistrationWarnings warnings={registration.warnings} />
 
@@ -300,6 +355,43 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
             </form>
           );
         })()}
+
+        {status === 'menunggu_otp' && rejecting && (
+          <form id={formId} onSubmit={cancel} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alasan cepat</span>
+              <div className="flex flex-wrap gap-1.5">
+                {CANCEL_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setReason(preset);
+                      setFieldError(undefined);
+                    }}
+                    className={
+                      reason === preset
+                        ? 'min-h-12 cursor-pointer rounded-full border border-primary bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-strong'
+                        : 'min-h-12 cursor-pointer rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-surface'
+                    }
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <TextAreaField
+              label="Alasan pembatalan"
+              hint="Hanya dicatat di catatan audit. Pendaftar tidak dikirimi pesan."
+              maxLength={300}
+              autoFocus
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              error={fieldError}
+            />
+            <FormError message={error} />
+          </form>
+        )}
 
         {status === 'menunggu_verifikasi' && rejecting && (
           <form id={formId} onSubmit={reject} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">

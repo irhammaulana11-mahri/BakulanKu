@@ -80,6 +80,10 @@ export const endpoints = {
     method: 'POST', path: '/v1/admin/merchant-registrations/:registrationId/reject', params: s.params.registrationId,
     body: s.reasonBody,
   },
+  cancelRegistration: {
+    method: 'POST', path: '/v1/admin/merchant-registrations/:registrationId/cancel', params: s.params.registrationId,
+    body: s.reasonBody,
+  },
 
   /* admin: stores and users (W-07a) */
   listAdminStores: { method: 'GET', path: '/v1/admin/stores', query: s.adminStoreQuery, response: s.adminStoreList },

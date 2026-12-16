@@ -89,6 +89,9 @@ export const contract: RouteContract[] = [
     params: s.params.registrationId, body: s.approveBody, success: ok(s.approveResponse) },
   { method: 'POST', url: '/v1/admin/merchant-registrations/:registrationId/reject', tag: 'Admin', summary: 'Tolak pendaftaran',
     auth: 'admin', params: s.params.registrationId, body: s.reasonBody, success: noContent },
+  { method: 'POST', url: '/v1/admin/merchant-registrations/:registrationId/cancel', tag: 'Admin',
+    summary: 'Batalkan pendaftaran yang tidak pernah memasukkan kode WhatsApp (tanpa pesan ke nomornya, diaudit)', auth: 'admin',
+    params: s.params.registrationId, body: s.reasonBody, success: noContent },
 
   /* admin: stores and users (W-07a). Read only; phone numbers masked, also in the detail (PO, 8 Dec 2026); opening a detail
      is written to audit_log without personal data; no finance data (rule 5). */
