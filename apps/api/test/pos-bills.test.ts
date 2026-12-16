@@ -74,6 +74,22 @@ describe('opening a bill', () => {
     await clear(A.storeId);
   });
 
+  it('replayed after goods were added is still the same bill, and a different name or goods under the key is refused', async () => {
+    const key = crypto.randomUUID();
+    const first = await open([line(noodles, '1')], 'Bu Tini', key);
+    expect(first.statusCode).toBe(201);
+    expect((await add(first.json().id, [line(rice, '1')])).statusCode).toBe(200);
+    const after = await onHand(noodles);
+    const again = await open([line(noodles, '1')], 'Bu Tini', key);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json().id).toBe(first.json().id);
+    expect(again.json().items).toHaveLength(2);
+    expect(await onHand(noodles)).toBe(after);
+    refused(await open([line(noodles, '1')], 'Bu Lain', key), 409, 'kunci_dipakai');
+    refused(await open([line(noodles, '2')], 'Bu Tini', key), 409, 'kunci_dipakai');
+    await clear(A.storeId);
+  });
+
   it('refuses the sixth open bill, and another store’s bills do not count', async () => {
     for (let i = 0; i < 5; i++) expect((await open([line(noodles, '1')], `Pembeli ${i}`)).statusCode).toBe(201);
     const full = await open([line(noodles, '1')], 'Pembeli 6');
@@ -148,6 +164,17 @@ describe('adding goods to a bill', () => {
     expect(await onHand(noodles)).toBe(stockAfter);
     expect(await itemsOf(bill.id)).toHaveLength(2);
     expect(again.json().finalTotal).toBe(10500);
+    await clear(A.storeId);
+  });
+
+  it('two identical adds at the same moment write one line and take stock once', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    const key = crypto.randomUUID();
+    const before = await onHand(noodles);
+    const results = await Promise.all([add(bill.id, [line(noodles, '2')], key), add(bill.id, [line(noodles, '2')], key)]);
+    expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect(await itemsOf(bill.id)).toHaveLength(2);
+    expect(await onHand(noodles)).toBe(before - 2);
     await clear(A.storeId);
   });
 

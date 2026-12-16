@@ -68,7 +68,10 @@ export function posBillHandlers(deps: StoreDeps): Record<string, Handler> {
         if (earlier) {
           const existing = await view(tx, store, earlier.id);
           const asKey = (productId: string | null, unitId: string | null, quantity: string) => `${productId}:${unitId}:${parseQuantity(quantity)}`;
-          const before = existing.items.map((i) => asKey(i.productId, i.unitId, i.requestedQuantity)).sort().join();
+          // Only the first batch (lines written under this key) is compared: goods added or cancelled later are not a different request.
+          const first = await tx.select({ productId: s.orderItems.productId, unitId: s.orderItems.unitId, quantity: s.orderItems.requestedQuantity })
+            .from(s.orderItems).where(and(eq(s.orderItems.orderId, earlier.id), eq(s.orderItems.addKey, key)));
+          const before = first.map((i) => asKey(i.productId, i.unitId, i.quantity)).sort().join();
           const after = body.items.map((i) => asKey(i.productId, i.unitId, i.quantity)).sort().join();
           if (existing.source !== 'kasir' || existing.buyerName !== body.buyerName || before !== after) {
             throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk bill lain. Muat ulang lalu coba lagi.');
