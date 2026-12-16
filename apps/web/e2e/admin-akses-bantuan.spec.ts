@@ -19,7 +19,7 @@ const grant = {
 };
 const orders = {
   storeId: store.id, generatedAt: '2026-12-09T05:00:00.000Z', timezone: 'Asia/Jakarta', total: 6,
-  byStatus: { baru: 1, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 },
+  byStatus: { baru: 1, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0, bill_terbuka: 0 },
 };
 const common = {
   'GET /v1/me': (() => ok(apiSchema.meResponse, { user: admin, stores: [] })) as Responder,
