@@ -193,4 +193,4 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 **Aturan konflik:** satu PR kontrak OpenAPI pada satu waktu; FE web berurutan W-01 → W-05 → UIR-01 → W-06; PR session/auth dan migrasi tersendiri; `plan.md`/`handoff.md` hanya ORCH. Lihat WORK-BREAKDOWN §4–§6.
 
 
-**Open bill Kasir (16 Des 2026):** backend dan UI selesai, review akhir seluruh branch lulus (migrasi 0054 dijalankan di DB dev; server menyusul lewat pull setelah push). Menunggu keputusan PO: merge ke `main`/push dan perbaikan `admin_daily_platform_activity`. Rincian di `handoff.md`.
+**Open bill Kasir (16 Des 2026):** backend dan UI selesai, review akhir seluruh branch lulus (migrasi 0054 dijalankan di DB dev; server menyusul lewat pull setelah push). Sudah di `main`; perbaikan statistik admin lewat migrasi 0055. Rincian di `handoff.md`.
