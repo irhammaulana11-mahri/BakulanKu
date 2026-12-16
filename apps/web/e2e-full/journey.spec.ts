@@ -81,9 +81,9 @@ test('a merchant signs up and the admin approves the stall', async () => {
   await merchant.getByLabel('Nama Anda').fill('Sri Uji');
   await merchant.getByLabel('Nomor WhatsApp').fill(MERCHANT);
   await merchant.getByLabel('Nama toko').fill(STORE);
-  await merchant.getByLabel('Pasar').selectOption({ label: 'Pasar Uji (Purwokerto)' });
+  await merchant.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Pasar Uji (Purwokerto)' });
   await merchant.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
-  await merchant.getByLabel('Los atau blok').fill('B-12');
+  await merchant.getByLabel('Patokan atau nomor lapak').fill('B-12');
   await merchant.getByRole('button', { name: 'Lanjut ke foto lapak' }).click();
   await expect(merchant.getByText('Langkah 2 dari 4')).toBeVisible();
   await merchant.getByLabel('Foto lapak').setInputFiles({ name: 'lapak.png', mimeType: 'image/png', buffer: STALL_PHOTO });
