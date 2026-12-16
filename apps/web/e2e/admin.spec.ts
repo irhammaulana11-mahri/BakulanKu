@@ -202,7 +202,7 @@ test('shows registration warnings as hints without blocking the queue at 360px',
   await expect(page.getByText('Nomor ini pernah ditolak sebelumnya.')).toBeVisible();
   await expect(page.getByText('Nomor ini mirip dengan nomor lain yang sudah terdaftar.')).toBeVisible();
   await expect(page.getByText('Beberapa pendaftaran datang dari tempat yang sama dalam 24 jam.')).toBeVisible();
-  await expect(page.getByText('Pendaftar tidak mengirim lokasi lapak.')).toBeVisible();
+  await expect(page.getByText('Pendaftar tidak mengirim titik di peta.')).toBeVisible();
   await checkScreen(page);
 
   await page.getByRole('button', { name: /Sayur Bu Sari/ }).click();

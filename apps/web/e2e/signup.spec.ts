@@ -249,7 +249,7 @@ test('lets the visitor enter a market name and city manually when not listed', a
   await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
 
   await send(page);
-  await expect(page.getByText('Isi nama pasar, minimal 2 huruf.')).toBeVisible();
+  await expect(page.getByText('Isi nama lokasi, minimal 2 huruf.')).toBeVisible();
   await expect(page.getByText('Isi nama kota atau kabupaten, minimal 2 huruf.')).toBeVisible();
   expect(calls.some((c) => c.key === `POST ${R}`)).toBe(false);
 

@@ -22,7 +22,7 @@ test('shows the sections in the order of PRD section 6, ending with the footer',
   await page.goto('/');
   const titles = await page.locator('h1, main h2').allTextContents();
   expect(titles).toEqual([
-    'Terima pesanan pasar, uang lapak tercatat rapi',
+    'Terima pesanan online, uang lapak tercatat rapi',
     'Masalah di lapak, dan jalan keluarnya',
     '3 langkah mulai',
     'Fitur',

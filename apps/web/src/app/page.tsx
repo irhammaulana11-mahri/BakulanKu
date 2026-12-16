@@ -95,7 +95,7 @@ export default function LandingPage() {
                   Untuk lapak dan toko kecil di Indonesia
                 </p>
                 <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
-                  Terima pesanan lapak,{' '}
+                  Terima pesanan online,{' '}
                   <span className="text-primary-strong">uang lapak tercatat rapi</span>
                 </h1>
                 <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
