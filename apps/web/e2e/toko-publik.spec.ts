@@ -35,6 +35,7 @@ const STORE = {
   openingHours: { open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6] },
   isAcceptingOrders: true,
   acceptsPrepay: true,
+  rating: { average: null, count: 0 },
 };
 
 const CATALOG = {
@@ -193,7 +194,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
         orderTokenSeen = request.headers()['x-order-token'];
         return ok(apiSchema.order, {
           id: ID.order,
-          number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
+          number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
           status: 'baru',
           storeName: STORE.name,
           buyerName: 'Bu Rina',
@@ -232,7 +233,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           trackingToken: 'rahasia-token-tidak-boleh-dibocorkan',
           order: {
             id: ID.order,
-            number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
+            number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
             status: 'baru',
             storeName: STORE.name,
             buyerName: body.buyerName,
@@ -348,7 +349,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           trackingToken: 'rahasia-token-baru',
           order: {
             id: ID.order,
-            number: 'BK-1043', code: 'BK-7K3M9R', phoneConfirmed: false, storeSlug: SLUG, parent: null, addOns: [], canAddOn: false,
+            number: 'BK-1043', code: 'BK-7K3M9R', phoneConfirmed: false, storeSlug: SLUG, parent: null, addOns: [], canAddOn: false, review: null,
             status: 'baru',
             storeName: STORE.name,
             buyerName: body.buyerName,

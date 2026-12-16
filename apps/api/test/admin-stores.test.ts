@@ -378,3 +378,58 @@ describe('GET /v1/admin/users/:userId', () => {
     expect(JSON.stringify(entries)).not.toContain(stores['sembako-pak-joko']!.owner.phone);
   });
 });
+
+describe('store reviews: moderation (admin only, reason required, audited)', () => {
+  const post = (url: string, body: object, cookie = cookies.admin!) =>
+    app.inject({ method: 'DELETE', url, payload: body, headers: { origin: WEB, cookie } });
+  let reviewStoreId: string;
+  let reviewId: string;
+  let buyerPhone: string;
+
+  beforeAll(async () => {
+    const store = await createStoreWithData(t.owner.db, 'toko-ulasan', marketId);
+    reviewStoreId = store.storeId;
+    buyerPhone = '+6281200000777';
+    const [order] = await t.owner.db.insert(s.orders).values({
+      storeId: reviewStoreId, buyerName: 'Rina', buyerPhone, source: 'web', status: 'selesai',
+      estimatedTotal: 1000, finalTotal: 1000, completedAt: clock.now, trackingTokenHash: crypto.randomUUID(),
+    }).returning();
+    const [review] = await t.owner.db.insert(s.storeReviews).values({
+      storeId: reviewStoreId, orderId: order!.id, rating: 4, comment: 'Barangnya segar',
+    }).returning();
+    reviewId = review!.id;
+  });
+
+  it('lists reviews for an admin, with the phone masked and the reason-worthy fields present', async () => {
+    const res = await asAdmin(`/v1/admin/stores/${reviewStoreId}/reviews`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items).toMatchObject([
+      { id: reviewId, rating: 4, comment: 'Barangnya segar', buyerName: 'Rina', buyerPhone: masked(buyerPhone) },
+    ]);
+    expect(res.body).not.toContain(buyerPhone);
+  });
+
+  it('refuses a non-admin', async () => {
+    expect((await get(`/v1/admin/stores/${reviewStoreId}/reviews`, cookies.owner!)).statusCode).toBe(403);
+  });
+
+  it('refuses to delete without a reason, and 404s a review that does not exist', async () => {
+    expect((await post(`/v1/admin/stores/${reviewStoreId}/reviews/${reviewId}`, {})).statusCode).toBe(400);
+    expect((await post(`/v1/admin/stores/${reviewStoreId}/reviews/00000000-0000-4000-8000-000000000000`, { reason: 'Spam' })).statusCode).toBe(404);
+  });
+
+  it('deletes an inappropriate review and writes the reason to the audit log', async () => {
+    const res = await post(`/v1/admin/stores/${reviewStoreId}/reviews/${reviewId}`, { reason: 'Komentar tidak pantas' });
+    expect(res.statusCode).toBe(204);
+    expect(await t.owner.db.select().from(s.storeReviews).where(eq(s.storeReviews.id, reviewId))).toEqual([]);
+    const entries = await auditOf('ulasan_toko', reviewId);
+    expect(entries.at(-1)).toMatchObject({
+      action: 'toko.ulasan_dihapus', actorUserId: adminId, actorRole: 'admin_platform', category: 'akun',
+      reason: 'Komentar tidak pantas', storeId: reviewStoreId,
+    });
+  });
+
+  it('is not for the store\'s own owner: there is no such route for them', async () => {
+    expect((await post(`/v1/admin/stores/${reviewStoreId}/reviews/${reviewId}`, { reason: 'Coba' }, cookies.owner!)).statusCode).toBe(403);
+  });
+});

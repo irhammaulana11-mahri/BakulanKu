@@ -34,6 +34,7 @@ const STORE = {
   openingHours: { open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6] },
   isAcceptingOrders: true,
   acceptsPrepay: true,
+  rating: { average: null, count: 0 },
 };
 
 const CATALOG = {
@@ -84,7 +85,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
         ]);
         currentOrder = {
           id: ID.order,
-          number: 'BK-2001', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
+          number: 'BK-2001', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
           status: 'bayar_saat_ambil',
           storeName: STORE.name,
           buyerName: body.buyerName,
@@ -187,7 +188,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
         ]);
         currentOrder = {
           id: ID.order,
-          number: 'BK-2002', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
+          number: 'BK-2002', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
           status: 'baru',
           storeName: STORE.name,
           buyerName: body.buyerName,
@@ -304,7 +305,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
   test('rejecting the only substitute cancels the order automatically', async ({ page }) => {
     let currentOrder: Order = {
       id: ID.order,
-      number: 'BK-2003', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
+      number: 'BK-2003', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
       status: 'konfirmasi_harga',
       storeName: STORE.name,
       buyerName: 'Bu Rina',

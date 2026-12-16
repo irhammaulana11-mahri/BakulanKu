@@ -46,7 +46,7 @@ describe('finding a stall', () => {
   it('gives nothing private and never names a tobacco category', async () => {
     // The point on the map is public by decision of the owner (14 Des 2026); the phone number and money never are.
     const item = (await find('?q=budi')).json().items[0];
-    expect(Object.keys(item).sort()).toEqual(['categories', 'city', 'isAcceptingOrders', 'isOpen', 'latitude', 'longitude', 'marketName', 'name', 'slug', 'stall']);
+    expect(Object.keys(item).sort()).toEqual(['categories', 'city', 'isAcceptingOrders', 'isOpen', 'latitude', 'longitude', 'marketName', 'name', 'rating', 'slug', 'stall']);
     const tobacco = (await h.t.owner.db.select().from(h.s.categories).where(eq(h.s.categories.storeId, budi.storeId)))
       .find((c) => c.tobacco)!;
     await h.t.owner.db.insert(h.s.products).values({ storeId: budi.storeId, name: 'Kretek', kind: 'kemasan', categoryId: tobacco.id, unit: 'bungkus', tobacco: true, tracksStock: true });

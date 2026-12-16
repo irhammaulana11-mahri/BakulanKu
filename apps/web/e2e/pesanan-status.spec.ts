@@ -21,7 +21,7 @@ const ID = {
 function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
     id: ORDER_ID,
-    number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false,
+    number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
     status: 'konfirmasi_harga',
     storeName: 'Lapak Bu Siti',
     buyerName: 'Bu Rina',

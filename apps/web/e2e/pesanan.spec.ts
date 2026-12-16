@@ -27,7 +27,7 @@ function order(n: number, fields: Partial<Order> & Pick<Order, 'buyerName' | 'it
     id: id(800 + n), number: String(n), status: 'baru', storeName: 'Lapak Bu Sri', buyerPhone: '+6281200000001',
     source: 'whatsapp', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null,
     estimatedTotal: fields.items.reduce((sum, i) => sum + i.estimatedSubtotal, 0), finalTotal: null, pickupCode: null, proofs: [],
-    code: `BK-${n}`, storeSlug: 'lapak-bu-sri', parent: null, addOns: [], canAddOn: false, phoneConfirmed: true,
+    code: `BK-${n}`, storeSlug: 'lapak-bu-sri', parent: null, addOns: [], canAddOn: false, review: null, phoneConfirmed: true,
     canAcceptDirectly: false, history: [], createdAt: `2026-12-07T01:${String(n).padStart(2, "0")}:00.000Z`, ...fields,
   });
 }

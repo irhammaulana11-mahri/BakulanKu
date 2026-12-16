@@ -69,6 +69,8 @@
 | `GET /v1/admin/stores` | Daftar toko, bisa dicari dan disaring | admin |
 | `GET /v1/admin/stores/{targetStoreId}` | Detail toko tanpa data keuangan (pembukaan dicatat di audit) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/status` | Nonaktifkan atau aktifkan toko (alasan wajib, diaudit, pemilik dikabari lewat WhatsApp) | admin |
+| `GET /v1/admin/stores/{targetStoreId}/reviews` | Rating & ulasan toko, nomor pembeli disamarkan (moderasi) | admin |
+| `DELETE /v1/admin/stores/{targetStoreId}/reviews/{reviewId}` | Hapus ulasan tidak pantas (alasan wajib, diaudit) | admin |
 | `GET /v1/admin/users` | Daftar pengguna, bisa dicari | admin |
 | `GET /v1/admin/users/{userId}` | Detail pengguna dan toko tempatnya bekerja (pembukaan dicatat di audit) | admin |
 | `POST /v1/admin/stores/{targetStoreId}/support-access` | Buka akses bantuan ke satu toko (tiket dan alasan wajib, maksimal 8 jam, tercatat di audit) | admin |
@@ -115,6 +117,7 @@
 | `GET /v1/stores/{slug}` | Profil toko | publik |
 | `GET /v1/stores/{slug}/products` | Katalog dengan harga terbaru | publik |
 | `GET /v1/stores/{slug}/products/{productId}/photo/{photoId}` | Foto produk di katalog (hanya produk yang tampil di katalog) | publik |
+| `GET /v1/stores/{slug}/reviews` | Rating & ulasan pembeli (tanpa nomor HP) | publik |
 
 ## Pesanan pembeli
 
@@ -130,6 +133,7 @@
 | `POST /v1/orders/{orderId}/resend-confirmation` | Kirim ulang pesan konfirmasi ke WhatsApp pemesan (satu per menit, tiga kali) | link pesanan / login |
 | `POST /v1/orders/{orderId}/add-on` | Tambah barang ke pesanan yang belum siap: menjadi pesanan tambahan dengan kode sendiri | link pesanan / login |
 | `POST /v1/orders/{orderId}/substitutions` | Setujui atau tolak barang pengganti | link pesanan / login |
+| `POST /v1/orders/{orderId}/review` | Beri atau ubah rating untuk toko (hanya setelah pesanan selesai) | link pesanan / login |
 | `POST /v1/orders/{orderId}/proof` | Kirim bukti bayar (pesanan bayar di muka; foto atau PDF, maksimal 5 MB) | link pesanan / login |
 | `GET /v1/orders/{orderId}/proof/{proofId}` | Bukti bayar yang dikirim pembeli (tidak pernah publik) | link pesanan / login |
 

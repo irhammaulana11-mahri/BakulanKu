@@ -35,6 +35,10 @@ const distinct = (values: readonly string[]) => new Set(values).size === values.
 const otpCode = z.string().regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), 'Kode harus 6 angka');
 const list = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), nextCursor: z.string().nullable() });
 const page = { cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(100).default(30) };
+/** One rating per completed order; the average and count are by distinct phone number, not by rating (PO decision). */
+const ratingSummary = z.object({ average: z.number().nullable(), count: z.int() });
+const starRating = z.int().min(1).max(5);
+const reviewComment = z.string().trim().max(500).nullable();
 
 export const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
@@ -44,6 +48,7 @@ export const params = {
   orderId: z.object({ orderId: id }),
   registrationId: z.object({ registrationId: id }),
   adminStoreId: z.object({ targetStoreId: id }),
+  adminStoreReview: z.object({ targetStoreId: id, reviewId: id }),
   adminUserId: z.object({ userId: id }),
   storeId: z.object({ storeId: id }),
   waGateway: z.object({ gatewayId: z.enum(WA_GATEWAY_IDS) }),
@@ -220,8 +225,13 @@ export const adminStore = z.object({
   acceptsOnlineOrders: z.boolean(), owner: adminStoreOwner.nullable(), memberCount: z.int(),
   /** Only products the public catalogue shows (active, in an active store): row-level security hides the rest from an admin. */
   productCount: z.int().describe('Jumlah produk yang tampil di katalog publik (aktif, di toko aktif)'),
+  rating: ratingSummary,
   createdAt: dateTime,
 });
+export const adminStoreReview = z.object({
+  id, rating: starRating, comment: reviewComment, buyerName: z.string(), buyerPhone: maskedPhone, orderId: id, createdAt: dateTime,
+});
+export const adminStoreReviewList = list(adminStoreReview);
 /** Turn a store on or off (W-xx): reason is required and kept, so the owner sees why. */
 export const storeStatusBody = z.strictObject({ status: z.enum(STORE_STATUSES), reason });
 export const adminUserQuery = z.object({ q: z.string().trim().min(2).max(80).optional(), ...page });
@@ -401,7 +411,13 @@ export const publicStore = z.object({
   isAcceptingOrders: z.boolean(),
   /** Prepayment (QRIS or transfer with proof) is open: the store has an account to pay into and is vouched for (see `toko_terpercaya`). */
   acceptsPrepay: z.boolean(),
+  rating: ratingSummary,
 });
+/** A public review: the buyer's own display name, never a phone number. */
+export const storeReview = z.object({ id, rating: starRating, comment: reviewComment, buyerName: z.string(), createdAt: dateTime });
+export const storeReviewList = list(storeReview);
+export const storeReviewBody = z.strictObject({ rating: starRating, comment: reviewComment.optional() });
+export const storeReviewQuery = z.object({ ...page });
 /** "Cari lapak": the public search of stalls. Nothing here is private: no phone number, no figures. */
 export const storeSearchQuery = z.object({
   q: z.string().trim().max(60).optional(), marketId: id.optional(), cursor: z.string().max(10).optional(),
@@ -411,7 +427,7 @@ export const storeSearchResult = z.object({
     slug: z.string(), name: z.string(), stall: z.string().nullable(), marketName: z.string().nullable(), city: z.string().nullable(),
     latitude: z.number().nullable(), longitude: z.number().nullable(),
     isOpen: z.boolean().nullable().describe('Kosong bila lapak belum mengisi jam buka'), isAcceptingOrders: z.boolean(),
-    categories: z.array(z.string()).max(3),
+    categories: z.array(z.string()).max(3), rating: ratingSummary,
   })),
   nextCursor: z.string().nullable(),
 });
@@ -499,6 +515,8 @@ export const order = z.object({
   items: z.array(orderItem),
   history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: dateTime })),
   createdAt: dateTime,
+  /** The buyer's own rating of the store for this order; null until given, only possible once the order is "selesai". */
+  review: z.object({ rating: starRating, comment: reviewComment }).nullable(),
 });
 export const merchantOrderItem = orderItem.extend({
   unitContent: stockQuantitySchema,

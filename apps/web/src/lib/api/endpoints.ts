@@ -85,6 +85,10 @@ export const endpoints = {
   listAdminStores: { method: 'GET', path: '/v1/admin/stores', query: s.adminStoreQuery, response: s.adminStoreList },
   getAdminStore: { method: 'GET', path: '/v1/admin/stores/:targetStoreId', params: s.params.adminStoreId, response: s.adminStore },
   setAdminStoreStatus: { method: 'POST', path: '/v1/admin/stores/:targetStoreId/status', params: s.params.adminStoreId, body: s.storeStatusBody, response: s.adminStore },
+  listAdminStoreReviews: {
+    method: 'GET', path: '/v1/admin/stores/:targetStoreId/reviews', params: s.params.adminStoreId, query: s.storeReviewQuery, response: s.adminStoreReviewList,
+  },
+  deleteAdminStoreReview: { method: 'DELETE', path: '/v1/admin/stores/:targetStoreId/reviews/:reviewId', params: s.params.adminStoreReview, body: s.reasonBody },
   listAdminUsers: { method: 'GET', path: '/v1/admin/users', query: s.adminUserQuery, response: s.adminUserList },
   getAdminUser: { method: 'GET', path: '/v1/admin/users/:userId', params: s.params.adminUserId, response: s.adminUser },
 
@@ -140,6 +144,7 @@ export const endpoints = {
   },
   /** Same: the picture of a product in the public catalogue. */
   getPublicProductPhoto: { method: 'GET', path: '/v1/stores/:slug/products/:productId/photo/:photoId', params: s.params.publicProductPhoto },
+  listStoreReviews: { method: 'GET', path: '/v1/stores/:slug/reviews', params: s.params.slug, query: s.storeReviewQuery, response: s.storeReviewList },
   createOrder: {
     method: 'POST', path: '/v1/stores/:slug/orders', params: s.params.slug, body: s.createOrderBody,
     response: s.orderCreated, idempotent: true,
@@ -156,6 +161,10 @@ export const endpoints = {
   getOrderProof: { method: 'GET', path: '/v1/orders/:orderId/proof/:proofId', params: s.params.orderProof, orderToken: true },
   answerSubstitutions: {
     method: 'POST', path: '/v1/orders/:orderId/substitutions', params: s.params.orderId, body: s.substitutionBody,
+    response: s.order, orderToken: true,
+  },
+  submitOrderReview: {
+    method: 'POST', path: '/v1/orders/:orderId/review', params: s.params.orderId, body: s.storeReviewBody,
     response: s.order, orderToken: true,
   },
 

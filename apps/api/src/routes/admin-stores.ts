@@ -72,6 +72,7 @@ async function detailOf(tx: Transaction, deps: AdminStoresDeps, targetStoreId: s
     .where(and(eq(ms.storeId, store.id), inArray(ms.role, [...WORKING_ROLES])));
   // Row-level security shows an admin only the products the public catalogue shows (active, in an active store).
   const [products] = await tx.select({ n: count() }).from(s.products).where(eq(s.products.storeId, store.id));
+  const rating = (await tx.execute<{ rata: string | null; jumlah: number }>(sql`select * from ringkasan_ulasan_toko(${store.id})`)).rows[0];
   return {
     id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
     status: store.status, deactivatedBy: store.deactivatedBy, deactivationReason: store.deactivationReason,
@@ -79,6 +80,7 @@ async function detailOf(tx: Transaction, deps: AdminStoresDeps, targetStoreId: s
     effectivePlan: effectivePlan({ plan: store.plan ?? 'pemula', trialEndsAt: store.trialEndsAt, periodEndsAt: store.periodEndsAt }, deps.now()),
     periodEndsAt: store.periodEndsAt?.toISOString() ?? null,
     acceptsOnlineOrders: store.acceptsOnlineOrders, owner, memberCount: members!.n, productCount: products!.n,
+    rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },
     createdAt: store.createdAt.toISOString(),
   };
 }
@@ -149,6 +151,38 @@ export function adminStoresHandlers(deps: AdminStoresDeps): Record<string, Handl
         });
       }
       return detailOf(tx, deps, targetStoreId);
+    }),
+
+    'GET /v1/admin/stores/:targetStoreId/reviews': (request, reply) => asAdmin(deps, request, reply, async (tx) => {
+      const { targetStoreId } = request.params as z.infer<typeof apiSchema.params.adminStoreId>;
+      const query = request.query as z.infer<typeof apiSchema.storeReviewQuery>;
+      const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
+      // `pesanan` (for the buyer's name and phone) needs active `akses_support` to read as admin under RLS, which
+      // moderating a comment should not require; this reads through a narrow SECURITY DEFINER function instead
+      // (migration 0051), itself gated on `app_is_staff`/`app_is_admin`.
+      const rows = (await tx.execute<{
+        id: string; rating: number; komentar: string | null; pesanan_id: string; nama_pembeli: string; no_wa_pembeli: string; dibuat_pada: string;
+      }>(sql`select * from ulasan_toko_admin(${targetStoreId}, ${query.limit + 1}, ${offset})`)).rows;
+      const page = rows.slice(0, query.limit);
+      return {
+        items: page.map((r) => ({
+          id: r.id, rating: r.rating, comment: r.komentar, buyerName: r.nama_pembeli, buyerPhone: maskPhone(r.no_wa_pembeli),
+          orderId: r.pesanan_id, createdAt: new Date(r.dibuat_pada).toISOString(),
+        })),
+        nextCursor: rows.length > query.limit ? String(offset + query.limit) : null,
+      };
+    }),
+
+    'DELETE /v1/admin/stores/:targetStoreId/reviews/:reviewId': (request, reply) => asAdmin(deps, request, reply, async (tx, adminId) => {
+      const { targetStoreId, reviewId } = request.params as z.infer<typeof apiSchema.params.adminStoreReview>;
+      const { reason } = request.body as z.infer<typeof apiSchema.reasonBody>;
+      const deleted = await tx.delete(s.storeReviews)
+        .where(and(eq(s.storeReviews.id, reviewId), eq(s.storeReviews.storeId, targetStoreId)))
+        .returning({ id: s.storeReviews.id });
+      if (deleted.length === 0) throw new Refused(404, 'ulasan_tidak_ditemukan', 'Ulasan tidak ditemukan.');
+      await audit(tx, adminId, { action: 'toko.ulasan_dihapus', objectType: 'ulasan_toko', objectId: reviewId, storeId: targetStoreId, reason });
+      reply.status(204);
+      return null;
     }),
 
     'GET /v1/admin/users': (request, reply) => asAdmin(deps, request, reply, async (tx) => {

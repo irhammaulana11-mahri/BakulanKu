@@ -9,8 +9,8 @@ test.use({ serviceWorkers: 'block' });
 const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
 const owner = { id: uuid(20), name: 'Sri Wahyuni', phone: '0813*****001' };
 const stores = [
-  { id: uuid(10), slug: 'sayur-bu-sri', name: 'Sayur Bu Sri', marketName: 'Pasar Legi', status: 'aktif', plan: 'pedagang', owner, createdAt: '2026-12-07T01:00:00.000Z' },
-  { id: uuid(11), slug: 'buah-segar', name: 'Buah Segar', marketName: null, status: 'nonaktif', plan: 'pemula', owner: null, createdAt: '2026-12-06T01:00:00.000Z' },
+  { id: uuid(10), slug: 'sayur-bu-sri', name: 'Sayur Bu Sri', marketName: 'Pasar Legi', status: 'aktif', plan: 'pedagang', owner, createdAt: '2026-12-07T01:00:00.000Z', rating: { average: null, count: 0 } },
+  { id: uuid(11), slug: 'buah-segar', name: 'Buah Segar', marketName: null, status: 'nonaktif', plan: 'pemula', owner: null, createdAt: '2026-12-06T01:00:00.000Z', rating: { average: null, count: 0 } },
 ];
 const detail = {
   ...stores[0], stall: 'Blok A 12', trialEndsAt: null, acceptsOnlineOrders: true, memberCount: 2, productCount: 14,

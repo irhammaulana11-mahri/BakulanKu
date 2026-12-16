@@ -61,6 +61,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         const found = (await tx.execute<{
           slug: string; nama: string; los: string | null; nama_pasar: string | null; kota: string | null;
           jam_buka: { open: string; close: string; days: number[] } | null; zona_waktu: string; terima_pesanan_online: boolean; kategori: string[];
+          rating_rata: string | null; jumlah_rating: number;
         }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset}, ${now.toISOString()}::timestamptz)`)).rows;
         const slugs = found.slice(0, SEARCH_PAGE).map((r) => r.slug);
         const coordRows = slugs.length > 0
@@ -80,6 +81,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
             latitude: coord?.latitude != null ? Number(coord.latitude) : null,
             longitude: coord?.longitude != null ? Number(coord.longitude) : null,
             isOpen: isOpenAt(r.jam_buka, r.zona_waktu, now), isAcceptingOrders: r.terima_pesanan_online, categories: r.kategori,
+            rating: { average: r.rating_rata != null ? Number(r.rating_rata) : null, count: r.jumlah_rating },
           };
         }),
         nextCursor: rows.length > SEARCH_PAGE ? String(offset + SEARCH_PAGE) : null,
@@ -92,19 +94,45 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         const row = await findStore(tx, slug);
         if (!row) return null;
         const ok = (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${row.id}) as ok`)).rows[0]?.ok === true;
-        return { row, ok };
+        const rating = (await tx.execute<{ rata: string | null; jumlah: number }>(sql`select * from ringkasan_ulasan_toko(${row.id})`)).rows[0];
+        return { row, ok, rating };
       });
       if (!found) return fail(reply, 404, 'toko_tidak_ditemukan', notFound);
-      const { row: store, ok: acceptsPrepay } = found;
+      const { row: store, ok: acceptsPrepay, rating } = found;
       return {
         id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
         phone: store.phone, openingHours: store.openingHours,
         // The monthly order limit of the plan is checked when the order is placed (T17/T18).
         isAcceptingOrders: store.acceptsOnlineOrders, acceptsPrepay,
+        rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },
       };
     },
 
     'GET /v1/stores/:slug/products/:productId/photo/:photoId': publicPhotoHandler(deps),
+
+    'GET /v1/stores/:slug/reviews': async (request, reply) => {
+      const { slug } = request.params as { slug: string };
+      const query = request.query as z.infer<typeof apiSchema.storeReviewQuery>;
+      const result = await read(async (tx) => {
+        const store = await findStore(tx, slug);
+        if (!store) return null;
+        const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
+        // `pesanan` (for the buyer's name) is not visible to an anonymous reader under RLS, so this reads through a
+        // narrow SECURITY DEFINER function (migration 0051) instead of joining the table directly.
+        const rows = (await tx.execute<{
+          id: string; rating: number; komentar: string | null; nama_pembeli: string; dibuat_pada: string;
+        }>(sql`select * from ulasan_toko_publik(${store.id}, ${query.limit + 1}, ${offset})`)).rows;
+        return { rows, offset };
+      });
+      if (!result) return fail(reply, 404, 'toko_tidak_ditemukan', notFound);
+      const page = result.rows.slice(0, query.limit);
+      return {
+        items: page.map((r) => ({
+          id: r.id, rating: r.rating, comment: r.komentar, buyerName: r.nama_pembeli, createdAt: new Date(r.dibuat_pada).toISOString(),
+        })),
+        nextCursor: result.rows.length > query.limit ? String(result.offset + query.limit) : null,
+      };
+    },
 
     'GET /v1/stores/:slug/products': async (request, reply) => {
       const { slug } = request.params as { slug: string };

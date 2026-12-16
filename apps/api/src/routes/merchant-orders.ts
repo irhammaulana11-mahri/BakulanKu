@@ -83,6 +83,8 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
   const products = await productsById(tx, productIds);
   const levels = await stockLevels(tx, productIds);
   const proofsFor = await proofsOf(tx, ids);
+  const reviews = await tx.select({ orderId: s.storeReviews.orderId, rating: s.storeReviews.rating, comment: s.storeReviews.comment })
+    .from(s.storeReviews).where(inArray(s.storeReviews.orderId, ids));
   const [storeSlug] = await tx.select({ slug: s.stores.slug }).from(s.stores).where(eq(s.stores.id, store.storeId));
   const related = await tx.select({ id: s.orders.id, code: s.orders.code, status: s.orders.status, parent: s.orders.parentOrderId, total: s.orders.finalTotal, estimated: s.orders.estimatedTotal })
     .from(s.orders).where(or(inArray(s.orders.parentOrderId, ids), inArray(s.orders.id, orders.flatMap((o) => o.parentOrderId ?? []))));
@@ -126,6 +128,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
       }),
       history: history.filter((x) => x.orderId === order.id).map((x) => ({ status: x.status, at: x.at.toISOString() })),
       createdAt: order.createdAt.toISOString(),
+      review: (() => { const r = reviews.find((v) => v.orderId === order.id); return r ? { rating: r.rating, comment: r.comment } : null; })(),
     };
   });
 }

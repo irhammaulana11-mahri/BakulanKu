@@ -61,6 +61,8 @@ async function viewOrder(tx: Transaction, orderId: string) {
     .orderBy(asc(s.orderItems.productName), asc(s.orderItems.id));
   const history = await tx.select().from(s.orderStatusHistory).where(eq(s.orderStatusHistory.orderId, orderId))
     .orderBy(asc(s.orderStatusHistory.id));
+  const [review] = await tx.select({ rating: s.storeReviews.rating, comment: s.storeReviews.comment })
+    .from(s.storeReviews).where(eq(s.storeReviews.orderId, orderId));
   const quantity = (value: string | null) => (value === null ? null : trimDecimal(value));
   return {
     id: order.id, number: String(order.number), code: order.code, status: order.status, storeName: store?.name ?? 'Toko',
@@ -84,6 +86,7 @@ async function viewOrder(tx: Transaction, orderId: string) {
     })),
     history: history.map((entry) => ({ status: entry.status, at: entry.at.toISOString() })),
     createdAt: order.createdAt.toISOString(),
+    review: review ? { rating: review.rating, comment: review.comment } : null,
   };
 }
 
@@ -347,6 +350,25 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
         if (message === 'order is not waiting for an answer' || message === 'substitute is already answered') {
           return fail(reply, 409, 'status_tidak_cocok', 'Pesanan ini sudah berubah. Muat ulang halaman.');
         }
+        throw error;
+      }
+    },
+
+    // One rating per order, upsertable; only once "selesai" so a rating always reflects a real transaction.
+    'POST /v1/orders/:orderId/review': async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const { rating, comment } = request.body as z.infer<typeof apiSchema.storeReviewBody>;
+      try {
+        return await withContext(db, buyer(request), async (tx) => {
+          const [own] = await tx.select({ storeId: s.orders.storeId, status: s.orders.status }).from(s.orders).where(eq(s.orders.id, orderId));
+          if (!own) throw new Refused(404, 'pesanan_tidak_ditemukan', notFound);
+          if (own.status !== 'selesai') throw new Refused(409, 'pesanan_belum_selesai', 'Beri rating setelah pesanan ini selesai.');
+          await tx.insert(s.storeReviews).values({ storeId: own.storeId, orderId, rating, comment: comment ?? null })
+            .onConflictDoUpdate({ target: s.storeReviews.orderId, set: { rating, comment: comment ?? null, updatedAt: now() } });
+          return (await viewOrder(tx, orderId))!;
+        });
+      } catch (error) {
+        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
         throw error;
       }
     },

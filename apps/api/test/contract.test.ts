@@ -37,7 +37,9 @@ describe('API contract', () => {
   it('covers the admin store and user views (W-07a), read only and without finance data', () => {
     const admin = contract.filter((r) => /^\/v1\/admin\/(stores|users)/.test(r.url) && !/support-access|orders-today|subscription|invoices/.test(r.url));
     expect(admin.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
-      'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
+      'DELETE /v1/admin/stores/:targetStoreId/reviews/:reviewId',
+      'GET /v1/admin/stores', 'GET /v1/admin/stores/:targetStoreId', 'GET /v1/admin/stores/:targetStoreId/reviews',
+      'GET /v1/admin/users', 'GET /v1/admin/users/:userId',
       'POST /v1/admin/stores/:targetStoreId/status',
     ]);
     for (const route of admin) expect(route.auth).toBe('admin');

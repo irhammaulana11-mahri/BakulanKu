@@ -13,7 +13,7 @@ import {
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn, bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgSequence, pgTable,
-  customType, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+  customType, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 export const storeRole = pgEnum('peran_toko', STORE_ROLES);
@@ -434,6 +434,21 @@ export const orderItems = pgTable('item_pesanan', {
   index('item_pesanan_idx').on(t.orderId),
   index('item_produk_idx').on(t.productId),
   check('item_jumlah_positif', sql`${t.requestedQuantity} > 0 AND (${t.finalQuantity} IS NULL OR ${t.finalQuantity} >= 0)`),
+]);
+
+/** One rating per completed order (migration 0051); the buyer may edit it later. Public, no phone number. */
+export const storeReviews = pgTable('ulasan_toko', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  orderId: uuid('pesanan_id').notNull().unique(),
+  rating: smallint('rating').notNull(),
+  comment: text('komentar'),
+  createdAt: createdAt(),
+  updatedAt: at('diperbarui_pada').notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'ulasan_pesanan_fk', columns: [t.orderId, t.storeId], foreignColumns: [orders.id, orders.storeId] }),
+  index('ulasan_toko_idx').on(t.storeId),
+  check('ulasan_rating_valid', sql`${t.rating} BETWEEN 1 AND 5`),
 ]);
 
 /**

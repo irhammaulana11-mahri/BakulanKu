@@ -63,7 +63,7 @@ describe('store profile', () => {
     expect(store).toEqual({
       id: A.storeId, slug: 'katalog-umum', name: 'katalog-umum', stall: 'Los B-12', marketName: 'Pasar',
       phone: expect.any(String), openingHours: { open: '05:00', close: '12:00', days: [1, 2, 3, 4, 5, 6] },
-      isAcceptingOrders: true, acceptsPrepay: true,
+      isAcceptingOrders: true, acceptsPrepay: true, rating: { average: null, count: 0 },
     });
   });
 

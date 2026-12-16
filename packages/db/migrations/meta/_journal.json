@@ -358,6 +358,13 @@
       "when": 1798814203972,
       "tag": "0050_toko_nonaktif",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798900603972,
+      "tag": "0051_ulasan_toko",
+      "breakpoints": true
     }
   ]
 }

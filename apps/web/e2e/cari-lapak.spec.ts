@@ -8,6 +8,7 @@ const item = {
   slug: 'sayur-bu-siti', name: 'Sayur Segar Bu Siti', stall: 'B-12', marketName: 'Pasar Baru', city: 'Bandung',
   latitude: null, longitude: null, isOpen: true,
   isAcceptingOrders: true, categories: ['Sayur & buah', 'Sembako & curah'],
+  rating: { average: null, count: 0 },
 };
 
 test('the landing page box opens the search with the words typed, and a result opens the store', async ({ page }) => {

@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
+import { RatingBadge } from '@/components/buyer/store-reviews';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 
@@ -479,6 +480,9 @@ function StorePreviewPanel({
                 <span className="truncate">{locationText}</span>
               </p>
             )}
+            <div className="mt-1">
+              <RatingBadge average={item.rating.average} count={item.rating.count} />
+            </div>
           </div>
         </div>
         <button
@@ -549,6 +553,9 @@ function StoreListCard({ item }: { item: Item }) {
                   <span className="truncate">{locationText}</span>
                 </p>
               )}
+              <div className="mt-1">
+                <RatingBadge average={item.rating.average} count={item.rating.count} />
+              </div>
             </div>
           </div>
           {item.isOpen !== null && (

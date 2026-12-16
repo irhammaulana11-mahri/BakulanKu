@@ -33,6 +33,7 @@ import {
 import { useLoad } from '@/lib/use-load';
 import { CartSheet } from './cart-sheet';
 import { ProductCard } from './product-card';
+import { RatingBadge, StoreReviews } from './store-reviews';
 
 interface LoadedStore {
   store: ResponseOf<'getStore'>;
@@ -222,6 +223,9 @@ export function StoreFront({
                     {store.isAcceptingOrders ? 'Terima pesanan' : 'Tutup online'}
                   </Badge>
                 </div>
+                <div className="mt-1.5">
+                  <RatingBadge average={store.rating.average} count={store.rating.count} />
+                </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
                   {location && (
                     <span className="inline-flex items-center gap-1.5">
@@ -371,6 +375,11 @@ export function StoreFront({
                 </Button>
               </div>
             )}
+
+            <section aria-labelledby="reviews-heading" className="space-y-3 pt-2">
+              <h2 id="reviews-heading" className="text-base font-extrabold sm:text-lg">Rating & ulasan pembeli</h2>
+              <StoreReviews slug={slug} />
+            </section>
           </section>
 
           {/* Right: Desktop Sticky Cart Summary */}

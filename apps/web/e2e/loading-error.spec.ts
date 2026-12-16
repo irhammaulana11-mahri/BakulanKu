@@ -17,6 +17,7 @@ const PUBLIC_STORE = {
   openingHours: { open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6] },
   isAcceptingOrders: true,
   acceptsPrepay: true,
+  rating: { average: null, count: 0 },
 };
 
 const PUBLIC_CATALOG = {

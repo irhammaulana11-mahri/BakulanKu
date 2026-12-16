@@ -139,7 +139,7 @@ test('says so when nothing matches, offers a retry after an error, and asks to s
 test('the store page links to the audit log of that store', async ({ page }) => {
   const detail = {
     ...store, stall: null, marketName: null, status: 'aktif', plan: 'pemula', trialEndsAt: null, acceptsOnlineOrders: true,
-    owner: null, memberCount: 1, productCount: 0, createdAt: '2026-12-07T01:00:00.000Z',
+    owner: null, memberCount: 1, productCount: 0, createdAt: '2026-12-07T01:00:00.000Z', rating: { average: null, count: 0 },
   };
   await mockApi(page, { ...base, [`GET /v1/admin/stores/${store.id}`]: (() => ok(apiSchema.adminStore, detail)) as Responder });
   await page.goto(`/admin/toko/${store.id}`);
