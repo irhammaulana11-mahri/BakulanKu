@@ -36,6 +36,7 @@ const STORE = {
   isAcceptingOrders: true,
   acceptsPrepay: true,
   rating: { average: null, count: 0 },
+  delivery: { enabled: false, radiusKm: null, fee: 0 },
 };
 
 const CATALOG = {
@@ -194,7 +195,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
         orderTokenSeen = request.headers()['x-order-token'];
         return ok(apiSchema.order, {
           id: ID.order,
-          number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
+          number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
           status: 'baru',
           storeName: STORE.name,
           buyerName: 'Bu Rina',
@@ -233,7 +234,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           trackingToken: 'rahasia-token-tidak-boleh-dibocorkan',
           order: {
             id: ID.order,
-            number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
+            number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
             status: 'baru',
             storeName: STORE.name,
             buyerName: body.buyerName,
@@ -349,7 +350,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           trackingToken: 'rahasia-token-baru',
           order: {
             id: ID.order,
-            number: 'BK-1043', code: 'BK-7K3M9R', phoneConfirmed: false, storeSlug: SLUG, parent: null, addOns: [], canAddOn: false, review: null,
+            number: 'BK-1043', code: 'BK-7K3M9R', phoneConfirmed: false, storeSlug: SLUG, parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
             status: 'baru',
             storeName: STORE.name,
             buyerName: body.buyerName,

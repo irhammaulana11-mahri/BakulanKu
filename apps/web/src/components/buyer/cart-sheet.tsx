@@ -3,9 +3,11 @@
 import {
   formatQuantity,
   formatRupiah,
+  sumRupiah,
   type Quantity,
 } from '@bakulanku/shared';
 import { ArrowLeft, Check, CircleCheck, MessageCircle, Minus, Plus, Store, Trash2 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
@@ -19,8 +21,10 @@ import type { CartSummary, HydratedCartLine } from '@/lib/buyer/cart';
 import { buildOrderStatusHref } from '@/lib/buyer/order-status';
 import {
   buildCreateOrderBody,
+  EMPTY_FORM,
   formatUnitContent,
   PICKUP_CHOICES,
+  previewDeliveryFee,
   validateCheckout,
   type CheckoutErrors,
   type CheckoutFormValues,
@@ -29,6 +33,11 @@ import {
 import { stepQuantity } from '@/lib/quantity-step';
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
+
+const LocationPickerMap = dynamic(
+  () => import('@/components/profile/location-picker-map').then((m) => m.LocationPickerMap),
+  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-xl border bg-surface sm:h-72" /> },
+);
 
 type SheetStep = 'cart' | 'checkout' | 'done';
 
@@ -45,15 +54,6 @@ interface CartSheetProps {
   /** Goods for an order the buyer already placed: the cart is sent as an add-on, no form to fill. */
   addTo?: { orderId: string; token: string; code: string } | null;
 }
-
-const EMPTY_FORM: CheckoutFormValues = {
-  buyerName: '',
-  buyerPhone: '',
-  pickupChoice: 'secepatnya',
-  pickupTime: '',
-  note: '',
-  paymentMethod: 'bayar_saat_ambil',
-};
 
 const stepButtonClass =
   'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary-strong transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-ring';
@@ -105,6 +105,7 @@ export function CartSheet({
       if (key === 'buyerPhone') delete next.buyerPhone;
       if (key === 'pickupChoice' || key === 'pickupTime') delete next.pickupTime;
       if (key === 'note') delete next.note;
+      if (key === 'delivery') delete next.delivery;
       return next;
     });
     setSubmitError(null);
@@ -136,10 +137,12 @@ export function CartSheet({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const submittedForm: CheckoutFormValues = store.acceptsPrepay
-      ? form
-      : { ...form, paymentMethod: 'bayar_saat_ambil' };
-    const checked = validateCheckout(submittedForm, lines);
+    const submittedForm: CheckoutFormValues = {
+      ...form,
+      paymentMethod: store.acceptsPrepay ? form.paymentMethod : 'bayar_saat_ambil',
+      delivery: store.delivery.enabled ? form.delivery : EMPTY_FORM.delivery,
+    };
+    const checked = validateCheckout(submittedForm, lines, store);
     if (Object.keys(checked).length > 0) {
       setErrors(checked);
       return;
@@ -180,6 +183,17 @@ export function CartSheet({
         : undefined;
 
   const canCheckout = store.isAcceptingOrders && lines.length > 0 && summary.unavailableCount === 0;
+  const deliveryPoint =
+    form.delivery.latitude !== null && form.delivery.longitude !== null
+      ? { latitude: form.delivery.latitude, longitude: form.delivery.longitude }
+      : null;
+  const deliveryPreview = previewDeliveryFee(store, deliveryPoint);
+  const isDelivery = store.delivery.enabled && form.delivery.method === 'kirim';
+  const outOfRange = isDelivery && !deliveryPreview.ok && deliveryPreview.reason === 'di_luar_jangkauan';
+  const checkoutTotal =
+    isDelivery && deliveryPreview.ok
+      ? sumRupiah([summary.estimatedTotal, deliveryPreview.fee])
+      : summary.estimatedTotal;
   const effectivePaymentMethod: CheckoutFormValues['paymentMethod'] =
     store.acceptsPrepay ? form.paymentMethod : 'bayar_saat_ambil';
   const paymentChoices = store.acceptsPrepay
@@ -242,7 +256,7 @@ export function CartSheet({
               type="submit"
               form="buyer-checkout-form"
               loading={submitting}
-              disabled={!hydrated || !canCheckout}
+              disabled={!hydrated || !canCheckout || outOfRange}
             >
               Kirim pesanan
             </Button>
@@ -436,7 +450,7 @@ export function CartSheet({
               {summary.lineCount} barang · {effectivePaymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
             </span>
             <span className="text-base font-extrabold tabular-nums text-primary-strong">
-              {formatRupiah(summary.estimatedTotal)}
+              {formatRupiah(checkoutTotal)}
             </span>
           </div>
 
@@ -507,6 +521,85 @@ export function CartSheet({
               onChange={(event) => updateForm('pickupTime', event.target.value)}
               error={errors.pickupTime}
             />
+          )}
+
+          {store.delivery.enabled && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold">Cara terima pesanan</legend>
+              {(
+                [
+                  ['ambil_sendiri', 'Ambil di lapak', 'Datang langsung ke lapak.'],
+                  [
+                    'kirim',
+                    'Kirim ke lokasi',
+                    store.delivery.radiusKm
+                      ? `Diantar kurir toko (maks. ${store.delivery.radiusKm} km).`
+                      : 'Diantar kurir toko.',
+                  ],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label
+                  key={value}
+                  className="relative flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft"
+                >
+                  <input
+                    type="radio"
+                    name="deliveryMethod"
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                    checked={form.delivery.method === value}
+                    onChange={() => updateForm('delivery', { ...form.delivery, method: value })}
+                  />
+                  <span className="text-sm">
+                    <strong className="block">{label}</strong>
+                    <span className="text-muted-foreground">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
+          {isDelivery && (
+            <div className="space-y-3 rounded-2xl border bg-surface/50 p-3.5">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Pembeli baru untuk pesanan kirim wajib bayar di muka.
+              </p>
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold text-foreground">Tandai lokasi kirim di peta</p>
+                <div className="overflow-hidden rounded-xl border">
+                  <LocationPickerMap
+                    latitude={form.delivery.latitude}
+                    longitude={form.delivery.longitude}
+                    onChange={(lat, lng) =>
+                      updateForm('delivery', { ...form.delivery, latitude: lat, longitude: lng })
+                    }
+                  />
+                </div>
+              </div>
+              <p
+                className={cn(
+                  'text-xs font-semibold',
+                  outOfRange ? 'text-destructive' : 'text-primary-strong',
+                )}
+              >
+                {!deliveryPreview.ok
+                  ? deliveryPreview.reason === 'di_luar_jangkauan'
+                    ? 'Di luar jangkauan pengiriman toko ini'
+                    : 'Tandai titik kirim di peta untuk melihat ongkir.'
+                  : deliveryPreview.fee === 0
+                    ? 'Ongkir gratis'
+                    : `Ongkir ${formatRupiah(deliveryPreview.fee)}`}
+              </p>
+              <TextField
+                subtle
+                label="Alamat atau patokan kirim"
+                placeholder="Contoh: Jl. Mawar no. 12, depan mushola"
+                value={form.delivery.address}
+                onChange={(event) =>
+                  updateForm('delivery', { ...form.delivery, address: event.target.value })
+                }
+              />
+              {errors.delivery && <FormError message={errors.delivery} />}
+            </div>
           )}
 
           <fieldset className="space-y-2">

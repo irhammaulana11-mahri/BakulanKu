@@ -35,6 +35,7 @@ const STORE = {
   isAcceptingOrders: true,
   acceptsPrepay: true,
   rating: { average: null, count: 0 },
+  delivery: { enabled: false, radiusKm: null, fee: 0 },
 };
 
 const CATALOG = {
@@ -86,6 +87,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
         currentOrder = {
           id: ID.order,
           number: 'BK-2001', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
+          delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
           status: 'bayar_saat_ambil',
           storeName: STORE.name,
           buyerName: body.buyerName,
@@ -189,6 +191,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
         currentOrder = {
           id: ID.order,
           number: 'BK-2002', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
+          delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
           status: 'baru',
           storeName: STORE.name,
           buyerName: body.buyerName,
@@ -306,6 +309,7 @@ test.describe('buyer end-to-end journeys (T27)', () => {
     let currentOrder: Order = {
       id: ID.order,
       number: 'BK-2003', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
+      delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
       status: 'konfirmasi_harga',
       storeName: STORE.name,
       buyerName: 'Bu Rina',

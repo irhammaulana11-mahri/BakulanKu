@@ -1,4 +1,5 @@
 import {
+  distanceKm,
   formatQuantity,
   normalizePhone,
   parseStock,
@@ -19,9 +20,37 @@ export interface CheckoutFormValues {
   note: string;
   /** 'qris' is paying up front (the store's QRIS or account, with proof); the default is paying at pickup. */
   paymentMethod: 'bayar_saat_ambil' | 'qris';
+  delivery: {
+    method: 'ambil_sendiri' | 'kirim';
+    address: string;
+    latitude: number | null;
+    longitude: number | null;
+  };
 }
 
-export type CheckoutErrors = Partial<Record<'buyerName' | 'buyerPhone' | 'pickupTime' | 'note' | 'cart', string>>;
+export const EMPTY_FORM: CheckoutFormValues = {
+  buyerName: '',
+  buyerPhone: '',
+  pickupChoice: 'secepatnya',
+  pickupTime: '',
+  note: '',
+  paymentMethod: 'bayar_saat_ambil',
+  delivery: {
+    method: 'ambil_sendiri',
+    address: '',
+    latitude: null,
+    longitude: null,
+  },
+};
+
+export type CheckoutErrors = Partial<
+  Record<'buyerName' | 'buyerPhone' | 'pickupTime' | 'note' | 'cart' | 'delivery', string>
+>;
+
+export type DeliveryPreviewResult =
+  | { ok: true; fee: number }
+  | { ok: false; reason: 'di_luar_jangkauan' }
+  | { ok: false; reason: 'belum_pilih_titik' };
 
 export const WEIGHED_QUICK_AMOUNTS: readonly { value: Quantity; label: string }[] = [
   { value: '0.25', label: '¼' },
@@ -112,9 +141,29 @@ export function buildPickupIso(
   return { ok: true, value: target.toISOString() };
 }
 
+export function previewDeliveryFee(
+  store: PublicStore & { latitude?: number | null; longitude?: number | null },
+  point: { latitude: number; longitude: number } | null,
+): DeliveryPreviewResult {
+  if (!point) return { ok: false, reason: 'belum_pilih_titik' };
+  if (
+    store.delivery.enabled &&
+    store.delivery.radiusKm != null &&
+    store.latitude != null &&
+    store.longitude != null
+  ) {
+    const km = distanceKm({ latitude: store.latitude, longitude: store.longitude }, point);
+    if (km > store.delivery.radiusKm) {
+      return { ok: false, reason: 'di_luar_jangkauan' };
+    }
+  }
+  return { ok: true, fee: store.delivery.fee };
+}
+
 export function validateCheckout(
   values: CheckoutFormValues,
   lines: readonly HydratedCartLine[],
+  store: PublicStore & { latitude?: number | null; longitude?: number | null },
   now: Date = new Date(),
 ): CheckoutErrors {
   const errors: CheckoutErrors = {};
@@ -137,6 +186,25 @@ export function validateCheckout(
 
   if (values.note.trim().length > 500) errors.note = 'Catatan paling banyak 500 huruf';
 
+  if (values.delivery.method === 'kirim') {
+    if (values.delivery.latitude == null || values.delivery.longitude == null) {
+      errors.delivery = 'Tandai lokasi pengiriman di peta.';
+    } else if (
+      store.delivery.enabled &&
+      store.delivery.radiusKm != null &&
+      store.latitude != null &&
+      store.longitude != null
+    ) {
+      const km = distanceKm(
+        { latitude: store.latitude, longitude: store.longitude },
+        { latitude: values.delivery.latitude, longitude: values.delivery.longitude },
+      );
+      if (km > store.delivery.radiusKm) {
+        errors.delivery = 'Di luar jangkauan pengiriman toko ini.';
+      }
+    }
+  }
+
   return errors;
 }
 
@@ -156,6 +224,15 @@ export function buildCreateOrderBody(
     paymentMethod: values.paymentMethod,
     pickupAt: pickup.value,
     ...(note ? { note } : {}),
+    delivery:
+      values.delivery.method === 'kirim'
+        ? {
+            method: 'kirim',
+            address: values.delivery.address.trim(),
+            latitude: values.delivery.latitude!,
+            longitude: values.delivery.longitude!,
+          }
+        : { method: 'ambil_sendiri' },
     items: lines
       .filter((line) => line.available)
       .map((line) => ({

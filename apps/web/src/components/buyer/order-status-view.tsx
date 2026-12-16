@@ -10,6 +10,7 @@ import {
   Check,
   Clock,
   KeyRound,
+  MapPin,
   Plus,
   RefreshCw,
   ShoppingBag,
@@ -121,6 +122,11 @@ function statusTone(status: OrderStatus): 'neutral' | 'warning' | 'success' {
   if (status === 'siap_diambil' || status === 'selesai') return 'success';
   if (status === 'konfirmasi_harga' || status === 'dibatalkan' || status === 'menunggu_bayar') return 'warning';
   return 'neutral';
+}
+
+function statusLabel(status: OrderStatus, isDelivery: boolean): string {
+  if (isDelivery && status === 'siap_diambil') return 'Siap dikirim';
+  return ORDER_STATUS_LABELS[status];
 }
 
 export function OrderStatusView({
@@ -303,6 +309,7 @@ export function OrderStatusView({
   if (!order || !grouped) return null;
 
   const cancellable = canBuyerCancelOrder(order.status);
+  const isDelivery = order.delivery.method === 'kirim';
   const shownTotal = order.finalTotal ?? order.estimatedTotal;
   const Container = embedded ? 'div' : 'main';
   const Heading = embedded ? 'h2' : 'h1';
@@ -319,7 +326,7 @@ export function OrderStatusView({
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2.5">
                 <Heading className="text-2xl font-extrabold tracking-tight">Pesanan {order.code}</Heading>
-                <Badge tone={statusTone(order.status)}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+                <Badge tone={statusTone(order.status)}>{statusLabel(order.status, isDelivery)}</Badge>
               </div>
               <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Pemesan: {order.buyerName}</p>
             </div>
@@ -470,7 +477,7 @@ export function OrderStatusView({
                       />
                       <div className="min-w-0 flex-1">
                         <p className={isLatest ? 'text-sm font-bold text-foreground' : 'text-sm font-semibold text-muted-foreground'}>
-                          {ORDER_STATUS_LABELS[entry.status]}
+                          {statusLabel(entry.status, isDelivery)}
                         </p>
                         <p className="text-xs text-muted-foreground">{formatOrderDateTime(entry.at)}</p>
                       </div>
@@ -489,12 +496,16 @@ export function OrderStatusView({
                   <span className="inline-flex size-10 items-center justify-center rounded-xl bg-success text-success-foreground">
                     <KeyRound aria-hidden className="size-5" />
                   </span>
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-strong">Kode ambil pesanan</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-success-strong">
+                    {isDelivery ? 'Kode terima pesanan' : 'Kode ambil pesanan'}
+                  </p>
                   <p className="text-4xl font-extrabold tracking-widest tabular-nums text-foreground">
                     {order.pickupCode}
                   </p>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Sebutkan kode ini ke pedagang saat mengambil pesanan di lapak.
+                    {isDelivery
+                      ? 'Sebutkan kode ini ke kurir saat pesanan tiba.'
+                      : 'Sebutkan kode ini ke pedagang saat mengambil pesanan di lapak.'}
                   </p>
                 </div>
               </section>
@@ -565,11 +576,42 @@ export function OrderStatusView({
               <PrepayPanel order={order} orderToken={orderToken} onUploaded={() => void fetchOrder(undefined, true)} />
             )}
 
+            {isDelivery && (
+              <section aria-label="Informasi pengiriman" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
+                <div className="flex items-center gap-2 border-b pb-3">
+                  <MapPin aria-hidden className="size-4 text-primary-strong" />
+                  <h2 className="text-base font-extrabold">Pengiriman ke lokasi</h2>
+                </div>
+                <dl className="divide-y text-sm">
+                  <div className="py-2.5 first:pt-0">
+                    <dt className="text-xs font-semibold text-muted-foreground">Alamat kirim</dt>
+                    <dd className="mt-0.5 text-sm text-foreground">{order.delivery.address || '-'}</dd>
+                  </div>
+                  {order.delivery.distanceKm !== null && (
+                    <div className="flex items-center justify-between gap-3 py-2.5">
+                      <dt className="text-muted-foreground">Jarak</dt>
+                      <dd className="font-semibold tabular-nums">{order.delivery.distanceKm} km</dd>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+                    <dt className="text-muted-foreground">Ongkir</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {order.delivery.fee === 0 ? 'Gratis' : formatRupiah(order.delivery.fee)}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+
             <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
               <div className="flex items-center justify-between gap-2 border-b pb-3">
                 <h2 className="text-base font-extrabold">Ringkasan Pembayaran</h2>
                 <Badge tone="neutral">
-                  {order.paymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
+                  {order.paymentMethod === 'qris'
+                    ? 'Bayar di muka'
+                    : isDelivery
+                      ? 'Bayar saat sampai'
+                      : 'Bayar saat ambil'}
                 </Badge>
               </div>
 
@@ -586,10 +628,18 @@ export function OrderStatusView({
                     {formatRupiah(shownTotal)}
                   </dd>
                 </div>
+                {isDelivery && (
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-muted-foreground">Ongkir</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {order.delivery.fee === 0 ? 'Gratis' : formatRupiah(order.delivery.fee)}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <Clock aria-hidden className="size-4 shrink-0" />
-                    Ambil
+                    {isDelivery ? 'Kirim' : 'Ambil'}
                   </dt>
                   <dd className="text-right font-semibold">
                     {order.pickupAt ? formatOrderDateTime(order.pickupAt) : 'Secepatnya'}
@@ -614,7 +664,7 @@ export function OrderStatusView({
                   <p className="text-sm font-bold">{order.qris.merchantName}</p>
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Pindai dengan aplikasi bank atau e-wallet, lalu ketik nominal {formatRupiah(shownTotal)}. Ini QRIS milik pedagang, uang masuk langsung ke pedagang dan {order.status === 'menunggu_bayar' ? 'dicek pedagang setelah Anda mengirim bukti bayar' : 'dikonfirmasi saat ambil pesanan'}.
+                  Pindai dengan aplikasi bank atau e-wallet, lalu ketik nominal {formatRupiah(shownTotal)}. Ini QRIS milik pedagang, uang masuk langsung ke pedagang dan {order.status === 'menunggu_bayar' ? 'dicek pedagang setelah Anda mengirim bukti bayar' : isDelivery ? 'dikonfirmasi saat pesanan tiba' : 'dikonfirmasi saat ambil pesanan'}.
                 </p>
               </section>
             )}

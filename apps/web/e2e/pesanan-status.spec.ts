@@ -22,6 +22,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
     id: ORDER_ID,
     number: 'BK-1042', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null,
+    delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
     status: 'konfirmasi_harga',
     storeName: 'Lapak Bu Siti',
     buyerName: 'Bu Rina',
