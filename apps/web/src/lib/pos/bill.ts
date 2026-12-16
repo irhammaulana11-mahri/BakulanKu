@@ -17,7 +17,7 @@ export function validateBillBuyerName(name: string): string | null {
   return null;
 }
 
-/** True when the bill was opened on an earlier calendar day in the store's timezone. */
+/** True when the bill was opened on an earlier calendar day in Asia/Jakarta (the contract's only store timezone). */
 export function isBillFromYesterday(createdAt: string, now: Date = new Date()): boolean {
   return todayIsoDate(new Date(createdAt)) < todayIsoDate(now);
 }

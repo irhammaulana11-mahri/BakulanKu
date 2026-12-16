@@ -339,7 +339,9 @@ export function PosBillDetail({
                 role="alert"
                 className="rounded-xl border border-primary/40 bg-primary-soft p-3.5 text-sm font-bold text-primary-strong"
               >
-                Total bill berubah menjadi {formatRupiah(receipt.total)} karena ada tambahan dari perangkat lain. Pastikan Anda menagih selisihnya.
+                {receipt.total > receipt.totalChangedFrom
+                  ? `Total bill berubah menjadi ${formatRupiah(receipt.total)} karena ada tambahan dari perangkat lain. Pastikan Anda menagih selisihnya.`
+                  : `Total bill turun menjadi ${formatRupiah(receipt.total)} karena ada barang dibatalkan dari perangkat lain. Kembalikan selisihnya bila Anda sudah menerima uang.`}
               </p>
             )}
             <PosPaymentReceipt

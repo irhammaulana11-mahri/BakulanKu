@@ -1,6 +1,6 @@
 # Open bill di menu Kasir — rancangan
 
-Status: menunggu persetujuan PO. Tanggal: 16 Des 2026.
+Status: disetujui PO 16 Des 2026. Tanggal: 16 Des 2026.
 
 ## Maksud
 

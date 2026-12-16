@@ -404,4 +404,37 @@ test.describe('Kasir Open Bill', () => {
     await expect(dialog.getByRole('alert')).toContainText('Total bill berubah menjadi Rp6.000');
     await expect(dialog.getByText('Kembalian Rp4.000').first()).toBeVisible();
   });
+
+  test('warns to give back the difference when the server total is lower than shown', async ({ page }) => {
+    await mockApi(page, merchantRoutes({
+      [`GET ${storePath('/pos-bills')}`]: () => apiSchema.posBillList.parse({
+        items: [makeBill({ estimatedTotal: 1500, finalTotal: 4500 })],
+        max: 5,
+      }),
+      [`POST ${storePath(`/pos-bills/${BILL_ID}/pay`)}`]: () => ({
+        body: makeBill({
+          status: 'selesai',
+          estimatedTotal: 1500,
+          finalTotal: 3000,
+          history: [
+            { status: 'bill_terbuka', at: new Date().toISOString() },
+            { status: 'selesai', at: new Date().toISOString() },
+          ],
+        }),
+      }),
+    }));
+
+    await page.goto('/pedagang/kasir');
+    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByRole('button', { name: /Meja 2/ }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: /Bayar · Rp4\.500/ }).click();
+    await dialog.getByLabel('Uang dari pembeli').fill('10000');
+    await dialog.getByRole('button', { name: /Selesai bayar · Rp4\.500/ }).click();
+
+    await expect(dialog.getByRole('heading', { name: 'Penjualan #88 selesai' })).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText('Total bill turun menjadi Rp3.000');
+    await expect(dialog.getByText('Kembalian Rp7.000').first()).toBeVisible();
+  });
 });
