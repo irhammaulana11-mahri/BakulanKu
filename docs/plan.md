@@ -192,3 +192,5 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 
 **Aturan konflik:** satu PR kontrak OpenAPI pada satu waktu; FE web berurutan W-01 → W-05 → UIR-01 → W-06; PR session/auth dan migrasi tersendiri; `plan.md`/`handoff.md` hanya ORCH. Lihat WORK-BREAKDOWN §4–§6.
 
+
+**Open bill Kasir (16 Des 2026):** backend selesai, kontrak OpenAPI beku (migrasi 0054 baru di DB dev lokal); UI diserahkan ke Antigravity. Rincian di `handoff.md`.
