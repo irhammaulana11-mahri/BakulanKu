@@ -530,3 +530,26 @@ describe('delivery', () => {
     expect(accepts(api.storeProfileBody, { delivery: { enabled: false, radiusKm: null, fee: 0 } })).toBe(true);
   });
 });
+
+describe('Kasir open bill', () => {
+  const lines = [{ productId: id(), unitId: id(), quantity: '1' }];
+
+  it('opens with a real name and at least one line', () => {
+    expect(accepts(api.posBillOpenBody, { buyerName: 'Bu Sri', items: lines })).toBe(true);
+    expect(accepts(api.posBillOpenBody, { buyerName: 'B', items: lines })).toBe(false);
+    expect(accepts(api.posBillOpenBody, { buyerName: 'Bu Sri', items: [] })).toBe(false);
+    expect(accepts(api.posBillItemsBody, { items: [] })).toBe(false);
+  });
+
+  it('pays on bon only with a customer, and never accepts prices', () => {
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'bon' })).toBe(false);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'tunai', customerId: id() })).toBe(false);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'bon', customerId: id() })).toBe(true);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'qris_online' })).toBe(false);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'tunai', total: 1 })).toBe(false);
+  });
+
+  it('lists an empty set with the limit', () => {
+    expect(accepts(api.posBillList, { items: [], max: 5 })).toBe(true);
+  });
+});

@@ -281,6 +281,22 @@ export const contract: RouteContract[] = [
   { method: 'POST', url: `${M}/pos-sales/:orderId/void`, tag: 'Kasir', summary: 'Batalkan penjualan kasir: barang kembali ke stok, uang dibalik di buku kas (pemilik, diaudit)',
     auth: 'session', permission: 'pesanan.batalkan', params: s.params.storeOrder, body: s.reasonBody, success: ok(s.merchantOrder) },
 
+  { method: 'POST', url: `${M}/pos-bills`, tag: 'Kasir', summary: 'Buka bill untuk pembeli yang masih belanja: stok langsung dipesan',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeId, headers: s.headers.idempotency, body: s.posBillOpenBody,
+    success: created(s.merchantOrder), rateLimit: { max: 120, timeWindow: '10 minutes' } },
+  { method: 'GET', url: `${M}/pos-bills`, tag: 'Kasir', summary: 'Bill yang masih terbuka di toko ini, terlama dulu',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeId, success: ok(s.posBillList) },
+  { method: 'POST', url: `${M}/pos-bills/:orderId/items`, tag: 'Kasir', summary: 'Tambah barang ke bill terbuka',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeOrder, headers: s.headers.idempotency, body: s.posBillItemsBody,
+    success: ok(s.merchantOrder), rateLimit: { max: 120, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/pos-bills/:orderId/items/:itemId/cancel`, tag: 'Kasir', summary: 'Batalkan satu barang di bill terbuka: stok kembali',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeOrderItem, success: ok(s.merchantOrder) },
+  { method: 'POST', url: `${M}/pos-bills/:orderId/pay`, tag: 'Kasir', summary: 'Bayar bill terbuka: selesai, masuk kas atau bon (satu transaksi)',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeOrder, headers: s.headers.idempotency, body: s.posBillPayBody,
+    success: ok(s.merchantOrder), rateLimit: { max: 120, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/pos-bills/:orderId/cancel`, tag: 'Kasir', summary: 'Batalkan seluruh bill terbuka: stok kembali',
+    auth: 'session', permission: 'kasir.transaksi', params: s.params.storeOrder, body: s.reasonBody, success: ok(s.merchantOrder) },
+
   /* categories, products, stock and daily prices */
   { method: 'GET', url: `${M}/categories`, tag: 'Kategori', summary: 'Daftar kategori', auth: 'session',
     permission: 'produk.lihat', params: s.params.storeId, success: ok(s.categoryList) },

@@ -191,6 +191,12 @@
 | `POST /v1/merchant/stores/{storeId}/pos-sales` | Jual langsung di lapak: selesai, dibayar, masuk kas, stok berkurang (satu transaksi) | `kasir.transaksi` |
 | `GET /v1/merchant/stores/{storeId}/pos-sales` | Penjualan kasir pada satu hari (hari ini bila tanpa tanggal), terbaru dulu | `kasir.transaksi` |
 | `POST /v1/merchant/stores/{storeId}/pos-sales/{orderId}/void` | Batalkan penjualan kasir: barang kembali ke stok, uang dibalik di buku kas (pemilik, diaudit) | `pesanan.batalkan` |
+| `POST /v1/merchant/stores/{storeId}/pos-bills` | Buka bill untuk pembeli yang masih belanja: stok langsung dipesan | `kasir.transaksi` |
+| `GET /v1/merchant/stores/{storeId}/pos-bills` | Bill yang masih terbuka di toko ini, terlama dulu | `kasir.transaksi` |
+| `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/items` | Tambah barang ke bill terbuka | `kasir.transaksi` |
+| `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/items/{itemId}/cancel` | Batalkan satu barang di bill terbuka: stok kembali | `kasir.transaksi` |
+| `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/pay` | Bayar bill terbuka: selesai, masuk kas atau bon (satu transaksi) | `kasir.transaksi` |
+| `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/cancel` | Batalkan seluruh bill terbuka: stok kembali | `kasir.transaksi` |
 
 ## Kategori
 

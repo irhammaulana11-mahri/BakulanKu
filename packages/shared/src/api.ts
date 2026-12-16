@@ -606,18 +606,33 @@ export const pickupBody = z.strictObject({
  * Prices are never accepted; the server prices every line.
  */
 export const POS_PAYMENTS = ['tunai', 'qris_di_lapak', 'bon'] as const;
-export const posSaleBody = z.strictObject({
-  items: z.array(z.strictObject({ productId: id, unitId: id, quantity: positiveQuantity })).min(1).max(50),
+const posLines = z.array(z.strictObject({ productId: id, unitId: id, quantity: positiveQuantity })).min(1).max(50);
+/** How a Kasir sale is paid: shared by a direct sale and by paying an open bill. */
+const posPaymentFields = {
   /** How the buyer paid at the stall. Online QRIS is not a stall payment; `bon` puts it on a customer's credit instead of the cash book. */
   paymentChannel: z.enum(POS_PAYMENTS),
   /** The customer whose bon this is: required for `bon`, and only for it. */
   customerId: id.optional(),
-}).refine((sale) => (sale.paymentChannel === 'bon') === (sale.customerId !== undefined), 'Bon harus menyebut pelanggannya, dan hanya bon');
+};
+const bonNamesCustomer = (sale: { paymentChannel: string; customerId?: string | undefined }) =>
+  (sale.paymentChannel === 'bon') === (sale.customerId !== undefined);
+const BON_MESSAGE = 'Bon harus menyebut pelanggannya, dan hanya bon';
+export const posSaleBody = z.strictObject({ items: posLines, ...posPaymentFields }).refine(bonNamesCustomer, BON_MESSAGE);
+/** An open bill (bill terbuka): a tab kept for a buyer who is still shopping, paid later in one step. */
+export const posBillOpenBody = z.strictObject({ buyerName: z.string().trim().min(2).max(40), items: posLines });
+export const posBillItemsBody = z.strictObject({ items: posLines });
+export const posBillPayBody = z.strictObject(posPaymentFields).refine(bonNamesCustomer, BON_MESSAGE);
 export const posSalesQuery = z.object({ date: date.optional() });
 export const posSaleList = z.object({
   date, items: z.array(merchantOrder),
   /** What was sold and not taken back. */
   total: rupiahSchema,
+});
+export const posBillList = z.object({
+  /** Open bills of the store, oldest first. */
+  items: z.array(merchantOrder),
+  /** How many bills may be open at once (`MAX_OPEN_BILLS`). */
+  max: z.int(),
 });
 
 /* ---------- categories ---------- */
