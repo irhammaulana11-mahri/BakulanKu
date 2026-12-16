@@ -103,6 +103,7 @@ export function PosScreen() {
   );
   const openBills = bills.data?.items ?? [];
   const maxBills = bills.data?.max ?? 5;
+  const billsFull = (bills.data?.items.length ?? 0) >= maxBills;
   const [saleLines, setSaleLines] = useState<SaleLine[]>([]);
   const [billDraftLines, setBillDraftLines] = useState<SaleLine[]>([]);
   const [activeBillId, setActiveBillId] = useState<string | null>(null);
@@ -711,6 +712,11 @@ export function PosScreen() {
                   <span>Bill ({openBills.length}/{maxBills})</span>
                 </button>
               </div>
+              {billsFull && (
+                <p role="status" className="px-1 pt-1 text-xs font-semibold text-primary-strong">
+                  Bill terbuka sudah {maxBills}. Bayar atau batalkan salah satu dulu.
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-between gap-2 border-b bg-surface/40 px-4 py-2 text-xs">
@@ -1040,6 +1046,11 @@ export function PosScreen() {
                 <span>Bill ({openBills.length}/{maxBills})</span>
               </button>
             </div>
+            {billsFull && (
+                <p role="status" className="px-1 pt-1 text-xs font-semibold text-primary-strong">
+                  Bill terbuka sudah {maxBills}. Bayar atau batalkan salah satu dulu.
+                </p>
+              )}
           </div>
 
           {added && (

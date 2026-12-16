@@ -198,6 +198,8 @@ test.describe('Kasir Open Bill', () => {
     const newBillBtn = page.getByRole('button', { name: 'Bill (5/5)' });
     await expect(newBillBtn).toBeDisabled();
     await expect(newBillBtn).toHaveAttribute('title', 'Maksimal 5 bill terbuka');
+    // The reason is written on screen too: a tooltip does not show on a touch screen.
+    await expect(page.getByText('Bill terbuka sudah 5. Bayar atau batalkan salah satu dulu.').locator('visible=true').first()).toBeVisible();
     await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption('00000000-0000-4000-8000-000000000b01');
     await page.getByRole('button', { name: /Pemesan 1/ }).click();
     await expect(page.getByRole('dialog').getByText('Dari kemarin', { exact: true })).toBeVisible();
