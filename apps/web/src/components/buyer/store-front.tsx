@@ -1,11 +1,13 @@
 'use client';
 
 import { formatQuantity, formatRupiah, type Quantity } from '@bakulanku/shared';
-import { Clock, MapPin, MessageCircle, Search, ShoppingBag, Store } from 'lucide-react';
+import { ArrowLeft, Clock, MapPin, MessageCircle, Search, ShoppingBag, Store } from 'lucide-react';
 import Link from 'next/link';
 import { BrandIcon } from '@/components/brand-logo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { LandingHeader } from '@/components/landing/landing-header';
+import { SiteFooter } from '@/components/site-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
@@ -207,8 +209,18 @@ export function StoreFront({
   ];
 
   return (
-    <>
-      <main className={summary.lineCount > 0 ? 'mx-auto max-w-7xl px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pb-12' : 'mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-10'}>
+    <div className="flex min-h-dvh flex-col bg-background">
+      <LandingHeader activePath="/cari" />
+      <main className={summary.lineCount > 0 ? 'mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pb-12' : 'mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-12 sm:px-6 lg:px-10'}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/cari"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            <span>Cari lapak lain</span>
+          </Link>
+        </div>
         {/* Store Header */}
         <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -476,6 +488,7 @@ export function StoreFront({
         onOrderCreated={handleOrderCreated}
         addTo={addTo}
       />
-    </>
+      <SiteFooter />
+    </div>
   );
 }

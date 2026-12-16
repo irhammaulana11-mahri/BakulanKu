@@ -7,12 +7,14 @@ import {
   type OrderStatus,
 } from '@bakulanku/shared';
 import {
+  ArrowLeft,
   Check,
   Clock,
   KeyRound,
   MapPin,
   Plus,
   RefreshCw,
+  Search,
   ShoppingBag,
   Star,
   Store,
@@ -22,6 +24,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
+import { LandingHeader } from '@/components/landing/landing-header';
+import { SiteFooter } from '@/components/site-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
@@ -314,10 +318,29 @@ export function OrderStatusView({
   const Container = embedded ? 'div' : 'main';
   const Heading = embedded ? 'h2' : 'h1';
 
-  return (
+  const body = (
     <>
-      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex max-w-7xl flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pb-12'}>
-        <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pb-12'}>
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/pesanan"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            <span>Pesanan saya</span>
+          </Link>
+          <Link
+            href="/cari"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-surface sm:text-sm"
+          >
+            <Search aria-hidden className="size-3.5 text-primary-strong" />
+            <span>Cari toko lain</span>
+          </Link>
+        </div>
+      )}
+
+      <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
@@ -673,6 +696,29 @@ export function OrderStatusView({
               <OrderReviewCard order={order} orderToken={orderToken} onSaved={(next) => setOrder(next)} />
             )}
 
+            {(order.status === 'selesai' || order.status === 'dibatalkan') && (
+              <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
+                <h2 className="text-base font-extrabold">Mau belanja lagi?</h2>
+                <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  Pesan kembali dari {order.storeName} atau jelajahi lapak pasar lainnya di BakulanKu.
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2 lg:grid-cols-1">
+                  <Button asChild className="w-full gap-2">
+                    <Link href={`/${order.storeSlug}`}>
+                      <Store aria-hidden className="size-4" />
+                      Belanja lagi di {order.storeName}
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full gap-2 border border-border bg-card text-foreground hover:bg-surface">
+                    <Link href="/cari">
+                      <Search aria-hidden className="size-4 text-primary-strong" />
+                      Cari toko lain
+                    </Link>
+                  </Button>
+                </div>
+              </section>
+            )}
+
             {cancellable && (
               <Button
                 type="button"
@@ -776,5 +822,15 @@ export function OrderStatusView({
         </form>
       </PreviewDrawer>
     </>
+  );
+
+  if (embedded) return body;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      <LandingHeader activePath="/pesanan" />
+      {body}
+      <SiteFooter />
+    </div>
   );
 }
