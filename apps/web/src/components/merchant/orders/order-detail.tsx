@@ -303,10 +303,10 @@ function Lines({ order, onWithdraw, sending }: {
       </ul>
       <div className="flex items-center justify-between gap-3 border-t bg-surface/50 px-5 py-3.5">
         <span className="text-sm font-bold text-muted-foreground">
-          {order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
+          {order.status === 'dibatalkan' ? 'Total pesanan (dibatalkan)' : order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
         </span>
         <span className="text-lg font-extrabold tabular-nums text-foreground">
-          {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+          {formatRupiah(order.status === 'dibatalkan' ? order.estimatedTotal : order.finalTotal ?? order.estimatedTotal)}
         </span>
       </div>
     </>
@@ -621,9 +621,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                       </div>
                     )}
                     <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
-                      <dt className="font-bold text-foreground">{order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}</dt>
+                      <dt className="font-bold text-foreground">{order.status === 'dibatalkan' ? 'Total pesanan (dibatalkan)' : order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}</dt>
                       <dd className="text-xl font-extrabold tabular-nums text-primary-strong">
-                        {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+                        {formatRupiah(order.status === 'dibatalkan' ? order.estimatedTotal : order.finalTotal ?? order.estimatedTotal)}
                       </dd>
                     </div>
                   </dl>
@@ -844,10 +844,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div className="fixed inset-x-0 bottom-16 z-20 flex items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 shadow-lg backdrop-blur-xs lg:hidden">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-muted-foreground">
-              {order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
+              {order.status === 'dibatalkan' ? 'Total pesanan (dibatalkan)' : order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
             </p>
             <p className="truncate text-base font-extrabold tabular-nums text-foreground">
-              {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+              {formatRupiah(order.status === 'dibatalkan' ? order.estimatedTotal : order.finalTotal ?? order.estimatedTotal)}
             </p>
           </div>
           {action?.kind === 'serahkan' ? (

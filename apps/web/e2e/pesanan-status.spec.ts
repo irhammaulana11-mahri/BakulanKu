@@ -212,4 +212,16 @@ test.describe('secret order status and substitution answer (T19 + C17)', () => {
       .toHaveAttribute('href', `/masuk?next=${encodeURIComponent(`/pesanan/${ORDER_ID}`)}`);
     await checkScreen(page);
   });
+  test('shows the ordered total, not a leftover delivery fee, on a cancelled delivery order', async ({ page }) => {
+    const cancelled = makeOrder({
+      status: 'dibatalkan', estimatedTotal: 29_000, finalTotal: 5_000,
+      delivery: { method: 'kirim', address: 'Jl. Mawar 3', latitude: -7.5, longitude: 112.5, distanceKm: 1.2, fee: 5_000 },
+      history: [{ status: 'baru', at: '2026-12-07T02:00:00.000Z' }, { status: 'dibatalkan', at: '2026-12-07T02:10:00.000Z' }],
+    });
+    await mockApi(page, { [`GET /v1/orders/${ORDER_ID}`]: () => ok(apiSchema.order, cancelled) });
+    await page.goto(`/pesanan/${ORDER_ID}#${TOKEN}`);
+    await expect(page.getByText('Total pesanan (dibatalkan)')).toBeVisible();
+    await expect(page.getByText('Rp29.000').first()).toBeVisible();
+    await expect(page.getByText('Total final')).toHaveCount(0);
+  });
 });

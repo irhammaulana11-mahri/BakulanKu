@@ -314,7 +314,8 @@ export function OrderStatusView({
 
   const cancellable = canBuyerCancelOrder(order.status);
   const isDelivery = order.delivery.method === 'kirim';
-  const shownTotal = order.finalTotal ?? order.estimatedTotal;
+  // A cancelled order owes nothing: show what was ordered, never a leftover final total (e.g. only the delivery fee).
+  const shownTotal = order.status === 'dibatalkan' ? order.estimatedTotal : order.finalTotal ?? order.estimatedTotal;
   const Container = embedded ? 'div' : 'main';
   const Heading = embedded ? 'h2' : 'h1';
 
@@ -641,7 +642,9 @@ export function OrderStatusView({
               <dl className="divide-y text-sm">
                 <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
                   <dt className="text-muted-foreground">
-                    {order.finalTotal === null
+                    {order.status === 'dibatalkan'
+                      ? 'Total pesanan (dibatalkan)'
+                      : order.finalTotal === null
                       ? 'Perkiraan total'
                       : grouped.pendingSubstitutions > 0 && order.status === 'konfirmasi_harga'
                         ? 'Total bila setuju ganti'
