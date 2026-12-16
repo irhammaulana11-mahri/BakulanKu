@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -192,11 +192,13 @@ describe('the nginx site behind the tunnel', () => {
 
 describe('the deploy scripts', () => {
   // Found on the first server (15 Des 2026): backup-request.sh was not executable, so the timer failed every minute with 203/EXEC.
-  it('are all executable, except lib.sh which is only sourced', () => {
-    const scripts = readdirSync(path.join(root, 'deploy')).filter((name) => name.endsWith('.sh') && name !== 'lib.sh');
+  // The mode git records is what the server gets. The mode of the file here proves nothing where core.fileMode is off:
+  // verify-backup.sh and backup-scheduled.sh shipped as 100644 that way (17 Des 2026), so no check and no scheduled backup ran.
+  it('are all committed as executable, except lib.sh which is only sourced', () => {
+    const listed = spawnSync('git', ['ls-files', '-s', '--', 'deploy/*.sh'], { cwd: root, encoding: 'utf8' });
+    const scripts = listed.stdout.trim().split('\n').filter((line) => !line.endsWith('deploy/lib.sh'));
     expect(scripts.length).toBeGreaterThan(8);
-    const plain = scripts.filter((name) => (statSync(path.join(root, 'deploy', name)).mode & 0o111) === 0);
-    expect(plain).toEqual([]);
+    expect(scripts.filter((line) => !line.startsWith('100755 '))).toEqual([]);
   });
 });
 
