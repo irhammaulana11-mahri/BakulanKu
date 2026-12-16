@@ -75,7 +75,9 @@ function stepContext(order: Order, status: Order['status']): string | null {
     return `Jadwal ambil: ${pickupText(order)}`;
   }
   if (status === 'siap_diambil') {
-    return 'Pesanan siap diserahkan kepada pembeli di lapak.';
+    return order.delivery.method === 'kirim'
+      ? 'Pesanan siap diantar ke alamat pembeli.'
+      : 'Pesanan siap diserahkan kepada pembeli di lapak.';
   }
   if (status === 'selesai') {
     return `Transaksi selesai · Total ${formatRupiah(order.finalTotal ?? order.estimatedTotal)}`;
@@ -109,10 +111,11 @@ function OrderProgressStepper({ order }: { order: Order }) {
     return 0;
   })();
 
+  const isDelivery = order.delivery.method === 'kirim';
   const stages = [
     { label: 'Pesanan Masuk', icon: ShoppingBag },
     { label: 'Disiapkan', icon: Package },
-    { label: 'Siap Diambil', icon: Store },
+    { label: isDelivery ? 'Siap Dikirim' : 'Siap Diambil', icon: Store },
     { label: 'Selesai', icon: CheckCircle2 },
   ];
 
@@ -213,7 +216,11 @@ function OrderHistoryCard({ order }: { order: Order }) {
               </span>
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-bold text-foreground">{ORDER_STATUS_LABELS[step.status]}</p>
+                  <p className="text-sm font-bold text-foreground">
+                    {order.delivery.method === 'kirim' && step.status === 'siap_diambil'
+                      ? 'Siap dikirim'
+                      : ORDER_STATUS_LABELS[step.status]}
+                  </p>
                   <time dateTime={step.at} className="text-xs tabular-nums text-muted-foreground">
                     {historyTime.format(new Date(step.at))}
                   </time>
@@ -231,8 +238,9 @@ function OrderHistoryCard({ order }: { order: Order }) {
 }
 
 function pickupText(order: Order) {
-  if (!order.pickupAt) return 'ambil secepatnya';
-  return `ambil ${new Date(order.pickupAt).toLocaleString('id-ID', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  const verb = order.delivery.method === 'kirim' ? 'kirim' : 'ambil';
+  if (!order.pickupAt) return `${verb} secepatnya`;
+  return `${verb} ${new Date(order.pickupAt).toLocaleString('id-ID', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function Lines({ order, onWithdraw, sending }: {
@@ -358,6 +366,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     );
   }
 
+  const isDelivery = order.delivery.method === 'kirim';
   const chip = orderChip(order);
   const action = nextAction(order, store.permissions);
   const step = action && isStep(action.kind) ? { kind: action.kind, label: action.label } : null;
@@ -596,8 +605,20 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   <dl className="divide-y text-sm">
                     <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
                       <dt className="text-muted-foreground">Cara bayar</dt>
-                      <dd className="font-semibold">{PAYMENT_LABELS[order.paymentMethod]}</dd>
+                      <dd className="font-semibold">
+                        {isDelivery && order.paymentMethod === 'bayar_saat_ambil'
+                          ? 'Bayar saat sampai'
+                          : PAYMENT_LABELS[order.paymentMethod]}
+                      </dd>
                     </div>
+                    {isDelivery && (
+                      <div className="flex items-center justify-between gap-3 py-2">
+                        <dt className="text-muted-foreground">Ongkir</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {order.delivery.fee === 0 ? 'Gratis' : formatRupiah(order.delivery.fee)}
+                        </dd>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
                       <dt className="font-bold text-foreground">{order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}</dt>
                       <dd className="text-xl font-extrabold tabular-nums text-primary-strong">
@@ -608,7 +629,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
                   {order.status === 'siap_diambil' && (
                     <p className="rounded-xl bg-primary-soft/70 px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
-                      Minta kode ambil 4 angka dari pembeli saat barang diambil.
+                      {isDelivery
+                        ? 'Minta kode 4 angka dari pembeli saat kurir menyerahkan barang.'
+                        : 'Minta kode ambil 4 angka dari pembeli saat barang diambil.'}
                     </p>
                   )}
 
@@ -701,7 +724,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 <section aria-labelledby="info-pembeli" className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
                   <div className="flex items-center gap-2 border-b pb-3">
                     <User aria-hidden className="size-4 text-primary-strong" />
-                    <h2 id="info-pembeli" className="text-base font-extrabold">Pembeli &amp; Pengambilan</h2>
+                    <h2 id="info-pembeli" className="text-base font-extrabold">
+                      {isDelivery ? 'Pembeli & Pengiriman' : 'Pembeli & Pengambilan'}
+                    </h2>
                   </div>
                   <dl className="divide-y text-sm">
                     <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
@@ -709,9 +734,29 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                       <dd className="font-semibold">{sourceLabel(order.source)}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
-                      <dt className="text-muted-foreground">Jadwal ambil</dt>
+                      <dt className="text-muted-foreground">{isDelivery ? 'Jadwal kirim' : 'Jadwal ambil'}</dt>
                       <dd className="font-semibold capitalize">{pickupText(order)}</dd>
                     </div>
+                    {isDelivery && (
+                      <>
+                        <div className="py-2">
+                          <dt className="text-xs font-semibold text-muted-foreground">Alamat kirim</dt>
+                          <dd className="mt-0.5 text-sm text-foreground">{order.delivery.address || '-'}</dd>
+                        </div>
+                        {order.delivery.distanceKm !== null && (
+                          <div className="flex items-center justify-between gap-3 py-2">
+                            <dt className="text-muted-foreground">Jarak</dt>
+                            <dd className="font-semibold tabular-nums">{order.delivery.distanceKm} km</dd>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
+                          <dt className="text-muted-foreground">Ongkir</dt>
+                          <dd className="font-semibold tabular-nums">
+                            {order.delivery.fee === 0 ? 'Gratis' : formatRupiah(order.delivery.fee)}
+                          </dd>
+                        </div>
+                      </>
+                    )}
                   </dl>
                   {order.note && (
                     <div className="rounded-xl bg-surface/80 p-3 text-xs leading-relaxed text-foreground">
