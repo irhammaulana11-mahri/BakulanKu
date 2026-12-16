@@ -53,11 +53,19 @@ const controlClass =
   'h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none';
 
 function itemsSummary(sale: SaleItem): string {
-  return sale.items.filter((i) => i.status === 'tersedia').map((i) => i.productName).join(', ');
+  const items = sale.items.filter((i) => i.status === 'tersedia').map((i) => i.productName).join(', ');
+  if (sale.buyerName && sale.buyerName !== 'Pembeli di lapak') {
+    return `${sale.buyerName} · ${items}`;
+  }
+  return items;
 }
 
-function isWithinVoidWindow(createdAt: string): boolean {
-  return Date.now() - new Date(createdAt).getTime() <= TEN_MINUTES_MS;
+function paidTimestamp(sale: SaleItem): string {
+  return sale.history.find((h) => h.status === 'selesai')?.at ?? sale.createdAt;
+}
+
+function isWithinVoidWindow(paidAt: string): boolean {
+  return Date.now() - new Date(paidAt).getTime() <= TEN_MINUTES_MS;
 }
 
 /** Hover/focus tooltip rendered with fixed positioning so table overflow never clips it. */
@@ -151,7 +159,7 @@ export function PosHistory({ embedded = false }: { embedded?: boolean }) {
 
   function SaleActions({ sale }: { sale: SaleItem }) {
     const isCompleted = sale.status === 'selesai';
-    const voidAllowed = canVoid && isCompleted && isWithinVoidWindow(sale.createdAt);
+    const voidAllowed = canVoid && isCompleted && isWithinVoidWindow(paidTimestamp(sale));
     const sizeClass = 'size-12';
     const cancelTip = voidAllowed
       ? 'Batalkan transaksi'

@@ -10,7 +10,7 @@ import {
   sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
 } from '@bakulanku/shared';
-import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { StoreAccess } from '../guard';
@@ -377,7 +377,10 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       const { store } = context(request);
       const offset = Math.max(0, Number(query.cursor ?? 0) || 0);
       const rows = await tx.select().from(s.orders)
-        .where(and(eq(s.orders.storeId, store.storeId), query.status ? eq(s.orders.status, query.status) : undefined))
+        .where(and(
+          eq(s.orders.storeId, store.storeId), query.status ? eq(s.orders.status, query.status) : undefined,
+          // An open Kasir bill is not an order to work on: it lives in the bill list of the till.
+          ne(s.orders.status, 'bill_terbuka')))
         .orderBy(desc(s.orders.createdAt), desc(s.orders.number)).limit(query.limit).offset(offset);
       return { items: await views(tx, store, rows), nextCursor: rows.length === query.limit ? String(offset + query.limit) : null };
     }),

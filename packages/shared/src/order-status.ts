@@ -1,7 +1,7 @@
 import type { PAYMENT_METHODS } from './constants';
 
 export const ORDER_STATUSES = [
-  'baru', 'konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil',
+  'baru', 'bill_terbuka', 'konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil',
   'disiapkan', 'siap_diambil', 'selesai', 'dibatalkan',
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -52,6 +52,8 @@ const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Rule>>> = {
   bayar_saat_ambil: { disiapkan: { pedagang: true }, dibatalkan: buyerOrMerchant },
   disiapkan: { siap_diambil: { pedagang: true }, dibatalkan: { pedagang: true } },
   siap_diambil: { selesai: { pedagang: true }, dibatalkan: { pedagang: true } },
+  // An open bill moves only through the bill routes, never through the online order state machine.
+  bill_terbuka: {},
   selesai: {},
   dibatalkan: {},
 };
@@ -98,6 +100,7 @@ export function acceptedStatus(method: (typeof PAYMENT_METHODS)[number]): OrderS
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   baru: 'Pesanan baru',
+  bill_terbuka: 'Bill terbuka',
   konfirmasi_harga: 'Menunggu total harga',
   menunggu_bayar: 'Menunggu pembayaran',
   bayar_saat_ambil: 'Bayar saat ambil',

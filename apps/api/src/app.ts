@@ -48,6 +48,7 @@ import { blockedNumberHandlers } from './routes/blocked-numbers';
 import { merchantOrderHandlers } from './routes/merchant-orders';
 import { orderPaymentHandlers } from './routes/order-payments';
 import { pickupHandlers } from './routes/pickups';
+import { posBillHandlers } from './routes/pos-bills';
 import { posSaleHandlers } from './routes/pos-sales';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
@@ -205,6 +206,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...stockHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...publicStoreHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
     ...posSaleHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...posBillHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...productPhotoHandlers({ db: services.db, now: services.now ?? (() => new Date()), photos: services.photos }),
     ...(services.orders && buyerOrderHandlers({
       db: services.db, gate: services.orders, otp: services.otp, now: services.now ?? (() => new Date()), notify: services.notify,

@@ -218,6 +218,24 @@ export const endpoints = {
   voidPosSale: {
     method: 'POST', path: `${M}/pos-sales/:orderId/void`, params: s.params.storeOrder, body: s.reasonBody, response: s.merchantOrder,
   },
+  openPosBill: {
+    method: 'POST', path: `${M}/pos-bills`, params: s.params.storeId, body: s.posBillOpenBody, response: s.merchantOrder, idempotent: true,
+  },
+  listPosBills: { method: 'GET', path: `${M}/pos-bills`, params: s.params.storeId, response: s.posBillList },
+  addPosBillItems: {
+    method: 'POST', path: `${M}/pos-bills/:orderId/items`, params: s.params.storeOrder, body: s.posBillItemsBody,
+    response: s.merchantOrder, idempotent: true,
+  },
+  cancelPosBillItem: {
+    method: 'POST', path: `${M}/pos-bills/:orderId/items/:itemId/cancel`, params: s.params.storeOrderItem, response: s.merchantOrder,
+  },
+  payPosBill: {
+    method: 'POST', path: `${M}/pos-bills/:orderId/pay`, params: s.params.storeOrder, body: s.posBillPayBody,
+    response: s.merchantOrder, idempotent: true,
+  },
+  cancelPosBill: {
+    method: 'POST', path: `${M}/pos-bills/:orderId/cancel`, params: s.params.storeOrder, body: s.reasonBody, response: s.merchantOrder,
+  },
   completePickup: { method: 'POST', path: `${M}/pickups`, params: s.params.storeId, body: s.pickupBody, response: s.merchantOrder },
 
   /* categories, products, stock and daily prices */

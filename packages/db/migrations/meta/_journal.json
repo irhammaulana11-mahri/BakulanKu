@@ -379,6 +379,13 @@
       "when": 1799073403972,
       "tag": "0053_batalkan_pendaftaran_belum_kode",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1799159803972,
+      "tag": "0054_open_bill_kasir",
+      "breakpoints": true
     }
   ]
 }

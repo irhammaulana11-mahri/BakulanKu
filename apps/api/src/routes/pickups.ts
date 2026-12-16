@@ -19,11 +19,12 @@ export interface PickupDeps extends StoreDeps {
 type PickupBody = z.infer<typeof apiSchema.pickupBody>;
 type Order = typeof s.orders.$inferSelect;
 
-/** Takes the sold goods out of stock and records what each line cost, by weighted average. */
-export async function takeFromStock(tx: Transaction, order: Order, userId: string) {
+/** Takes the sold goods out of stock and records what each line cost, by weighted average. With `itemIds`, only those lines are taken. */
+export async function takeFromStock(tx: Transaction, order: Order, userId: string, itemIds?: string[]) {
   const lines = await tx.select({ item: s.orderItems, tracksStock: s.products.tracksStock }).from(s.orderItems)
     .innerJoin(s.products, eq(s.products.id, s.orderItems.productId))
-    .where(and(eq(s.orderItems.orderId, order.id), eq(s.orderItems.status, 'tersedia')));
+    .where(and(eq(s.orderItems.orderId, order.id), eq(s.orderItems.status, 'tersedia'),
+      ...(itemIds ? [inArray(s.orderItems.id, itemIds)] : [])));
   const sold = lines.filter((l) => l.tracksStock && Number(l.item.finalQuantity) > 0);
   if (sold.length === 0) return;
   // Everyone who changes stock for an order locks these rows in product order.

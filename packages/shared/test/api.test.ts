@@ -216,7 +216,7 @@ describe('support access and order counts (rule 5)', () => {
     expect(SUPPORT_ACCESS_MAX_HOURS).toBe(8);
   });
 
-  const counts = { baru: 1, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 };
+  const counts = { baru: 1, bill_terbuka: 0, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 };
   const orders = { storeId: '00000000-0000-4000-8000-000000000001', generatedAt: '2026-12-09T05:00:00.000Z', timezone: 'Asia/Jakarta', total: 6, byStatus: counts };
 
   it('carries a count for every order status, and nothing else', () => {
@@ -528,5 +528,28 @@ describe('delivery', () => {
     expect(accepts(api.storeProfileBody, { delivery: { enabled: true, radiusKm: null, fee: 0 } })).toBe(false);
     expect(accepts(api.storeProfileBody, { delivery: { enabled: true, radiusKm: 3, fee: 0 } })).toBe(true);
     expect(accepts(api.storeProfileBody, { delivery: { enabled: false, radiusKm: null, fee: 0 } })).toBe(true);
+  });
+});
+
+describe('Kasir open bill', () => {
+  const lines = [{ productId: id(), unitId: id(), quantity: '1' }];
+
+  it('opens with a real name and at least one line', () => {
+    expect(accepts(api.posBillOpenBody, { buyerName: 'Bu Sri', items: lines })).toBe(true);
+    expect(accepts(api.posBillOpenBody, { buyerName: 'B', items: lines })).toBe(false);
+    expect(accepts(api.posBillOpenBody, { buyerName: 'Bu Sri', items: [] })).toBe(false);
+    expect(accepts(api.posBillItemsBody, { items: [] })).toBe(false);
+  });
+
+  it('pays on bon only with a customer, and never accepts prices', () => {
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'bon' })).toBe(false);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'tunai', customerId: id() })).toBe(false);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'bon', customerId: id() })).toBe(true);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'qris_online' })).toBe(false);
+    expect(accepts(api.posBillPayBody, { paymentChannel: 'tunai', total: 1 })).toBe(false);
+  });
+
+  it('lists an empty set with the limit', () => {
+    expect(accepts(api.posBillList, { items: [], max: 5 })).toBe(true);
   });
 });
