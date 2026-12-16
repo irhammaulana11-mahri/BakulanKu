@@ -340,8 +340,11 @@ export function AdminShell({
                   <span aria-hidden className="text-muted-foreground">/</span>
                   {breadcrumbDetail && currentSection ? (
                     <>
-                      <Link href={currentSection.href} className="truncate font-semibold text-muted-foreground hover:text-foreground">
-                        {headingTitle}
+                      <Link
+                        href={currentSection.href}
+                        className="inline-flex min-h-12 min-w-12 max-w-full items-center rounded-lg px-1 font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <span className="truncate">{headingTitle}</span>
                       </Link>
                       <span aria-hidden className="text-muted-foreground">/</span>
                       <span className="truncate font-bold text-foreground">{breadcrumbDetail}</span>

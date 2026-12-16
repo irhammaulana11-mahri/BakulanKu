@@ -1003,7 +1003,7 @@ export function PosScreen() {
                 <button
                   type="button"
                   onClick={() => setSelectedBillId(activeBill.id)}
-                  className="cursor-pointer text-xs font-bold text-primary-strong hover:underline"
+                  className="inline-flex min-h-12 cursor-pointer items-center px-1 text-xs font-bold text-primary-strong hover:underline"
                 >
                   Detail / Cetak
                 </button>

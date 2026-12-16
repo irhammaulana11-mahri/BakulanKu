@@ -289,8 +289,8 @@ export function StoreFront({
                 onClick={() => setActiveTab('katalog')}
                 className={
                   activeTab === 'katalog'
-                    ? 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
-                    : 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
+                    ? 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
+                    : 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
                 }
               >
                 <span>Daftar Barang</span>
@@ -311,8 +311,8 @@ export function StoreFront({
                 onClick={() => setActiveTab('ulasan')}
                 className={
                   activeTab === 'ulasan'
-                    ? 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
-                    : 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
+                    ? 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
+                    : 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
                 }
               >
                 <span>Rating & Ulasan</span>

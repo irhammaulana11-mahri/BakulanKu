@@ -439,7 +439,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                   setPageSize(Number(e.target.value));
                   setPage(1);
                 }}
-                className="min-h-9 rounded-lg border border-border bg-card px-2 font-bold text-foreground"
+                className="min-h-12 min-w-12 rounded-lg border border-border bg-card px-2 font-bold text-foreground"
               >
                 {PAGE_SIZE_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>{opt}</option>
@@ -454,7 +454,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                 aria-label="Halaman pertama"
                 disabled={safePage <= 1}
                 onClick={() => setPage(1)}
-                className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronsLeft aria-hidden className="size-4" />
               </button>
@@ -463,11 +463,11 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                 aria-label="Halaman sebelumnya"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft aria-hidden className="size-4" />
               </button>
-              <span className="inline-flex min-w-9 items-center justify-center rounded-lg bg-primary px-2.5 py-1.5 font-extrabold tabular-nums text-primary-foreground">
+              <span className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-lg bg-primary px-3 font-extrabold tabular-nums text-primary-foreground">
                 {safePage}
               </span>
               <button
@@ -475,7 +475,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                 aria-label="Halaman berikutnya"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight aria-hidden className="size-4" />
               </button>
@@ -484,7 +484,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                 aria-label="Halaman terakhir"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage(totalPages)}
-                className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronsRight aria-hidden className="size-4" />
               </button>

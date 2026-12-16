@@ -119,16 +119,17 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
-    await expect(page.getByText('0 dari 5')).toBeVisible();
-    await page.getByRole('button', { name: 'Bill baru' }).click();
+    await expect(page.getByRole('button', { name: 'Bill (0/5)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Bill (0/5)' }).click();
 
-    await page.getByLabel('Nama pemesan').fill('Meja 2');
-    await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await page.getByRole('button', { name: /Simpan bill/ }).click();
+    const billSheet = page.locator('dialog[open]');
+    await billSheet.getByLabel('Nama pemesan / meja').fill('Meja 2');
+    await billSheet.locator('li', { hasText: 'Kopi sachet' }).getByRole('button', { name: 'Tambah' }).click();
+    await billSheet.getByRole('button', { name: /Simpan bill/ }).click();
 
-    // Uses finalTotal (Rp1.500) and shows the open bill card
-    await expect(page.getByText('1 dari 5')).toBeVisible();
+    // Uses finalTotal (Rp1.500) and shows the open bill in the switcher
+    await expect(page.getByRole('button', { name: 'Bill (1/5)' })).toBeVisible();
+    await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption(BILL_ID);
     await expect(page.getByRole('button', { name: /Meja 2/ })).toBeVisible();
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
@@ -138,8 +139,8 @@ test.describe('Kasir Open Bill', () => {
     // Open detail, add Kangkung -> finalTotal becomes Rp4.500 while estimatedTotal stays Rp1.500
     await page.getByRole('button', { name: /Meja 2/ }).click();
     await page.getByRole('button', { name: 'Tambah barang' }).click();
-    await page.getByRole('button', { name: /Kangkung/ }).click();
-    await page.getByRole('button', { name: /Tambahkan ke bill/ }).click();
+    await billSheet.locator('li', { hasText: 'Kangkung' }).getByRole('button', { name: 'Tambah' }).click();
+    await billSheet.getByRole('button', { name: /Tambahkan ke bill/ }).click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Rp4.500');
@@ -161,7 +162,7 @@ test.describe('Kasir Open Bill', () => {
     await expect(page.getByRole('button', { name: 'Tutup', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Tutup', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('0 dari 5')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bill (0/5)' })).toBeVisible();
 
     const openCall = calls.find((c) => c.path === `POST ${storePath('/pos-bills')}`)!;
     const addCall = calls.find((c) => c.path === `POST ${storePath(`/pos-bills/${BILL_ID}/items`)}`)!;
@@ -194,11 +195,12 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
-    await expect(page.getByText('5 dari 5')).toBeVisible();
-    await expect(page.getByText('Bill terbuka sudah 5. Bayar atau batalkan salah satu dulu.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Bill baru' })).toBeDisabled();
-    await expect(page.getByText('Dari kemarin')).toBeVisible();
+    const newBillBtn = page.getByRole('button', { name: 'Bill (5/5)' });
+    await expect(newBillBtn).toBeDisabled();
+    await expect(newBillBtn).toHaveAttribute('title', 'Maksimal 5 bill terbuka');
+    await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption('00000000-0000-4000-8000-000000000b01');
+    await page.getByRole('button', { name: /Pemesan 1/ }).click();
+    await expect(page.getByRole('dialog').getByText('Dari kemarin', { exact: true })).toBeVisible();
   });
 
   test('cancels a single line with confirmation and cancels the entire bill with reason', async ({ page }) => {
@@ -253,7 +255,7 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption(BILL_ID);
     await page.getByRole('button', { name: /Meja 2/ }).click();
 
     await page.getByRole('button', { name: 'Batalkan Kangkung' }).click();
@@ -269,7 +271,7 @@ test.describe('Kasir Open Bill', () => {
     await cancelDialog.getByRole('button', { name: 'Ya, batalkan bill' }).click();
 
     await expect(page.getByText('Bill Meja 2 (#88) dibatalkan.')).toBeVisible();
-    await expect(page.getByText('Belum ada bill terbuka')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bill (0/5)' })).toBeVisible();
     expect(cancelReason).toEqual({ reason: 'Pelanggan batal pesan' });
   });
 
@@ -280,11 +282,11 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
-    await page.getByRole('button', { name: 'Bill baru' }).click();
-    await page.getByLabel('Nama pemesan').fill('Meja 3');
-    await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await page.getByRole('button', { name: /Simpan bill/ }).click();
+    await page.getByRole('button', { name: 'Bill (0/5)' }).click();
+    const billSheet = page.locator('dialog[open]');
+    await billSheet.getByLabel('Nama pemesan / meja').fill('Meja 3');
+    await billSheet.locator('li', { hasText: 'Kopi sachet' }).getByRole('button', { name: 'Tambah' }).click();
+    await billSheet.getByRole('button', { name: /Simpan bill/ }).click();
 
     await expect(page.getByText(/Muat ulang halaman/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Muat ulang daftar bill' })).toBeVisible();
@@ -297,15 +299,14 @@ test.describe('Kasir Open Bill', () => {
 
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+    await expect(page.getByRole('button', { name: /1 jenis/ })).toContainText('Rp1.500');
 
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
-    await page.getByRole('button', { name: 'Bill baru' }).click();
-    await page.getByRole('button', { name: /Kangkung/ }).click();
-    await page.getByRole('button', { name: 'Batal' }).click();
+    await page.getByRole('button', { name: 'Bill (0/5)' }).click();
+    const billSheet = page.locator('dialog[open]');
+    await billSheet.locator('li', { hasText: 'Kangkung' }).getByRole('button', { name: 'Tambah' }).click();
+    await billSheet.getByRole('button', { name: 'Batal' }).click();
 
-    await page.getByRole('tab', { name: /^Kasir$/ }).click();
-    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+    await expect(page.getByRole('button', { name: /1 jenis/ })).toContainText('Rp1.500');
   });
 
   test('reuses idempotency key on retry after failure and uses a new key after reload', async ({ page }) => {
@@ -322,22 +323,22 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
-    await page.getByRole('button', { name: 'Bill baru' }).click();
-    await page.getByLabel('Nama pemesan').fill('Meja 4');
-    await page.getByRole('button', { name: /Kopi sachet/ }).click();
+    await page.getByRole('button', { name: 'Bill (0/5)' }).click();
+    const billSheet = page.locator('dialog[open]');
+    await billSheet.getByLabel('Nama pemesan / meja').fill('Meja 4');
+    await billSheet.locator('li', { hasText: 'Kopi sachet' }).getByRole('button', { name: 'Tambah' }).click();
 
     // 1st attempt fails (500)
-    await page.getByRole('button', { name: /Simpan bill/ }).click();
-    await expect(page.getByText('Server sedang bermasalah.')).toBeVisible();
+    await billSheet.getByRole('button', { name: /Simpan bill/ }).click();
+    await expect(billSheet.getByText('Server sedang bermasalah.')).toBeVisible();
 
     // 2nd attempt (retry) must reuse the exact same idempotency-key; returns kunci_dipakai
-    await page.getByRole('button', { name: /Simpan bill/ }).click();
-    await expect(page.getByRole('button', { name: 'Muat ulang daftar bill' })).toBeVisible();
+    await billSheet.getByRole('button', { name: /Simpan bill/ }).click();
+    await expect(billSheet.getByRole('button', { name: 'Muat ulang daftar bill' })).toBeVisible();
 
     // Clicking "Muat ulang daftar bill" resets the idempotency key so the 3rd attempt gets a fresh key
-    await page.getByRole('button', { name: 'Muat ulang daftar bill' }).click();
-    await page.getByRole('button', { name: /Simpan bill/ }).click();
+    await billSheet.getByRole('button', { name: 'Muat ulang daftar bill' }).click();
+    await billSheet.getByRole('button', { name: /Simpan bill/ }).click();
     await expect(page.getByText('Bill Meja 4 (#88) dibuka.')).toBeVisible();
 
     const openCalls = calls.filter((c) => c.path === `POST ${storePath('/pos-bills')}`);
@@ -360,7 +361,7 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption(BILL_ID);
     await page.getByRole('button', { name: /Meja 2/ }).click();
 
     const dialog = page.getByRole('dialog');
@@ -392,7 +393,7 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption(BILL_ID);
     await page.getByRole('button', { name: /Meja 2/ }).click();
 
     const dialog = page.getByRole('dialog');
@@ -425,7 +426,7 @@ test.describe('Kasir Open Bill', () => {
     }));
 
     await page.goto('/pedagang/kasir');
-    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByLabel('Pilih transaksi atau bill aktif').first().selectOption(BILL_ID);
     await page.getByRole('button', { name: /Meja 2/ }).click();
 
     const dialog = page.getByRole('dialog');

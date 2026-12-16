@@ -28,14 +28,14 @@ test.describe('Kasir', () => {
     await page.goto('/pedagang/kasir');
     await expect(page.getByRole('heading', { level: 1, name: 'Kasir' })).toBeVisible();
     await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+    await expect(page.getByRole('button', { name: /1 jenis/ })).toContainText('Rp1.500');
 
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page)).toEqual([]);
     await checkA11y(page);
     await page.screenshot({ path: `${SCREENSHOTS}/kasir-360.png`, fullPage: true });
 
-    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await page.getByRole('button', { name: /1 jenis/ }).click();
     await page.getByLabel('Uang dari pembeli').fill('5000');
     await expect(page.getByText('Kembalian Rp3.500')).toBeVisible();
     expect(await smallTargets(page)).toEqual([]);
@@ -50,7 +50,7 @@ test.describe('Kasir', () => {
     expect(post.headers['idempotency-key']).toBeTruthy();
 
     await page.getByRole('button', { name: 'Penjualan baru' }).click();
-    await expect(page.getByRole('button', { name: /jenis barang/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /jenis/ })).toHaveCount(0);
   });
 
   test('asks for the weight of goods sold by weight', async ({ page }) => {
@@ -60,8 +60,8 @@ test.describe('Kasir', () => {
     for (let i = 0; i < 5; i += 1) {
       await page.getByRole('button', { name: 'Kurangi Cabai rawit' }).click();
     }
-    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp30.000');
-    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await expect(page.getByRole('button', { name: /1 jenis/ })).toContainText('Rp30.000');
+    await page.getByRole('button', { name: /1 jenis/ }).click();
     await page.getByRole('radio', { name: 'QRIS' }).check();
     await page.getByRole('button', { name: /Selesai/ }).click();
     await expect(page.getByRole('heading', { name: /selesai/ })).toBeVisible();
@@ -77,7 +77,7 @@ test.describe('Kasir', () => {
     })));
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await page.getByRole('button', { name: /1 jenis/ }).click();
     await page.getByRole('button', { name: /Selesai/ }).click();
     await expect(page.getByText('Stok Sabun Lifebuoy tidak cukup untuk jumlah ini. Cek lagi stoknya.')).toBeVisible();
     await page.getByRole('button', { name: /Selesai/ }).click();
@@ -104,7 +104,7 @@ test.describe('Kasir', () => {
     const search = page.getByLabel('Cari barang atau scan barcode');
     await search.fill('8999909000012');
     await search.press('Enter');
-    await expect(page.getByRole('button', { name: /1 jenis barang/ })).toContainText('Rp1.500');
+    await expect(page.getByRole('button', { name: /1 jenis/ })).toContainText('Rp1.500');
     await expect(search).toHaveValue('');
     await search.fill('1234567890123');
     await search.press('Enter');
@@ -123,7 +123,7 @@ test.describe('Kasir', () => {
     }));
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await page.getByRole('button', { name: /1 jenis/ }).click();
     await page.getByRole('button', { name: /Selesai/ }).click();
     await page.getByRole('button', { name: 'Batalkan penjualan' }).click();
     await page.getByLabel('Alasan pembatalan').fill('Pembeli batal');
@@ -141,7 +141,7 @@ test.describe('Kasir', () => {
     }));
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Kopi sachet/ }).click();
-    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await page.getByRole('button', { name: /1 jenis/ }).click();
     await page.getByRole('radio', { name: 'Bon' }).check();
     await expect(page.getByRole('button', { name: /Selesai/ })).toBeDisabled();
     await page.getByLabel('Bon atas nama').click();
@@ -158,7 +158,7 @@ test.describe('Kasir', () => {
     await mockApi(page, merchantRoutes({ [`GET ${storePath('/customers')}`]: () => customers }));
     await page.goto('/pedagang/kasir');
     await page.getByRole('button', { name: /Sabun Lifebuoy/ }).click();
-    await page.getByRole('button', { name: /1 jenis barang/ }).click();
+    await page.getByRole('button', { name: /1 jenis/ }).click();
     await page.getByRole('radio', { name: 'Bon' }).check();
     await page.getByLabel('Bon atas nama').click();
     await page.getByRole('option', { name: 'Bu Ani · utang Rp2.000' }).click();

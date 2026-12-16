@@ -84,13 +84,14 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
 
       await page.goto('/admin/pencadangan');
       await expect(page.getByRole('heading', { level: 1, name: 'Pencadangan Database' })).toBeVisible();
-      await expect(page.getByText('Cadangan terakhir yang berhasil')).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Cadangan terakhir yang berhasil' }).getByText(/2,5 MB/)).toBeVisible();
+      await expect(page.getByText('Backup Terakhir')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Ringkasan pencadangan' }).getByText('Terbaru 2,5 MB')).toBeVisible();
       await expect(page.getByText('Terjaga')).toBeVisible();
 
       // Honest note without any download claim.
       await expect(page.getByText('/srv/data/bakulanku/backup/db')).toBeVisible();
-      await expect(page.getByText(/Cadangan otomatis berjalan 3 kali sehari/)).toBeVisible();
+      await expect(page.getByText('3× sehari')).toBeVisible();
+      await expect(page.getByText('01.30, 11.30, 18.30 WIB').first()).toBeVisible();
       await expect(page.locator('main').getByRole('button', { name: /unduh/i })).toHaveCount(0);
       await expect(page.locator('main').getByRole('link', { name: /unduh/i })).toHaveCount(0);
 
@@ -104,7 +105,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       if (wide) {
         await expect(page.getByRole('link', { name: 'Pencadangan', exact: true })).toHaveAttribute('href', '/admin/pencadangan');
         await expect(page.getByRole('table', { name: 'Riwayat pencadangan database' })).toBeVisible();
-        await expect(page.getByRole('columnheader')).toHaveText(['Jenis', 'Waktu', 'Status', 'Ukuran', 'Nama berkas', 'Galat']);
+        await expect(page.getByRole('columnheader')).toHaveText(['Waktu', 'Jenis', 'Berkas', 'Ukuran', 'Status', 'Keterangan']);
       } else {
         await expect(page.getByRole('table')).toHaveCount(0);
       }
@@ -188,16 +189,16 @@ test('requests manual backup, polls every 10s while running, and stops polling o
   });
 
   await page.goto('/admin/pencadangan');
-  const requestBtn = page.getByRole('button', { name: 'Cadangkan sekarang' });
+  const requestBtn = page.getByRole('button', { name: 'Backup Sekarang' });
   await expect(requestBtn).toBeEnabled();
 
   await requestBtn.click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Ya, cadangkan' }).click();
 
-  await expect(page.locator('main').getByRole('status')).toContainText('Menunggu server (sekitar 1 menit)');
+  await expect(page.locator('main').getByRole('status')).toContainText('Menunggu server membuat cadangan baru (sekitar 1 menit).');
   await expect(requestBtn).toBeDisabled();
-  await expect(page.getByText('Sedang ada cadangan yang menunggu atau berjalan. Tombol aktif kembali setelah selesai.')).toBeVisible();
+  await expect(page.getByText('Proses berjalan')).toBeVisible();
 
   // Advance 10s to trigger the first poll; server answers with 'berhasil'.
   await page.clock.runFor(10_500);
@@ -222,7 +223,7 @@ test('shows API 409 error message as-is when a backup is already running', async
   });
 
   await page.goto('/admin/pencadangan');
-  await page.getByRole('button', { name: 'Cadangkan sekarang' }).click();
+  await page.getByRole('button', { name: 'Backup Sekarang' }).click();
   await page.getByRole('button', { name: 'Ya, cadangkan' }).click();
 
   await expect(page.locator('main').getByRole('alert')).toContainText('Masih ada permintaan cadangan yang menunggu atau berjalan.');
