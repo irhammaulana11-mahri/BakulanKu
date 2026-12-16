@@ -303,7 +303,7 @@ describe('cancelling a whole bill', () => {
     const noodlesBefore = await balance(noodles);
     const riceBefore = await balance(rice);
     const bill = (await open([line(noodles, '3'), line(rice, '2'), line(noodles, '1')])).json();
-    await cancelLine(bill.id, bill.items[2].id);
+    await cancelLine(bill.id, bill.items.find((i: { requestedQuantity: string; productId: string }) => i.productId === noodles.id && Number(i.requestedQuantity) === 1).id);
     const response = await cancelBill(bill.id);
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json().status).toBe('dibatalkan');
@@ -353,6 +353,234 @@ describe('cancelling a whole bill', () => {
     const after = await balance(noodles);
     expect([Number(after.onHand), after.value]).toEqual([Number(before.onHand), before.value]);
     expect((await list()).json().items).toHaveLength(0);
+  });
+});
+
+const pay = (orderId: string, body: object = { paymentChannel: 'tunai' }, key: string = crypto.randomUUID(), store = A, cookie = store.cookie) =>
+  h.request('POST', `${M(store.storeId)}/pos-bills/${orderId}/pay`, cookie, body, { 'idempotency-key': key });
+const voidSale = (orderId: string, store = A, cookie = store.cookie) =>
+  h.request('POST', `${M(store.storeId)}/pos-sales/${orderId}/void`, cookie, { reason: 'Salah catat' });
+const cashOf = (orderId: string) => h.t.owner.db.select().from(h.s.cashEntries).where(eq(h.s.cashEntries.orderId, orderId));
+const paymentsOf = (orderId: string) => h.t.owner.db.select().from(h.s.payments).where(eq(h.s.payments.orderId, orderId));
+const debtsOf = (orderId: string) => h.t.owner.db.select().from(h.s.receivables).where(eq(h.s.receivables.orderId, orderId));
+const state = async (p: Product) => { const b = await balance(p); return [Number(b.onHand), b.value]; };
+
+describe('paying a bill', () => {
+  it('in cash closes the bill, books one payment and one cash entry on the day it is paid, and takes no more stock', async () => {
+    await clear(A.storeId);
+    const bill = (await open([line(noodles, '3'), line(rice, '2')])).json();
+    const stockBefore = await state(noodles);
+    const response = await pay(bill.id);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ id: bill.id, status: 'selesai', finalTotal: 38500 });
+    expect(await state(noodles)).toEqual(stockBefore);
+    const [row] = await h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.id, bill.id));
+    expect(row!.completedAt).not.toBeNull();
+    expect(await paymentsOf(bill.id)).toMatchObject([{ channel: 'tunai', status: 'lunas', amount: 38500 }]);
+    const [entry] = await cashOf(bill.id);
+    expect(entry).toMatchObject({ direction: 'masuk', amount: 38500, source: 'kasir', channel: 'tunai', description: `Kasir #${row!.number}` });
+    // The day it was paid, in the store's own time zone.
+    const [{ timezone }] = await h.t.owner.db.select({ timezone: h.s.stores.timezone }).from(h.s.stores).where(eq(h.s.stores.id, A.storeId)) as [{ timezone: string }];
+    expect(entry!.date).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(row!.completedAt!));
+    expect((await list()).json().items).toHaveLength(0);
+  });
+
+  it('by QRIS at the stall books the QRIS channel', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    const response = await pay(bill.id, { paymentChannel: 'qris_di_lapak' });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await paymentsOf(bill.id)).toMatchObject([{ channel: 'qris_di_lapak', amount: 3500 }]);
+    expect(await cashOf(bill.id)).toMatchObject([{ channel: 'qris_di_lapak', amount: 3500 }]);
+  });
+
+  it('prices the bill as it stands: a cancelled line is not paid for', async () => {
+    const bill = (await open([line(noodles, '2'), line(rice, '1')])).json();
+    await cancelLine(bill.id, bill.items.find((i: { productId: string }) => i.productId === rice.id).id);
+    const response = await pay(bill.id);
+    expect(response.json().finalTotal).toBe(7000);
+    expect(await paymentsOf(bill.id)).toMatchObject([{ amount: 7000 }]);
+    expect(await cashOf(bill.id)).toMatchObject([{ amount: 7000 }]);
+  });
+
+  it('twice the same way is the first answer and one payment; another way is refused and writes nothing', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    const first = await pay(bill.id);
+    const again = await pay(bill.id, { paymentChannel: 'tunai' });
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(again.json().id).toBe(bill.id);
+    refused(await pay(bill.id, { paymentChannel: 'qris_di_lapak' }), 409, 'kunci_dipakai');
+    expect(await paymentsOf(bill.id)).toHaveLength(1);
+    expect(await cashOf(bill.id)).toHaveLength(1);
+  });
+
+  it('two payments at the same moment book one', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    const results = await Promise.all([pay(bill.id), pay(bill.id)]);
+    expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect(await paymentsOf(bill.id)).toHaveLength(1);
+    expect(await cashOf(bill.id)).toHaveLength(1);
+  });
+
+  it('refuses a bill with nothing on it, a cancelled one, another store’s and one that is not there', async () => {
+    const empty = (await open([line(noodles, '1')])).json();
+    await cancelLine(empty.id, empty.items[0].id);
+    const refusal = await pay(empty.id);
+    refused(refusal, 400, 'bill_kosong');
+    expect(refusal.json().error.message).toBe('Bill ini belum ada barangnya. Tambah barang dulu, atau batalkan bill.');
+    expect(await paymentsOf(empty.id)).toHaveLength(0);
+    const gone = (await open([line(noodles, '1')])).json();
+    await cancelBill(gone.id);
+    refused(await pay(gone.id), 409, 'bill_sudah_ditutup');
+    const mine = (await open([line(noodles, '1')])).json();
+    refused(await pay(mine.id, { paymentChannel: 'tunai' }, crypto.randomUUID(), B), 404, 'bill_tidak_ada');
+    refused(await pay(crypto.randomUUID()), 404, 'bill_tidak_ada');
+    expect((await audits(mine.id)).length).toBe(0);
+    await clear(A.storeId);
+  });
+
+  it('does not count as a new transaction of the month: a bill opened before the limit can still be paid after it', async () => {
+    const store = await h.store('toko-bayar-penuh');
+    const product = await create(store, { name: 'Permen', kind: 'kemasan', unit: 'pcs', price: 500, initialStock: '1000' });
+    const bill = (await open([line(product, '1')], 'Bu Ani', crypto.randomUUID(), store)).json();
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, store.storeId));
+    const [{ id: userId }] = await h.t.owner.db.select({ id: h.s.users.id }).from(h.s.users).limit(1) as [{ id: string }];
+    await h.t.owner.db.insert(h.s.orders).values(Array.from({ length: 99 }, (_, i) => ({
+      storeId: store.storeId, buyerName: 'x', buyerPhone: '+628120000000', source: 'kasir' as const, status: 'selesai' as const,
+      estimatedTotal: 1, finalTotal: 1, trackingTokenHash: `bukan-token-${i}-${crypto.randomUUID()}`, createdAt: new Date(), buyerUserId: userId,
+    })));
+    refused(await open([line(product, '1')], 'Bu Ina', crypto.randomUUID(), store), 409, 'transaksi_penuh');
+    const response = await pay(bill.id, { paymentChannel: 'tunai' }, crypto.randomUUID(), store);
+    expect(response.statusCode, response.body).toBe(200);
+  });
+});
+
+describe('paying a bill on credit (bon)', () => {
+  let customer: { id: string };
+  const owed = async (id: string) => {
+    const response = await h.request('GET', `${M(A.storeId)}/customers`, A.cookie);
+    return (response.json().items as { id: string; balance: number }[]).find((c) => c.id === id)!.balance;
+  };
+  const onBon = (orderId: string, customerId = customer.id, key?: string, cookie = A.cookie) =>
+    pay(orderId, { paymentChannel: 'bon', customerId }, key, A, cookie);
+
+  beforeAll(async () => {
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    const response = await h.request('POST', `${M(A.storeId)}/customers`, A.cookie, { name: 'Bu Ani', creditLimit: 50000 });
+    expect(response.statusCode, response.body).toBe(201);
+    customer = response.json();
+  });
+
+  it('puts the amount on the customer’s bon and books no money', async () => {
+    const before = await owed(customer.id);
+    const bill = (await open([line(noodles, '2')])).json();
+    const response = await onBon(bill.id);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().status).toBe('selesai');
+    expect(await owed(customer.id)).toBe(before + 7000);
+    expect(await debtsOf(bill.id)).toMatchObject([{ kind: 'utang', amount: 7000, customerId: customer.id }]);
+    expect(await cashOf(bill.id)).toHaveLength(0);
+    expect(await paymentsOf(bill.id)).toHaveLength(0);
+  });
+
+  it('twice is one debt; to another customer is refused', async () => {
+    const other = (await h.request('POST', `${M(A.storeId)}/customers`, A.cookie, { name: 'Pak Edi' })).json();
+    const bill = (await open([line(noodles, '1')])).json();
+    const before = await owed(customer.id);
+    expect((await onBon(bill.id)).statusCode).toBe(200);
+    expect((await onBon(bill.id)).statusCode).toBe(200);
+    expect(await owed(customer.id)).toBe(before + 3500);
+    expect(await debtsOf(bill.id)).toHaveLength(1);
+    refused(await onBon(bill.id, other.id), 409, 'kunci_dipakai');
+    refused(await pay(bill.id), 409, 'kunci_dipakai');
+  });
+
+  it('respects the customer’s limit and writes nothing when over it', async () => {
+    const room = 50000 - (await owed(customer.id));
+    const bill = (await open([line(rice, String(Math.floor(room / 14000) + 1))])).json();
+    const stockBefore = await state(rice);
+    refused(await onBon(bill.id), 409, 'melebihi_batas_bon');
+    expect(await debtsOf(bill.id)).toHaveLength(0);
+    expect((await h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.id, bill.id)))[0]!.status).toBe('bill_terbuka');
+    expect(await state(rice)).toEqual(stockBefore);
+    await cancelBill(bill.id);
+  });
+
+  it('is refused for an unknown customer, and for a clerk without bon permission', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    refused(await onBon(bill.id, crypto.randomUUID()), 404, 'pelanggan_tidak_ada');
+    const clerk = await h.member(A.storeId, 'karyawan');
+    refused(await onBon(bill.id, customer.id, undefined, clerk.cookie), 403, 'tidak_diizinkan');
+    expect(await debtsOf(bill.id)).toHaveLength(0);
+    await cancelBill(bill.id);
+  });
+
+  it('is open on Pemula too, which has every Pedagang feature but the stock report', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    expect((await onBon(bill.id)).statusCode).toBe(200);
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+  });
+
+  it('refuses a payment key already used for another bill’s debt', async () => {
+    const key = crypto.randomUUID();
+    const one = (await open([line(noodles, '1')])).json();
+    const two = (await open([line(noodles, '1')])).json();
+    expect((await onBon(one.id, customer.id, key)).statusCode).toBe(200);
+    refused(await onBon(two.id, customer.id, key), 409, 'kunci_dipakai');
+    expect(await debtsOf(two.id)).toHaveLength(0);
+    await cancelBill(two.id);
+  });
+});
+
+describe('voiding a paid bill', () => {
+  it('after a line was cancelled returns stock once: stock and value end as they were before the bill, and the cash is reversed', async () => {
+    await clear(A.storeId);
+    const noodlesBefore = await state(noodles);
+    const riceBefore = await state(rice);
+    const bill = (await open([line(noodles, '3'), line(rice, '2')])).json();
+    await cancelLine(bill.id, bill.items.find((i: { productId: string }) => i.productId === noodles.id).id);
+    expect((await pay(bill.id)).statusCode).toBe(200);
+    const response = await voidSale(bill.id);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().status).toBe('dibatalkan');
+    expect(await state(noodles)).toEqual(noodlesBefore);
+    expect(await state(rice)).toEqual(riceBefore);
+    const entries = await cashOf(bill.id);
+    expect(entries).toHaveLength(2);
+    expect(entries.reduce((sum, e) => sum + (e.direction === 'masuk' ? e.amount : -e.amount), 0)).toBe(0);
+  });
+
+  it('a bill paid on credit takes the debt off the bon again', async () => {
+    const customer = (await h.request('POST', `${M(A.storeId)}/customers`, A.cookie, { name: 'Bu Void' })).json();
+    const before = await state(noodles);
+    const bill = (await open([line(noodles, '2'), line(noodles, '1')])).json();
+    await cancelLine(bill.id, bill.items.find((i: { requestedQuantity: string }) => Number(i.requestedQuantity) === 1).id);
+    expect((await pay(bill.id, { paymentChannel: 'bon', customerId: customer.id })).statusCode).toBe(200);
+    expect((await voidSale(bill.id)).statusCode).toBe(200);
+    expect(await state(noodles)).toEqual(before);
+    const balanceNow = (await h.request('GET', `${M(A.storeId)}/customers`, A.cookie)).json().items.find((c: { id: string }) => c.id === customer.id).balance;
+    expect(balanceNow).toBe(0);
+    expect(await debtsOf(bill.id)).toHaveLength(2);
+  });
+});
+
+describe('cancelling a line of weighed and multi-unit goods', () => {
+  it('restores stock on hand and value exactly', async () => {
+    const weighed = await create(A, { name: 'Bawang bill', kind: 'timbang', unit: 'kg', price: 40000, tracksStock: true });
+    await stock(A.storeId, weighed.id, '10', 300000);
+    const boxed = await create(A, { name: 'Mi dus', kind: 'kemasan', unit: 'pcs', price: 3500, units: [{ name: 'dus', content: '40', price: 120000 }] });
+    await stock(A.storeId, boxed.id, '200', 500000);
+    const weighedBefore = await balance(weighed);
+    const boxedBefore = await balance(boxed);
+    const bill = (await open([line(weighed, '0.500'), { productId: boxed.id, unitId: boxed.units[1]!.id, quantity: '2' }])).json();
+    expect(Number((await balance(weighed)).onHand)).toBe(9.5);
+    expect(Number((await balance(boxed)).onHand)).toBe(120);
+    for (const item of bill.items) expect((await cancelLine(bill.id, item.id)).statusCode).toBe(200);
+    for (const [p, was] of [[weighed, weighedBefore], [boxed, boxedBefore]] as const) {
+      const now = await balance(p);
+      expect([Number(now.onHand), now.value]).toEqual([Number(was.onHand), was.value]);
+    }
+    await clear(A.storeId);
   });
 });
 

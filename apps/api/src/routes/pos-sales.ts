@@ -7,6 +7,7 @@ import { canUse, hasPermission, parseQuantity, POS_VOID_WINDOW_HOURS, parseStock
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
+import type { StoreAccess } from '../guard';
 import { hashSessionToken } from '../session';
 import { trimDecimal } from '../store-time';
 import type { Handler } from './auth';
@@ -82,6 +83,59 @@ export async function checkShelf(tx: Transaction, lines: Awaited<ReturnType<type
   }
 }
 
+/** Bon is for those who manage it, on a plan that has it. Checked first, before anything is looked up or written. */
+export function assertMayUseBon(store: StoreAccess, deps: StoreDeps) {
+  if (!hasPermission(store, 'bon.kelola')) throw new Refused(403, 'tidak_diizinkan', 'Hanya pemilik toko yang boleh mencatat bon. Minta ke pemilik toko.');
+  if (!canUse('customer_credit', store, deps.now())) {
+    throw new Refused(403, 'fitur_paket', 'Bon pelanggan ada di paket Pedagang. Naikkan paket untuk memakainya.');
+  }
+}
+
+export interface SalePayment {
+  order: typeof s.orders.$inferSelect;
+  total: number;
+  channel: 'tunai' | 'qris_di_lapak' | 'bon';
+  customerId?: string;
+  /** The request's idempotency key: kept on the receivable, so a debt is never written twice. */
+  key: string;
+  today: string;
+  userId: string;
+  store: StoreAccess;
+  now: Date;
+  deps: StoreDeps;
+}
+
+/**
+ * How a Kasir order is paid: a debt on the customer's bon, or a payment with its cash book entry. Shared by the sale at the stall and
+ * the paying of an open bill, so both book money the same way. The caller's transaction holds the order.
+ */
+export async function recordSalePayment(tx: Transaction, ctx: SalePayment) {
+  const { order, total, channel, customerId, key, today, userId, store, now, deps } = ctx;
+  const onCredit = channel === 'bon';
+  if (onCredit) assertMayUseBon(store, deps);
+  const debtor = onCredit ? await lockCustomer(tx, store.storeId, customerId!) : null;
+  if (debtor) {
+    if (!debtor.customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');
+    if (debtor.customer.creditLimit !== null && debtor.balance + total > debtor.customer.creditLimit) {
+      throw new Refused(409, 'melebihi_batas_bon', 'Bon ini melewati batas bon pelanggan.');
+    }
+  }
+  if (debtor && total > 0) {
+    await tx.insert(s.receivables).values({
+      storeId: store.storeId, customerId: debtor.customer.id, kind: 'utang', amount: total, orderId: order.id,
+      note: `Kasir #${order.number}`, recordedBy: userId, idempotencyKey: key,
+    });
+  } else if (!debtor && total > 0) {
+    await tx.insert(s.payments).values({
+      storeId: store.storeId, orderId: order.id, channel: channel as 'tunai' | 'qris_di_lapak', status: 'lunas', amount: total, paidAt: now,
+    });
+    await tx.insert(s.cashEntries).values({
+      storeId: store.storeId, direction: 'masuk', amount: total, source: 'kasir', channel: channel as 'tunai' | 'qris_di_lapak',
+      orderId: order.id, description: `Kasir #${order.number}`, date: today, recordedBy: userId,
+    });
+  }
+}
+
 /**
  * Takes a sale at the stall back: the goods return to stock at the cost they left with, the money is reversed in the cash book, and the
  * order is marked cancelled. A refusal is returned rather than thrown, so the audit row of the refused attempt is kept (rule 4).
@@ -128,7 +182,7 @@ async function voidSale(tx: Transaction, request: FastifyRequest, now: Date) {
   // What left the shelf with this sale comes back, with the cost it left with, in product order like every stock change.
   const out = await tx.select({ movement: s.stockMovements }).from(s.stockMovements)
     .innerJoin(s.orderItems, eq(s.orderItems.id, s.stockMovements.orderItemId))
-    .where(and(eq(s.orderItems.orderId, orderId), eq(s.stockMovements.kind, 'keluar')))
+    .where(and(eq(s.orderItems.orderId, orderId), eq(s.orderItems.status, 'tersedia'), eq(s.stockMovements.kind, 'keluar')))
     .orderBy(asc(s.stockMovements.productId));
   if (out.length > 0) {
     await tx.select({ id: s.productStock.productId }).from(s.productStock)
@@ -170,12 +224,7 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
       let repeated = false;
       const sale = await inStore(deps, request, reply, async (tx, today) => {
         const onCredit = body.paymentChannel === 'bon';
-        if (onCredit) {
-          if (!hasPermission(store, 'bon.kelola')) throw new Refused(403, 'tidak_diizinkan', 'Hanya pemilik toko yang boleh mencatat bon. Minta ke pemilik toko.');
-          if (!canUse('customer_credit', store, deps.now())) {
-            throw new Refused(403, 'fitur_paket', 'Bon pelanggan ada di paket Pedagang. Naikkan paket untuk memakainya.');
-          }
-        }
+        if (onCredit) assertMayUseBon(store, deps);
         // The same request arriving twice at once: the second waits and finds the first one's sale.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`kasir:${store.storeId}:${key}`}, 0))`);
         const [earlier] = await tx.select({ id: s.orders.id }).from(s.orders)
@@ -204,33 +253,15 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
         if (!(await storeCanTakeOrder(tx, store.storeId, deps.now()))) {
           throw new Refused(409, 'transaksi_penuh', 'Batas transaksi bulan ini sudah penuh. Naikkan paket untuk menambah, atau tunggu bulan depan.');
         }
-        const debtor = onCredit ? await lockCustomer(tx, store.storeId, body.customerId!) : null;
-        if (debtor) {
-          if (!debtor.customer.isActive) throw new Refused(409, 'pelanggan_nonaktif', 'Pelanggan ini sudah dinonaktifkan.');
-          if (debtor.customer.creditLimit !== null && debtor.balance + total > debtor.customer.creditLimit) {
-            throw new Refused(409, 'melebihi_batas_bon', 'Bon ini melewati batas bon pelanggan.');
-          }
-        }
         const [order] = await tx.insert(s.orders).values({
           storeId: store.storeId, buyerName: WALK_IN_BUYER, buyerPhone: '-', source: 'kasir', status: 'selesai',
           estimatedTotal: total, finalTotal: total, trackingTokenHash: hashSessionToken(crypto.randomUUID()),
           idempotencyKey: key, createdAt: now, completedAt: now, updatedAt: now,
         }).returning();
         await tx.insert(s.orderItems).values(lines.map(({ tracksStock: _tracks, content: _content, ...line }) => ({ ...line, orderId: order!.id })));
-        if (debtor && total > 0) {
-          await tx.insert(s.receivables).values({
-            storeId: store.storeId, customerId: debtor.customer.id, kind: 'utang', amount: total, orderId: order!.id,
-            note: `Kasir #${order!.number}`, recordedBy: userId, idempotencyKey: key,
-          });
-        } else if (!debtor && total > 0) {
-          await tx.insert(s.payments).values({
-            storeId: store.storeId, orderId: order!.id, channel: body.paymentChannel as 'tunai' | 'qris_di_lapak', status: 'lunas', amount: total, paidAt: now,
-          });
-          await tx.insert(s.cashEntries).values({
-            storeId: store.storeId, direction: 'masuk', amount: total, source: 'kasir', channel: body.paymentChannel as 'tunai' | 'qris_di_lapak',
-            orderId: order!.id, description: `Kasir #${order!.number}`, date: today, recordedBy: userId,
-          });
-        }
+        await recordSalePayment(tx, {
+          order: order!, total, channel: body.paymentChannel, customerId: body.customerId, key, today, userId, store, now, deps,
+        });
         await takeFromStock(tx, order!, userId);
         return view(tx, store, order!.id);
       });

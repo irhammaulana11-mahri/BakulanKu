@@ -13,16 +13,15 @@ import type { Handler } from './auth';
 import { fail } from './errors';
 import { view, views } from './merchant-orders';
 import { takeFromStock } from './pickups';
-import { checkShelf, priceLines } from './pos-sales';
+import { assertMayUseBon, checkShelf, priceLines, recordSalePayment } from './pos-sales';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 const BILL_CANCEL_ACTION = 'kasir.bill_dibatalkan';
 
-const notAvailable: Handler = async (_request, reply) => fail(reply, 501, 'belum_tersedia', 'Fitur ini belum tersedia.');
-
 type OpenBody = z.infer<typeof apiSchema.posBillOpenBody>;
 type ItemsBody = z.infer<typeof apiSchema.posBillItemsBody>;
 type ReasonBody = z.infer<typeof apiSchema.reasonBody>;
+type PayBody = z.infer<typeof apiSchema.posBillPayBody>;
 
 /** Locks a bill of this store that is still open, so two requests on the same bill take turns. */
 export async function lockBill(tx: Transaction, storeId: string, orderId: string) {
@@ -206,7 +205,44 @@ export function posBillHandlers(deps: StoreDeps): Record<string, Handler> {
       await recomputeBillTotal(tx, orderId);
       return view(tx, store, orderId);
     }),
-    [`POST ${M}/pos-bills/:orderId/pay`]: notAvailable,
+    [`POST ${M}/pos-bills/:orderId/pay`]: async (request, reply) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as PayBody;
+      const key = request.headers['idempotency-key'] as string;
+      const { store, userId } = context(request);
+      return inStore(deps, request, reply, async (tx, today) => {
+        const onCredit = body.paymentChannel === 'bon';
+        if (onCredit) assertMayUseBon(store, deps);
+        const [order] = await tx.select().from(s.orders)
+          .where(and(eq(s.orders.id, orderId), eq(s.orders.storeId, store.storeId), eq(s.orders.source, 'kasir'))).for('update');
+        if (!order) throw new Refused(404, 'bill_tidak_ada', 'Bill tidak ditemukan.');
+        if (order.status === 'selesai') {
+          // Paying again is by state: the same way of paying answers with the bill as it is, another way is refused.
+          const [payment] = await tx.select({ channel: s.payments.channel }).from(s.payments).where(eq(s.payments.orderId, orderId));
+          const [owedBy] = await tx.select({ customerId: s.receivables.customerId }).from(s.receivables)
+            .where(and(eq(s.receivables.orderId, orderId), eq(s.receivables.kind, 'utang')));
+          const sameWay = onCredit ? owedBy?.customerId === body.customerId : !owedBy && payment?.channel === body.paymentChannel;
+          if (!sameWay) throw new Refused(409, 'kunci_dipakai', 'Bill ini sudah dibayar dengan cara lain. Muat ulang lalu cek lagi.');
+          return view(tx, store, orderId);
+        }
+        if (order.status !== 'bill_terbuka') throw new Refused(409, 'bill_sudah_ditutup', 'Bill ini sudah dibayar atau dibatalkan.');
+
+        const total = await recomputeBillTotal(tx, orderId);
+        if (total <= 0) throw new Refused(400, 'bill_kosong', 'Bill ini belum ada barangnya. Tambah barang dulu, atau batalkan bill.');
+        if (onCredit) {
+          const [used] = await tx.select({ id: s.receivables.id }).from(s.receivables)
+            .where(and(eq(s.receivables.storeId, store.storeId), eq(s.receivables.idempotencyKey, key)));
+          if (used) throw new Refused(409, 'kunci_dipakai', 'Permintaan ini sudah dipakai untuk bill lain. Muat ulang lalu coba lagi.');
+        }
+        const now = deps.now();
+        // The goods left stock when they were put on the bill, so paying takes none and does not count as a new transaction.
+        await recordSalePayment(tx, {
+          order, total, channel: body.paymentChannel, customerId: body.customerId, key, today, userId, store, now, deps,
+        });
+        await tx.update(s.orders).set({ status: 'selesai', completedAt: now, updatedAt: now }).where(eq(s.orders.id, orderId));
+        return view(tx, store, orderId);
+      });
+    },
     [`POST ${M}/pos-bills/:orderId/cancel`]: async (request, reply) => {
       const outcome = await inStore(deps, request, reply, (tx) => cancelBill(tx, request, deps.now()));
       return outcome instanceof Refused ? fail(reply, outcome.status, outcome.code, outcome.answer) : outcome;
