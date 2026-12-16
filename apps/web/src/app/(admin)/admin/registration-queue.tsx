@@ -181,8 +181,8 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                     id="registration-search"
                     type="search"
                     autoComplete="off"
-                    placeholder="Cari nama toko, pendaftar, atau pasar…"
-                    title="Cari pendaftaran berdasarkan nama toko, nama pendaftar, nama pasar, atau blok lapak"
+                    placeholder="Cari nama toko, pendaftar, atau lokasi…"
+                    title="Cari pendaftaran berdasarkan nama toko, nama pendaftar, lokasi, atau patokan lapak"
                     value={search}
                     onChange={(event) => {
                       setSearch(event.target.value);
@@ -316,7 +316,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                             <Badge tone={item.status === 'disetujui' ? 'success' : item.status === 'menunggu_verifikasi' ? 'warning' : 'neutral'}>
                               {STATUS_LABELS[item.status]}
                             </Badge>
-                            {item.isNewMarket && <Badge tone="outline">Pasar baru</Badge>}
+                            {item.isNewMarket && <Badge tone="outline">Lokasi baru</Badge>}
                           </span>
                           <span className="block truncate text-sm text-muted-foreground">
                             {item.name} · {item.marketName}{item.stall ? ` · ${item.stall}` : ''}

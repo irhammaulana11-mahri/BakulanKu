@@ -703,7 +703,7 @@ export function OrderStatusView({
               <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
                 <h2 className="text-base font-extrabold">Mau belanja lagi?</h2>
                 <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                  Pesan kembali dari {order.storeName} atau jelajahi lapak pasar lainnya di BakulanKu.
+                  Pesan kembali dari {order.storeName} atau jelajahi lapak lainnya di BakulanKu.
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2 lg:grid-cols-1">
                   <Button asChild className="w-full gap-2">

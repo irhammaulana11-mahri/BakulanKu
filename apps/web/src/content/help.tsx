@@ -94,7 +94,7 @@ export const helpPage: InfoPageContent = {
             [
               'Bagaimana cara mendaftar?',
               <List key="a" ordered>
-                <Item>Tekan Daftar Gratis, lalu isi nama, nomor WhatsApp, nama toko, pasar, dan jenis dagangan.</Item>
+                <Item>Tekan Daftar Gratis, lalu isi nama, nomor WhatsApp, nama toko, lokasi, dan jenis dagangan.</Item>
                 <Item>Masukkan kode yang dikirim ke WhatsApp Anda.</Item>
                 <Item>Tunggu pemeriksaan admin, paling lama 1 × 24 jam.</Item>
                 <Item>Setelah disetujui, link untuk mulai dikirim lewat WhatsApp: isi 5 produk pertama, cara bayar, lalu bagikan link toko.</Item>
@@ -148,7 +148,7 @@ export const helpPage: InfoPageContent = {
               'Siapa yang bisa melihat uang toko saya?',
               <P key="a">
                 Anda sebagai pemilik. Admin BakulanKu hanya bisa membukanya untuk
-                membantu, dengan alasan dan nomor tiket, dan itu tercatat. Koordinator pasar tidak bisa melihat uang toko.
+                membantu, dengan alasan dan nomor tiket, dan itu tercatat. Koordinator lokasi tidak bisa melihat uang toko.
               </P>,
             ],
             [

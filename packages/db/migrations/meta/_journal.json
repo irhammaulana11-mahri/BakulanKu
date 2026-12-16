@@ -393,6 +393,13 @@
       "when": 1799159804972,
       "tag": "0055_admin_aktivitas_tanpa_bill_terbuka",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1799159805972,
+      "tag": "0056_lokasi_awal_non_pasar",
+      "breakpoints": true
     }
   ]
 }

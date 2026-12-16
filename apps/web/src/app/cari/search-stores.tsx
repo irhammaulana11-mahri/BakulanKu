@@ -144,7 +144,7 @@ export function SearchStores() {
                 type="search"
                 value={typed}
                 maxLength={60}
-                placeholder="Cari nama lapak, pasar, atau barang…"
+                placeholder="Cari nama lapak, lokasi, atau barang…"
                 onChange={(e) => setTyped(e.target.value)}
                 className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
@@ -160,12 +160,12 @@ export function SearchStores() {
               )}
             </div>
             <select
-              aria-label="Pilih pasar"
+              aria-label="Pilih lokasi"
               value={marketId}
               onChange={(e) => setMarketId(e.target.value)}
               className="h-12 cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none sm:w-56"
             >
-              <option value="">Semua pasar</option>
+              <option value="">Semua lokasi</option>
               {(markets.data?.items ?? []).map((m) => (
                 <option key={m.id} value={m.id}>{m.name}, {m.city}</option>
               ))}
@@ -182,7 +182,7 @@ export function SearchStores() {
             : items.length === 0 ? (
               <Card className="rounded-2xl p-6 text-center shadow-card">
                 <p className="font-bold">Lapak tidak ditemukan</p>
-                <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau tampilkan semua pasar.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau tampilkan semua lokasi.</p>
                 {hasFilter && (
                   <div className="mt-4 flex justify-center">
                     <Button type="button" variant="outline" onClick={resetFilter} className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface">
@@ -242,7 +242,7 @@ export function SearchStores() {
               value={typed}
               maxLength={60}
               autoComplete="off"
-              placeholder="Cari lapak, pasar, atau barang…"
+              placeholder="Cari lapak, lokasi, atau barang…"
               onChange={(e) => {
                 setTyped(e.target.value);
                 if (!e.target.value.trim()) setQ('');
@@ -275,7 +275,7 @@ export function SearchStores() {
           {/* Floating Filter Chips */}
           <div className="pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
             <select
-              aria-label="Pilih pasar"
+              aria-label="Pilih lokasi"
               value={marketId}
               onChange={(e) => {
                 setMarketId(e.target.value);
@@ -284,7 +284,7 @@ export function SearchStores() {
               }}
               className="h-10 max-w-[132px] shrink-0 cursor-pointer truncate rounded-full border border-border bg-card/95 px-3 text-xs font-bold text-foreground shadow-md backdrop-blur-md focus:border-primary focus:outline-none sm:max-w-none sm:px-3.5"
             >
-              <option value="">Semua pasar</option>
+              <option value="">Semua lokasi</option>
               {(markets.data?.items ?? []).map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
@@ -383,7 +383,7 @@ export function SearchStores() {
               ) : (
                 <ul className="space-y-2.5">
                   {items.map((item) => {
-                    const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? `Los ${item.stall}` : null]
+                    const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? item.stall : null]
                       .filter(Boolean)
                       .join(' · ');
                     const hasCoords = item.latitude !== null && item.longitude !== null;
@@ -441,7 +441,7 @@ function StorePreviewPanel({
   onClose: () => void;
   onNavigate: () => void;
 }) {
-  const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? `Los ${item.stall}` : null]
+  const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? item.stall : null]
     .filter(Boolean)
     .join(' · ');
   const hasCoords = item.latitude !== null && item.longitude !== null;
@@ -530,7 +530,7 @@ function StorePreviewPanel({
 }
 
 function StoreListCard({ item }: { item: Item }) {
-  const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? `Los ${item.stall}` : null]
+  const locationText = [item.marketName, item.city && item.marketName ? item.city : null, item.stall ? item.stall : null]
     .filter(Boolean)
     .join(' · ');
 

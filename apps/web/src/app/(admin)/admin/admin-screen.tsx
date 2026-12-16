@@ -42,7 +42,7 @@ const SECTIONS = {
     href: '/admin/toko',
     menu: 'Toko',
     title: 'Manajemen Toko',
-    description: 'Kelola daftar lapak pasar, status keaktifan, paket langganan, dan akses bantuan.',
+    description: 'Kelola daftar lapak, status keaktifan, paket langganan, dan akses bantuan.',
   },
   users: {
     href: '/admin/pengguna',

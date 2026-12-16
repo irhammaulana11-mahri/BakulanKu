@@ -300,7 +300,7 @@ function MerchantProfileInner() {
                   <form onSubmit={saveStore} className="space-y-8">
                   <ProfileSection
                     title="Informasi Lapak"
-                    description="Nama toko, pasar, los, dan kategori utama yang tampil di halaman publik lapak dan hasil pencarian."
+                    description="Nama toko, lokasi, patokan lapak, dan kategori utama yang tampil di halaman publik lapak dan hasil pencarian."
                     meta={(
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-muted-foreground border">
                         /{savedStore.slug}
@@ -348,14 +348,14 @@ function MerchantProfileInner() {
                             onChange={(e) => setMarketId(e.target.value)}
                             className="h-12 w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm text-foreground focus:border-primary focus:outline-none"
                           >
-                            <option value="">Pilih pasar…</option>
+                            <option value="">Pilih lokasi…</option>
                             {(markets.data?.items ?? []).map((m) => (
                               <option key={m.id} value={m.id}>{m.name}, {m.city}</option>
                             ))}
                           </select>
                         </div>
                         <TextField
-                          label="Blok / Los / Alamat lapak"
+                          label="Patokan / nomor lapak / alamat"
                           value={stall}
                           maxLength={40}
                           placeholder="Contoh: Blok B No. 12"

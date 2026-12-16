@@ -12,7 +12,7 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakart
 
 export const metadata: Metadata = {
   title: { default: 'BakulanKu', template: '%s · BakulanKu' },
-  description: 'Terima pesanan dan catat keuangan lapak pasar Anda.',
+  description: 'Terima pesanan dan catat keuangan lapak Anda.',
 };
 
 export const viewport: Viewport = { themeColor: '#b5562e', width: 'device-width', initialScale: 1 };

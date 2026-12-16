@@ -807,3 +807,6 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 ## QRIS tidak bisa dihapus saat masih dibutuhkan (16 Des 2026, keputusan PO)
 - `DELETE /v1/merchant/stores/:storeId/qris` ditolak 409 bila (a) masih ada pesanan bayar di muka (`qris`) yang belum `selesai`/`dibatalkan` (`masih_ada_bayar_di_muka`), atau (b) pengiriman menyala dan toko belum punya rekening (`pengiriman_butuh_bayar_di_muka`). Percobaan yang ditolak dicatat di audit (`qris.hapus_ditolak`). Dialog hapus di UI menjelaskan syarat ini. Tanpa migrasi.
 - Peta "Cari lapak" sudah hanya menampilkan lapak berstatus aktif (keputusan PO: ditampilkan saja yang aktif); sudah ada tesnya di `store-search.test.ts`.
+- **Alur Bill Terbuka Tanpa Pindah Tab Paksa di Menu Kasir (16 Des 2026)**:
+  - `apps/web/src/components/merchant/pos/pos-bill-modals.tsx`: menambahkan `PosSaveToBillSheet` (simpan keranjang Kasir ke bill baru atau gabung ke bill terbuka yang sudah ada) dan `PosBillCatalogSheet` (drawer pilih barang langsung di tab `Bill Terbuka` tanpa melempar ke tab `Kasir`).
+  - `apps/web/src/components/merchant/pos/pos-screen.tsx`: menghapus mode bajak keranjang (`cartMode` / banner `Membuka bill baru`) dan menambahkan tombol **Simpan ke bill** di footer keranjang desktop & bar mobile.

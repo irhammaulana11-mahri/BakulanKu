@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'BakulanKu',
     short_name: 'BakulanKu',
-    description: 'Pesanan dan pembukuan lapak pasar',
+    description: 'Pesanan dan pembukuan lapak',
     start_url: '/',
     scope: '/',
     display: 'standalone',

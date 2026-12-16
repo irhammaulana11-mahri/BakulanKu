@@ -4,7 +4,7 @@ import { SearchStores } from './search-stores';
 
 export const metadata: Metadata = {
   title: 'Cari lapak',
-  description: 'Cari lapak pasar langganan Anda lewat peta atau kata kunci, lalu pesan lewat link tokonya.',
+  description: 'Cari lapak langganan Anda lewat peta atau kata kunci, lalu pesan lewat link tokonya.',
 };
 
 export default function SearchPage() {

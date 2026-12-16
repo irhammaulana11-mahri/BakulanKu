@@ -83,7 +83,7 @@ export function registrationHandlers(deps: RegistrationDeps): Record<string, Han
         let market: { marketId: string } | { proposedMarketName: string; proposedMarketCity: string };
         if ('marketId' in body) {
           const [found] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
-          if (!found) throw new Refused(400, 'pasar_tidak_ditemukan', 'Pasar tidak ditemukan. Pilih pasar dari daftar.');
+          if (!found) throw new Refused(400, 'pasar_tidak_ditemukan', 'Lokasi tidak ditemukan. Pilih lokasi dari daftar.');
           market = { marketId: body.marketId };
         } else {
           market = { proposedMarketName: body.customMarketName, proposedMarketCity: body.customMarketCity };

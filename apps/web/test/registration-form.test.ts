@@ -33,21 +33,21 @@ describe('checkRegistration', () => {
       name: 'Isi nama Anda, minimal 2 huruf.',
       phone: 'Isi nomor WhatsApp yang benar, contoh 0812 3456 7890.',
       storeName: 'Isi nama toko, minimal 2 huruf.',
-      marketId: 'Pilih pasar tempat Anda berjualan.',
-      stall: 'Isi los atau blok lapak Anda, maksimal 40 huruf.',
+      marketId: 'Pilih lokasi tempat Anda berjualan.',
+      stall: 'Isi patokan atau nomor lapak Anda, maksimal 40 huruf.',
       goodsCategory: 'Pilih jenis dagangan.',
     });
     expect(checkRegistration({ ...filled, referralCode: 'x'.repeat(21) }).errors).toEqual({
       referralCode: 'Kode referral paling panjang 20 huruf.',
     });
     expect(checkRegistration({ ...filled, stall: 'x'.repeat(41) }).errors).toEqual({
-      stall: 'Isi los atau blok lapak Anda, maksimal 40 huruf.',
+      stall: 'Isi patokan atau nomor lapak Anda, maksimal 40 huruf.',
     });
   });
 
   it('supports manual market name and city when the market is not listed', () => {
     expect(checkRegistration({ ...filled, marketId: OTHER_MARKET }).errors).toEqual({
-      customMarketName: 'Isi nama pasar, minimal 2 huruf.',
+      customMarketName: 'Isi nama lokasi, minimal 2 huruf.',
       customMarketCity: 'Isi nama kota atau kabupaten, minimal 2 huruf.',
     });
     expect(checkRegistration({

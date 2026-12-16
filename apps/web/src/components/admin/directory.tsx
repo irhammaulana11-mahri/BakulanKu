@@ -235,7 +235,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
             <table className="w-full text-left">
               <caption className="sr-only">Daftar toko</caption>
               <thead className="border-b bg-surface"><tr>
-                {['Toko', 'Pemilik', 'Pasar', 'Paket', 'Status', 'Daftar'].map((name) => (
+                {['Toko', 'Pemilik', 'Lokasi', 'Paket', 'Status', 'Daftar'].map((name) => (
                   <th key={name} scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">{name}</th>
                 ))}
                 <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-muted-foreground">Aksi</th>
@@ -593,7 +593,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                   <Badge tone={PLAN_TONE[activePlan]}>{PLAN_LABELS[activePlan]}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
+                  /{data.slug} · {data.marketName ?? 'Lokasi belum diisi'}{data.stall ? ` · ${data.stall}` : ''}
                 </p>
                 <div className="mt-1">
                   <RatingBadge average={data.rating.average} count={data.rating.count} />
@@ -703,7 +703,7 @@ export function StoreDetail({ storeId, onAccessLost }: Props & { storeId: string
                   <dd className="font-bold break-all">/{data.slug}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 py-3">
-                  <dt className="text-muted-foreground">Pasar &amp; Lapak</dt>
+                  <dt className="text-muted-foreground">Lokasi &amp; Patokan</dt>
                   <dd className="text-right font-semibold">{data.marketName ?? '-'}{data.stall ? ` (${data.stall})` : ''}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 py-3">
@@ -1116,7 +1116,7 @@ function StorePreviewBody({
               <Badge tone={PLAN_TONE[activePlan]}>{PLAN_LABELS[activePlan]}</Badge>
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              /{data.slug} · {data.marketName ?? 'Pasar belum diisi'}{data.stall ? ` · Lapak ${data.stall}` : ''}
+              /{data.slug} · {data.marketName ?? 'Lokasi belum diisi'}{data.stall ? ` · ${data.stall}` : ''}
             </p>
           </div>
         </div>

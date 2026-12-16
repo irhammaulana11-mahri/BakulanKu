@@ -59,7 +59,7 @@ export function stallHandlers(deps: StoreDeps): Record<string, Handler> {
           return refuse(409, 'batas_lapak', 'Paket Anda sampai 3 lapak, dan semuanya sudah terpakai.');
         }
         const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
-        if (!market) return refuse(404, 'pasar_tidak_ada', 'Pasar tidak ditemukan.');
+        if (!market) return refuse(404, 'pasar_tidak_ada', 'Lokasi tidak ditemukan.');
 
         const slug = body.slug ?? slugFromName(body.name);
         const result = await tx.execute(sql`select buat_lapak_tambahan(${store.storeId}::uuid, ${slug}, ${body.name}, ${body.marketId}::uuid,

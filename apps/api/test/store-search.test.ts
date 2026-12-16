@@ -71,7 +71,7 @@ describe('finding a stall', () => {
   });
 
   it('filters by market, pages, and treats % and _ as plain letters', async () => {
-    const market = (await h.t.owner.db.select().from(h.s.markets))[0]!;
+    const market = (await h.t.owner.db.select().from(h.s.markets).where(eq(h.s.markets.name, 'Pasar')))[0]!;
     expect((await names(`?marketId=${market.id}`)).length).toBeGreaterThanOrEqual(2);
     expect(await names(`?marketId=${crypto.randomUUID()}`)).toEqual([]);
     expect(await names('?q=%25')).toEqual([]);

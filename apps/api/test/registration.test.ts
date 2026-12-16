@@ -103,12 +103,13 @@ describe('markets', () => {
   it('lists every market by name, with only its name and city', async () => {
     const response = await get('/v1/markets');
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({
-      items: [
-        { id: pasarBaru.id, name: 'Pasar Baru', city: 'Bandung' },
-        { id: pasarWage.id, name: 'Pasar Wage', city: 'Purwokerto' },
-      ],
-    });
+    // Besides the two markets made here, migration 0056 seeds locations outside a market for Kraksaan.
+    expect(response.json().items.filter((m: { city: string }) => m.city !== 'Kraksaan')).toEqual([
+      { id: pasarBaru.id, name: 'Pasar Baru', city: 'Bandung' },
+      { id: pasarWage.id, name: 'Pasar Wage', city: 'Purwokerto' },
+    ]);
+    expect(response.json().items.filter((m: { city: string }) => m.city === 'Kraksaan').map((m: { name: string }) => m.name).sort())
+      .toEqual(['Pinggir jalan', 'Ruko atau kios']);
   });
 });
 

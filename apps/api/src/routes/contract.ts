@@ -59,7 +59,7 @@ export const contract: RouteContract[] = [
     body: s.userProfileBody, success: ok(s.userSchema) },
 
   /* merchant registration */
-  { method: 'GET', url: '/v1/markets', tag: 'Pendaftaran', summary: 'Daftar pasar', auth: 'public', success: ok(s.marketList) },
+  { method: 'GET', url: '/v1/markets', tag: 'Pendaftaran', summary: 'Daftar lokasi (pasar atau kawasan)', auth: 'public', success: ok(s.marketList) },
   { method: 'POST', url: '/v1/merchant-registrations', tag: 'Pendaftaran', summary: 'Daftar sebagai pedagang', auth: 'public',
     body: s.registrationBody, success: created(s.registrationCreated), rateLimit: otpLimit },
   { method: 'POST', url: '/v1/merchant-registrations/:registrationId/otp', tag: 'Pendaftaran', summary: 'Kirim kode OTP ke nomor pendaftar (setelah foto lapak diterima; juga untuk kirim ulang)', auth: 'public',
@@ -195,7 +195,7 @@ export const contract: RouteContract[] = [
     auth: 'admin', success: ok(s.waGatewayList), rateLimit: { max: 20, timeWindow: '10 minutes' } },
 
   /* public catalogue and buyer orders */
-  { method: 'GET', url: '/v1/search/stores', tag: 'Toko publik', summary: 'Cari lapak menurut nama, pasar, atau barang yang dijual', auth: 'public',
+  { method: 'GET', url: '/v1/search/stores', tag: 'Toko publik', summary: 'Cari lapak menurut nama, lokasi, atau barang yang dijual', auth: 'public',
     query: s.storeSearchQuery, success: ok(s.storeSearchResult), rateLimit: { max: 60, timeWindow: '1 minute' } },
   { method: 'GET', url: '/v1/stores/:slug', tag: 'Toko publik', summary: 'Profil toko', auth: 'public',
     params: s.params.slug, success: ok(s.publicStore), rateLimit: { max: 60, timeWindow: '1 minute' } },
@@ -335,9 +335,9 @@ export const contract: RouteContract[] = [
     permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.storeSettings) },
   { method: 'PATCH', url: `${M}/settings`, tag: 'Pengaturan toko', summary: 'Ubah pesanan online, terima otomatis, dan jam buka', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, body: s.storeSettingsBody, success: ok(s.storeSettings) },
-  { method: 'GET', url: `${M}/profile`, tag: 'Pengaturan toko', summary: 'Profil lapak, pasar, los, dan titik koordinat peta', auth: 'session',
+  { method: 'GET', url: `${M}/profile`, tag: 'Pengaturan toko', summary: 'Profil lapak, lokasi, patokan lapak, dan titik koordinat peta', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.storeProfile) },
-  { method: 'PATCH', url: `${M}/profile`, tag: 'Pengaturan toko', summary: 'Ubah nama lapak, pasar, los, kategori, dan titik koordinat (tanpa nomor HP)', auth: 'session',
+  { method: 'PATCH', url: `${M}/profile`, tag: 'Pengaturan toko', summary: 'Ubah nama lapak, lokasi, patokan lapak, kategori, dan titik koordinat (tanpa nomor HP)', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, body: s.storeProfileBody, success: ok(s.storeProfile) },
   { method: 'POST', url: `${M}/reactivate`, tag: 'Pengaturan toko',
     summary: 'Aktifkan kembali toko yang nonaktif otomatis karena tidak ada transaksi 90 hari (bukan yang dinonaktifkan admin)', auth: 'session',

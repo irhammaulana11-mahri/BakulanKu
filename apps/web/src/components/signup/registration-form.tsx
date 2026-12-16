@@ -112,14 +112,14 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
       <TextField label="Nama Anda" autoComplete="name" maxLength={80} {...bind('name')} />
       <PhoneField {...bind('phone')} />
       <TextField label="Nama toko" hint="Contoh: Sayur Bu Sri" autoComplete="organization" maxLength={80} {...bind('storeName')} />
-      <SelectField label="Pasar" {...bind('marketId')}>
-        <option value="">{markets ? 'Pilih pasar' : marketError ? 'Daftar pasar belum termuat' : 'Memuat daftar pasar…'}</option>
+      <SelectField label="Lokasi" {...bind('marketId')}>
+        <option value="">{markets ? 'Pilih lokasi' : marketError ? 'Daftar lokasi belum termuat' : 'Memuat daftar lokasi…'}</option>
         {markets?.map((market) => <option key={market.id} value={market.id}>{market.name} ({market.city})</option>)}
-        <option value={OTHER_MARKET}>Pasar belum terdaftar (isi manual)</option>
+        <option value={OTHER_MARKET}>Lokasi belum terdaftar (isi manual)</option>
       </SelectField>
       {values.marketId === OTHER_MARKET && (
         <div className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4">
-          <TextField label="Nama pasar" hint="Contoh: Pasar Wage" maxLength={80} {...bind('customMarketName')} />
+          <TextField label="Nama lokasi" hint="Contoh: Pasar Wage atau Jalan Raya Kraksaan" maxLength={80} {...bind('customMarketName')} />
           <TextField label="Kota / kabupaten" hint="Contoh: Banyumas" maxLength={80} {...bind('customMarketCity')} />
         </div>
       )}
@@ -133,9 +133,9 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
         </div>
       )}
       {markets?.length === 0 && (
-        <p className="text-sm text-muted-foreground">Belum ada pasar terdaftar. Anda tetap bisa memilih &quot;Pasar belum terdaftar (isi manual)&quot;.</p>
+        <p className="text-sm text-muted-foreground">Belum ada lokasi terdaftar. Anda tetap bisa memilih &quot;Lokasi belum terdaftar (isi manual)&quot;.</p>
       )}
-      <TextField label="Los atau blok" hint="Contoh: B-12 atau Los 7 blok C" maxLength={40} {...bind('stall')} />
+      <TextField label="Patokan atau nomor lapak" hint="Contoh: B-12, Los 7 blok C, atau depan Alfamart" maxLength={40} {...bind('stall')} />
       <SelectField label="Jenis dagangan" {...bind('goodsCategory')}>
         <option value="">Pilih jenis dagangan</option>
         {GOODS_CATEGORIES.map((category) => <option key={category} value={category}>{GOODS_LABELS[category]}</option>)}
@@ -143,10 +143,10 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
       <div className="space-y-2.5 rounded-xl border border-border bg-surface/60 p-4">
         <div>
           <p className="text-base font-semibold">
-            Lokasi lapak <span className="font-normal text-muted-foreground">(boleh dikosongkan)</span>
+            Titik lapak di peta <span className="font-normal text-muted-foreground">(boleh dikosongkan)</span>
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Lokasi lapak tampil di peta &quot;Cari lapak&quot; supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.
+            Titik ini tampil di peta &quot;Cari lapak&quot; supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.
           </p>
         </div>
         {values.location && (

@@ -26,7 +26,7 @@ export const termsPage: InfoPageContent = {
         <>
           <P>BakulanKu dikelola oleh <Fact name="operator" />.</P>
           <P>
-            BakulanKu adalah alat bantu untuk lapak dan toko di pasar: link toko, pesanan, konfirmasi harga, kode ambil,
+            BakulanKu adalah alat bantu untuk lapak dan toko kecil: link toko, pesanan, konfirmasi harga, kode ambil,
             catatan kas dan pengeluaran, serta stok. Sebagian fitur masih dibangun dan akan tersedia bertahap.
           </P>
         </>

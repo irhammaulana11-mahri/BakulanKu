@@ -25,7 +25,7 @@ test('the landing page box opens the search with the words typed, and a result o
   const results = page.getByRole('list', { name: 'Hasil pencarian lapak' });
   await expect(results).toContainText('Sayur Segar Bu Siti');
   await expect(results).toContainText('Menerima pesanan online');
-  await expect(results).toContainText('Los B-12');
+  await expect(results).toContainText('B-12');
   await checkScreen(page);
   expect(calls.some((c) => c.key === 'GET /v1/search/stores' && c.url.search.includes('bu'))).toBe(true);
   await results.getByRole('link', { name: /Sayur Segar Bu Siti/ }).click();

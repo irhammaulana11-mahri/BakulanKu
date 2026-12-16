@@ -27,10 +27,10 @@ const MESSAGES: Record<Exclude<keyof FormValues, 'location'>, string> = {
   name: 'Isi nama Anda, minimal 2 huruf.',
   phone: 'Isi nomor WhatsApp yang benar, contoh 0812 3456 7890.',
   storeName: 'Isi nama toko, minimal 2 huruf.',
-  marketId: 'Pilih pasar tempat Anda berjualan.',
-  customMarketName: 'Isi nama pasar, minimal 2 huruf.',
+  marketId: 'Pilih lokasi tempat Anda berjualan.',
+  customMarketName: 'Isi nama lokasi, minimal 2 huruf.',
   customMarketCity: 'Isi nama kota atau kabupaten, minimal 2 huruf.',
-  stall: 'Isi los atau blok lapak Anda, maksimal 40 huruf.',
+  stall: 'Isi patokan atau nomor lapak Anda, maksimal 40 huruf.',
   goodsCategory: 'Pilih jenis dagangan.',
   referralCode: 'Kode referral paling panjang 20 huruf.',
 };

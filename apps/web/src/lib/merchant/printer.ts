@@ -110,7 +110,7 @@ const receiptDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', time
 
 function storeLocationLine(storeMeta?: ReceiptStoreMeta): string | null {
   if (!storeMeta) return null;
-  const parts = [storeMeta.marketName, storeMeta.stall ? `Los ${storeMeta.stall}` : null].filter(Boolean);
+  const parts = [storeMeta.marketName, storeMeta.stall ? storeMeta.stall : null].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 

@@ -59,7 +59,7 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: 'Sistem' }).click();
         await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
         await expect(page.getByRole('table', { name: 'Pendaftaran pedagang' })).toBeVisible();
-        await expect(page.getByRole('columnheader')).toHaveText(['Toko', 'Pendaftar', 'Pasar', 'Dagangan', 'Status', 'Daftar', 'Aksi']);
+        await expect(page.getByRole('columnheader')).toHaveText(['Toko', 'Pendaftar', 'Lokasi', 'Dagangan', 'Status', 'Daftar', 'Aksi']);
         await expect(page.getByRole('row')).toHaveCount(items.length + 1);
         // The phone number belongs in the detail, not in the table.
         await expect(page.getByRole('table')).not.toContainText('+62813');

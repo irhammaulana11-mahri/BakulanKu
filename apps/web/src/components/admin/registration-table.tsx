@@ -45,7 +45,7 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
             <tr>
               <th scope="col" className={head}>Toko</th>
               <th scope="col" className={head}>Pendaftar</th>
-              <th scope="col" className={head}>Pasar</th>
+              <th scope="col" className={head}>Lokasi</th>
               <th scope="col" className={head}>Dagangan</th>
               <th scope="col" className={head}>Status</th>
               <th scope="col" className={head}>Daftar</th>
@@ -70,8 +70,8 @@ export function RegistrationTable({ items, statusLabels, formatTime, onSelect, h
                 <td className="px-4 py-3 text-sm font-medium">{item.name}</td>
                 <td className="px-4 py-3 text-sm text-muted-foreground">
                   {item.marketName}
-                  {item.isNewMarket && <Badge tone="outline" className="ml-2">Pasar baru</Badge>}
-                  {item.stall && <span className="block text-xs">Los: {item.stall}</span>}
+                  {item.isNewMarket && <Badge tone="outline" className="ml-2">Lokasi baru</Badge>}
+                  {item.stall && <span className="block text-xs">Patokan: {item.stall}</span>}
                 </td>
                 <td className="px-4 py-3 text-sm">{GOODS_LABELS[item.goodsCategory]}</td>
                 <td className="px-4 py-3 whitespace-nowrap">

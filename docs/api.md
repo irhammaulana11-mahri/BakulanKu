@@ -47,7 +47,7 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
-| `GET /v1/markets` | Daftar pasar | publik |
+| `GET /v1/markets` | Daftar lokasi (pasar atau kawasan) | publik |
 | `POST /v1/merchant-registrations` | Daftar sebagai pedagang | publik |
 | `POST /v1/merchant-registrations/{registrationId}/otp` | Kirim kode OTP ke nomor pendaftar (setelah foto lapak diterima; juga untuk kirim ulang) | publik |
 | `POST /v1/merchant-registrations/{registrationId}/photo` | Kirim satu foto lapak (JPEG, PNG atau WebP, maksimal 5 MB; hanya dilihat admin) | publik |
@@ -114,7 +114,7 @@
 
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
-| `GET /v1/search/stores` | Cari lapak menurut nama, pasar, atau barang yang dijual | publik |
+| `GET /v1/search/stores` | Cari lapak menurut nama, lokasi, atau barang yang dijual | publik |
 | `GET /v1/stores/{slug}` | Profil toko | publik |
 | `GET /v1/stores/{slug}/products` | Katalog dengan harga terbaru | publik |
 | `GET /v1/stores/{slug}/products/{productId}/photo/{photoId}` | Foto produk di katalog (hanya produk yang tampil di katalog) | publik |
@@ -164,8 +164,8 @@
 | `DELETE /v1/merchant/stores/{storeId}/blocked-numbers/{blockedId}` | Buka blokir nomor (sensitif: kode WhatsApp, diaudit) | `toko.blokir_nomor` |
 | `GET /v1/merchant/stores/{storeId}/settings` | Pengaturan pesanan dan jam buka | `toko.pengaturan` |
 | `PATCH /v1/merchant/stores/{storeId}/settings` | Ubah pesanan online, terima otomatis, dan jam buka | `toko.pengaturan` |
-| `GET /v1/merchant/stores/{storeId}/profile` | Profil lapak, pasar, los, dan titik koordinat peta | `toko.pengaturan` |
-| `PATCH /v1/merchant/stores/{storeId}/profile` | Ubah nama lapak, pasar, los, kategori, dan titik koordinat (tanpa nomor HP) | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/profile` | Profil lapak, lokasi, patokan lapak, dan titik koordinat peta | `toko.pengaturan` |
+| `PATCH /v1/merchant/stores/{storeId}/profile` | Ubah nama lapak, lokasi, patokan lapak, kategori, dan titik koordinat (tanpa nomor HP) | `toko.pengaturan` |
 | `POST /v1/merchant/stores/{storeId}/reactivate` | Aktifkan kembali toko yang nonaktif otomatis karena tidak ada transaksi 90 hari (bukan yang dinonaktifkan admin) | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/bank-account` | Rekening toko (nomor hanya empat angka terakhir) | `toko.pengaturan` |
 | `PUT /v1/merchant/stores/{storeId}/bank-account` | Ganti rekening toko. Aksi sensitif: wajib kode WhatsApp, diaudit, dan sesi lain berakhir | `rekening.ubah` |

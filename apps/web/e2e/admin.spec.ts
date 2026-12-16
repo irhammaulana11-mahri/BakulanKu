@@ -73,7 +73,7 @@ test('marks a market that is not listed yet, and shows the city that was typed',
   await page.goto('/admin/verifikasi');
   const row = page.getByRole('button', { name: /Batik Bu Rini/ }).first();
   await expect(row).toBeVisible();
-  await expect(page.getByText('Pasar baru')).toHaveCount(1);
+  await expect(page.getByText('Lokasi baru')).toHaveCount(1);
   await row.click();
   await expect(page.getByText('Pasar Klewer, Surakarta (belum terdaftar)')).toBeVisible();
 });

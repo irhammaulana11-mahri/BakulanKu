@@ -39,7 +39,7 @@ const FEATURES: [icon: LucideIcon, title: string, text: string][] = [
 
 const QUESTIONS: [string, ReactNode][] = [
   ['Apakah benar gratis?', `Paket ${PLAN_LABELS.pemula} gratis selamanya. Pedagang baru juga mendapat uji coba paket ${PLAN_LABELS.pedagang} selama ${TRIAL_DAYS} hari.`],
-  ['Apa saja yang perlu disiapkan?', 'Cukup HP dengan WhatsApp, nama toko, dan nama pasar tempat Anda berjualan.'],
+  ['Apa saja yang perlu disiapkan?', 'Cukup HP dengan WhatsApp, nama toko, dan lokasi tempat Anda berjualan.'],
   ['Apakah pembeli harus memasang aplikasi?', 'Tidak. Pembeli cukup membuka link toko Anda.'],
   ['Berapa lama sampai bisa dipakai?', 'Pendaftaran diperiksa admin paling lama 1 × 24 jam.'],
 ];
@@ -92,10 +92,10 @@ export default function LandingPage() {
               <div className="lg:col-span-6">
                 <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong shadow-xs">
                   <BrandIcon size={18} />
-                  Untuk lapak pasar di Indonesia
+                  Untuk lapak dan toko kecil di Indonesia
                 </p>
                 <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
-                  Terima pesanan pasar,{' '}
+                  Terima pesanan lapak,{' '}
                   <span className="text-primary-strong">uang lapak tercatat rapi</span>
                 </h1>
                 <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -134,7 +134,7 @@ export default function LandingPage() {
                         type="search"
                         maxLength={60}
                         autoComplete="off"
-                        placeholder="Nama lapak, pasar, atau barang…"
+                        placeholder="Nama lapak, lokasi, atau barang…"
                         className="min-h-12 w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
                       />
                     </div>
@@ -173,7 +173,7 @@ export default function LandingPage() {
 
         <SectionBand
           title="Masalah di lapak, dan jalan keluarnya"
-          subtitle="Dibuat khusus untuk alur jualan pasar yang serba cepat dan harganya dinamis."
+          subtitle="Dibuat khusus untuk alur jualan lapak yang serba cepat dan harganya dinamis."
           surface="card"
         >
           <ul className="grid gap-4 md:grid-cols-3 lg:gap-6">

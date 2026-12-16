@@ -82,7 +82,7 @@ function ProfileForm({ initial, onAccessLost }: { initial: Settings; onAccessLos
   }
 
   const displayName = appName.trim() || 'BakulanKu';
-  const displayDescription = description.trim() || 'Digitalisasi lapak pasar: terima pesanan lewat link toko, dan catat uang masuk dan keluar dengan rapi.';
+  const displayDescription = description.trim() || 'Digitalisasi lapak dan toko kecil: terima pesanan lewat link toko, dan catat uang masuk dan keluar dengan rapi.';
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
@@ -230,7 +230,7 @@ function ProfileForm({ initial, onAccessLost }: { initial: Settings; onAccessLos
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-[11px] text-muted-foreground">
               <span>© 2026 {displayName}</span>
-              <span>Lapak Pasar Digital</span>
+              <span>Lapak Digital</span>
             </div>
           </div>
         </div>

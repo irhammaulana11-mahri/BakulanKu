@@ -54,7 +54,7 @@ export function ThermalReceiptCard({
 }) {
   const printer = loadPrinterSettings(storeId);
   const soldItems = order.items.filter((i) => i.status === 'tersedia');
-  const locationText = [storeMeta?.marketName, storeMeta?.stall ? `Los ${storeMeta.stall}` : null].filter(Boolean).join(' · ');
+  const locationText = [storeMeta?.marketName, storeMeta?.stall ? storeMeta.stall : null].filter(Boolean).join(' · ');
 
   return (
     <div className="mx-auto max-w-sm rounded-2xl border border-dashed border-border bg-card p-5 font-mono text-xs shadow-xs">

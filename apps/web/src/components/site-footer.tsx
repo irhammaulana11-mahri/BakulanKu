@@ -78,7 +78,7 @@ export function SiteFooter({ current }: { current?: string }) {
       <div className="border-t border-background/15">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-background/65 sm:px-6 md:flex-row md:text-left lg:px-10">
           <p><FooterCopyright /></p>
-          <p>Dibuat untuk pedagang pasar di Indonesia.</p>
+          <p>Dibuat untuk pedagang lapak dan toko kecil di Indonesia.</p>
         </div>
       </div>
     </footer>

@@ -13,7 +13,7 @@ import { whatsAppUrl } from '@/lib/info';
 import { useLoad } from '@/lib/use-load';
 
 export const DEFAULT_APP_NAME = 'BakulanKu';
-export const DEFAULT_DESCRIPTION = 'Digitalisasi lapak pasar: terima pesanan lewat link toko, dan catat uang masuk dan keluar dengan rapi.';
+export const DEFAULT_DESCRIPTION = 'Digitalisasi lapak dan toko kecil: terima pesanan lewat link toko, dan catat uang masuk dan keluar dengan rapi.';
 
 export function useFooterProfile() {
   const { data } = useLoad(() => api.request('getSupportContact'), 'support-contact');

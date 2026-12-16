@@ -19,7 +19,7 @@ export interface Refusal {
 }
 
 /** The one sentence for a stall name that another stall already carries (migration 0044). */
-export const NAME_TAKEN = 'Nama toko ini sudah dipakai lapak lain. Tambahkan ciri khas, misalnya nama Anda atau nomor los.';
+export const NAME_TAKEN = 'Nama toko ini sudah dipakai lapak lain. Tambahkan ciri khas, misalnya nama Anda atau patokan lokasi.';
 
 export const BACKUP_BUSY = 'Pencadangan sedang diminta atau berjalan. Tunggu sampai selesai.';
 

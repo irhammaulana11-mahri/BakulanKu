@@ -2581,7 +2581,7 @@
     },
     "/v1/markets": {
       "get": {
-        "summary": "Daftar pasar",
+        "summary": "Daftar lokasi (pasar atau kawasan)",
         "tags": [
           "Pendaftaran"
         ],
@@ -22590,7 +22590,7 @@
     },
     "/v1/search/stores": {
       "get": {
-        "summary": "Cari lapak menurut nama, pasar, atau barang yang dijual",
+        "summary": "Cari lapak menurut nama, lokasi, atau barang yang dijual",
         "tags": [
           "Toko publik"
         ],
@@ -58204,7 +58204,7 @@
     },
     "/v1/merchant/stores/{storeId}/profile": {
       "get": {
-        "summary": "Profil lapak, pasar, los, dan titik koordinat peta",
+        "summary": "Profil lapak, lokasi, patokan lapak, dan titik koordinat peta",
         "tags": [
           "Pengaturan toko"
         ],
@@ -58634,7 +58634,7 @@
         }
       },
       "patch": {
-        "summary": "Ubah nama lapak, pasar, los, kategori, dan titik koordinat (tanpa nomor HP)",
+        "summary": "Ubah nama lapak, lokasi, patokan lapak, kategori, dan titik koordinat (tanpa nomor HP)",
         "tags": [
           "Pengaturan toko"
         ],

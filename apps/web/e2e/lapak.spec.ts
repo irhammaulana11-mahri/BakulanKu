@@ -43,11 +43,11 @@ test('adding a stall checks the form, then sends it', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Tambah lapak' });
   await sheet.getByRole('button', { name: 'Simpan lapak' }).click();
   await expect(sheet.getByText('Isi nama lapak, paling sedikit 2 huruf.')).toBeVisible();
-  await expect(sheet.getByText('Pilih pasar.')).toBeVisible();
+  await expect(sheet.getByText('Pilih lokasi.')).toBeVisible();
   await sheet.getByLabel('Nama lapak').fill('Lapak Dua');
-  await sheet.getByLabel('Pasar').selectOption({ label: 'Pasar Baru, Kota' });
+  await sheet.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Pasar Baru, Kota' });
   await sheet.getByLabel('Jenis dagangan').selectOption({ label: 'Sembako' });
-  await sheet.getByLabel('Nomor los').fill('B-12');
+  await sheet.getByLabel('Patokan atau nomor lapak').fill('B-12');
   await sheet.getByRole('button', { name: 'Simpan lapak' }).click();
   await expect.poll(() => sent).toEqual({ name: 'Lapak Dua', marketId: id(300), goodsCategory: 'sembako', stall: 'B-12' });
 });

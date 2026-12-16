@@ -22,7 +22,7 @@ const STALE = ['sudah_diproses', 'sudah_diverifikasi', 'pendaftaran_tidak_ditemu
 const CANCEL_PRESETS = ['Tidak pernah mengisi kode', 'Salah nomor atau daftar ganda'];
 /** The server removes a registration without a code after this many days (migration 0009). */
 const CODE_WAIT_DAYS = 7;
-const REJECT_PRESETS = ['Data belum lengkap', 'Duplikat lapak', 'Di luar jangkauan pasar'];
+const REJECT_PRESETS = ['Data belum lengkap', 'Duplikat lapak', 'Di luar jangkauan wilayah'];
 
 function initials(name: string): string {
   return name
@@ -143,8 +143,8 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   const details: [string, string][] = [
     ['Nama pendaftar', registration.name],
     ['Nomor WhatsApp', registration.phone],
-    ['Pasar', registration.isNewMarket ? `${registration.marketName}, ${registration.customMarketCity} (belum terdaftar)` : registration.marketName],
-    ['Los / blok', registration.stall ?? 'Tidak diisi'],
+    ['Lokasi', registration.isNewMarket ? `${registration.marketName}, ${registration.customMarketCity} (belum terdaftar)` : registration.marketName],
+    ['Patokan / nomor lapak', registration.stall ?? 'Tidak diisi'],
     ['Jenis dagangan', GOODS_LABELS[registration.goodsCategory]],
     ['Kode referral', registration.referralCode ?? 'Tidak ada'],
     ['Waktu daftar', formatTime(registration.createdAt)],
@@ -270,7 +270,7 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
             </div>
           ))}
           <div className="flex items-center justify-between gap-4 py-2">
-            <dt className="text-sm text-muted-foreground">Lokasi lapak</dt>
+            <dt className="text-sm text-muted-foreground">Titik di peta</dt>
             <dd className="text-right text-sm font-semibold">
               {osmUrl ? (
                 <a

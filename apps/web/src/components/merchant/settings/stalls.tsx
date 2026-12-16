@@ -38,7 +38,7 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
     event.preventDefault();
     const found: Partial<Record<keyof Form, string>> = {};
     if (form.name.trim().length < 2) found.name = 'Isi nama lapak, paling sedikit 2 huruf.';
-    if (!form.marketId) found.marketId = 'Pilih pasar.';
+    if (!form.marketId) found.marketId = 'Pilih lokasi.';
     if (!form.goodsCategory) found.goodsCategory = 'Pilih jenis dagangan.';
     if (form.phone.trim() && !phoneSchema.safeParse(form.phone).success) found.phone = 'Nomor WhatsApp tidak valid. Contoh: 081234567890.';
     setErrors(found);
@@ -88,11 +88,11 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField subtle label="Nama lapak" placeholder="Contoh: Sayur Bu Sri 2" value={form.name} error={errors.name} maxLength={80} onChange={(e) => set('name')(e.target.value)} />
         {markets.error ? <ErrorBlock error={markets.error} onRetry={markets.reload} retrying={markets.loading} /> : null}
-        <SelectField label="Pasar" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
-          options={[{ value: '', label: markets.data ? 'Pilih pasar…' : 'Memuat pasar…' }, ...(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))]} />
+        <SelectField label="Lokasi" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
+          options={[{ value: '', label: markets.data ? 'Pilih lokasi…' : 'Memuat lokasi…' }, ...(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))]} />
         <SelectField label="Jenis dagangan" value={form.goodsCategory} onChange={set('goodsCategory')} error={errors.goodsCategory}
           options={[{ value: '', label: 'Pilih jenis dagangan' }, ...GOODS_CATEGORIES.map((c) => ({ value: c, label: GOODS_LABELS[c] }))]} />
-        <TextField subtle label="Nomor los" optional placeholder="Contoh: B-12" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />
+        <TextField subtle label="Patokan atau nomor lapak" optional placeholder="Contoh: B-12 atau depan Alfamart" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />
         <TextField subtle label="Nomor WhatsApp lapak" optional type="tel" inputMode="tel" autoComplete="off" placeholder="Kosong berarti nomor lapak utama" value={form.phone} error={errors.phone}
           onChange={(e) => set('phone')(e.target.value)} />
         {submitError ? <FormError message={errorMessage(submitError)} /> : null}

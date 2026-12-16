@@ -23,8 +23,8 @@ async function fill(page: Page) {
   await page.getByLabel('Nama Anda').fill('Sri Wahyuni');
   await page.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
   await page.getByLabel('Nama toko').fill('Sayur Bu Sri');
-  await page.getByLabel('Pasar').selectOption({ label: 'Pasar Legi (Solo)' });
-  await page.getByLabel('Los atau blok').fill('B-12');
+  await page.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Pasar Legi (Solo)' });
+  await page.getByLabel('Patokan atau nomor lapak').fill('B-12');
   await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
 }
 const send = (page: Page) => page.getByRole('button', { name: 'Lanjut ke foto lapak' }).click();
@@ -48,13 +48,13 @@ test('signs a merchant up in four steps with location and stall photo, keeping n
   await page.screenshot({ path: `${SCREENSHOTS}/daftar-360.png`, fullPage: true });
 
   await send(page);
-  await expect(page.getByText('Pilih pasar tempat Anda berjualan.')).toBeVisible();
+  await expect(page.getByText('Pilih lokasi tempat Anda berjualan.')).toBeVisible();
   await expect(page.getByLabel('Nama Anda')).toBeFocused();
   expect(calls.some((c) => c.key === `POST ${R}`)).toBe(false);
   await checkScreen(page);
 
   await fill(page);
-  await expect(page.getByText('Lokasi lapak tampil di peta "Cari lapak" supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.')).toBeVisible();
+  await expect(page.getByText('Titik ini tampil di peta "Cari lapak" supaya pembeli bisa menemukan lapak Anda. Boleh dikosongkan, dan bisa diubah nanti di Profil.')).toBeVisible();
   await page.getByRole('button', { name: 'Pakai lokasi saya sekarang' }).click();
   await expect(page.getByText('Lokasi tersimpan')).toBeVisible();
   await send(page);
@@ -242,10 +242,10 @@ test('lets the visitor enter a market name and city manually when not listed', a
   await page.getByLabel('Nama Anda').fill('Sri Wahyuni');
   await page.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
   await page.getByLabel('Nama toko').fill('Sayur Bu Sri');
-  await page.getByLabel('Pasar').selectOption({ label: 'Pasar belum terdaftar (isi manual)' });
-  await expect(page.getByLabel('Nama pasar')).toBeVisible();
+  await page.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Lokasi belum terdaftar (isi manual)' });
+  await expect(page.getByLabel('Nama lokasi')).toBeVisible();
   await expect(page.getByLabel('Kota / kabupaten')).toBeVisible();
-  await page.getByLabel('Los atau blok').fill('Los 7 blok C');
+  await page.getByLabel('Patokan atau nomor lapak').fill('Los 7 blok C');
   await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
 
   await send(page);
@@ -253,7 +253,7 @@ test('lets the visitor enter a market name and city manually when not listed', a
   await expect(page.getByText('Isi nama kota atau kabupaten, minimal 2 huruf.')).toBeVisible();
   expect(calls.some((c) => c.key === `POST ${R}`)).toBe(false);
 
-  await page.getByLabel('Nama pasar').fill('Pasar Wage');
+  await page.getByLabel('Nama lokasi').fill('Pasar Wage');
   await page.getByLabel('Kota / kabupaten').fill('Banyumas');
   await checkScreen(page);
   await send(page);

@@ -33,7 +33,7 @@ export const privacyPage: InfoPageContent = {
       body: (
         <>
           <P>
-            BakulanKu adalah aplikasi untuk lapak dan toko di pasar. Pembeli memesan lewat link toko, pedagang mengonfirmasi
+            BakulanKu adalah aplikasi untuk lapak dan toko kecil. Pembeli memesan lewat link toko, pedagang mengonfirmasi
             harga, lalu uang masuk dan pengeluaran tercatat otomatis.
           </P>
           <P>BakulanKu dikelola oleh <Fact name="operator" />, beralamat di <Fact name="officeAddress" />.</P>
@@ -68,8 +68,8 @@ export const privacyPage: InfoPageContent = {
           </List>
           <Sub>Kalau Anda berdagang atau bekerja di toko</Sub>
           <List>
-            <Item>Data pendaftaran: nama, nomor WhatsApp, nama toko, pasar, jenis dagangan, dan kode referral bila ada.</Item>
-            <Item>Data toko: nama dan link toko, nomor los, nomor WhatsApp toko, dan jam buka.</Item>
+            <Item>Data pendaftaran: nama, nomor WhatsApp, nama toko, lokasi, jenis dagangan, dan kode referral bila ada.</Item>
+            <Item>Data toko: nama dan link toko, patokan atau nomor lapak, nomor WhatsApp toko, dan jam buka.</Item>
             <Item>
               Titik lokasi lapak di peta, bila Anda mengisinya, serta pengaturan kirim (jangkauan dan ongkir). Titik ini
               terlihat oleh pembeli di peta &quot;Cari lapak&quot; dan dipakai untuk menghitung jarak kirim.
@@ -171,7 +171,7 @@ export const privacyPage: InfoPageContent = {
               tercatat.
             </Item>
             <Item>
-              <strong>Koordinator pasar</strong> hanya melihat status dan aktivitas pedagang, tidak melihat uang masuk
+              <strong>Koordinator lokasi</strong> hanya melihat status dan aktivitas pedagang, tidak melihat uang masuk
               atau laporan.
             </Item>
           </List>

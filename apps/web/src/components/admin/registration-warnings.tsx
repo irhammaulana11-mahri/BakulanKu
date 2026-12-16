@@ -17,7 +17,7 @@ function warningText(warning: Warning): string {
     case 'perangkat_sama':
       return 'Beberapa pendaftaran datang dari tempat yang sama dalam 24 jam.';
     case 'tanpa_titik_lokasi':
-      return 'Pendaftar tidak mengirim lokasi lapak.';
+      return 'Pendaftar tidak mengirim titik di peta.';
   }
 }
 

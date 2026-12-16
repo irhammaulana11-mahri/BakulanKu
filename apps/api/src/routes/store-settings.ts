@@ -74,7 +74,7 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
       };
       if (body.marketId !== undefined) {
         const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
-        if (!market) return refuse(404, 'pasar_tidak_ada', 'Pasar tidak ditemukan.', 'pasar_tidak_ada');
+        if (!market) return refuse(404, 'pasar_tidak_ada', 'Lokasi tidak ditemukan.', 'pasar_tidak_ada');
       }
       if (body.name !== undefined
         && (await tx.execute<{ taken: boolean }>(sql`select nama_toko_dipakai(${body.name}, ${storeId}) as taken`)).rows[0]?.taken) {

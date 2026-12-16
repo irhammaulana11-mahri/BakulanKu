@@ -86,6 +86,6 @@ test('keeps its own words and leaves out the e-mail when the admin set nothing',
   await page.goto('/bantuan');
   const footer = page.getByRole('contentinfo');
   await expect(footer.getByRole('link', { name: 'BakulanKu', exact: true })).toBeVisible();
-  await expect(footer).toContainText('Digitalisasi lapak pasar');
+  await expect(footer).toContainText('Digitalisasi lapak dan toko kecil');
   await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
 });
