@@ -13,12 +13,13 @@ import {
   Server,
   ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isAccessLost } from '@/app/(admin)/admin/access';
 import { formatTime } from '@/app/(admin)/admin/labels';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
@@ -27,11 +28,21 @@ import {
   BACKUP_KIND_LABELS,
   BACKUP_STATUS_LABELS,
   BACKUP_STATUS_TONES,
+  VERIFICATION_STATUS_LABELS,
+  VERIFICATION_STATUS_TONES,
+  canVerifyBackup,
   formatBackupSize,
+  formatRetentionSummary,
+  formatScheduleTimes,
   hasRunningBackup,
+  hasRunningVerification,
+  schedulerWarningMessage,
   staleWarningMessage,
+  type BackupItem,
   type BackupList,
+  type BackupSettings,
 } from './backup-format';
+import { BackupSettingsCard } from './backup-settings-card';
 import { ConfirmDialog } from './confirm-dialog';
 import { useWide } from './use-wide';
 
@@ -56,17 +67,51 @@ function formatWibDateParts(iso: string): { date: string; time: string } {
   return { date, time: `Pukul ${time.replace(':', '.')} WIB` };
 }
 
-/** Admin database backup status, manual trigger, and history list. */
+function VerificationStatusCell({ item }: { item: BackupItem }) {
+  if (!item.verification) {
+    return <span className="text-xs text-muted-foreground">Belum diperiksa</span>;
+  }
+  return (
+    <div className="space-y-1">
+      <Badge tone={VERIFICATION_STATUS_TONES[item.verification.status]}>
+        {VERIFICATION_STATUS_LABELS[item.verification.status]}
+      </Badge>
+      {item.verification.checkedAt && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {formatTime(item.verification.checkedAt)}
+        </p>
+      )}
+      {item.verification.note && (
+        <p className="text-xs text-muted-foreground break-words">{item.verification.note}</p>
+      )}
+    </div>
+  );
+}
+
+/** Admin database backup status, schedule/retention settings, verification, and history list. */
 export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const wide = useWide();
   const { data, error, loading, reload, setData } = useLoad(
     (signal) => api.request('getAdminBackups', { signal }),
     'admin-backups',
   );
+  const {
+    data: settings,
+    error: settingsError,
+    loading: settingsLoading,
+    reload: reloadSettings,
+    setData: setSettings,
+  } = useLoad(
+    (signal) => api.request('getAdminBackupSettings', { signal }),
+    'admin-backup-settings',
+  );
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [requestError, setRequestError] = useState<string>();
   const [requestedSuccess, setRequestedSuccess] = useState(false);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string>();
   const [pageSize, setPageSize] = useState<number>(10);
   const [page, setPage] = useState<number>(1);
 
@@ -74,12 +119,23 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
     if (error && isAccessLost(error)) onAccessLost(error);
   }, [error, onAccessLost]);
 
+  useEffect(() => {
+    if (settingsError && isAccessLost(settingsError)) onAccessLost(settingsError);
+  }, [settingsError, onAccessLost]);
+
   const items = data?.items ?? [];
   const activeBackup = hasRunningBackup(items);
+  const activeVerification = hasRunningVerification(items);
+  const shouldPoll = activeBackup || activeVerification;
+
+  const refreshAll = useCallback(() => {
+    reload();
+    reloadSettings();
+  }, [reload, reloadSettings]);
 
   useAdminRefresh({
-    onRefresh: reload,
-    loading,
+    onRefresh: refreshAll,
+    loading: loading || settingsLoading,
     note: 'Waktu ditampilkan menurut WIB.',
     action: {
       label: 'Backup Sekarang',
@@ -95,8 +151,11 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
   useEffect(() => {
     if (!activeBackup) {
       setRequestedSuccess(false);
-      return;
     }
+  }, [activeBackup]);
+
+  useEffect(() => {
+    if (!shouldPoll) return;
 
     let timer: ReturnType<typeof setInterval> | null = null;
     let controller: AbortController | null = null;
@@ -144,7 +203,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
       stopTimer();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [activeBackup, onAccessLost, setData]);
+  }, [shouldPoll, onAccessLost, setData]);
 
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -179,6 +238,35 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
     }
   }
 
+  async function requestVerification(backupId: string) {
+    setVerifyingId(backupId);
+    setVerifyError(undefined);
+    try {
+      const updated = await api.request('verifyAdminBackup', { params: { backupId } });
+      if (data) {
+        setData({
+          ...data,
+          items: data.items.map((item) => (item.id === updated.id ? updated : item)),
+        });
+      } else {
+        reload();
+      }
+    } catch (err) {
+      if (isAccessLost(err)) {
+        onAccessLost(err);
+      } else {
+        setVerifyError(errorMessage(err));
+      }
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
+  function handleSettingsSaved(saved: BackupSettings) {
+    setSettings(saved);
+    reload();
+  }
+
   if (loading && !data) {
     return <StatusBlock kind="loading" title="Memuat riwayat cadangan…" />;
   }
@@ -189,23 +277,28 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
   if (!data) return null;
 
+  const { summary } = data;
   const latestSuccessItem = items.find((item) => item.status === 'berhasil' && item.sizeBytes !== null);
-  const totalBytes = items.reduce((sum, item) => sum + (item.sizeBytes ?? 0), 0);
   const warning = staleWarningMessage(data.stale, data.lastSuccessAt);
+  const schedulerWarning = schedulerWarningMessage(summary.schedulerAlive, summary.schedulerSeenAt);
   const lastSuccessParts = data.lastSuccessAt ? formatWibDateParts(data.lastSuccessAt) : null;
+  const nextRunParts = summary.nextRunAt ? formatWibDateParts(summary.nextRunAt) : null;
+  const scheduleEnabled = settings ? settings.enabled : summary.scheduleEnabled;
   const startRow = items.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endRow = Math.min(items.length, safePage * pageSize);
 
   return (
     <div className="space-y-5">
-      {/* 4 Stat Cards */}
+      {/* 4 Stat Cards from summary */}
       <section aria-label="Ringkasan pencadangan" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Backup Tersimpan</p>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">{items.length}</p>
+            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Ukuran Tersimpan</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
+              {summary.storedBytes > 0 ? formatBackupSize(summary.storedBytes) : '0 B'}
+            </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              {totalBytes > 0 ? `Total ${formatBackupSize(totalBytes)}` : 'Belum ada berkas'}
+              {items.length} catatan{latestSuccessItem ? ` · Terbaru ${formatBackupSize(latestSuccessItem.sizeBytes)}` : ''}
             </p>
           </div>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
@@ -220,7 +313,8 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
               {lastSuccessParts ? lastSuccessParts.date : 'Belum ada'}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              {lastSuccessParts ? lastSuccessParts.time : 'Belum pernah tercatat'}
+              {lastSuccessParts ? lastSuccessParts.time : 'Belum pernah tercatat'} ·{' '}
+              {activeBackup ? 'Berjalan' : data.stale ? 'Perlu cek' : 'Terjaga'}
             </p>
           </div>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-success text-primary-foreground">
@@ -230,9 +324,19 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Jadwal Otomatis</p>
-            <p className="mt-1 text-xl font-extrabold text-primary-strong">3× sehari</p>
-            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">01.30, 11.30, 18.30 WIB</p>
+            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Jadwal Berikutnya</p>
+            <p className="mt-1 truncate text-xl font-extrabold tabular-nums text-primary-strong">
+              {scheduleEnabled && nextRunParts
+                ? nextRunParts.time
+                : scheduleEnabled
+                  ? 'Terjadwal'
+                  : 'Nonaktif'}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              {scheduleEnabled && nextRunParts
+                ? `${nextRunParts.date}${settings ? ` · ${settings.times.length}× sehari` : ''}`
+                : 'Jadwal otomatis dimatikan'}
+            </p>
           </div>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <CalendarClock aria-hidden className="size-5" />
@@ -241,12 +345,12 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Status Cadangan</p>
-            <p className="mt-1 text-xl font-extrabold text-foreground">
-              {activeBackup ? 'Berjalan' : data.stale ? 'Perlu cek' : 'Terjaga'}
+            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Disk Bebas &amp; Database</p>
+            <p className="mt-1 text-xl font-extrabold tabular-nums text-foreground">
+              {summary.diskFreeBytes !== null ? formatBackupSize(summary.diskFreeBytes) : 'Belum tercatat'}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              {latestSuccessItem ? `Terbaru ${formatBackupSize(latestSuccessItem.sizeBytes)}` : 'Database utama'}
+              Ukuran DB: {summary.databaseSizeBytes !== null ? formatBackupSize(summary.databaseSizeBytes) : 'Belum tercatat'}
             </p>
           </div>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-primary-strong">
@@ -256,6 +360,19 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
       </section>
 
       {/* Alerts */}
+      {schedulerWarning && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl border border-primary-strong/30 bg-primary-soft p-4 text-sm font-semibold text-primary-strong"
+        >
+          <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            {schedulerWarning}
+            {summary.schedulerSeenAt ? ` Terakhir melapor: ${formatTime(summary.schedulerSeenAt)}.` : ''}
+          </span>
+        </div>
+      )}
+
       {warning && (
         <div
           role="alert"
@@ -277,37 +394,60 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
       )}
 
       {requestError && <FormError message={requestError} />}
+      {verifyError && <FormError message={verifyError} />}
 
       {/* 2-Column Info & Procedure Grid */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="rounded-2xl border bg-card p-5 shadow-card lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
                 <Server aria-hidden className="size-4" />
               </span>
               <div>
-                <h2 className="text-base font-extrabold text-foreground">Backup Otomatis & Lokasi Server</h2>
+                <h2 className="text-base font-extrabold text-foreground">Backup Otomatis &amp; Lokasi Server</h2>
                 <p className="text-xs text-muted-foreground">
-                  Dijalankan server sesuai jadwal (WIB). Cadangan lama dibersihkan otomatis sesuai retensi.
+                  Dijalankan server sesuai jadwal (WIB). Cadangan lama dibersihkan otomatis sesuai batas simpan.
                 </p>
               </div>
             </div>
-            <Badge tone={activeBackup ? 'warning' : 'success'}>
-              {activeBackup ? 'Proses berjalan' : 'Aktif'}
+            <Badge tone={activeBackup ? 'warning' : scheduleEnabled ? 'success' : 'neutral'}>
+              {activeBackup ? 'Proses berjalan' : scheduleEnabled ? 'Aktif' : 'Nonaktif'}
             </Badge>
           </div>
 
           <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-surface/60 p-3">
               <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Frekuensi</dt>
-              <dd className="mt-1 text-sm font-bold text-foreground">3× setiap hari</dd>
-              <dd className="mt-0.5 text-xs text-muted-foreground tabular-nums">01.30, 11.30, 18.30 WIB</dd>
+              <dd className="mt-1 text-sm font-bold text-foreground">
+                {settings
+                  ? settings.enabled
+                    ? `${settings.times.length}× setiap hari`
+                    : 'Nonaktif'
+                  : summary.scheduleEnabled
+                    ? 'Terjadwal'
+                    : 'Nonaktif'}
+              </dd>
+              <dd className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                {settings
+                  ? settings.enabled
+                    ? `${formatScheduleTimes(settings.times)} WIB`
+                    : 'Jadwal otomatis dimatikan'
+                  : settingsError
+                    ? 'Gagal memuat jam jadwal'
+                    : 'Memuat jadwal…'}
+              </dd>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3">
-              <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Retensi</dt>
+              <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Batas Simpan</dt>
               <dd className="mt-1 text-sm font-bold text-foreground">Bertingkat</dd>
-              <dd className="mt-0.5 text-xs text-muted-foreground">3 hari penuh · 2 mgg · 2 bln</dd>
+              <dd className="mt-0.5 text-xs text-muted-foreground">
+                {settings
+                  ? formatRetentionSummary(settings)
+                  : settingsError
+                    ? 'Gagal memuat batas simpan'
+                    : 'Memuat batas simpan…'}
+              </dd>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3">
               <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Akses Berkas</dt>
@@ -330,16 +470,26 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
             <h2 className="text-base font-extrabold">Prosedur Pemulihan Aman</h2>
           </div>
           <ol className="mt-3 space-y-1.5 text-xs leading-relaxed text-foreground">
-            <li>1. File cadangan berisi data semua toko sehingga hanya dapat diambil langsung dari server.</li>
-            <li>2. Verifikasi checksum dan isi dump sebelum menjalankan pemulihan database.</li>
+            <li>1. Berkas cadangan berisi data semua toko sehingga hanya dapat diakses langsung dari server.</li>
+            <li>2. Periksa keutuhan berkas dari menu ini sebelum melakukan tindakan pemulihan di server.</li>
             <li>3. Buat cadangan pengaman kondisi terakhir lebih dulu sebelum menimpa data.</li>
-            <li>4. Jalankan uji pemulihan berkala menggunakan <code className="rounded bg-card px-1 py-0.5 font-mono">restore-test.sh</code>.</li>
+            <li>4. Jalankan uji pemulihan berkala di server menggunakan <code className="rounded bg-card px-1 py-0.5 font-mono">restore-test.sh</code>.</li>
           </ol>
           <p className="mt-3 text-xs font-semibold text-success-strong">
             Simpan salinan cadangan di luar server secara berkala untuk mitigasi bencana.
           </p>
         </div>
       </section>
+
+      {/* Schedule & Retention Settings Panel */}
+      <BackupSettingsCard
+        settings={settings}
+        loading={settingsLoading}
+        error={settingsError}
+        onRetry={reloadSettings}
+        onSaved={handleSettingsSaved}
+        onAccessLost={onAccessLost}
+      />
 
       {/* History Table */}
       <section aria-labelledby="riwayat-pencadangan" className="overflow-hidden rounded-2xl border bg-card shadow-card">
@@ -366,7 +516,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
               <caption className="sr-only">Riwayat pencadangan database</caption>
               <thead className="border-b bg-surface">
                 <tr>
-                  {['Waktu', 'Jenis', 'Berkas', 'Ukuran', 'Status', 'Keterangan'].map((name) => (
+                  {['Waktu', 'Jenis', 'Berkas', 'Ukuran', 'Status', 'Verifikasi', 'Keterangan', 'Aksi'].map((name) => (
                     <th key={name} scope="col" className="px-4 py-3 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
                       {name}
                     </th>
@@ -374,58 +524,118 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {pagedItems.map((item) => (
-                  <tr key={item.id} className="align-top transition-colors hover:bg-surface/80">
-                    <td className="px-4 py-3 text-sm font-semibold whitespace-nowrap tabular-nums text-foreground">
-                      {formatTime(item.finishedAt ?? item.startedAt ?? item.requestedAt)}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <Badge tone={item.kind === 'manual' ? 'neutral' : 'success'}>
-                        {BACKUP_KIND_LABELS[item.kind]}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs break-all text-muted-foreground">
-                      {item.fileName ?? '-'}
-                    </td>
-                    <td className="px-4 py-3 text-sm font-bold whitespace-nowrap tabular-nums text-foreground">
-                      {formatBackupSize(item.sizeBytes)}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <Badge tone={BACKUP_STATUS_TONES[item.status]}>{BACKUP_STATUS_LABELS[item.status]}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-sm break-words">
-                      {item.status === 'gagal' && item.error ? (
-                        <span className="font-medium text-destructive">{item.error}</span>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {pagedItems.map((item) => {
+                  const verifiable = canVerifyBackup(item);
+                  const isVerifying =
+                    verifyingId === item.id ||
+                    item.verification?.status === 'diminta' ||
+                    item.verification?.status === 'berjalan';
+
+                  return (
+                    <tr key={item.id} className="align-top transition-colors hover:bg-surface/80">
+                      <td className="px-4 py-3 text-sm font-semibold whitespace-nowrap tabular-nums text-foreground">
+                        {formatTime(item.finishedAt ?? item.startedAt ?? item.requestedAt)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <Badge tone={item.kind === 'manual' ? 'neutral' : 'success'}>
+                          {BACKUP_KIND_LABELS[item.kind]}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        <div className="space-y-1">
+                          <span className={`block font-mono break-all ${item.fileRemoved ? 'line-through opacity-75' : ''}`}>
+                            {item.fileName ?? '-'}
+                          </span>
+                          {item.fileRemoved && <Badge tone="neutral">Berkas sudah dihapus</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm font-bold whitespace-nowrap tabular-nums text-foreground">
+                        {formatBackupSize(item.sizeBytes)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <Badge tone={BACKUP_STATUS_TONES[item.status]}>{BACKUP_STATUS_LABELS[item.status]}</Badge>
+                      </td>
+                      <td className="px-4 py-3">
+                        <VerificationStatusCell item={item} />
+                      </td>
+                      <td className="px-4 py-3 text-sm break-words">
+                        {item.status === 'gagal' && item.error ? (
+                          <span className="font-medium text-destructive">{item.error}</span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {verifiable ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            loading={isVerifying}
+                            disabled={isVerifying}
+                            aria-label={`Periksa cadangan ${item.fileName ?? item.id}`}
+                            onClick={() => requestVerification(item.id)}
+                          >
+                            Periksa
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         ) : (
           <ul className="divide-y">
-            {pagedItems.map((item) => (
-              <li key={item.id} className="space-y-2 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-bold text-foreground">{BACKUP_KIND_LABELS[item.kind]}</p>
-                  <Badge tone={BACKUP_STATUS_TONES[item.status]}>{BACKUP_STATUS_LABELS[item.status]}</Badge>
-                </div>
-                <p className="text-sm tabular-nums text-muted-foreground">
-                  {formatTime(item.finishedAt ?? item.startedAt ?? item.requestedAt)} · {formatBackupSize(item.sizeBytes)}
-                </p>
-                {item.fileName && (
-                  <p className="font-mono text-xs break-all text-muted-foreground">{item.fileName}</p>
-                )}
-                {item.status === 'gagal' && item.error && (
-                  <p className="rounded-lg bg-primary-soft px-3 py-2 text-xs font-semibold break-words text-primary-strong">
-                    {item.error}
+            {pagedItems.map((item) => {
+              const verifiable = canVerifyBackup(item);
+              const isVerifying =
+                verifyingId === item.id ||
+                item.verification?.status === 'diminta' ||
+                item.verification?.status === 'berjalan';
+
+              return (
+                <li key={item.id} className="space-y-2.5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-foreground">{BACKUP_KIND_LABELS[item.kind]}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {item.fileRemoved && <Badge tone="neutral">Berkas sudah dihapus</Badge>}
+                      <Badge tone={BACKUP_STATUS_TONES[item.status]}>{BACKUP_STATUS_LABELS[item.status]}</Badge>
+                    </div>
+                  </div>
+                  <p className="text-sm tabular-nums text-muted-foreground">
+                    {formatTime(item.finishedAt ?? item.startedAt ?? item.requestedAt)} · {formatBackupSize(item.sizeBytes)}
                   </p>
-                )}
-              </li>
-            ))}
+                  {item.fileName && (
+                    <p className={`font-mono text-xs break-all text-muted-foreground ${item.fileRemoved ? 'line-through opacity-75' : ''}`}>
+                      {item.fileName}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <VerificationStatusCell item={item} />
+                    {verifiable && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        loading={isVerifying}
+                        disabled={isVerifying}
+                        aria-label={`Periksa cadangan ${item.fileName ?? item.id}`}
+                        onClick={() => requestVerification(item.id)}
+                      >
+                        Periksa
+                      </Button>
+                    )}
+                  </div>
+                  {item.status === 'gagal' && item.error && (
+                    <p className="rounded-lg bg-primary-soft px-3 py-2 text-xs font-semibold break-words text-primary-strong">
+                      {item.error}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
 
