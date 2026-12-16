@@ -199,6 +199,64 @@ describe('the deploy scripts', () => {
   });
 });
 
+describe('rotate-backups.sh', () => {
+  const NOW = String(Date.UTC(2026, 11, 16, 5, 0, 0) / 1000); // 16 Dec 2026 05:00 UTC
+  const dump = (stamp: string) => `db/bakulanku-${stamp}.dump`;
+  const etc = (stamp: string) => `config/etc-${stamp}.tar.gz`;
+  const run = (stamps: string[]) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bk-rotate-'));
+    for (const sub of ['db', 'config']) mkdirSync(path.join(dir, 'backup', sub), { recursive: true });
+    for (const stamp of stamps) for (const file of [dump(stamp), etc(stamp)]) writeFileSync(path.join(dir, 'backup', file), 'x');
+    const result = spawnSync('bash', [path.join(root, 'deploy/rotate-backups.sh')], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, TZ: 'UTC', BK_DATA_DIR: dir, BK_SKIP_MOUNT_CHECK: '1', BK_NOW: NOW, BK_ETC_DIR: path.join(dir, 'etc') },
+    });
+    return { dir, result, has: (stamp: string) => existsSync(path.join(dir, 'backup', dump(stamp))), hasEtc: (stamp: string) => existsSync(path.join(dir, 'backup', etc(stamp))) };
+  };
+
+  it('keeps every backup of the last 3 days, the newest of each day up to 14 days, the newest of each week after that', () => {
+    const recent = ['20261216-013000', '20261215-183000', '20261215-113000', '20261214-013000'];
+    const dayOld = ['20261211-183000', '20261211-113000', '20261211-013000'];
+    const weekOld = ['20261107-013000', '20261106-013000'];
+    const tooOld = ['20260906-013000'];
+    const { result, has, hasEtc } = run([...recent, ...dayOld, ...weekOld, ...tooOld]);
+    expect(result.status, result.stderr).toBe(0);
+    for (const stamp of recent) expect(has(stamp), stamp).toBe(true);
+    expect(has('20261211-183000')).toBe(true);
+    expect(has('20261211-113000')).toBe(false);
+    expect(has('20261211-013000')).toBe(false);
+    expect(has('20261107-013000')).toBe(true);
+    expect(has('20261106-013000')).toBe(false);
+    expect(has('20260906-013000')).toBe(false);
+    expect(hasEtc('20261211-113000')).toBe(false);
+    expect(hasEtc('20261211-183000')).toBe(true);
+  });
+
+  it('never leaves fewer than the 2 newest backups, however old they are', () => {
+    const { result, has } = run(['20260301-013000', '20260228-013000', '20260101-013000']);
+    expect(result.status, result.stderr).toBe(0);
+    expect(has('20260301-013000')).toBe(true);
+    expect(has('20260228-013000')).toBe(true);
+    expect(has('20260101-013000')).toBe(false);
+  });
+
+  it('leaves files that are not backups alone', () => {
+    const { dir, result } = run(['20261216-013000']);
+    writeFileSync(path.join(dir, 'backup/db/catatan.txt'), 'x');
+    const again = spawnSync('bash', [path.join(root, 'deploy/rotate-backups.sh')], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, TZ: 'UTC', BK_DATA_DIR: dir, BK_SKIP_MOUNT_CHECK: '1', BK_NOW: NOW, BK_ETC_DIR: path.join(dir, 'etc') },
+    });
+    expect(result.status).toBe(0);
+    expect(again.status, again.stderr).toBe(0);
+    expect(existsSync(path.join(dir, 'backup/db/catatan.txt'))).toBe(true);
+  });
+
+  it('runs from backup.sh only after the dump was read back, and the timer fires three times a day', () => {
+    const backup = read('deploy/backup.sh');
+    expect(backup.indexOf('\n./rotate-backups.sh')).toBeGreaterThan(backup.indexOf('pg_restore --list'));
+    expect(read('deploy/systemd/bakulanku-backup.timer').match(/^OnCalendar=/gm)).toHaveLength(3);
+  });
+});
+
 describe('prune-backups.sh', () => {
   const run = (names: string[], files: string[]) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bk-prune-'));

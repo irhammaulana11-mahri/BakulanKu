@@ -221,7 +221,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
               File cadangan berisi data semua toko, jadi tidak bisa diunduh lewat web. Ambil dari server di{' '}
               <code className="rounded bg-card px-1.5 py-0.5 font-mono text-xs break-all">/srv/data/bakulanku/backup/db</code>.
             </p>
-            <p className="text-muted-foreground">Cadangan disimpan 30 hari terakhir.</p>
+            <p className="text-muted-foreground">Cadangan otomatis berjalan 3 kali sehari (01.30, 11.30, 18.30 WIB). Disimpan semua selama 3 hari terakhir, lalu satu per hari sampai 2 minggu, lalu satu per minggu sampai 2 bulan.</p>
           </div>
         </div>
       </section>

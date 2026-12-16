@@ -1,5 +1,5 @@
 [Unit]
-Description=BakulanKu daily backup
+Description=BakulanKu backup
 RequiresMountsFor=/srv/data
 
 [Service]

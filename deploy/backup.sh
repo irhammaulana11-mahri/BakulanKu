@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Daily (systemd timer) and before every migration. Kept 30 days, on the data disk.
+# Three times a day (systemd timer) and before every migration, on the data disk. Older ones are thinned out by rotate-backups.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -44,7 +44,8 @@ if [ -d "$DATA_DIR/foto" ]; then
   install -d -m 700 "$DATA_DIR/backup/foto"
   cp -a -n "$DATA_DIR/foto/." "$DATA_DIR/backup/foto/"
 fi
-find "$DATA_DIR/backup" -type f \( -name '*.dump' -o -name '*.tar.gz' -o -name '*.part' \) -mtime +30 -delete
+# Only now, with the new dump written and read back: thin out the older ones (see rotate-backups.sh for what stays).
+./rotate-backups.sh
 if [ -n "$row_id" ]; then
   history "update cadangan_database set status = 'berhasil', selesai_pada = now(), ukuran_bytes = :size, nama_berkas = :'name' where id = :'rid'" \
     -v "rid=$row_id" -v "size=$(stat -c %s "$out")" -v "name=$(basename "$out")" > /dev/null

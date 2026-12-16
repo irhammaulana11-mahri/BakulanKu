@@ -15,7 +15,7 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 | `/var/www/bakulanku/app` | penunjuk ke rilis yang sedang berjalan |
 | `/etc/bakulanku` | `app.env`, `worker.env` (login database worker, hanya dibaca layanan worker) dan `migrate.env` (secret, dibuat otomatis) |
 | `/srv/data/bakulanku/foto` | foto produk (`<toko>/<id>.jpg` atau `.webp`), ditulis API; `PHOTO_DIR` di `app.env` |
-| `/srv/data/bakulanku/backup` | backup database dan konfigurasi, disimpan 30 hari; `backup/foto` menyalin foto yang belum ada (foto tidak pernah berubah, jadi salinan itu lengkap) |
+| `/srv/data/bakulanku/backup` | backup database dan konfigurasi, 3 kali sehari; semua disimpan 3 hari, lalu satu per hari sampai 14 hari, lalu satu per minggu sampai 8 minggu, selalu minimal 2 terbaru (`rotate-backups.sh`, hanya jalan setelah dump baru terbaca ulang); `backup/foto` menyalin foto yang belum ada (foto tidak pernah berubah, jadi salinan itu lengkap) |
 
 ## Pencadangan dari menu admin
 Menu **Pencadangan** di panel admin menampilkan riwayat (harian, sebelum migrasi, atas permintaan) dan tombol "Cadangkan sekarang". Aplikasi
@@ -23,7 +23,7 @@ hanya mencatat permintaan di tabel `cadangan_database`; `bakulanku-backup-reques
 membuat dump sebagai root lewat `backup.sh`. File dump **tidak** bisa diunduh lewat web (isinya data semua toko); ambil dari
 `/srv/data/bakulanku/backup/db` lewat server. Server yang sudah terpasang cukup menjalankan `update.sh` (memasang unit baru).
 
-`update.sh` mengambil cadangan `sebelum_migrasi` lebih dulu, dan setelah rilis sehat menghapus cadangan `sebelum_migrasi` yang lebih lama (hanya yang terbaru disimpan, berkas konfigurasi pasangannya ikut). Cadangan harian dan yang diminta dari menu tetap disimpan 30 hari. Riwayat di menu tidak dihapus.
+`update.sh` mengambil cadangan `sebelum_migrasi` lebih dulu, dan setelah rilis sehat menghapus cadangan `sebelum_migrasi` yang lebih lama (hanya yang terbaru disimpan, berkas konfigurasi pasangannya ikut). Cadangan terjadwal dan yang diminta dari menu mengikuti rotasi `rotate-backups.sh` (lihat tabel di atas). Riwayat di menu tidak dihapus.
 
 ## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
 Jalankan sekali, sebelum `update.sh` yang membawa migrasi untuk worker: `sudo /var/www/bakulanku/src/deploy/add-worker-role.sh`.

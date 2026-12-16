@@ -90,7 +90,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
 
       // Honest note without any download claim.
       await expect(page.getByText('/srv/data/bakulanku/backup/db')).toBeVisible();
-      await expect(page.getByText('Cadangan disimpan 30 hari terakhir.')).toBeVisible();
+      await expect(page.getByText(/Cadangan otomatis berjalan 3 kali sehari/)).toBeVisible();
       await expect(page.locator('main').getByRole('button', { name: /unduh/i })).toHaveCount(0);
       await expect(page.locator('main').getByRole('link', { name: /unduh/i })).toHaveCount(0);
 
