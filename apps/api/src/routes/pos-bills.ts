@@ -4,9 +4,11 @@
  */
 import { schema as s, storeCanTakeOrder, type Transaction } from '@bakulanku/db';
 import { MAX_OPEN_BILLS, parseQuantity, sumRupiah, type apiSchema } from '@bakulanku/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { hashSessionToken } from '../session';
+import { trimDecimal } from '../store-time';
 import type { Handler } from './auth';
 import { fail } from './errors';
 import { view, views } from './merchant-orders';
@@ -14,10 +16,13 @@ import { takeFromStock } from './pickups';
 import { checkShelf, priceLines } from './pos-sales';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
+const BILL_CANCEL_ACTION = 'kasir.bill_dibatalkan';
+
 const notAvailable: Handler = async (_request, reply) => fail(reply, 501, 'belum_tersedia', 'Fitur ini belum tersedia.');
 
 type OpenBody = z.infer<typeof apiSchema.posBillOpenBody>;
 type ItemsBody = z.infer<typeof apiSchema.posBillItemsBody>;
+type ReasonBody = z.infer<typeof apiSchema.reasonBody>;
 
 /** Locks a bill of this store that is still open, so two requests on the same bill take turns. */
 export async function lockBill(tx: Transaction, storeId: string, orderId: string) {
@@ -42,6 +47,25 @@ export async function recomputeBillTotal(tx: Transaction, orderId: string) {
   return total;
 }
 
+/**
+ * Takes one line off the bill: what left the shelf for it comes back at the cost it left with, and the row stays as cancelled (stock
+ * movements point at it, and a replayed request compares the first batch of lines). The caller holds the bill's lock. A line of a
+ * product that keeps no stock has no movement to reverse and is only marked.
+ */
+export async function returnLineToStock(tx: Transaction, storeId: string, itemId: string, userId: string, reason: string) {
+  const [out] = await tx.select({ movement: s.stockMovements }).from(s.stockMovements)
+    .where(and(eq(s.stockMovements.orderItemId, itemId), eq(s.stockMovements.kind, 'keluar')));
+  if (out) {
+    // Stock rows are locked by whoever changes them; a second lock on a row this request already holds costs nothing.
+    await tx.select({ id: s.productStock.productId }).from(s.productStock).where(eq(s.productStock.productId, out.movement.productId)).for('update');
+    await tx.insert(s.stockMovements).values({
+      storeId, productId: out.movement.productId, kind: 'penyesuaian', quantity: trimDecimal(out.movement.quantity).replace('-', ''),
+      value: -out.movement.value, reason, recordedBy: userId,
+    });
+  }
+  await tx.update(s.orderItems).set({ status: 'dibatalkan', finalQuantity: '0', finalSubtotal: 0 }).where(eq(s.orderItems.id, itemId));
+}
+
 /** Prices and checks the lines, writes them on the bill under the request's key and takes them out of stock. */
 async function putOnBill(tx: Transaction, order: typeof s.orders.$inferSelect, userId: string, today: string, key: string, items: ItemsBody['items']) {
   const lines = await priceLines(tx, order.storeId, today, items);
@@ -51,6 +75,43 @@ async function putOnBill(tx: Transaction, order: typeof s.orders.$inferSelect, u
     .returning({ id: s.orderItems.id });
   await takeFromStock(tx, order, userId, rows.map((r) => r.id));
   await recomputeBillTotal(tx, order.id);
+}
+
+/**
+ * Closes an open bill as cancelled: every line that still stands goes back to stock. A refusal is returned rather than thrown, so the
+ * audit row of the refused attempt is kept (rule 4), as `voidSale` does.
+ */
+async function cancelBill(tx: Transaction, request: FastifyRequest, now: Date) {
+  const { orderId } = request.params as { orderId: string };
+  const { reason } = request.body as ReasonBody;
+  const { store, userId } = context(request);
+  const audit = (result: 'berhasil' | 'ditolak', detail: Record<string, unknown>) => tx.insert(s.auditLogs).values({
+    actorUserId: userId, actorRole: store.role, action: BILL_CANCEL_ACTION, result, category: 'keuangan', storeId: store.storeId,
+    objectType: 'pesanan', objectId: orderId, reason, detail,
+  });
+  const refuse = async (status: number, code: string, answer: string) => {
+    await audit('ditolak', { code });
+    return new Refused(status, code, answer);
+  };
+
+  const [order] = await tx.select().from(s.orders)
+    .where(and(eq(s.orders.id, orderId), eq(s.orders.storeId, store.storeId), eq(s.orders.source, 'kasir'))).for('update');
+  if (!order) return refuse(404, 'bill_tidak_ada', 'Bill tidak ditemukan.');
+  if (order.status !== 'bill_terbuka') return refuse(409, 'bill_sudah_ditutup', 'Bill ini sudah dibayar atau dibatalkan.');
+
+  const standing = await tx.select({ id: s.orderItems.id, productId: s.orderItems.productId }).from(s.orderItems)
+    .where(and(eq(s.orderItems.orderId, orderId), eq(s.orderItems.status, 'tersedia')));
+  const products = [...new Set(standing.map((i) => i.productId).filter((id): id is string => id !== null))];
+  if (products.length > 0) {
+    // In product order, like everyone who changes stock.
+    await tx.select({ id: s.productStock.productId }).from(s.productStock)
+      .where(inArray(s.productStock.productId, products)).orderBy(asc(s.productStock.productId)).for('update');
+  }
+  for (const { id } of standing) await returnLineToStock(tx, store.storeId, id, userId, `Bill Kasir #${order.number} dibatalkan: ${reason}`);
+  await tx.update(s.orders).set({ status: 'dibatalkan', cancelledBy: 'pedagang', cancelReason: reason, updatedAt: now })
+    .where(eq(s.orders.id, orderId));
+  await audit('berhasil', { number: String(order.number), lines: standing.length, total: order.finalTotal });
+  return view(tx, store, orderId);
 }
 
 export function posBillHandlers(deps: StoreDeps): Record<string, Handler> {
@@ -133,8 +194,22 @@ export function posBillHandlers(deps: StoreDeps): Record<string, Handler> {
       return view(tx, store, orderId);
     }),
 
-    [`POST ${M}/pos-bills/:orderId/items/:itemId/cancel`]: notAvailable,
+    [`POST ${M}/pos-bills/:orderId/items/:itemId/cancel`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const { orderId, itemId } = request.params as { orderId: string; itemId: string };
+      const { store, userId } = context(request);
+      const order = await lockBill(tx, store.storeId, orderId);
+      const [item] = await tx.select({ id: s.orderItems.id, status: s.orderItems.status }).from(s.orderItems)
+        .where(and(eq(s.orderItems.id, itemId), eq(s.orderItems.orderId, orderId)));
+      if (!item) throw new Refused(404, 'baris_tidak_ada', 'Barang ini tidak ada di bill.');
+      if (item.status !== 'tersedia') throw new Refused(409, 'baris_sudah_dibatalkan', 'Barang ini sudah dibatalkan.');
+      await returnLineToStock(tx, store.storeId, itemId, userId, `Bill Kasir #${order.number}: barang dibatalkan`);
+      await recomputeBillTotal(tx, orderId);
+      return view(tx, store, orderId);
+    }),
     [`POST ${M}/pos-bills/:orderId/pay`]: notAvailable,
-    [`POST ${M}/pos-bills/:orderId/cancel`]: notAvailable,
+    [`POST ${M}/pos-bills/:orderId/cancel`]: async (request, reply) => {
+      const outcome = await inStore(deps, request, reply, (tx) => cancelBill(tx, request, deps.now()));
+      return outcome instanceof Refused ? fail(reply, outcome.status, outcome.code, outcome.answer) : outcome;
+    },
   };
 }
