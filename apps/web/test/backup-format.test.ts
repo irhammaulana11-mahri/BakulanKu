@@ -19,6 +19,8 @@ function makeItem(overrides: Partial<BackupItem> = {}): BackupItem {
     sizeBytes: 1024,
     fileName: 'bakulanku-20261214.dump',
     error: null,
+    fileRemoved: false,
+    verification: null,
     ...overrides,
   };
 }

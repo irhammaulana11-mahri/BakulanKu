@@ -160,11 +160,12 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
       const created = await api.request('requestAdminBackup');
       setConfirmOpen(false);
       setRequestedSuccess(true);
-      const current: BackupList = data ?? { items: [], lastSuccessAt: null, stale: true };
-      setData({
-        ...current,
-        items: [created, ...current.items.filter((item) => item.id !== created.id)],
-      });
+      if (data) {
+        const current: BackupList = data;
+        setData({ ...current, items: [created, ...current.items.filter((item) => item.id !== created.id)] });
+      } else {
+        reload();
+      }
       setPage(1);
     } catch (err) {
       setConfirmOpen(false);

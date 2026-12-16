@@ -165,6 +165,11 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/admin/backups', tag: 'Admin', summary: 'Riwayat pencadangan database (60 terakhir)', auth: 'admin', success: ok(s.databaseBackupList) },
   { method: 'POST', url: '/v1/admin/backups', tag: 'Admin', summary: 'Minta pencadangan sekarang (satu per waktu, diaudit); dikerjakan oleh server', auth: 'admin',
     success: created(s.databaseBackup), rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  { method: 'GET', url: '/v1/admin/backups/settings', tag: 'Admin', summary: 'Jadwal dan batas simpan pencadangan', auth: 'admin', success: ok(s.backupSettings) },
+  { method: 'PUT', url: '/v1/admin/backups/settings', tag: 'Admin', summary: 'Ubah jadwal (jam WIB) dan batas simpan pencadangan; diaudit, dijalankan oleh server', auth: 'admin',
+    body: s.backupSettingsBody, success: ok(s.backupSettings), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: '/v1/admin/backups/:backupId/verify', tag: 'Admin', summary: 'Minta pemeriksaan keutuhan satu pencadangan (satu per waktu, diaudit); dikerjakan oleh server',
+    auth: 'admin', params: s.params.adminBackup, success: accepted(s.databaseBackup), rateLimit: { max: 10, timeWindow: '10 minutes' } },
 
   /* admin: summary (W-07c). Counts only: no finance, and no order counts (RLS: orders open to an admin only via akses_support). */
   { method: 'GET', url: '/v1/admin/summary', tag: 'Admin', summary: 'Ringkasan angka untuk halaman pertama admin (hari ini menurut WIB)', auth: 'admin',

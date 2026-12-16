@@ -829,12 +829,38 @@ export const databaseBackups = pgTable('cadangan_database', {
   sizeBytes: bigint('ukuran_bytes', { mode: 'number' }),
   fileName: text('nama_berkas'),
   error: text('galat'),
+  sha256: text('sha256'),
+  /** Set by the rotation when it deletes the file; the history row stays. */
+  removedAt: at('berkas_dihapus_pada'),
+  verifyStatus: text('verifikasi_status', { enum: ['diminta', 'berjalan', 'lolos', 'gagal'] }),
+  verifyRequestedBy: uuid('verifikasi_diminta_oleh').references(() => users.id),
+  verifyAt: at('verifikasi_pada'),
+  verifyNote: text('verifikasi_catatan'),
 }, (t) => [
+  check('cadangan_database_verifikasi', sql`${t.verifyStatus} IS NULL OR ${t.verifyStatus} IN ('diminta', 'berjalan', 'lolos', 'gagal')`),
+  uniqueIndex('cadangan_database_satu_verifikasi').on(sql`(true)`).where(sql`${t.verifyStatus} IN ('diminta', 'berjalan')`),
   check('cadangan_database_jenis', sql`${t.kind} IN ('harian', 'manual', 'sebelum_migrasi')`),
   check('cadangan_database_status', sql`${t.status} IN ('diminta', 'berjalan', 'berhasil', 'gagal')`),
   uniqueIndex('cadangan_database_satu_terbuka').on(sql`(true)`).where(sql`${t.status} IN ('diminta', 'berjalan')`),
   index('cadangan_database_waktu').on(t.requestedAt.desc()),
 ]);
+
+/** One row (id 1): when and how long the admin's backup menu says to keep backups. The server scripts report back in the last three columns. */
+export const backupSettings = pgTable('pengaturan_cadangan', {
+  id: smallint('id').primaryKey().default(1),
+  enabled: boolean('aktif').notNull().default(true),
+  /** Hours of the day, "HH:MM" in WIB (Asia/Jakarta). */
+  times: text('jam_jalan').array().notNull().default(sql`'{01:30,11:30,18:30}'`),
+  keepAllDays: integer('simpan_semua_hari').notNull().default(3),
+  keepDailyDays: integer('simpan_harian_hari').notNull().default(17),
+  keepWeeklyDays: integer('simpan_mingguan_hari').notNull().default(73),
+  keepLatest: integer('simpan_terbaru').notNull().default(2),
+  changedBy: uuid('diubah_oleh').references(() => users.id),
+  changedAt: at('diubah_pada'),
+  schedulerSeenAt: at('penjadwal_hidup_pada'),
+  diskFreeBytes: bigint('ruang_disk_bebas_bytes', { mode: 'number' }),
+  databaseSizeBytes: bigint('ukuran_database_bytes', { mode: 'number' }),
+});
 
 /** Append-only, kept at least 5 years. */
 export const auditLogs = pgTable('audit_log', {

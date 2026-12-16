@@ -18,6 +18,11 @@ const summary = {
   dailyActivity: [],
 };
 
+const backupSummary = {
+  scheduleEnabled: true, nextRunAt: '2026-12-15T04:30:00.000Z', storedBytes: 3_145_728, diskFreeBytes: 120_000_000_000,
+  databaseSizeBytes: 40_000_000, schedulerSeenAt: '2026-12-15T00:59:30.000Z', schedulerAlive: true,
+};
+
 const base = {
   'GET /v1/me': (() => ok(apiSchema.meResponse, { user: admin, stores: [] })) as Responder,
   'GET /v1/admin/totp': (() => ok(apiSchema.totpState, { verified: true })) as Responder,
@@ -36,6 +41,8 @@ const historyItems = [
     sizeBytes: 2_621_440,
     fileName: 'bakulanku-20261214-200000.dump',
     error: null,
+    fileRemoved: false,
+    verification: null,
   },
   {
     id: uuid(11),
@@ -47,6 +54,8 @@ const historyItems = [
     sizeBytes: null,
     fileName: null,
     error: 'pg_dump gagal: ruang disk penuh',
+    fileRemoved: false,
+    verification: null,
   },
   {
     id: uuid(12),
@@ -58,6 +67,8 @@ const historyItems = [
     sizeBytes: 524_288,
     fileName: 'bakulanku-pre-0044.dump',
     error: null,
+    fileRemoved: false,
+    verification: null,
   },
 ];
 
@@ -79,6 +90,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
           items: historyItems,
           lastSuccessAt: '2026-12-14T20:00:45.000Z',
           stale: false,
+          summary: backupSummary,
         })) as Responder,
       });
 
@@ -123,6 +135,7 @@ test('shows stale warning when no successful backup in 36 hours', async ({ page 
       items: historyItems,
       lastSuccessAt: '2026-12-12T01:00:00.000Z',
       stale: true,
+      summary: backupSummary,
     })) as Responder,
   });
 
@@ -137,6 +150,7 @@ test('shows empty state and never-backed-up warning when lastSuccessAt is null',
       items: [],
       lastSuccessAt: null,
       stale: true,
+      summary: backupSummary,
     })) as Responder,
   });
 
@@ -158,6 +172,8 @@ test('requests manual backup, polls every 10s while running, and stops polling o
     sizeBytes: null,
     fileName: null,
     error: null,
+    fileRemoved: false,
+    verification: null,
   };
   const finishedItem = {
     ...queuedItem,
@@ -177,12 +193,14 @@ test('requests manual backup, polls every 10s while running, and stops polling o
           items: historyItems,
           lastSuccessAt: '2026-12-14T20:00:45.000Z',
           stale: false,
+          summary: backupSummary,
         });
       }
       return ok(apiSchema.databaseBackupList, {
         items: [finishedItem, ...historyItems],
         lastSuccessAt: finishedItem.finishedAt,
         stale: false,
+        summary: backupSummary,
       });
     }) as Responder,
     'POST /v1/admin/backups': (() => ok(apiSchema.databaseBackup, queuedItem, 201)) as Responder,
@@ -218,6 +236,7 @@ test('shows API 409 error message as-is when a backup is already running', async
       items: historyItems,
       lastSuccessAt: '2026-12-14T20:00:45.000Z',
       stale: false,
+      summary: backupSummary,
     })) as Responder,
     'POST /v1/admin/backups': (() => refused(409, 'cadangan_berjalan', 'Masih ada permintaan cadangan yang menunggu atau berjalan.')) as Responder,
   });
@@ -239,6 +258,7 @@ test('offers retry when loading backup history fails', async ({ page }) => {
         items: historyItems,
         lastSuccessAt: '2026-12-14T20:00:45.000Z',
         stale: false,
+        summary: backupSummary,
       }))) as Responder,
   });
 

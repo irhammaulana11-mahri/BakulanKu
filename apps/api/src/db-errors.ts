@@ -22,9 +22,12 @@ export interface Refusal {
 export const NAME_TAKEN = 'Nama toko ini sudah dipakai lapak lain. Tambahkan ciri khas, misalnya nama Anda atau patokan lokasi.';
 
 export const BACKUP_BUSY = 'Pencadangan sedang diminta atau berjalan. Tunggu sampai selesai.';
+export const BACKUP_VERIFY_BUSY = 'Pemeriksaan pencadangan sedang diminta atau berjalan. Tunggu sampai selesai.';
+export const BACKUP_FILE_GONE = 'Hanya pencadangan yang berhasil dan berkasnya masih ada di server yang bisa diperiksa.';
 
 const BY_CONSTRAINT: Record<string, Refusal> = {
   cadangan_database_satu_terbuka: { status: 409, code: 'cadangan_berjalan', message: BACKUP_BUSY },
+  cadangan_database_satu_verifikasi: { status: 409, code: 'verifikasi_berjalan', message: BACKUP_VERIFY_BUSY },
   toko_nama_unik: { status: 409, code: 'nama_toko_dipakai', message: NAME_TAKEN },
   toko_slug_unique: { status: 409, code: 'slug_dipakai', message: 'Link toko ini sudah dipakai toko lain. Pilih link lain.' },
   pendaftaran_aktif_per_nomor: {

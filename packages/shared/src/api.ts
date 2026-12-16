@@ -50,6 +50,7 @@ export const params = {
   orderId: z.object({ orderId: id }),
   registrationId: z.object({ registrationId: id }),
   adminStoreId: z.object({ targetStoreId: id }),
+  adminBackup: z.object({ backupId: id }),
   adminStoreReview: z.object({ targetStoreId: id, reviewId: id }),
   adminUserId: z.object({ userId: id }),
   storeId: z.object({ storeId: id }),
@@ -283,10 +284,19 @@ export const adminAuditList = list(adminAuditEntry);
  */
 const count = z.int().min(0);
 /* ---------- admin: database backups (the menu shows history and can ask for one more; the dump never leaves through the app) ---------- */
+export const backupVerification = z.object({
+  status: z.enum(['diminta', 'berjalan', 'lolos', 'gagal']),
+  checkedAt: dateTime.nullable(),
+  note: z.string().nullable(),
+});
 export const databaseBackup = z.object({
   id, kind: z.enum(['harian', 'manual', 'sebelum_migrasi']), status: z.enum(['diminta', 'berjalan', 'berhasil', 'gagal']),
   requestedAt: dateTime, startedAt: dateTime.nullable(), finishedAt: dateTime.nullable(),
   sizeBytes: z.int().min(0).nullable(), fileName: z.string().nullable(), error: z.string().nullable(),
+  /** True once the rotation deleted the file: the row stays as history and cannot be verified. */
+  fileRemoved: z.boolean(),
+  /** The newest verification of this backup, or null when none was asked for. */
+  verification: backupVerification.nullable(),
 });
 export const databaseBackupList = z.object({
   items: z.array(databaseBackup).max(60),
@@ -294,6 +304,38 @@ export const databaseBackupList = z.object({
   lastSuccessAt: dateTime.nullable(),
   /** True when there is no good backup in the last 36 hours (the daily one is missing). */
   stale: z.boolean(),
+  summary: z.object({
+    scheduleEnabled: z.boolean(),
+    /** The next time the schedule starts a backup (WIB hours from the settings), or null when the schedule is off. */
+    nextRunAt: dateTime.nullable(),
+    /** Total size of the backups whose file is still on the server. */
+    storedBytes: z.int().min(0),
+    diskFreeBytes: z.int().min(0).nullable(),
+    databaseSizeBytes: z.int().min(0).nullable(),
+    schedulerSeenAt: dateTime.nullable(),
+    /** False when the server's scheduler has not reported in for 5 minutes: scheduled backups are not being made. */
+    schedulerAlive: z.boolean(),
+  }),
+});
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam harus berbentuk JJ:MM, misalnya 01:30.');
+const backupSettingsFields = {
+  enabled: z.boolean(),
+  /** Hours of the day in WIB (Asia/Jakarta), from 1 to 6, each different. */
+  times: z.array(timeOfDay).min(1, 'Isi minimal satu jam.').max(6, 'Paling banyak 6 jam.'),
+  keepAllDays: z.int().min(1).max(30),
+  keepDailyDays: z.int().min(3).max(90),
+  keepWeeklyDays: z.int().min(14).max(365),
+  keepLatest: z.int().min(2).max(20),
+};
+export const backupSettings = z.object({ ...backupSettingsFields, changedAt: dateTime.nullable() });
+export const backupSettingsBody = z.strictObject(backupSettingsFields).superRefine((value, ctx) => {
+  if (new Set(value.times).size !== value.times.length) ctx.addIssue({ code: 'custom', path: ['times'], message: 'Jam tidak boleh sama.' });
+  if (value.keepDailyDays <= value.keepAllDays) {
+    ctx.addIssue({ code: 'custom', path: ['keepDailyDays'], message: 'Batas simpan satu per hari harus lebih lama dari batas simpan semua.' });
+  }
+  if (value.keepWeeklyDays <= value.keepDailyDays) {
+    ctx.addIssue({ code: 'custom', path: ['keepWeeklyDays'], message: 'Batas simpan satu per minggu harus lebih lama dari batas satu per hari.' });
+  }
 });
 export const adminSummary = z.object({
   generatedAt: dateTime,
