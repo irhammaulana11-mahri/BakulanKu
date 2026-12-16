@@ -124,6 +124,22 @@ describe('the profile of a stall', () => {
     expect(res.json().error.code).toBe('bayar_di_muka_belum_diatur');
   });
 
+  it('tells a new store that already set up its QRIS that it is waiting for its first finished order, not to set up QRIS', async () => {
+    const fresh = await h.store('profil-baru', { vouched: false });
+    await h.t.owner.db.update(h.s.stores).set({ latitude: '-7.250000', longitude: '112.750000' }).where(eq(h.s.stores.id, fresh.storeId));
+    // The sample store already has its QRIS and account filled in.
+    expect(await h.t.owner.db.select().from(h.s.storeQris).where(eq(h.s.storeQris.storeId, fresh.storeId))).toHaveLength(1);
+    const res = await change({ delivery: { enabled: true, radiusKm: 3, fee: 0 } }, fresh.cookie, fresh.storeId);
+    expect(res.statusCode, res.body).toBe(409);
+    expect(res.json().error.code).toBe('kirim_tunggu_pesanan_selesai');
+    expect(res.json().error.message).toBe('Pengiriman bisa dinyalakan setelah ada satu pesanan online yang selesai di toko Anda.');
+    // Without QRIS or an account it is told to set one up first, the one thing it can do now.
+    await h.t.owner.db.delete(h.s.storeQris).where(eq(h.s.storeQris.storeId, fresh.storeId));
+    await h.t.owner.db.delete(h.s.storeBankAccounts).where(eq(h.s.storeBankAccounts.storeId, fresh.storeId));
+    const bare = await change({ delivery: { enabled: true, radiusKm: 3, fee: 0 } }, fresh.cookie, fresh.storeId);
+    expect(bare.json().error.code).toBe('bayar_di_muka_belum_diatur');
+  });
+
   it('turns delivery on once location and prepayment are ready, and reads it back', async () => {
     await h.t.owner.db.insert(h.s.storeQris).values({ storeId: A.storeId, payload: '0'.repeat(60), merchantName: 'profil-satu', updatedBy: A.owner.id });
     await h.t.owner.db.update(h.s.stores).set({ latitude: '-7.250000', longitude: '112.750000' }).where(eq(h.s.stores.id, A.storeId));

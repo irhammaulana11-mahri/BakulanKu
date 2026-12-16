@@ -93,6 +93,15 @@ export function storeSettingsHandlers(deps: StoreDeps): Record<string, Handler> 
         }
         const bisaBayarDiMuka = (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${storeId}) as ok`)).rows[0]?.ok === true;
         if (!bisaBayarDiMuka) {
+          // Prepayment needs an account to pay into and a store that is vouched for (toko_terpercaya). Say which one is missing:
+          // a new store that already filled in its QRIS cannot do anything about the second but wait. (toko.pengaturan is the
+          // owner's only, and both account tables are readable by the owner.)
+          const [qris] = await tx.select({ id: s.storeQris.storeId }).from(s.storeQris).where(eq(s.storeQris.storeId, storeId));
+          const [account] = await tx.select({ id: s.storeBankAccounts.storeId }).from(s.storeBankAccounts).where(eq(s.storeBankAccounts.storeId, storeId));
+          const vouched = (await tx.execute<{ ok: boolean }>(sql`select toko_terpercaya(${storeId}) as ok`)).rows[0]?.ok === true;
+          if ((qris || account) && !vouched) {
+            return refuse(409, 'kirim_tunggu_pesanan_selesai', 'Pengiriman bisa dinyalakan setelah ada satu pesanan online yang selesai di toko Anda.', 'kirim_tunggu_pesanan_selesai');
+          }
           return refuse(409, 'bayar_di_muka_belum_diatur', 'Atur QRIS atau rekening toko dulu sebelum menyalakan pengiriman.', 'bayar_di_muka_belum_diatur');
         }
       }

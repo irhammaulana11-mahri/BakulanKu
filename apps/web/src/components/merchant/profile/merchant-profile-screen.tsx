@@ -230,6 +230,7 @@ function MerchantProfileInner() {
         failure instanceof ApiError &&
         (failure.code === 'lokasi_toko_belum_diisi' ||
           failure.code === 'bayar_di_muka_belum_diatur' ||
+          failure.code === 'kirim_tunggu_pesanan_selesai' ||
           failure.code === 'radius_wajib_diisi')
       ) {
         setDeliveryError(failure.message);
