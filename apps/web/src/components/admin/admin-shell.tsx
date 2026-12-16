@@ -5,7 +5,6 @@ import {
   Bell,
   ChevronRight,
   DatabaseBackup,
-  Home,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -32,30 +31,58 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from './confirm-dialog';
 import { useWide } from './use-wide';
 
+export interface AdminHeaderAction {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+}
+
 export interface AdminHeaderRefresh {
   onRefresh: () => void;
   loading?: boolean;
   note?: string;
   label?: string;
+  action?: AdminHeaderAction;
 }
 
 const AdminHeaderContext = createContext<{
   setRefresh: (slot: AdminHeaderRefresh | null) => void;
   refreshRef: { current: (() => void) | null };
+  actionRef: { current: (() => void) | null };
 }>({
   setRefresh: () => {},
   refreshRef: { current: null },
+  actionRef: { current: null },
 });
 
-/** Registers a Segarkan button and optional subtitle note in the AdminShell page header. */
-export function useAdminRefresh({ onRefresh, loading = false, note, label }: AdminHeaderRefresh) {
-  const { setRefresh, refreshRef } = useContext(AdminHeaderContext);
+/** Registers a Segarkan button, optional primary action, and subtitle note in the AdminShell page header. */
+export function useAdminRefresh({ onRefresh, loading = false, note, label, action }: AdminHeaderRefresh) {
+  const { setRefresh, refreshRef, actionRef } = useContext(AdminHeaderContext);
   refreshRef.current = onRefresh;
+  actionRef.current = action?.onClick ?? null;
+
+  const actionLabel = action?.label;
+  const actionDisabled = action?.disabled;
+  const actionLoading = action?.loading;
 
   useEffect(() => {
-    setRefresh({ onRefresh, loading, note, label });
+    setRefresh({
+      onRefresh,
+      loading,
+      note,
+      label,
+      action: actionLabel
+        ? {
+            label: actionLabel,
+            onClick: () => actionRef.current?.(),
+            disabled: actionDisabled,
+            loading: actionLoading,
+          }
+        : undefined,
+    });
     return () => setRefresh(null);
-  }, [loading, note, label, setRefresh]);
+  }, [loading, note, label, actionLabel, actionDisabled, actionLoading, setRefresh, actionRef]);
 }
 
 export interface AdminSection {
@@ -138,6 +165,7 @@ export function AdminShell({
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [refreshSlot, setRefreshSlot] = useState<AdminHeaderRefresh | null>(null);
   const refreshRef = useRef<(() => void) | null>(null);
+  const actionRef = useRef<(() => void) | null>(null);
 
   const totalAlerts =
     (notifications?.waitingRegistrations ?? 0) +
@@ -310,7 +338,17 @@ export function AdminShell({
                     Admin
                   </span>
                   <span aria-hidden className="text-muted-foreground">/</span>
-                  <span className="truncate font-bold text-foreground">{headingTitle}</span>
+                  {breadcrumbDetail && currentSection ? (
+                    <>
+                      <Link href={currentSection.href} className="truncate font-semibold text-muted-foreground hover:text-foreground">
+                        {headingTitle}
+                      </Link>
+                      <span aria-hidden className="text-muted-foreground">/</span>
+                      <span className="truncate font-bold text-foreground">{breadcrumbDetail}</span>
+                    </>
+                  ) : (
+                    <span className="truncate font-bold text-foreground">{headingTitle}</span>
+                  )}
                 </div>
               )}
             </div>
@@ -496,54 +534,34 @@ export function AdminShell({
           <div className="mx-auto w-full max-w-[1600px] space-y-4 rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
             {/* The gate and code screens have no page header, but the page still needs its one level-1 heading. */}
             {!showPageHeader && <h1 className="sr-only">{headingTitle}</h1>}
-            {/* Breadcrumb & Unified Card Page Header */}
+            {/* Unified Card Page Header */}
             {showPageHeader && (
-              <div className="space-y-3">
-                {showMenu && (
-                  <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <Link href="/admin/ringkasan" className="inline-flex min-h-12 items-center gap-1 hover:text-foreground">
-                      <Home aria-hidden className="size-3.5" />
-                      <span>Admin</span>
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
+                <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                  {breadcrumbDetail && currentSection && (
+                    <Link
+                      href={currentSection.href}
+                      aria-label="Kembali"
+                      className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <ArrowLeft aria-hidden className="size-5" />
                     </Link>
-                    <ChevronRight aria-hidden className="size-3.5" />
-                    {breadcrumbDetail && currentSection ? (
-                      <>
-                        <Link href={currentSection.href} className="inline-flex min-h-12 items-center hover:text-foreground">
-                          {headingTitle}
-                        </Link>
-                        <ChevronRight aria-hidden className="size-3.5" />
-                        <span className="text-foreground">{breadcrumbDetail}</span>
-                      </>
-                    ) : (
-                      <span className="text-foreground">{headingTitle}</span>
+                  )}
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                    <PageIcon aria-hidden className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-xl font-extrabold tracking-tight break-words sm:text-2xl">{headingTitle}</h1>
+                    {headingDescription && (
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">{headingDescription}</p>
                     )}
-                  </nav>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
-                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                    {breadcrumbDetail && currentSection && (
-                      <Link
-                        href={currentSection.href}
-                        aria-label="Kembali"
-                        className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        <ArrowLeft aria-hidden className="size-5" />
-                      </Link>
+                    {refreshSlot?.note && (
+                      <p className="mt-1 text-xs font-medium text-muted-foreground">{refreshSlot.note}</p>
                     )}
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
-                      <PageIcon aria-hidden className="size-5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h1 className="text-xl font-extrabold tracking-tight break-words sm:text-2xl">{headingTitle}</h1>
-                      {headingDescription && (
-                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">{headingDescription}</p>
-                      )}
-                      {refreshSlot?.note && (
-                        <p className="mt-1 text-xs font-medium text-muted-foreground">{refreshSlot.note}</p>
-                      )}
-                    </div>
                   </div>
-                  {refreshSlot && (
+                </div>
+                {refreshSlot && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -554,12 +572,24 @@ export function AdminShell({
                       {!refreshSlot.loading && <RefreshCw aria-hidden className="size-4 text-primary-strong" />}
                       {refreshSlot.label ?? 'Segarkan'}
                     </Button>
-                  )}
-                </div>
+                    {refreshSlot.action && (
+                      <Button
+                        type="button"
+                        disabled={refreshSlot.action.disabled}
+                        loading={refreshSlot.action.loading}
+                        onClick={() => actionRef.current?.()}
+                        className="shrink-0 gap-2"
+                      >
+                        {!refreshSlot.action.loading && <DatabaseBackup aria-hidden className="size-4" />}
+                        {refreshSlot.action.label}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
-            <AdminHeaderContext.Provider value={{ setRefresh: setRefreshSlot, refreshRef }}>
+            <AdminHeaderContext.Provider value={{ setRefresh: setRefreshSlot, refreshRef, actionRef }}>
               {children}
             </AdminHeaderContext.Provider>
             {!sidebar && logoutError && <div className="mt-4"><FormError message={logoutError} /></div>}

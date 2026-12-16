@@ -71,6 +71,7 @@ export function StoreFront({
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoaded, setCartLoaded] = useState(false);
+  const [activeTab, setActiveTab] = useState<'katalog' | 'ulasan'>('katalog');
   const [cartOpen, setCartOpen] = useState(false);
   // "Tambah barang" from an order page brings the order here as ?tambah=<id>#t=<token>.
   const [addTo, setAddTo] = useState<{ orderId: string; token: string; code: string } | null>(null);
@@ -255,11 +256,7 @@ export function StoreFront({
               </div>
             </div>
 
-            {store.isAcceptingOrders ? (
-              <p className="rounded-xl bg-surface/80 px-3.5 py-2 text-xs font-semibold text-muted-foreground">
-                Pesan tanpa akun · Bayar saat ambil di lapak
-              </p>
-            ) : (
+            {!store.isAcceptingOrders && (
               <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
                 <a href={waUrl} target="_blank" rel="noreferrer">
                   <MessageCircle aria-hidden className="size-4 text-primary-strong" />
@@ -278,15 +275,70 @@ export function StoreFront({
 
         {/* E-Commerce 2-Column Workspace */}
         <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left: Search, Categories & Product Grid */}
-          <section aria-labelledby="catalog-heading" className="space-y-4 lg:col-span-8">
-            <div className="rounded-2xl border bg-card p-4 shadow-card">
-              <div className="flex items-center justify-between gap-2 pb-3">
-                <h2 id="catalog-heading" className="text-base font-extrabold sm:text-lg">Daftar barang</h2>
-                <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                  {filteredProducts.length} barang
+          {/* Left: Tabs (Catalog / Reviews) */}
+          <div className="space-y-4 lg:col-span-8">
+            <div
+              role="tablist"
+              aria-label="Tampilan toko"
+              className="flex w-full items-center gap-1 rounded-xl border border-border bg-card p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'katalog'}
+                onClick={() => setActiveTab('katalog')}
+                className={
+                  activeTab === 'katalog'
+                    ? 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
+                    : 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
+                }
+              >
+                <span>Daftar Barang</span>
+                <span
+                  className={
+                    activeTab === 'katalog'
+                      ? 'rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums'
+                      : 'rounded-full bg-surface px-2 py-0.5 text-[11px] font-extrabold text-muted-foreground tabular-nums'
+                  }
+                >
+                  {allProducts.length}
                 </span>
-              </div>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'ulasan'}
+                onClick={() => setActiveTab('ulasan')}
+                className={
+                  activeTab === 'ulasan'
+                    ? 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
+                    : 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
+                }
+              >
+                <span>Rating & Ulasan</span>
+                {store.rating.count > 0 && store.rating.average !== null && (
+                  <span
+                    className={
+                      activeTab === 'ulasan'
+                        ? 'rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums'
+                        : 'rounded-full bg-surface px-2 py-0.5 text-[11px] font-extrabold text-muted-foreground tabular-nums'
+                    }
+                  >
+                    ★ {store.rating.average.toFixed(1)} ({store.rating.count})
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {activeTab === 'katalog' ? (
+              <section aria-labelledby="catalog-heading" className="space-y-4">
+                <div className="rounded-2xl border bg-card p-4 shadow-card">
+                  <div className="flex items-center justify-between gap-2 pb-3">
+                    <h2 id="catalog-heading" className="text-base font-extrabold sm:text-lg">Daftar barang</h2>
+                    <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                      {filteredProducts.length} barang
+                    </span>
+                  </div>
 
               <div className="relative">
                 <Search
@@ -373,26 +425,28 @@ export function StoreFront({
               </div>
             )}
 
-            {nextCursor && (
-              <div className="flex flex-col gap-2">
-                {loadMoreError ? <ErrorBlock error={loadMoreError} onRetry={handleLoadMore} retrying={loadingMore} /> : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  loading={loadingMore}
-                  onClick={handleLoadMore}
-                  className="border border-border bg-card text-foreground hover:bg-surface"
-                >
-                  Muat barang lainnya
-                </Button>
-              </div>
-            )}
-
-            <section aria-labelledby="reviews-heading" className="space-y-3 pt-2">
-              <h2 id="reviews-heading" className="text-base font-extrabold sm:text-lg">Rating & ulasan pembeli</h2>
-              <StoreReviews slug={slug} />
+              {nextCursor && (
+                <div className="flex flex-col gap-2">
+                  {loadMoreError ? <ErrorBlock error={loadMoreError} onRetry={handleLoadMore} retrying={loadingMore} /> : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    loading={loadingMore}
+                    onClick={handleLoadMore}
+                    className="border border-border bg-card text-foreground hover:bg-surface"
+                  >
+                    Muat barang lainnya
+                  </Button>
+                </div>
+              )}
             </section>
-          </section>
+            ) : (
+              <section aria-labelledby="reviews-heading" className="space-y-3 rounded-2xl border bg-card p-4 shadow-card sm:p-5">
+                <h2 id="reviews-heading" className="text-base font-extrabold sm:text-lg">Rating & ulasan pembeli</h2>
+                <StoreReviews slug={slug} />
+              </section>
+            )}
+          </div>
 
           {/* Right: Desktop Sticky Cart Summary */}
           <aside aria-label="Ringkasan keranjang" className="hidden lg:sticky lg:top-6 lg:col-span-4 lg:block">
