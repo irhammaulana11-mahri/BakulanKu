@@ -11,9 +11,8 @@ trustPolicyIgnoreAfter: 43200
 # Dependencies of dependencies come from the registry only, never from git or a URL.
 blockExoticSubdeps: true
 
-# Only these dependencies may run install scripts (supply-chain hardening).
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
-ignoredBuiltDependencies:
-  - msgpackr-extract # optional native speed-up; the JS fallback is fine
+# Only these dependencies may run install scripts (supply-chain hardening). pnpm 12 reads this map; true runs, false is a decision not to run.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  msgpackr-extract: false # optional native speed-up; the JS fallback is fine
