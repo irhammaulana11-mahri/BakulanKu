@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
-import { ApiError, api, errorMessage, type ResponseOf } from '@/lib/api';
+import { api, errorMessage, type ResponseOf } from '@/lib/api';
 import { GOODS_LABELS } from '@/lib/goods';
 import { storeNameErrorMessage } from '@/lib/registration-form';
 import { useLoad } from '@/lib/use-load';
@@ -69,10 +69,6 @@ function MerchantProfileInner() {
   const [goodsCategory, setGoodsCategory] = useState<GoodsCategory>('sayur_buah');
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
-  const [deliveryEnabled, setDeliveryEnabled] = useState(false);
-  const [deliveryRadiusKm, setDeliveryRadiusKm] = useState('');
-  const [deliveryFee, setDeliveryFee] = useState('0');
-  const [deliveryError, setDeliveryError] = useState<string>();
   const [showManualCoords, setShowManualCoords] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>('user');
   const [locating, setLocating] = useState(false);
@@ -93,19 +89,7 @@ function MerchantProfileInner() {
     setGoodsCategory(p.goodsCategory);
     setLatitude(p.latitude);
     setLongitude(p.longitude);
-    setDeliveryEnabled(p.delivery.enabled);
-    setDeliveryRadiusKm(p.delivery.radiusKm !== null ? String(p.delivery.radiusKm) : '');
-    setDeliveryFee(String(p.delivery.fee));
-    setDeliveryError(undefined);
   }, [storeProfile.data]);
-
-  const parsedDeliveryRadius = deliveryRadiusKm.trim() === '' ? null : Number(deliveryRadiusKm);
-  const parsedDeliveryFee = deliveryFee.trim() === '' ? 0 : Number(deliveryFee);
-  const isDeliveryDirty = Boolean(savedStore) && (
-    deliveryEnabled !== savedStore!.delivery.enabled
-    || parsedDeliveryRadius !== savedStore!.delivery.radiusKm
-    || parsedDeliveryFee !== savedStore!.delivery.fee
-  );
 
   const isStoreDirty = Boolean(savedStore) && (
     storeName.trim() !== savedStore!.name.trim()
@@ -114,7 +98,6 @@ function MerchantProfileInner() {
     || goodsCategory !== savedStore!.goodsCategory
     || latitude !== savedStore!.latitude
     || longitude !== savedStore!.longitude
-    || isDeliveryDirty
   );
 
   function resetStoreForm() {
@@ -125,11 +108,7 @@ function MerchantProfileInner() {
     setGoodsCategory(savedStore.goodsCategory);
     setLatitude(savedStore.latitude);
     setLongitude(savedStore.longitude);
-    setDeliveryEnabled(savedStore.delivery.enabled);
-    setDeliveryRadiusKm(savedStore.delivery.radiusKm !== null ? String(savedStore.delivery.radiusKm) : '');
-    setDeliveryFee(String(savedStore.delivery.fee));
     setStoreNameError(undefined);
-    setDeliveryError(undefined);
   }
 
   function handleLocateMe() {
@@ -166,38 +145,9 @@ function MerchantProfileInner() {
       setStoreFeedback({ tone: 'error', message: 'Koordinat lintang dan bujur harus diisi keduanya atau dikosongkan keduanya.' });
       return;
     }
-    if (deliveryEnabled) {
-      if (latitude === null || longitude === null) {
-        setDeliveryError('Tandai titik lokasi lapak di peta terlebih dahulu sebelum mengaktifkan pengiriman.');
-        return;
-      }
-      if (parsedDeliveryRadius === null || !Number.isFinite(parsedDeliveryRadius) || parsedDeliveryRadius <= 0 || parsedDeliveryRadius > 50) {
-        setDeliveryError('Isi radius pengiriman antara 0,1 sampai 50 km.');
-        return;
-      }
-      if (!Number.isInteger(parsedDeliveryFee) || parsedDeliveryFee < 0) {
-        setDeliveryError('Biaya kirim harus berupa angka rupiah bulat (0 untuk gratis).');
-        return;
-      }
-    }
-
     const coordsChanged = latitude !== savedStore?.latitude || longitude !== savedStore?.longitude;
-    const deliveryBody = isDeliveryDirty
-      ? {
-          delivery: {
-            enabled: deliveryEnabled,
-            radiusKm: deliveryEnabled
-              ? parsedDeliveryRadius
-              : parsedDeliveryRadius !== null && Number.isFinite(parsedDeliveryRadius) && parsedDeliveryRadius > 0 && parsedDeliveryRadius <= 50
-                ? parsedDeliveryRadius
-                : null,
-            fee: Number.isInteger(parsedDeliveryFee) && parsedDeliveryFee >= 0 ? parsedDeliveryFee : 0,
-          },
-        }
-      : {};
     setSavingStore(true);
     setStoreNameError(undefined);
-    setDeliveryError(undefined);
     setStoreFeedback(null);
     try {
       const updated = await api.request('updateStoreProfile', {
@@ -208,7 +158,6 @@ function MerchantProfileInner() {
           stall: stall.trim() ? stall.trim() : null,
           goodsCategory,
           ...(coordsChanged ? { latitude, longitude } : {}),
-          ...deliveryBody,
         },
       });
       setSavedStore(updated);
@@ -218,22 +167,11 @@ function MerchantProfileInner() {
       setGoodsCategory(updated.goodsCategory);
       setLatitude(updated.latitude);
       setLongitude(updated.longitude);
-      setDeliveryEnabled(updated.delivery.enabled);
-      setDeliveryRadiusKm(updated.delivery.radiusKm !== null ? String(updated.delivery.radiusKm) : '');
-      setDeliveryFee(String(updated.delivery.fee));
       setStoreFeedback({ tone: 'success', message: 'Profil, alamat lapak, dan titik koordinat berhasil disimpan.' });
     } catch (failure) {
       const nameError = storeNameErrorMessage(failure);
       if (nameError) {
         setStoreNameError(nameError);
-      } else if (
-        failure instanceof ApiError &&
-        (failure.code === 'lokasi_toko_belum_diisi' ||
-          failure.code === 'bayar_di_muka_belum_diatur' ||
-          failure.code === 'kirim_tunggu_pesanan_selesai' ||
-          failure.code === 'radius_wajib_diisi')
-      ) {
-        setDeliveryError(failure.message);
       } else {
         setStoreFeedback({ tone: 'error', message: errorMessage(failure) });
       }
@@ -529,93 +467,6 @@ function MerchantProfileInner() {
                             </div>
                           )}
                         </div>
-
-                      </div>
-                    </ProfileSection>
-                  </div>
-
-                  <div className="border-t pt-8">
-                    <ProfileSection
-                      title="Pengiriman"
-                      description="Atur pengiriman oleh kurir toko Anda sendiri. Isi radius maksimal dan biaya kirim tetap (0 untuk gratis ongkir)."
-                      meta={(
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold',
-                            deliveryEnabled ? 'bg-success-soft text-success-strong' : 'bg-chip text-foreground',
-                          )}
-                        >
-                          {deliveryEnabled ? 'Bisa kirim' : 'Ambil di lapak saja'}
-                        </span>
-                      )}
-                    >
-                      <div className="space-y-4">
-                        {!hasCoords && (
-                          <p className="rounded-xl border border-border bg-surface/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                            Tandai titik lokasi lapak di peta terlebih dahulu untuk mengaktifkan pengiriman.
-                          </p>
-                        )}
-
-                        <label
-                          className={cn(
-                            'flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3',
-                            hasCoords ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
-                          )}
-                        >
-                          <span className="text-sm">
-                            <strong className="block font-semibold text-foreground">Terima pesanan kirim</strong>
-                            <span className="text-xs text-muted-foreground">
-                              Pembeli dalam radius bisa memilih kirim ke lokasi.
-                            </span>
-                          </span>
-                          <input
-                            type="checkbox"
-                            checked={deliveryEnabled}
-                            disabled={!hasCoords}
-                            onChange={(e) => {
-                              setDeliveryEnabled(e.target.checked);
-                              setDeliveryError(undefined);
-                            }}
-                            className="size-5 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
-                          />
-                        </label>
-
-                        {deliveryEnabled && hasCoords && (
-                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <TextField
-                              label="Radius kirim (km)"
-                              type="number"
-                              step="0.5"
-                              min="0.5"
-                              max="50"
-                              placeholder="Contoh: 3"
-                              value={deliveryRadiusKm}
-                              onChange={(e) => {
-                                setDeliveryRadiusKm(e.target.value);
-                                setDeliveryError(undefined);
-                              }}
-                              required
-                            />
-                            <TextField
-                              label="Biaya kirim (Rp, 0 = gratis)"
-                              type="number"
-                              step="500"
-                              min="0"
-                              placeholder="0"
-                              value={deliveryFee}
-                              onChange={(e) => {
-                                setDeliveryFee(e.target.value);
-                                setDeliveryError(undefined);
-                              }}
-                            />
-                          </div>
-                        )}
-
-                        {deliveryError && (
-                          <p role="alert" className="rounded-xl bg-primary-soft px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
-                            {deliveryError}
-                          </p>
-                        )}
 
                         <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
                           {isStoreDirty && (

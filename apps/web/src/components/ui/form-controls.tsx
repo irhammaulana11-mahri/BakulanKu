@@ -202,11 +202,12 @@ export function SelectField({ label, value, onChange, options, hint, error, clas
 }
 
 /** On/off choice with a sentence that says what it does. The whole row is the tap target. */
-export function SwitchField({ label, description, checked, onChange, className }: {
+export function SwitchField({ label, description, checked, onChange, disabled = false, className }: {
   label: string;
   description?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -214,6 +215,7 @@ export function SwitchField({ label, description, checked, onChange, className }
     <div className={cn(
       'relative flex min-h-12 items-center gap-3 rounded-lg border bg-card p-3',
       'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+      disabled && 'cursor-not-allowed opacity-60',
       className,
     )}>
       <div className="flex-1">
@@ -227,6 +229,7 @@ export function SwitchField({ label, description, checked, onChange, className }
         id={id}
         type="checkbox"
         role="switch"
+        disabled={disabled}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         aria-describedby={description ? `${id}-desc` : undefined}
