@@ -1,0 +1,7 @@
+[Unit]
+Description=BakulanKu scheduled backup (hours chosen in the admin menu)
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+ExecStart=@BASE_DIR@/src/deploy/backup-scheduled.sh

@@ -35,6 +35,8 @@ PG_AS=${BK_PG_AS-runuser -u postgres -- env -u PGCLUSTER PGPORT=$DB_PORT}
 die() { echo "GAGAL: $*" >&2; exit 1; }
 need_root() { [ "$(id -u)" = 0 ] || die "jalankan dengan sudo"; }
 as_postgres() { $PG_AS "$@"; }
+# One SQL statement on stdin to psql as the database owner, result as plain rows. Best effort by the callers: the table may not exist yet.
+db_sql() { printf '%s\n' "$1" | as_postgres psql -qAt -F '|' -v ON_ERROR_STOP=1 "${@:2}" "$DB_NAME" 2>/dev/null || true; }
 as_build() { runuser -u "$BUILD_USER" -- "$@"; }
 # Reads KEY=value files into the environment, so secrets never appear in a command line.
 load_env() { local file; set -a; for file in "$@"; do . "$file"; done; set +a; }

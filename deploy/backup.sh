@@ -47,6 +47,9 @@ fi
 # Only now, with the new dump written and read back: thin out the older ones (see rotate-backups.sh for what stays).
 ./rotate-backups.sh
 if [ -n "$row_id" ]; then
+  # Written first and on its own: the column exists only after the migration of this release, and a failed update must not
+  # leave the row without its result (the pre-migration backup of that migration runs before the column exists).
+  history "update cadangan_database set sha256 = :'sha' where id = :'rid'" -v "rid=$row_id" -v "sha=$(sha256sum "$out" | cut -d' ' -f1)" > /dev/null
   history "update cadangan_database set status = 'berhasil', selesai_pada = now(), ukuran_bytes = :size, nama_berkas = :'name' where id = :'rid'" \
     -v "rid=$row_id" -v "size=$(stat -c %s "$out")" -v "name=$(basename "$out")" > /dev/null
 fi

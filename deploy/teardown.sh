@@ -28,7 +28,7 @@ if [ "${1:-}" != "--yes" ]; then
 fi
 
 for unit in api web worker; do systemctl disable --now "bakulanku-$unit" 2>/dev/null || true; done
-for timer in backup backup-request check; do systemctl disable --now "bakulanku-$timer.timer" 2>/dev/null || true; done
+for timer in backup backup-scheduled backup-request check; do systemctl disable --now "bakulanku-$timer.timer" 2>/dev/null || true; done
 rm -f /etc/systemd/system/bakulanku-*.service /etc/systemd/system/bakulanku-*.timer
 systemctl daemon-reload
 

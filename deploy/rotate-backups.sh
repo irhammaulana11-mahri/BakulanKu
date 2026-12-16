@@ -12,11 +12,22 @@ KEEP_ALL_DAYS=3
 KEEP_DAILY_UNTIL=17
 KEEP_WEEKLY_UNTIL=73
 KEEP_LATEST=2
+# What the admin chose in the menu (table pengaturan_cadangan). The row is data, not trusted: anything outside the limits the table itself
+# enforces (or a table that is not there yet, as during the first migration) leaves the defaults above.
+chosen=$(db_sql "select simpan_semua_hari, simpan_harian_hari, simpan_mingguan_hari, simpan_terbaru from pengaturan_cadangan where id = 1" | head -1)
+if [[ $chosen =~ ^([0-9]{1,3})\|([0-9]{1,3})\|([0-9]{1,3})\|([0-9]{1,3})$ ]]; then
+  a=$((10#${BASH_REMATCH[1]})); b=$((10#${BASH_REMATCH[2]})); c=$((10#${BASH_REMATCH[3]})); d=$((10#${BASH_REMATCH[4]}))
+  if [ "$a" -ge 1 ] && [ "$a" -le 30 ] && [ "$b" -ge 3 ] && [ "$b" -le 90 ] && [ "$b" -gt "$a" ] \
+     && [ "$c" -ge 14 ] && [ "$c" -le 365 ] && [ "$c" -gt "$b" ] && [ "$d" -ge 2 ] && [ "$d" -le 20 ]; then
+    KEEP_ALL_DAYS=$a; KEEP_DAILY_UNTIL=$b; KEEP_WEEKLY_UNTIL=$c; KEEP_LATEST=$d
+  fi
+fi
 dir=$DATA_DIR/backup/db
 
 declare -A seen_day seen_week
 kept=0
 removed=0
+removed_names=()
 # Newest first: the first backup met for a day or a week is its newest.
 while IFS= read -r file; do
   name=$(basename "$file")
@@ -42,8 +53,14 @@ while IFS= read -r file; do
   else
     rm -f -- "$file" "$DATA_DIR/backup/config/etc-$stamp.tar.gz"
     removed=$((removed + 1))
+    removed_names+=("$name")
   fi
 done < <(find "$dir" -maxdepth 1 -type f -name "$DB_NAME-*.dump" 2>/dev/null | sort -r)
+# The menu shows which backups still have their file: mark the rows of the ones removed. The names matched the pattern above, so they are safe.
+if [ "${#removed_names[@]}" -gt 0 ]; then
+  list=$(printf "'%s'," "${removed_names[@]}")
+  db_sql "update cadangan_database set berkas_dihapus_pada = now() where berkas_dihapus_pada is null and nama_berkas in (${list%,})" > /dev/null
+fi
 # A dump that never finished is only ever a leftover.
 find "$DATA_DIR/backup" -type f -name '*.part' -mtime +1 -delete
 echo "Rotasi cadangan: $kept disimpan, $removed dihapus."

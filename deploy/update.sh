@@ -48,9 +48,13 @@ trap - EXIT
 systemctl enable --quiet bakulanku-api bakulanku-web bakulanku-worker
 systemctl restart bakulanku-api bakulanku-web bakulanku-worker
 # Units added after the first setup (the admin's backup menu) are installed here too.
-for unit_file in "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.service "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.timer; do install_unit "$unit_file"; done
+# The fixed three-times-a-day timer is replaced by one that follows the hours chosen in the menu (backup-scheduled.sh).
+systemctl disable --now bakulanku-backup.timer 2>/dev/null || true
+rm -f /etc/systemd/system/bakulanku-backup.timer /etc/systemd/system/bakulanku-backup.service
+for unit_file in "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.service "$SRC_DIR"/deploy/systemd/bakulanku-backup-request.timer \
+  "$SRC_DIR"/deploy/systemd/bakulanku-backup-scheduled.service "$SRC_DIR"/deploy/systemd/bakulanku-backup-scheduled.timer; do install_unit "$unit_file"; done
 systemctl daemon-reload
-systemctl enable --quiet --now bakulanku-backup.timer bakulanku-check.timer bakulanku-backup-request.timer
+systemctl enable --quiet --now bakulanku-backup-scheduled.timer bakulanku-check.timer bakulanku-backup-request.timer
 for _ in $(seq 30); do
   curl -fsS -o /dev/null "http://127.0.0.1:$API_PORT/health/ready" 2>/dev/null \
     && curl -fsS -o /dev/null "http://127.0.0.1:$WEB_PORT/" 2>/dev/null && break

@@ -16,5 +16,6 @@ while IFS= read -r name; do
   for file in "$DATA_DIR/backup/db/$name" "$DATA_DIR/backup/config/etc-$stamp.tar.gz"; do
     if [ -f "$file" ]; then rm -f -- "$file"; removed=$((removed + 1)); fi
   done
+  db_sql "update cadangan_database set berkas_dihapus_pada = now() where berkas_dihapus_pada is null and nama_berkas = :'name'" -v "name=$name" > /dev/null
 done <<< "$names"
 echo "Cadangan sebelum migrasi yang lebih lama dihapus: $removed berkas."

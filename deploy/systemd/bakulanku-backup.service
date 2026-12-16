@@ -1,7 +1,0 @@
-[Unit]
-Description=BakulanKu backup
-RequiresMountsFor=/srv/data
-
-[Service]
-Type=oneshot
-ExecStart=@BASE_DIR@/src/deploy/backup.sh

@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
 need_root
+# A check of a backup asked for in the menu goes first: it is quick, and a backup request below may keep this run busy for a while.
+./verify-backup.sh || true
 sql() { printf '%s\n' "$1" | as_postgres psql -qAt -v ON_ERROR_STOP=1 "$DB_NAME" 2>/dev/null || true; }
 # A backup that was cut off (server restart, killed process) must not block the next request forever.
 sql "update cadangan_database set status = 'gagal', selesai_pada = now(), galat = 'pencadangan terhenti sebelum selesai' where status = 'berjalan' and mulai_pada < now() - interval '2 hours'" > /dev/null

@@ -3,6 +3,7 @@
  * a drift (a role the setup does not make, a service that reads the wrong secret file) would only show on the server.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -250,10 +251,56 @@ describe('rotate-backups.sh', () => {
     expect(existsSync(path.join(dir, 'backup/db/catatan.txt'))).toBe(true);
   });
 
-  it('runs from backup.sh only after the dump was read back, and the timer fires three times a day', () => {
+  it('runs from backup.sh only after the dump was read back', () => {
     const backup = read('deploy/backup.sh');
     expect(backup.indexOf('\n./rotate-backups.sh')).toBeGreaterThan(backup.indexOf('pg_restore --list'));
-    expect(read('deploy/systemd/bakulanku-backup.timer').match(/^OnCalendar=/gm)).toHaveLength(3);
+  });
+
+  describe('with the retention chosen in the menu', () => {
+    // A stand-in for "runuser -u postgres psql": answers the settings query, and logs every statement with its variables.
+    const stub = (dir: string, settings: string) => {
+      const file = path.join(dir, 'psql-stub.sh');
+      writeFileSync(file, `#!/bin/sh\nsql=$(cat)\necho "$sql $*" >> "${dir}/sql.log"\ncase "$sql" in\n*simpan_semua_hari*) echo '${settings}';;\nesac\n`, { mode: 0o755 });
+      return file;
+    };
+    const run = (stamps: string[], settings: string) => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'bk-rotate-set-'));
+      for (const sub of ['db', 'config']) mkdirSync(path.join(dir, 'backup', sub), { recursive: true });
+      for (const stamp of stamps) writeFileSync(path.join(dir, 'backup', dump(stamp)), 'x');
+      const result = spawnSync('bash', [path.join(root, 'deploy/rotate-backups.sh')], {
+        encoding: 'utf8', env: { PATH: process.env.PATH, TZ: 'UTC', BK_DATA_DIR: dir, BK_SKIP_MOUNT_CHECK: '1', BK_NOW: NOW, BK_ETC_DIR: path.join(dir, 'etc'), BK_PG_AS: stub(dir, settings) },
+      });
+      const log = existsSync(path.join(dir, 'sql.log')) ? readFileSync(path.join(dir, 'sql.log'), 'utf8') : '';
+      return { dir, result, log, has: (stamp: string) => existsSync(path.join(dir, 'backup', dump(stamp))) };
+    };
+    const week = ['20261216-013000', '20261215-183000', '20261214-013000', '20261213-013000', '20261212-013000'];
+
+    it('keeps every backup for as many days as the menu says, and as many newest ones as it says', () => {
+      const { result, has } = run(week, '5|20|80|4');
+      expect(result.status, result.stderr).toBe(0);
+      for (const stamp of week) expect(has(stamp), stamp).toBe(true); // all within 5 days
+      const narrow = run([...week, '20261210-013000', '20261210-113000'], '2|10|40|2');
+      expect(narrow.has('20261216-013000')).toBe(true);
+      expect(narrow.has('20261215-183000')).toBe(true);
+      expect(narrow.has('20261214-013000')).toBe(true); // newest of its day, inside the daily window
+      expect(narrow.has('20261210-113000')).toBe(true);
+      expect(narrow.has('20261210-013000')).toBe(false); // second of a day outside "all"
+    });
+
+    it('marks the history row of each backup it removes, by name', () => {
+      const { result, log } = run(['20261216-013000', '20261216-003000', '20260101-013000', '20260101-003000'], '3|17|73|2');
+      expect(result.status, result.stderr).toBe(0);
+      expect(log).toMatch(/update cadangan_database set berkas_dihapus_pada = now\(\)[^\n]*nama_berkas in \('bakulanku-20260101-013000\.dump','bakulanku-20260101-003000\.dump'\)/);
+    });
+
+    it('keeps the defaults for a row outside the limits, or that is not numbers, and never uses it as shell', () => {
+      for (const bad of ['1|1|1|1', '0|17|73|2', '3|17|73|1', '3|17|9999|2', '3;rm -rf /|17|73|2', '3|17|73', 'x']) {
+        const { result, has } = run(['20261216-013000', '20261215-183000', '20261214-013000', '20261211-183000', '20261211-113000'], bad);
+        expect(result.status, `${bad}: ${result.stderr}`).toBe(0);
+        expect(has('20261211-183000'), bad).toBe(true);
+        expect(has('20261211-113000'), bad).toBe(false);
+      }
+    });
   });
 });
 
@@ -297,5 +344,159 @@ describe('prune-backups.sh', () => {
   it('is run by update.sh only after the release is healthy', () => {
     const update = read('deploy/update.sh');
     expect(update.indexOf('prune-backups.sh')).toBeGreaterThan(update.indexOf('deploy/check.sh'));
+  });
+});
+
+describe('backup-scheduled.sh, the hours chosen in the menu', () => {
+  // 16 Dec 2026 12:00 WIB = 05:00 UTC. The hours 01:30, 11:30 and 18:30 WIB give the slots below.
+  const at = (hour: number, minute: number, day = 16) => Date.UTC(2026, 11, day, hour - 7, minute, 0) / 1000;
+  const NOW = at(12, 0);
+  const SETTINGS = 'true|01:30,11:30,18:30';
+
+  const run = (options: { settings?: string; state?: number | null; open?: number; now?: number } = {}) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bk-sched-'));
+    mkdirSync(path.join(dir, 'backup'), { recursive: true });
+    if (options.state !== null && options.state !== undefined) writeFileSync(path.join(dir, 'backup/.last-scheduled-slot'), `${options.state}\n`);
+    const stub = path.join(dir, 'psql-stub.sh');
+    writeFileSync(stub, `#!/bin/sh
+sql=$(cat)
+echo "$sql $*" >> "${dir}/sql.log"
+case "$sql" in
+*pg_database_size*) echo 4242;;
+*"from pengaturan_cadangan where id = 1"*) echo '${options.settings ?? SETTINGS}';;
+*"count(*) from cadangan_database"*) echo ${options.open ?? 0};;
+esac
+`, { mode: 0o755 });
+    const backup = path.join(dir, 'backup-stub.sh');
+    writeFileSync(backup, `#!/bin/sh\necho "$BK_BACKUP_KIND" >> "${dir}/backups.log"\n`, { mode: 0o755 });
+    const result = spawnSync('bash', [path.join(root, 'deploy/backup-scheduled.sh')], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, TZ: 'UTC', BK_DATA_DIR: dir, BK_SKIP_MOUNT_CHECK: '1', BK_NOW: String(options.now ?? NOW), BK_ETC_DIR: path.join(dir, 'etc'), BK_PG_AS: stub, BK_BACKUP_COMMAND: backup },
+    });
+    const read = (name: string) => (existsSync(path.join(dir, name)) ? readFileSync(path.join(dir, name), 'utf8') : '');
+    return { result, backups: read('backups.log').trim().split('\n').filter(Boolean), sql: read('sql.log'), state: read('backup/.last-scheduled-slot').trim() };
+  };
+
+  it('starts one daily backup when a slot has passed since the last one it started', () => {
+    const { result, backups, state } = run({ state: at(1, 30) });
+    expect(result.status, result.stderr).toBe(0);
+    expect(backups).toEqual(['harian']);
+    expect(state).toBe(String(at(11, 30)));
+  });
+
+  it('does nothing before the next slot, and tells the menu it is alive, how much disk is free, and the database size', () => {
+    const { result, backups, sql } = run({ state: at(11, 30) });
+    expect(result.status, result.stderr).toBe(0);
+    expect(backups).toEqual([]);
+    expect(sql).toMatch(/update pengaturan_cadangan set penjadwal_hidup_pada = now\(\)[^\n]* size=4242/);
+    expect(sql).toMatch(/ free=\d+/);
+  });
+
+  it('on its first run only notes the slot that just passed, without making up for it', () => {
+    const { backups, state } = run({ state: null });
+    expect(backups).toEqual([]);
+    expect(state).toBe(String(at(11, 30)));
+  });
+
+  it('catches up once for a slot that came while the server was off, not once per slot missed', () => {
+    const { backups } = run({ state: at(18, 30, 13) });
+    expect(backups).toEqual(['harian']);
+  });
+
+  it('before the first hour of the day, the slot is last evening\'s', () => {
+    const { backups, state } = run({ now: at(0, 30), state: at(11, 30, 15) });
+    expect(backups).toEqual(['harian']);
+    expect(state).toBe(String(at(18, 30, 15)));
+  });
+
+  it('waits while a backup or a request is already running, and tries again next minute', () => {
+    const { backups, state } = run({ state: at(1, 30), open: 1 });
+    expect(backups).toEqual([]);
+    expect(state).toBe(String(at(1, 30)));
+  });
+
+  it('does nothing when the schedule is off', () => {
+    expect(run({ settings: 'false|01:30,11:30,18:30', state: at(1, 30) }).backups).toEqual([]);
+  });
+
+  it('does nothing with a settings row that is not exactly a list of hours, and never runs it as shell', () => {
+    for (const bad of ['true|25:00', 'true|1:30', 'true|', 'true|01:30;touch /tmp/x', 'true|01:30,01:31,01:32,01:33,01:34,01:35,01:36', 'perhaps|01:30', '']) {
+      const { result, backups } = run({ settings: bad, state: at(1, 30) });
+      expect(result.status, `${bad}: ${result.stderr}`).toBe(0);
+      expect(backups, bad).toEqual([]);
+    }
+  });
+
+  it('is run every minute by a timer, and the fixed three-a-day timer is gone', () => {
+    expect(read('deploy/systemd/bakulanku-backup-scheduled.timer')).toMatch(/OnUnitActiveSec=1min/);
+    expect(read('deploy/systemd/bakulanku-backup-scheduled.service')).toMatch(/ExecStart=@BASE_DIR@\/src\/deploy\/backup-scheduled\.sh/);
+    expect(existsSync(path.join(root, 'deploy/systemd/bakulanku-backup.timer'))).toBe(false);
+    const update = read('deploy/update.sh');
+    expect(update).toMatch(/systemctl disable --now bakulanku-backup\.timer/);
+    expect(update).toMatch(/systemctl enable --quiet --now bakulanku-backup-scheduled\.timer/);
+  });
+});
+
+describe('verify-backup.sh, the check asked for in the menu', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+  const NAME = 'bakulanku-20261216-013000.dump';
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+
+  const run = (options: { name?: string; size?: number; sha?: string; content?: string | null; restoreOk?: boolean; row?: string | null } = {}) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bk-verify-'));
+    mkdirSync(path.join(dir, 'backup/db'), { recursive: true });
+    const content = options.content === undefined ? 'dump-bytes' : options.content;
+    if (content !== null) writeFileSync(path.join(dir, 'backup/db', path.basename(options.name ?? NAME)), content);
+    const row = options.row === undefined ? `${ID}|${options.name ?? NAME}|${options.size ?? 10}|${options.sha ?? sha('dump-bytes')}` : options.row;
+    const stub = path.join(dir, 'pg-stub.sh');
+    writeFileSync(stub, `#!/bin/sh
+if [ "$1" = pg_restore ]; then cat > /dev/null; exit ${options.restoreOk === false ? 1 : 0}; fi
+sql=$(cat)
+echo "$sql $*" >> "${dir}/sql.log"
+case "$sql" in
+*"where verifikasi_status = 'diminta'"*) ${row ? `echo '${row}'` : ':'};;
+esac
+`, { mode: 0o755 });
+    const result = spawnSync('bash', [path.join(root, 'deploy/verify-backup.sh')], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, BK_DATA_DIR: dir, BK_SKIP_MOUNT_CHECK: '1', BK_ETC_DIR: path.join(dir, 'etc'), BK_PG_AS: stub },
+    });
+    const sql = existsSync(path.join(dir, 'sql.log')) ? readFileSync(path.join(dir, 'sql.log'), 'utf8') : '';
+    return { result, sql, answer: /result=(lolos|gagal)/.exec(sql)?.[1] ?? null, note: /note=([^\n]*)/.exec(sql)?.[1] ?? '' };
+  };
+
+  it('passes a backup whose file is there with the recorded size and checksum and a readable table of contents', () => {
+    const { result, answer, note, sql } = run();
+    expect(result.status, result.stderr).toBe(0);
+    expect(answer).toBe('lolos');
+    expect(note).toMatch(/checksum, dan isi cocok/);
+    expect(sql).toMatch(/verifikasi_status = 'berjalan'/);
+  });
+
+  it('passes an older backup that has no checksum, and says the checksum was not checked', () => {
+    const { answer, note } = run({ sha: '' });
+    expect(answer).toBe('lolos');
+    expect(note).toMatch(/Checksum tidak dicek/);
+  });
+
+  it('fails a file that is gone, of another size, with another checksum, or that pg_restore cannot read', () => {
+    expect(run({ content: null })).toMatchObject({ answer: 'gagal' });
+    expect(run({ size: 99 }).note).toMatch(/Ukuran berkas/);
+    expect(run({ sha: sha('other') }).note).toMatch(/Checksum berkas berubah/);
+    expect(run({ restoreOk: false }).note).toMatch(/tidak bisa dibaca/);
+  });
+
+  it('does nothing when nobody asked, and refuses a name that is not a backup file', () => {
+    const none = run({ row: null });
+    expect(none.result.status).toBe(0);
+    expect(none.answer).toBeNull();
+    for (const name of ['../../etc/passwd', 'bakulanku-x.dump', 'lain-20261216-013000.dump']) {
+      const bad = run({ name, content: 'dump-bytes' });
+      expect(bad.answer, name).toBe('gagal');
+      expect(bad.note, name).toMatch(/Nama berkas tidak dikenal/);
+    }
+  });
+
+  it('is called by backup-request.sh, which the timer runs every minute', () => {
+    expect(read('deploy/backup-request.sh')).toMatch(/\.\/verify-backup\.sh/);
   });
 });

@@ -23,6 +23,13 @@ hanya mencatat permintaan di tabel `cadangan_database`; `bakulanku-backup-reques
 membuat dump sebagai root lewat `backup.sh`. File dump **tidak** bisa diunduh lewat web (isinya data semua toko); ambil dari
 `/srv/data/bakulanku/backup/db` lewat server. Server yang sudah terpasang cukup menjalankan `update.sh` (memasang unit baru).
 
+### Jadwal, batas simpan, dan pemeriksaan dari menu (migrasi 0057)
+Jam pencadangan (WIB, 1 sampai 6 jam) dan batas simpan dipilih admin di menu; disimpan di tabel `pengaturan_cadangan` (satu baris). Yang menjalankannya tetap skrip root:
+- `bakulanku-backup-scheduled.timer` (tiap menit, menggantikan `bakulanku-backup.timer` tiga kali sehari yang dinonaktifkan `update.sh`) menjalankan `backup-scheduled.sh`: melapor ke menu bahwa penjadwal hidup, ruang disk bebas, dan ukuran database; lalu memulai satu backup `harian` bila ada jam yang lewat sejak yang terakhir (server mati lalu hidup: dikejar satu kali). Isi baris pengaturan tidak dipercaya: yang bukan daftar `HH:MM` persis membuatnya tidak melakukan apa pun. Slot terakhir dicatat di `backup/.last-scheduled-slot`.
+- `rotate-backups.sh` membaca empat angka batas simpan dari tabel (di luar batas atau tabel belum ada: nilai bawaan 3, 17, 73, dan 2 terbaru), dan menandai baris riwayat yang berkasnya dihapus (`berkas_dihapus_pada`).
+- Tombol "Periksa" di menu mengisi `verifikasi_status = 'diminta'`; `backup-request.sh` memanggil `verify-backup.sh`: berkas ada, ukuran dan checksum (`sha256`, dicatat `backup.sh`) sama dengan catatan, dan `pg_restore --list` bisa membacanya. Tidak memulihkan apa pun. Hasil dan catatan singkat ditulis ke baris riwayat.
+- Aplikasi tetap tidak membaca atau menulis folder backup. Pemulihan, unduh, dan unggah dump tidak ada di menu (keputusan PO 16 Des 2026).
+
 `update.sh` mengambil cadangan `sebelum_migrasi` lebih dulu, dan setelah rilis sehat menghapus cadangan `sebelum_migrasi` yang lebih lama (hanya yang terbaru disimpan, berkas konfigurasi pasangannya ikut). Cadangan terjadwal dan yang diminta dari menu mengikuti rotasi `rotate-backups.sh` (lihat tabel di atas). Riwayat di menu tidak dihapus.
 
 ## Server yang sudah terpasang sebelum login worker (W-07d 3x-0)
