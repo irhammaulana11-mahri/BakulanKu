@@ -10,7 +10,7 @@ test.use({ serviceWorkers: 'block' });
 const admin = { id: uuid(1), name: 'Admin', phone: '+6281200000001', isPlatformAdmin: true };
 const store = {
   id: uuid(10), slug: 'sayur-bu-sri', name: 'Sayur Bu Sri', marketName: 'Pasar Legi', status: 'aktif', plan: 'pemula',
-  owner: null, createdAt: '2026-12-07T01:00:00.000Z', stall: 'Blok A 12', trialEndsAt: '2026-12-31T16:59:59.000Z', acceptsOnlineOrders: true, memberCount: 2, productCount: 14,
+  owner: null, createdAt: '2026-12-07T01:00:00.000Z', stall: 'Blok A 12', trialEndsAt: '2026-12-31T16:59:59.000Z', acceptsOnlineOrders: true, deactivatedBy: null, deactivationReason: null, delivery: { enabled: false, radiusKm: null, fee: 0 }, memberCount: 2, productCount: 14,
   rating: { average: null, count: 0 },
 };
 const base = `/v1/admin/stores/${store.id}`;

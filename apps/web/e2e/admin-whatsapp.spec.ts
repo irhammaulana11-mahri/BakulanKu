@@ -63,6 +63,7 @@ test('opens from the admin menu and shows the server default while no gateway is
   await mockApi(page, routes());
   await page.goto('/admin');
   await page.getByRole('button', { name: 'Buka menu admin' }).click();
+  await page.getByRole('button', { name: 'Sistem' }).click();
   await page.getByRole('link', { name: 'Pengaturan', exact: true }).click();
   await page.getByRole('tab', { name: 'WhatsApp Gateway' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan Platform' })).toBeVisible();

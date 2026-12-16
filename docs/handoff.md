@@ -780,3 +780,7 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Tes: `packages/db/test/deploy-files.test.ts` blok `rotate-backups.sh` (jendela harian/mingguan dengan jam tetap, minimal 2 terbaru, berkas bukan cadangan dibiarkan, urutan di `backup.sh`, tiga `OnCalendar`). Teks panel Pencadangan dan README ikut diperbarui.
 - Belum dikerjakan: **salinan cadangan ke luar server** (server hilang = cadangan hilang). Perlu keputusan PO soal tujuan (mis. object storage atau server kedua) dan kunci akses, jadi tidak dikerjakan sendiri.
 - Untuk mengaktifkan di server: `update.sh` (memasang unit timer baru dan skrip). Belum dijalankan.
+
+## Menu admin dipadatkan (16 Des 2026, hanya tampilan; rute dan API tidak berubah)
+- Sidebar admin dikelompokkan: Dashboard · **Persetujuan** (Verifikasi pedagang, Permohonan paket, badge tetap) · **Data** (Toko, Pengguna) · **Sistem** (Catatan audit, Pencadangan, Pengaturan; terlipat, otomatis terbuka bila halaman aktif ada di dalamnya) · Profil Saya. Semua alamat lama tetap sama, jadi tautan dan bookmark tidak putus. Verifikasi pedagang dan Permohonan paket sengaja **tidak** digabung jadi satu halaman: isinya berbeda (data pendaftar vs bukti transfer) dan gabungan akan mengubah rute.
+- Ikut dibereskan: fixture `adminStore` di e2e admin (`akses-bantuan`, `paket`, `tagihan`, `toko`, `audit`) sudah basi sejak fitur nonaktif toko/kirim (35 tes gagal dengan ZodError, bukan karena menu); kini lengkap. Seluruh `e2e/admin-*.spec.ts` lulus (114).

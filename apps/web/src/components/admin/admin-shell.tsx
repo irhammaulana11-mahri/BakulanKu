@@ -90,6 +90,15 @@ interface Props {
   children: ReactNode;
 }
 
+/** How the menu is grouped. A key that is not listed is still shown, after the groups. "Sistem" stays folded until it is needed. */
+const NAV_GROUPS: { label: string | null; keys: string[]; collapsible?: boolean }[] = [
+  { label: null, keys: ['summary'] },
+  { label: 'Persetujuan', keys: ['registrations', 'planRequests'] },
+  { label: 'Data', keys: ['stores', 'users'] },
+  { label: 'Sistem', keys: ['audit', 'backups', 'settings'], collapsible: true },
+  { label: null, keys: ['profile'] },
+];
+
 const SECTION_ICONS: Record<string, LucideIcon> = {
   summary: LayoutDashboard,
   registrations: UserCheck,
@@ -141,8 +150,8 @@ export function AdminShell({
   const headingTitle = currentSection?.title ?? title;
   const headingDescription = currentSection?.description;
 
-  const renderNavLinks = (onNavigate?: () => void) =>
-    Object.entries(sections).map(([key, { href, menu }]) => {
+  const renderNavLink = (key: string, onNavigate?: () => void) => {
+      const { href, menu } = sections[key]!;
       const Icon = SECTION_ICONS[key] ?? LayoutGrid;
       const badgeCount = key === 'registrations' ? (notifications?.waitingRegistrations ?? 0) : key === 'planRequests' ? (notifications?.waitingPlanRequests ?? 0) : 0;
       const active = key === current;
@@ -173,7 +182,42 @@ export function AdminShell({
           )}
         </Link>
       );
-    });
+  };
+
+  const [systemOpen, setSystemOpen] = useState(false);
+  const renderNavLinks = (onNavigate?: () => void) => {
+    const grouped = new Set(NAV_GROUPS.flatMap((group) => group.keys));
+    const loose = Object.keys(sections).filter((key) => !grouped.has(key));
+    return (
+      <>
+        {NAV_GROUPS.map((group) => {
+          const keys = group.keys.filter((key) => sections[key]);
+          if (keys.length === 0) return null;
+          const hasCurrent = keys.includes(current);
+          const open = !group.collapsible || systemOpen || hasCurrent;
+          return (
+            <div key={group.label ?? keys.join()} className={group.label ? 'mt-3 flex flex-col gap-1 first:mt-0' : 'flex flex-col gap-1'}>
+              {group.label && (group.collapsible ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setSystemOpen((now) => !now)}
+                  className="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl px-3 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {group.label}
+                  <ChevronRight aria-hidden className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
+                </button>
+              ) : (
+                <p className="px-3 pt-1 pb-1 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55">{group.label}</p>
+              ))}
+              {open && keys.map((key) => renderNavLink(key, onNavigate))}
+            </div>
+          );
+        })}
+        {loose.map((key) => renderNavLink(key, onNavigate))}
+      </>
+    );
+  };
 
   const sidebarContent = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col gap-5 bg-sidebar p-4 text-sidebar-foreground">
@@ -194,7 +238,7 @@ export function AdminShell({
         <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55">
           Navigasi Utama
         </p>
-        <nav aria-label="Menu admin" className="flex flex-col gap-1">
+        <nav aria-label="Menu admin" className="flex flex-col">
           {renderNavLinks(onNavigate)}
         </nav>
       </div>

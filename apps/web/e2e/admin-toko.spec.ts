@@ -13,7 +13,7 @@ const stores = [
   { id: uuid(11), slug: 'buah-segar', name: 'Buah Segar', marketName: null, status: 'nonaktif', plan: 'pemula', owner: null, createdAt: '2026-12-06T01:00:00.000Z', rating: { average: null, count: 0 } },
 ];
 const detail = {
-  ...stores[0], stall: 'Blok A 12', trialEndsAt: null, acceptsOnlineOrders: true, memberCount: 2, productCount: 14,
+  ...stores[0], stall: 'Blok A 12', trialEndsAt: null, acceptsOnlineOrders: true, deactivatedBy: null, deactivationReason: null, delivery: { enabled: false, radiusKm: null, fee: 0 }, memberCount: 2, productCount: 14,
 };
 const user = { id: uuid(20), name: 'Sri Wahyuni', phone: '0813*****001', isPlatformAdmin: false, storeCount: 1, createdAt: '2026-12-07T01:00:00.000Z' };
 

@@ -54,6 +54,9 @@ for (const size of SIZES) {
       if (wide) {
         await expect(page.getByRole('complementary', { name: 'Navigasi samping admin' })).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(1);
+        // "Sistem" stays folded until it is needed.
+        await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Sistem' }).click();
         await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
         await expect(page.getByRole('table', { name: 'Pendaftaran pedagang' })).toBeVisible();
         await expect(page.getByRole('columnheader')).toHaveText(['Toko', 'Pendaftar', 'Pasar', 'Dagangan', 'Status', 'Daftar', 'Aksi']);
@@ -66,6 +69,9 @@ for (const size of SIZES) {
         await expect(page.getByRole('table')).toHaveCount(0);
         await page.getByRole('button', { name: 'Buka menu admin' }).click();
         await expect(page.getByRole('navigation', { name: 'Menu admin' })).toBeVisible();
+        // "Sistem" stays folded until it is needed.
+        await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Sistem' }).click();
         await expect(page.getByRole('link', { name: 'Pengaturan', exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Tutup menu' }).first().click();
         await expect(page.getByRole('navigation', { name: 'Menu admin' })).toHaveCount(0);

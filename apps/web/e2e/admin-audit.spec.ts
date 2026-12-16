@@ -48,7 +48,7 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await expect(page.getByText('akses.dibuka')).toBeVisible();
       await expect(page.getByText('Tiket TKT-1042')).toBeVisible();
       await expect(page.getByText('Pedagang tidak bisa masuk')).toBeVisible();
-      await expect(page.getByText('Sistem')).toBeVisible();
+      await expect(page.locator('main').getByText('Sistem', { exact: true })).toBeVisible();
       if (wide) await expect(page.getByRole('table', { name: 'Catatan audit' })).toBeVisible();
       else await expect(page.getByRole('table')).toHaveCount(0);
       // Nothing the API holds back can show up: no amounts, no phone numbers.
@@ -140,6 +140,7 @@ test('the store page links to the audit log of that store', async ({ page }) => 
   const detail = {
     ...store, stall: null, marketName: null, status: 'aktif', plan: 'pemula', trialEndsAt: null, acceptsOnlineOrders: true,
     owner: null, memberCount: 1, productCount: 0, createdAt: '2026-12-07T01:00:00.000Z', rating: { average: null, count: 0 },
+    deactivatedBy: null, deactivationReason: null, delivery: { enabled: false, radiusKm: null, fee: 0 },
   };
   await mockApi(page, { ...base, [`GET /v1/admin/stores/${store.id}`]: (() => ok(apiSchema.adminStore, detail)) as Responder });
   await page.goto(`/admin/toko/${store.id}`);

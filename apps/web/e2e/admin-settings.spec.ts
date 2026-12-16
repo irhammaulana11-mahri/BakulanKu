@@ -32,6 +32,7 @@ test('opens from the admin menu and saves a number in +62 form', async ({ page }
   const calls = await mockApi(page, routes());
   await page.goto('/admin');
   await page.getByRole('button', { name: 'Buka menu admin' }).click();
+  await page.getByRole('button', { name: 'Sistem' }).click();
   await page.getByRole('link', { name: 'Pengaturan', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Pengaturan Platform' })).toBeVisible();
   await page.getByRole('button', { name: 'Buka menu admin' }).click();
