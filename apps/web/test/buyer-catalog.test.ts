@@ -2,14 +2,17 @@ import { apiSchema } from '@bakulanku/shared';
 import type { ResponseOf } from '@/lib/api';
 import { hydrateCart } from '@/lib/buyer/cart';
 import {
+  EMPTY_FORM,
   WEIGHED_QUICK_AMOUNTS,
   buildCreateOrderBody,
   buildPickupIso,
   filterPublicProducts,
   formatOpeningHours,
   formatUnitContent,
+  previewDeliveryFee,
   validateCheckout,
   whatsappStoreUrl,
+  type PublicStore,
 } from '@/lib/buyer/catalog';
 import { describe, expect, it } from 'vitest';
 
@@ -23,6 +26,22 @@ const ID = {
   kopiRenceng: '00000000-0000-4000-8000-000000000203',
   catSayur: '00000000-0000-4000-8000-000000000301',
   catMinuman: '00000000-0000-4000-8000-000000000302',
+};
+
+const STORE: PublicStore & { latitude: number | null; longitude: number | null } = {
+  id: '00000000-0000-4000-8000-000000000001',
+  slug: 'warung-siti',
+  name: 'Warung Bu Siti',
+  stall: 'Blok A-1',
+  marketName: 'Pasar Baru',
+  phone: '+6281234567890',
+  openingHours: null,
+  isAcceptingOrders: true,
+  acceptsPrepay: true,
+  rating: { average: null, count: 0 },
+  delivery: { enabled: false, radiusKm: null, fee: 0 },
+  latitude: -7.150975,
+  longitude: 112.655264,
 };
 
 const PRODUCTS: PublicProduct[] = [
@@ -116,28 +135,31 @@ describe('pickup time and checkout validation', () => {
     ], PRODUCTS);
 
     const invalid = validateCheckout({
+      ...EMPTY_FORM,
       buyerName: 'A',
       buyerPhone: '12345',
       pickupChoice: 'jam',
       pickupTime: '',
       note: '',
       paymentMethod: 'bayar_saat_ambil',
-    }, lines, now);
+    }, lines, STORE, now);
     expect(invalid.buyerName).toBeDefined();
     expect(invalid.buyerPhone).toBeDefined();
     expect(invalid.pickupTime).toBeDefined();
 
     const valid = validateCheckout({
+      ...EMPTY_FORM,
       buyerName: 'Bu Rina',
       buyerPhone: '0812 3456 7890',
       pickupChoice: '1jam',
       pickupTime: '',
       note: 'Cabai yang segar',
       paymentMethod: 'bayar_saat_ambil',
-    }, lines, now);
+    }, lines, STORE, now);
     expect(valid).toEqual({});
 
     const payload = buildCreateOrderBody({
+      ...EMPTY_FORM,
       buyerName: '  Bu Rina  ',
       buyerPhone: '0812 3456 7890',
       pickupChoice: '1jam',
@@ -155,6 +177,7 @@ describe('pickup time and checkout validation', () => {
       paymentMethod: 'bayar_saat_ambil',
       pickupAt: '2026-12-07T03:00:00.000Z',
       note: 'Cabai yang segar',
+      delivery: { method: 'ambil_sendiri' },
       items: [
         { productId: ID.cabai, unitId: ID.cabaiKg, quantity: '0.25', allowSubstitute: false },
         { productId: ID.kopi, unitId: ID.kopiRenceng, quantity: '3', allowSubstitute: true },
@@ -164,8 +187,48 @@ describe('pickup time and checkout validation', () => {
 
   it('sends the chosen way to pay: up front or at pickup', () => {
     const lines = hydrateCart([{ productId: ID.cabai, unitId: ID.cabaiKg, quantity: '1', allowSubstitute: false }], PRODUCTS);
-    const base = { buyerName: 'Bu Rina', buyerPhone: '0812 3456 7890', pickupChoice: 'secepatnya' as const, pickupTime: '', note: '' };
+    const base = { ...EMPTY_FORM, buyerName: 'Bu Rina', buyerPhone: '0812 3456 7890', pickupChoice: 'secepatnya' as const, pickupTime: '', note: '' };
     expect(buildCreateOrderBody({ ...base, paymentMethod: 'qris' }, lines, now).paymentMethod).toBe('qris');
     expect(buildCreateOrderBody({ ...base, paymentMethod: 'bayar_saat_ambil' }, lines, now).paymentMethod).toBe('bayar_saat_ambil');
+  });
+});
+
+describe('delivery checkout', () => {
+  const now = new Date('2026-12-07T02:00:00.000Z');
+  const storeWithDelivery = { ...STORE, delivery: { enabled: true, radiusKm: 2, fee: 3000 } };
+  const farAwayPoint = { latitude: -7.25, longitude: 112.75 };
+
+  it('previewDeliveryFee: free/paid within radius, refused outside it', () => {
+    expect(previewDeliveryFee(storeWithDelivery, { latitude: STORE.latitude!, longitude: STORE.longitude! })).toEqual({ ok: true, fee: 3000 });
+    expect(previewDeliveryFee({ ...STORE, delivery: { enabled: true, radiusKm: 2, fee: 0 } }, { latitude: STORE.latitude!, longitude: STORE.longitude! })).toEqual({ ok: true, fee: 0 });
+    expect(previewDeliveryFee(storeWithDelivery, farAwayPoint)).toEqual({ ok: false, reason: 'di_luar_jangkauan' });
+    expect(previewDeliveryFee(storeWithDelivery, null)).toEqual({ ok: false, reason: 'belum_pilih_titik' });
+  });
+
+  it('validateCheckout requires a point for delivery, and flags out-of-range', () => {
+    const lines = hydrateCart([{ productId: ID.cabai, unitId: ID.cabaiKg, quantity: '1', allowSubstitute: false }], PRODUCTS);
+    const base = { ...EMPTY_FORM, buyerName: 'Bu Rina', buyerPhone: '0812 3456 7890' };
+
+    const missingPoint = { ...base, delivery: { method: 'kirim' as const, address: '', latitude: null, longitude: null } };
+    expect(validateCheckout(missingPoint, lines, storeWithDelivery, now).delivery).toBe('Tandai lokasi pengiriman di peta.');
+
+    const outOfRange = { ...base, delivery: { method: 'kirim' as const, address: 'Jl. Jauh', ...farAwayPoint } };
+    expect(validateCheckout(outOfRange, lines, storeWithDelivery, now).delivery).toBe('Di luar jangkauan pengiriman toko ini.');
+
+    const inRange = { ...base, delivery: { method: 'kirim' as const, address: 'Jl. Dekat', latitude: STORE.latitude!, longitude: STORE.longitude! } };
+    expect(validateCheckout(inRange, lines, storeWithDelivery, now).delivery).toBeUndefined();
+  });
+
+  it('buildCreateOrderBody carries the delivery point through', () => {
+    const lines = hydrateCart([{ productId: ID.cabai, unitId: ID.cabaiKg, quantity: '1', allowSubstitute: false }], PRODUCTS);
+    const values = {
+      ...EMPTY_FORM,
+      buyerName: 'Bu Rina',
+      buyerPhone: '0812 3456 7890',
+      delivery: { method: 'kirim' as const, address: '  Jl. Mawar  ', latitude: -7.15, longitude: 112.65 },
+    };
+    const body = buildCreateOrderBody(values, lines, now);
+    expect(body.delivery).toEqual({ method: 'kirim', address: 'Jl. Mawar', latitude: -7.15, longitude: 112.65 });
+    expect(() => apiSchema.createOrderBody.parse(body)).not.toThrow();
   });
 });
