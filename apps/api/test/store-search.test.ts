@@ -46,12 +46,18 @@ describe('finding a stall', () => {
   it('gives nothing private and never names a tobacco category', async () => {
     // The point on the map is public by decision of the owner (14 Des 2026); the phone number and money never are.
     const item = (await find('?q=budi')).json().items[0];
-    expect(Object.keys(item).sort()).toEqual(['categories', 'city', 'isAcceptingOrders', 'isOpen', 'latitude', 'longitude', 'marketName', 'name', 'rating', 'slug', 'stall']);
+    expect(Object.keys(item).sort()).toEqual(['categories', 'city', 'delivery', 'isAcceptingOrders', 'isOpen', 'latitude', 'longitude', 'marketName', 'name', 'rating', 'slug', 'stall']);
     const tobacco = (await h.t.owner.db.select().from(h.s.categories).where(eq(h.s.categories.storeId, budi.storeId)))
       .find((c) => c.tobacco)!;
     await h.t.owner.db.insert(h.s.products).values({ storeId: budi.storeId, name: 'Kretek', kind: 'kemasan', categoryId: tobacco.id, unit: 'bungkus', tobacco: true, tracksStock: true });
     expect((await find('?q=budi')).json().items[0].categories).not.toContain(tobacco.name);
     expect(await names(`?q=${encodeURIComponent('rokok')}`)).not.toContain('Warung Pak Budi');
+  });
+
+  it('shows a stall\'s delivery settings in the search results', async () => {
+    await rename(budi, 'Warung Pak Budi', { deliveryEnabled: true, deliveryRadiusKm: '3.00', deliveryFee: 2000 });
+    expect((await find('?q=budi')).json().items[0].delivery).toEqual({ enabled: true, radiusKm: 3, fee: 2000 });
+    await rename(budi, 'Warung Pak Budi', { deliveryEnabled: false, deliveryRadiusKm: null, deliveryFee: 0 });
   });
 
   it('leaves out a stall that turned it off, or is not active, but its link still opens', async () => {

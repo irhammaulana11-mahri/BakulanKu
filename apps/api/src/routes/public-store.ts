@@ -28,6 +28,7 @@ async function findStore(tx: Transaction, slug: string) {
     id: s.stores.id, slug: s.stores.slug, name: s.stores.name, stall: s.stores.stall, phone: s.stores.phone,
     openingHours: s.stores.openingHours, acceptsOnlineOrders: s.stores.acceptsOnlineOrders,
     timezone: s.stores.timezone, marketName: s.markets.name,
+    deliveryEnabled: s.stores.deliveryEnabled, deliveryRadiusKm: s.stores.deliveryRadiusKm, deliveryFee: s.stores.deliveryFee,
   }).from(s.stores).leftJoin(s.markets, eq(s.markets.id, s.stores.marketId))
     .where(and(eq(s.stores.slug, slug), eq(s.stores.status, 'aktif')));
   return store ?? null;
@@ -65,8 +66,10 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset}, ${now.toISOString()}::timestamptz)`)).rows;
         const slugs = found.slice(0, SEARCH_PAGE).map((r) => r.slug);
         const coordRows = slugs.length > 0
-          ? await tx.select({ slug: s.stores.slug, latitude: s.stores.latitude, longitude: s.stores.longitude })
-              .from(s.stores).where(and(inArray(s.stores.slug, slugs), eq(s.stores.status, 'aktif')))
+          ? await tx.select({
+              slug: s.stores.slug, latitude: s.stores.latitude, longitude: s.stores.longitude,
+              deliveryEnabled: s.stores.deliveryEnabled, deliveryRadiusKm: s.stores.deliveryRadiusKm, deliveryFee: s.stores.deliveryFee,
+            }).from(s.stores).where(and(inArray(s.stores.slug, slugs), eq(s.stores.status, 'aktif')))
           : [];
         return {
           rows: found,
@@ -82,6 +85,11 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
             longitude: coord?.longitude != null ? Number(coord.longitude) : null,
             isOpen: isOpenAt(r.jam_buka, r.zona_waktu, now), isAcceptingOrders: r.terima_pesanan_online, categories: r.kategori,
             rating: { average: r.rating_rata != null ? Number(r.rating_rata) : null, count: r.jumlah_rating },
+            delivery: {
+              enabled: coord?.deliveryEnabled ?? false,
+              radiusKm: coord?.deliveryRadiusKm != null ? Number(coord.deliveryRadiusKm) : null,
+              fee: coord?.deliveryFee ?? 0,
+            },
           };
         }),
         nextCursor: rows.length > SEARCH_PAGE ? String(offset + SEARCH_PAGE) : null,
@@ -105,6 +113,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         // The monthly order limit of the plan is checked when the order is placed (T17/T18).
         isAcceptingOrders: store.acceptsOnlineOrders, acceptsPrepay,
         rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },
+        delivery: { enabled: store.deliveryEnabled, radiusKm: store.deliveryRadiusKm === null ? null : Number(store.deliveryRadiusKm), fee: store.deliveryFee },
       };
     },
 

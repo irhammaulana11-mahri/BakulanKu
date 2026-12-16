@@ -64,6 +64,7 @@ describe('store profile', () => {
       id: A.storeId, slug: 'katalog-umum', name: 'katalog-umum', stall: 'Los B-12', marketName: 'Pasar',
       phone: expect.any(String), openingHours: { open: '05:00', close: '12:00', days: [1, 2, 3, 4, 5, 6] },
       isAcceptingOrders: true, acceptsPrepay: true, rating: { average: null, count: 0 },
+      delivery: { enabled: false, radiusKm: null, fee: 0 },
     });
   });
 
@@ -71,6 +72,13 @@ describe('store profile', () => {
     await h.t.owner.db.update(h.s.stores).set({ acceptsOnlineOrders: false }).where(eq(h.s.stores.id, A.storeId));
     expect((await get('/v1/stores/katalog-umum')).json().isAcceptingOrders).toBe(false);
     await h.t.owner.db.update(h.s.stores).set({ acceptsOnlineOrders: true }).where(eq(h.s.stores.id, A.storeId));
+  });
+
+  it('shows the store\'s delivery settings publicly', async () => {
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: true, deliveryRadiusKm: '3.00', deliveryFee: 2000 }).where(eq(h.s.stores.id, A.storeId));
+    const res = await get('/v1/stores/katalog-umum');
+    expect(res.json().delivery).toEqual({ enabled: true, radiusKm: 3, fee: 2000 });
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: false, deliveryRadiusKm: null, deliveryFee: 0 }).where(eq(h.s.stores.id, A.storeId));
   });
 
   it('an inactive or unknown store is not found, even for its owner', async () => {
