@@ -215,14 +215,14 @@ export function SwitchField({ label, description, checked, onChange, disabled = 
     <div className={cn(
       'relative flex min-h-12 items-center gap-3 rounded-lg border bg-card p-3',
       'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
-      disabled && 'cursor-not-allowed opacity-60',
+      disabled && 'cursor-not-allowed',
       className,
     )}>
       <div className="flex-1">
         <label htmlFor={id} className="block font-semibold">{label}</label>
         {description && <p id={`${id}-desc`} className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      <span aria-hidden className={cn('flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors', checked ? 'bg-success' : 'bg-muted-foreground')}>
+      <span aria-hidden className={cn('flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors', checked ? 'bg-success' : 'bg-muted-foreground', disabled && 'opacity-50')}>
         <span className={cn('size-6 rounded-full bg-card transition-transform', checked && 'translate-x-5')} />
       </span>
       <input

@@ -212,7 +212,7 @@ function Fields({ settings, storeProfile }: { settings: Settings; storeProfile: 
             </span>
             <Link
               href="/pedagang/profil"
-              className="inline-flex items-center gap-1 font-bold text-primary-strong underline-offset-4 hover:underline"
+              className="inline-flex min-h-12 items-center gap-1 font-bold text-primary-strong underline-offset-4 hover:underline"
             >
               <MapPin aria-hidden className="size-3.5" />
               Atur di Profil Saya

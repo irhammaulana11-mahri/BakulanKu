@@ -2,14 +2,21 @@
 import { apiSchema } from '@bakulanku/shared';
 import { expect, test } from '@playwright/test';
 import {
-  checkA11y, fail, merchantRoutes, mockApi, products, SCREENSHOTS, scrollWidth, smallTargets, staff, storePath, type Routes,
+  checkA11y, fail, merchantRoutes, mockApi, products, SCREENSHOTS, scrollWidth, smallTargets, staff, STORE_ID, storePath, type Routes,
 } from './support/merchant';
 
 const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
 
+const PROFILE = apiSchema.storeProfile.parse({
+  id: STORE_ID, slug: 'sayur-bu-sri', name: 'Lapak Bu Sri', marketId: null, marketName: null, marketCity: null, stall: null,
+  goodsCategory: 'sayur_buah', latitude: null, longitude: null, phone: '6281234567890', status: 'aktif',
+  deactivatedBy: null, deactivationReason: null, delivery: { enabled: false, radiusKm: null, fee: 0 },
+});
+
 function routes(overrides: Routes = {}): Routes {
   return merchantRoutes({
     [`GET ${storePath('/settings')}`]: () => SETTINGS,
+    [`GET ${storePath('/profile')}`]: () => ({ body: PROFILE }), // wrapped: it has a `status` field, which the mock would take for an HTTP status
     [`PATCH ${storePath('/settings')}`]: (request) => ({ ...SETTINGS, ...(request.postDataJSON() as object) }),
     [`GET ${storePath('/orders')}`]: () => ({ items: [], nextCursor: null }),
     ...overrides,

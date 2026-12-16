@@ -99,7 +99,7 @@ function OrderReviewCard({ order, orderToken, onSaved }: {
               onMouseEnter={() => setHovered(value)}
               onMouseLeave={() => setHovered(0)}
               onClick={() => { setRating(value); setSaved(false); }}
-              className="flex size-10 items-center justify-center rounded-lg hover:bg-surface"
+              className="flex size-12 items-center justify-center rounded-lg hover:bg-surface"
             >
               <Star aria-hidden className={cn('size-7', filled ? 'fill-primary text-primary' : 'text-muted-foreground')} />
             </button>
@@ -325,14 +325,14 @@ export function OrderStatusView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/pesanan"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           >
             <ArrowLeft aria-hidden className="size-4" />
             <span>Pesanan saya</span>
           </Link>
           <Link
             href="/cari"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-surface sm:text-sm"
+            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-surface sm:text-sm"
           >
             <Search aria-hidden className="size-3.5 text-primary-strong" />
             <span>Cari toko lain</span>
