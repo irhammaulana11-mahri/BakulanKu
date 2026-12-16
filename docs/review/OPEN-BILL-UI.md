@@ -68,3 +68,8 @@ Branch: `feature/open-bill-kasir-fe`
   - `pnpm --filter @bakulanku/web typecheck`: **lulus**.
   - `NEXT_PUBLIC_MAPTILER_KEY=dummy npx next build`: **lulus** (52 rute).
   - `API_INTERNAL_URL=http://localhost:4999 E2E_PORT=3300 NEXT_PUBLIC_MAPTILER_KEY=dummy npx playwright test e2e/kasir.spec.ts e2e/kasir-open-bill.spec.ts`: **lulus** (18/18 lulus, termasuk 3 skenario baru: keranjang biasa tetap utuh, struk tetap tampil saat `GET /pos-bills` memuat ulang daftar tanpa bill tersebut, serta kunci idempotensi sama saat retry dan baru setelah muat ulang).
+
+## Perbaikan putaran 2
+
+- **Tes struk menunggu muat ulang daftar (`apps/web/e2e/kasir-open-bill.spec.ts`)**: Setelah `Selesai bayar`, tes kini menunggu `waitForResponse` `GET /pos-bills`, `expect.poll` jumlah panggilan `GET /pos-bills`, dan `networkidle` sebelum memeriksa heading struk (`Penjualan #88 selesai`), kembalian, dan tombol `Tutup` (exact). Diverifikasi secara lokal bahwa tes gagal bila perbaikan `open={selectedBillId !== null}` dicabut sementara.
+- **Verifikasi Putaran 2**: `npx eslint apps/web --max-warnings 0` lulus; `API_INTERNAL_URL=http://localhost:4999 E2E_PORT=3300 NEXT_PUBLIC_MAPTILER_KEY=dummy npx playwright test e2e/kasir.spec.ts e2e/kasir-open-bill.spec.ts` lulus **18/18** pada **3 kali run berturut-turut**.

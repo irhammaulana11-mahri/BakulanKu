@@ -146,16 +146,22 @@ test.describe('Kasir Open Bill', () => {
     await dialog.getByRole('button', { name: /Bayar · Rp4\.500/ }).click();
     await dialog.getByLabel('Uang dari pembeli').fill('10000');
     await expect(dialog.getByText('Kembalian Rp5.500')).toBeVisible();
+    const beforePayGets = calls.filter((c) => c.path === `GET ${storePath('/pos-bills')}`).length;
+    const reloadAfterPay = page.waitForResponse(
+      (res) => res.request().method() === 'GET' && res.url().includes('/pos-bills'),
+    );
     await dialog.getByRole('button', { name: /Selesai bayar/ }).click();
+    await reloadAfterPay;
+    await expect.poll(() => calls.filter((c) => c.path === `GET ${storePath('/pos-bills')}`).length).toBeGreaterThan(beforePayGets);
+    await page.waitForLoadState('networkidle');
 
+    // Even after GET /pos-bills reloads and returns [] (without this paid bill), the receipt stays visible until closed.
     await expect(page.getByRole('heading', { name: 'Penjualan #88 selesai' })).toBeVisible();
     await expect(page.getByText('Kembalian Rp5.500').first()).toBeVisible();
-    // Even after GET /pos-bills reloads and returns [] (without this paid bill), the receipt stays visible until closed.
     await expect(page.getByRole('button', { name: 'Tutup', exact: true })).toBeVisible();
-    const getBillCalls = calls.filter((c) => c.path === `GET ${storePath('/pos-bills')}`);
-    expect(getBillCalls.length).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Tutup', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('0 dari 5')).toBeVisible();
 
     const openCall = calls.find((c) => c.path === `POST ${storePath('/pos-bills')}`)!;
     const addCall = calls.find((c) => c.path === `POST ${storePath(`/pos-bills/${BILL_ID}/items`)}`)!;
