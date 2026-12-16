@@ -65,7 +65,16 @@ describe('store profile', () => {
       phone: expect.any(String), openingHours: { open: '05:00', close: '12:00', days: [1, 2, 3, 4, 5, 6] },
       isAcceptingOrders: true, acceptsPrepay: true, rating: { average: null, count: 0 },
       delivery: { enabled: false, radiusKm: null, fee: 0 },
+      latitude: null, longitude: null,
     });
+  });
+
+  it('shows the store\'s map point when it has one', async () => {
+    await h.t.owner.db.update(h.s.stores).set({ latitude: '-7.250000', longitude: '112.750000' }).where(eq(h.s.stores.id, A.storeId));
+    const store = (await get('/v1/stores/katalog-umum')).json();
+    expect(store.latitude).toBe(-7.25);
+    expect(store.longitude).toBe(112.75);
+    await h.t.owner.db.update(h.s.stores).set({ latitude: null, longitude: null }).where(eq(h.s.stores.id, A.storeId));
   });
 
   it('a store that stopped taking online orders says so', async () => {

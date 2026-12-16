@@ -28,7 +28,7 @@ const ID = {
   catMinuman: '00000000-0000-4000-8000-000000000302',
 };
 
-const STORE: PublicStore & { latitude: number | null; longitude: number | null } = {
+const STORE: PublicStore = {
   id: '00000000-0000-4000-8000-000000000001',
   slug: 'warung-siti',
   name: 'Warung Bu Siti',

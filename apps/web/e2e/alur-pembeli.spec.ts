@@ -35,6 +35,8 @@ const STORE = {
   isAcceptingOrders: true,
   acceptsPrepay: true,
   rating: { average: null, count: 0 },
+  latitude: null,
+  longitude: null,
   delivery: { enabled: false, radiusKm: null, fee: 0 },
 };
 

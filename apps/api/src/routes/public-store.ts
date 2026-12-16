@@ -29,6 +29,7 @@ async function findStore(tx: Transaction, slug: string) {
     openingHours: s.stores.openingHours, acceptsOnlineOrders: s.stores.acceptsOnlineOrders,
     timezone: s.stores.timezone, marketName: s.markets.name,
     deliveryEnabled: s.stores.deliveryEnabled, deliveryRadiusKm: s.stores.deliveryRadiusKm, deliveryFee: s.stores.deliveryFee,
+    latitude: s.stores.latitude, longitude: s.stores.longitude,
   }).from(s.stores).leftJoin(s.markets, eq(s.markets.id, s.stores.marketId))
     .where(and(eq(s.stores.slug, slug), eq(s.stores.status, 'aktif')));
   return store ?? null;
@@ -114,6 +115,8 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         isAcceptingOrders: store.acceptsOnlineOrders, acceptsPrepay,
         rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },
         delivery: { enabled: store.deliveryEnabled, radiusKm: store.deliveryRadiusKm === null ? null : Number(store.deliveryRadiusKm), fee: store.deliveryFee },
+        latitude: store.latitude === null ? null : Number(store.latitude),
+        longitude: store.longitude === null ? null : Number(store.longitude),
       };
     },
 

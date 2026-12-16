@@ -62,6 +62,7 @@ async function detailOf(tx: Transaction, deps: AdminStoresDeps, targetStoreId: s
     deactivatedBy: st.deactivatedBy, deactivationReason: st.deactivationReason,
     plan: s.subscriptions.plan, trialEndsAt: s.subscriptions.trialEndsAt, periodEndsAt: s.subscriptions.currentPeriodEndsAt,
     acceptsOnlineOrders: st.acceptsOnlineOrders, createdAt: st.createdAt,
+    deliveryEnabled: st.deliveryEnabled, deliveryRadiusKm: st.deliveryRadiusKm, deliveryFee: st.deliveryFee,
   }).from(st)
     .leftJoin(s.markets, eq(s.markets.id, st.marketId))
     .leftJoin(s.subscriptions, eq(s.subscriptions.storeId, sql`coalesce(${st.parentId}, ${st.id})`))
@@ -81,6 +82,7 @@ async function detailOf(tx: Transaction, deps: AdminStoresDeps, targetStoreId: s
     periodEndsAt: store.periodEndsAt?.toISOString() ?? null,
     acceptsOnlineOrders: store.acceptsOnlineOrders, owner, memberCount: members!.n, productCount: products!.n,
     rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },
+    delivery: { enabled: store.deliveryEnabled, radiusKm: store.deliveryRadiusKm === null ? null : Number(store.deliveryRadiusKm), fee: store.deliveryFee },
     createdAt: store.createdAt.toISOString(),
   };
 }

@@ -416,6 +416,8 @@ export const publicStore = z.object({
   acceptsPrepay: z.boolean(),
   rating: ratingSummary,
   delivery: storeDeliveryInfo,
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
 });
 /** A public review: the buyer's own display name, never a phone number. */
 export const storeReview = z.object({ id, rating: starRating, comment: reviewComment, buyerName: z.string(), createdAt: dateTime });
