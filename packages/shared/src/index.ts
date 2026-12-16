@@ -15,3 +15,4 @@ export * from './units';
 export * from './wa-gateway-config';
 export * from './stock-cost';
 export * as apiSchema from './api';
+export * from './geo';
