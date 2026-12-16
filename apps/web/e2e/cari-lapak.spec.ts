@@ -9,6 +9,7 @@ const item = {
   latitude: null, longitude: null, isOpen: true,
   isAcceptingOrders: true, categories: ['Sayur & buah', 'Sembako & curah'],
   rating: { average: null, count: 0 },
+  delivery: { enabled: false, radiusKm: null, fee: 0 },
 };
 
 test('the landing page box opens the search with the words typed, and a result opens the store', async ({ page }) => {

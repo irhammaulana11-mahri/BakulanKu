@@ -19,6 +19,7 @@ export function order(overrides: Partial<Order> = {}): Order {
     source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: 60000, finalTotal: null,
     pickupCode: null, proofs: [], canAcceptDirectly: false, items: [orderLine()], history: [], createdAt: '2026-12-07T01:00:00.000Z',
     review: null,
+    delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 },
     ...overrides,
   };
 }

@@ -18,6 +18,7 @@ const PUBLIC_STORE = {
   isAcceptingOrders: true,
   acceptsPrepay: true,
   rating: { average: null, count: 0 },
+  delivery: { enabled: false, radiusKm: null, fee: 0 },
 };
 
 const PUBLIC_CATALOG = {
