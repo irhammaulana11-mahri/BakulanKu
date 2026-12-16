@@ -810,3 +810,7 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - **Alur Bill Terbuka Tanpa Pindah Tab Paksa di Menu Kasir (16 Des 2026)**:
   - `apps/web/src/components/merchant/pos/pos-bill-modals.tsx`: menambahkan `PosSaveToBillSheet` (simpan keranjang Kasir ke bill baru atau gabung ke bill terbuka yang sudah ada) dan `PosBillCatalogSheet` (drawer pilih barang langsung di tab `Bill Terbuka` tanpa melempar ke tab `Kasir`).
   - `apps/web/src/components/merchant/pos/pos-screen.tsx`: menghapus mode bajak keranjang (`cartMode` / banner `Membuka bill baru`) dan menambahkan tombol **Simpan ke bill** di footer keranjang desktop & bar mobile.
+- **Penggabungan Kasir & Bill Terbuka dalam 1 Tab (`Kasir`) dengan Bill Switcher (16 Des 2026)**:
+  - `apps/web/src/components/merchant/pos/pos-screen.tsx`: menyatukan tab menu Kasir kembali menjadi 2 tab (`Kasir` | `Histori Transaksi`), menambahkan *Bill Switcher Strip* (`Transaksi Baru`, pil masing-masing bill terbuka, `+ Bill baru`) di atas katalog, serta panel keranjang kanan yang otomatis menampilkan isi & aksi bill terbuka (termasuk tambah barang langsung dari katalog dan simpan tambahan) atau keranjang penjualan langsung.
+
+- **2026-12-16 (BK-FE)**: Memindahkan pengalih bill terbuka di `/pedagang/kasir` (`apps/web/src/components/merchant/pos/pos-screen.tsx`) dari strip pil mengambang di atas katalog menjadi dropdown **Pesanan / Bill Aktif** + tombol **+ Bill (n/max)** di header panel keranjang kanan (desktop) dan kartu ringkas di atas katalog untuk tampilan mobile/tablet (`< lg`).

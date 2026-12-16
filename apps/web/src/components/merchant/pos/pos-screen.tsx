@@ -4,17 +4,15 @@ import { canUse, formatQuantity, formatRupiah, parseQuantity } from '@bakulanku/
 import { Calculator, CheckCircle2, ChevronLeft, ChevronRight, Clock, History, LayoutGrid, List, Minus, Plus, ReceiptText, Search, ShoppingBasket, Store, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
-import { FormError } from '@/components/form-error';
 import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
-import { api, ApiError, newIdempotencyKey } from '@/lib/api';
+import { api, newIdempotencyKey } from '@/lib/api';
 import { formatUnitContent, WEIGHED_QUICK_AMOUNTS } from '@/lib/buyer/catalog';
 import { storePlan } from '@/lib/merchant/access';
-import { billErrorMessage, validateBillBuyerName, type PosBill } from '@/lib/pos/bill';
+import { activeBillItems, billDisplayTotal, billErrorMessage, type PosBill } from '@/lib/pos/bill';
 import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { filterProducts, type CategoryFilter, type Product } from '@/lib/products/list';
@@ -26,7 +24,7 @@ import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { BarcodeScanner } from './barcode-scanner';
 import { PosBillDetail } from './pos-bill-detail';
-import { PosBills } from './pos-bills';
+import { PosBillCatalogSheet, PosSaveToBillSheet } from './pos-bill-modals';
 import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
 
@@ -55,8 +53,8 @@ const PAGE_SIZE_OPTIONS: { value: PageSize; label: string }[] = [
   { value: 'semua', label: 'Semua' },
 ];
 
-type PosTab = 'kasir' | 'bill' | 'histori';
-type CartMode = 'sale' | 'new-bill' | { kind: 'add-to-bill'; bill: PosBill };
+type PosTab = 'kasir' | 'histori';
+type BillCatalogMode = null | { kind: 'new-bill' } | { kind: 'add-to-bill'; bill: PosBill };
 
 function LiveStoreClock({ storeName }: { storeName: string }) {
   const [now, setNow] = useState<Date | null>(null);
@@ -106,17 +104,14 @@ export function PosScreen() {
   const openBills = bills.data?.items ?? [];
   const maxBills = bills.data?.max ?? 5;
   const [saleLines, setSaleLines] = useState<SaleLine[]>([]);
-  const [billLines, setBillLines] = useState<SaleLine[]>([]);
-  const [cartMode, setCartMode] = useState<CartMode>('sale');
-  const lines = cartMode === 'sale' ? saleLines : billLines;
-  const setLines = cartMode === 'sale' ? setSaleLines : setBillLines;
-  const [buyerName, setBuyerName] = useState('');
-  const [buyerNameError, setBuyerNameError] = useState<string | null>(null);
-  const [savingBill, setSavingBill] = useState(false);
-  const [billSubmitError, setBillSubmitError] = useState<unknown>(null);
+  const [billDraftLines, setBillDraftLines] = useState<SaleLine[]>([]);
+  const [activeBillId, setActiveBillId] = useState<string | null>(null);
+  const [savingBillDraft, setSavingBillDraft] = useState(false);
+  const [savingToBillOpen, setSavingToBillOpen] = useState(false);
+  const [billCatalogMode, setBillCatalogMode] = useState<BillCatalogMode>(null);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
   const [billNotice, setBillNotice] = useState('');
-  const billKey = useRef<{ for: string; value: string } | null>(null);
+  const draftBillKey = useRef<{ for: string; value: string } | null>(null);
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState<CategoryFilter>('semua');
   const [pageSize, setPageSize] = useState<PageSize>(12);
@@ -134,91 +129,40 @@ export function PosScreen() {
   }, [added]);
 
   const products = catalog.data?.products ?? [];
-  const salePriced = useMemo(() => priceSale(saleLines, products), [saleLines, products]);
+  const activeBill = openBills.find((b) => b.id === activeBillId) ?? null;
+  const lines = activeBill ? billDraftLines : saleLines;
+  const setLines = activeBill ? setBillDraftLines : setSaleLines;
   const priced = useMemo(() => priceSale(lines, products), [lines, products]);
   const count = priced.lines.length;
   const selectedBill = openBills.find((b) => b.id === selectedBillId) ?? null;
 
-  function cancelBillCartMode() {
-    const returnToBillId = typeof cartMode === 'object' ? cartMode.bill.id : null;
-    setCartMode('sale');
-    setBillLines([]);
-    setBuyerName('');
-    setBuyerNameError(null);
-    setBillSubmitError(null);
-    billKey.current = null;
-    setTab('bill');
-    if (returnToBillId) setSelectedBillId(returnToBillId);
-  }
-
-  async function submitBillCart() {
-    if (cartMode === 'sale' || priced.lines.length === 0 || savingBill) return;
-    setBillSubmitError(null);
+  async function saveBillDraftAdditions() {
+    if (!activeBill || priced.lines.length === 0 || savingBillDraft) return;
     const items = priced.lines.map((l) => ({
       productId: l.line.productId,
       unitId: l.line.unitId,
       quantity: l.line.quantity,
     }));
-
-    if (cartMode === 'new-bill') {
-      const nameErr = validateBillBuyerName(buyerName);
-      if (nameErr) {
-        setBuyerNameError(nameErr);
-        return;
-      }
-      setBuyerNameError(null);
-      const trimmed = buyerName.trim();
-      const signature = JSON.stringify(['open', trimmed, items]);
-      if (billKey.current?.for !== signature) {
-        billKey.current = { for: signature, value: newIdempotencyKey() };
-      }
-      setSavingBill(true);
-      try {
-        const created = await api.request('openPosBill', {
-          params: { storeId: store.storeId },
-          body: { buyerName: trimmed, items },
-          idempotencyKey: billKey.current.value,
-        });
-        billKey.current = null;
-        setBillLines([]);
-        setBuyerName('');
-        setCartMode('sale');
-        setBillNotice(`Bill ${created.buyerName} (#${created.number}) dibuka.`);
-        setTab('bill');
-        bills.reload();
-        catalog.reload();
-      } catch (err) {
-        setBillSubmitError(err);
-      } finally {
-        setSavingBill(false);
-      }
-      return;
+    const signature = JSON.stringify(['add', activeBill.id, items]);
+    if (draftBillKey.current?.for !== signature) {
+      draftBillKey.current = { for: signature, value: newIdempotencyKey() };
     }
-
-    const targetBill = cartMode.bill;
-    const signature = JSON.stringify(['add', targetBill.id, items]);
-    if (billKey.current?.for !== signature) {
-      billKey.current = { for: signature, value: newIdempotencyKey() };
-    }
-    setSavingBill(true);
+    setSavingBillDraft(true);
     try {
       const updated = await api.request('addPosBillItems', {
-        params: { storeId: store.storeId, orderId: targetBill.id },
+        params: { storeId: store.storeId, orderId: activeBill.id },
         body: { items },
-        idempotencyKey: billKey.current.value,
+        idempotencyKey: draftBillKey.current.value,
       });
-      billKey.current = null;
-      setBillLines([]);
-      setCartMode('sale');
-      setBillNotice(`Barang ditambahkan ke bill ${updated.buyerName}.`);
-      setTab('bill');
-      setSelectedBillId(updated.id);
+      draftBillKey.current = null;
+      setBillDraftLines([]);
+      setBillNotice(`Barang ditambahkan ke bill ${updated.buyerName} (#${updated.number}).`);
       bills.reload();
       catalog.reload();
-    } catch (err) {
-      setBillSubmitError(err);
+    } catch (failure) {
+      setBillNotice(billErrorMessage(failure));
     } finally {
-      setSavingBill(false);
+      setSavingBillDraft(false);
     }
   }
 
@@ -727,24 +671,187 @@ export function PosScreen() {
 
         <aside aria-label="Keranjang kasir" className="hidden lg:sticky lg:top-6 lg:col-span-4 lg:block xl:col-span-4">
           <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
-            <div className="flex items-center justify-between gap-2 border-b bg-surface/80 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <ShoppingBasket className="size-4 text-primary-strong" aria-hidden="true" />
-                <h2 className="text-sm font-extrabold text-foreground">Keranjang</h2>
-                {count > 0 && <Badge tone="neutral">{count}</Badge>}
+            <div className="space-y-2 border-b bg-surface/80 px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                  Pesanan / Bill Aktif
+                </span>
+                <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                  {openBills.length > 0 ? `${openBills.length} bill terbuka` : 'Transaksi baru'}
+                </span>
               </div>
-              {count > 0 && (
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Pilih transaksi atau bill aktif"
+                  value={activeBillId ?? ''}
+                  onChange={(e) => {
+                    const nextId = e.target.value || null;
+                    setActiveBillId(nextId);
+                    setBillDraftLines([]);
+                  }}
+                  className="min-h-11 min-w-0 flex-1 cursor-pointer rounded-xl border border-border bg-card px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <option value="">
+                    Transaksi Baru{saleLines.length > 0 ? ` (${saleLines.length} item)` : ''}
+                  </option>
+                  {openBills.map((bill) => (
+                    <option key={bill.id} value={bill.id}>
+                      {bill.buyerName} (#{bill.number}) · {formatRupiah(billDisplayTotal(bill))}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
-                  onClick={() => setLines([])}
-                  className="cursor-pointer text-xs font-bold text-muted-foreground transition-colors hover:text-destructive"
+                  disabled={openBills.length >= maxBills}
+                  title={openBills.length >= maxBills ? `Maksimal ${maxBills} bill terbuka` : 'Buat bill terbuka baru'}
+                  onClick={() => setBillCatalogMode({ kind: 'new-bill' })}
+                  className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-bold text-primary-strong transition-colors hover:bg-primary-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Kosongkan
+                  <Plus aria-hidden className="size-3.5" />
+                  <span>Bill ({openBills.length}/{maxBills})</span>
                 </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-b bg-surface/40 px-4 py-2 text-xs">
+              {activeBill ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground">
+                    <ReceiptText className="size-3.5 shrink-0 text-primary-strong" aria-hidden="true" />
+                    <span>Bill terbuka · {activeBillItems(activeBill).length} item</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBillId(activeBill.id)}
+                    className="shrink-0 cursor-pointer font-bold text-primary-strong hover:underline"
+                  >
+                    Detail / Cetak
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground">
+                    <ShoppingBasket className="size-3.5 shrink-0 text-primary-strong" aria-hidden="true" />
+                    <span>{count > 0 ? `${count} jenis barang` : 'Penjualan langsung'}</span>
+                  </span>
+                  {count > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setLines([])}
+                      className="cursor-pointer font-bold text-muted-foreground transition-colors hover:text-destructive"
+                    >
+                      Kosongkan
+                    </button>
+                  )}
+                </>
               )}
             </div>
 
-            {count === 0 ? (
+            {activeBill ? (
+              <>
+                <div className="max-h-[52vh] divide-y overflow-y-auto">
+                  {activeBillItems(activeBill).map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-foreground">{item.productName}</p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit)} × {formatRupiah(item.unitPrice)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-bold tabular-nums text-foreground">
+                        {formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}
+                      </span>
+                    </div>
+                  ))}
+                  {priced.lines.map((line) => (
+                    <div key={`draft:${line.line.productId}:${line.line.unitId}`} className="space-y-2 bg-primary-soft/25 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-sm font-bold text-foreground">{line.product.name}</p>
+                            <Badge tone="warning">Baru</Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {formatRupiah(line.unitPrice)} / {line.unit.name}
+                          </p>
+                        </div>
+                        <p className="shrink-0 text-sm font-extrabold tabular-nums text-foreground">
+                          {formatRupiah(line.subtotal)}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={`Kurangi ${line.product.name}`}
+                            onClick={() => stepLine(line, 'down')}
+                            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card hover:bg-surface"
+                          >
+                            <Minus className="size-4" aria-hidden="true" />
+                          </button>
+                          <span className="min-w-14 text-center text-xs font-bold tabular-nums">
+                            {formatQuantity(line.line.quantity, line.unit.name)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Tambah ${line.product.name}`}
+                            onClick={() => stepLine(line, 'up')}
+                            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card hover:bg-surface"
+                          >
+                            <Plus className="size-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Hapus ${line.product.name}`}
+                          onClick={() => setLines(priced.lines.filter((l) => l !== line).map((l) => l.line))}
+                          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-destructive hover:bg-surface"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-3 border-t bg-surface/60 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-muted-foreground">Total bill</span>
+                    <span className="text-xl font-extrabold tabular-nums text-foreground">
+                      {formatRupiah(billDisplayTotal(activeBill) + priced.total)}
+                    </span>
+                  </div>
+                  {count > 0 ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                      <Button
+                        type="button"
+                        size="lg"
+                        loading={savingBillDraft}
+                        disabled={savingBillDraft}
+                        onClick={() => void saveBillDraftAdditions()}
+                        className="w-full"
+                      >
+                        Simpan tambahan ({count})
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        disabled={savingBillDraft}
+                        onClick={() => setBillDraftLines([])}
+                        className="w-full border border-border bg-card text-foreground hover:bg-surface"
+                      >
+                        Batal
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button size="lg" className="w-full" onClick={() => setSelectedBillId(activeBill.id)}>
+                      Bayar &amp; tutup bill
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : count === 0 ? (
               <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
                 <ShoppingBasket className="size-8 text-muted-foreground/50" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">Keranjang masih kosong</p>
@@ -806,15 +913,21 @@ export function PosScreen() {
                     <span className="text-sm font-semibold text-muted-foreground">Total</span>
                     <span className="text-xl font-extrabold tabular-nums text-foreground">{formatRupiah(priced.total)}</span>
                   </div>
-                  {cartMode === 'sale' ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                     <Button size="lg" className="w-full" onClick={() => setPaying(true)}>
                       Lanjut bayar
                     </Button>
-                  ) : (
-                    <Button size="lg" className="w-full" loading={savingBill} disabled={savingBill} onClick={() => void submitBillCart()}>
-                      {cartMode === 'new-bill' ? 'Simpan bill' : 'Tambahkan ke bill'}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => setSavingToBillOpen(true)}
+                      className="w-full gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
+                    >
+                      <ReceiptText aria-hidden className="size-4 text-primary-strong" />
+                      Simpan ke bill
                     </Button>
-                  )}
+                  </div>
                 </div>
               </>
             )}
@@ -835,11 +948,10 @@ export function PosScreen() {
       <div
         role="tablist"
         aria-label="Menu kasir"
-        className="mb-5 flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
+        className="mb-4 flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
       >
         {([
-          { id: 'kasir', label: 'Kasir', icon: Calculator, badge: undefined },
-          { id: 'bill', label: 'Bill Terbuka', icon: ReceiptText, badge: bills.data ? `${openBills.length}/${maxBills}` : undefined },
+          { id: 'kasir', label: 'Kasir', icon: Calculator, badge: openBills.length > 0 ? `${openBills.length}/${maxBills} bill` : undefined },
           { id: 'histori', label: 'Histori Transaksi', icon: History, badge: todaySalesCount },
         ] as const).map(({ id, label, icon: Icon, badge }) => {
           const active = tab === id;
@@ -875,93 +987,60 @@ export function PosScreen() {
         })}
       </div>
 
+      <NoticeBadge message={billNotice} onDismiss={() => setBillNotice('')} />
+
       {tab === 'histori' ? (
         <PosHistory embedded />
-      ) : tab === 'bill' ? (
-        <div className="space-y-4">
-          <NoticeBadge message={billNotice} onDismiss={() => setBillNotice('')} />
-          <PosBills
-            bills={openBills}
-            max={maxBills}
-            loading={bills.loading}
-            error={bills.error}
-            onRetry={bills.reload}
-            onNewBill={() => {
-              setBillLines([]);
-              setBuyerName('');
-              setBuyerNameError(null);
-              setBillSubmitError(null);
-              billKey.current = null;
-              setCartMode('new-bill');
-              setTab('kasir');
-            }}
-            onSelectBill={(bill) => setSelectedBillId(bill.id)}
-          />
-        </div>
       ) : (
         <>
-          {cartMode !== 'sale' && (
-            <div className="mb-4 space-y-3 rounded-2xl border border-primary/30 bg-primary-soft/50 p-4 shadow-card">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-extrabold text-foreground">
-                    {cartMode === 'new-bill'
-                      ? 'Membuka bill baru'
-                      : `Tambah barang ke bill ${cartMode.bill.buyerName} (#${cartMode.bill.number})`}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {cartMode === 'new-bill'
-                      ? 'Isi nama pemesan lalu pilih barang dari daftar di bawah.'
-                      : 'Pilih barang yang ingin ditambahkan ke bill ini.'}
-                  </p>
-                </div>
-                <Button type="button" variant="outline" size="lg" disabled={savingBill} onClick={cancelBillCartMode}>
-                  Batal
-                </Button>
-              </div>
-
-              {cartMode === 'new-bill' && (
-                <TextField
-                  label="Nama pemesan"
-                  value={buyerName}
-                  maxLength={40}
-                  onChange={(event) => {
-                    setBuyerName(event.target.value);
-                    if (buyerNameError) setBuyerNameError(validateBillBuyerName(event.target.value));
-                  }}
-                  placeholder="Contoh: Meja 2 atau Pak Budi"
-                  hint="2–40 huruf"
-                  error={buyerNameError ?? undefined}
-                />
-              )}
-
-              {billSubmitError !== null && (
-                <div className="space-y-2">
-                  <FormError message={billErrorMessage(billSubmitError)} />
-                  {billSubmitError instanceof ApiError &&
-                    (billSubmitError.code === 'kunci_dipakai' || billSubmitError.code === 'bill_sudah_ditutup') && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        onClick={() => {
-                          billKey.current = null;
-                          bills.reload();
-                          setBillSubmitError(null);
-                          if (billSubmitError.code === 'bill_sudah_ditutup') {
-                            setBillLines([]);
-                            setCartMode('sale');
-                            setTab('bill');
-                          }
-                        }}
-                      >
-                        Muat ulang daftar bill
-                      </Button>
-                  )}
-                </div>
+          {/* Mobile & Tablet Bill Switcher */}
+          <div className="mb-4 rounded-2xl border bg-card p-3 shadow-xs lg:hidden">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                Pesanan / Bill Aktif
+              </span>
+              {activeBill && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedBillId(activeBill.id)}
+                  className="cursor-pointer text-xs font-bold text-primary-strong hover:underline"
+                >
+                  Detail / Cetak
+                </button>
               )}
             </div>
-          )}
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Pilih transaksi atau bill aktif"
+                value={activeBillId ?? ''}
+                onChange={(e) => {
+                  const nextId = e.target.value || null;
+                  setActiveBillId(nextId);
+                  setBillDraftLines([]);
+                }}
+                className="min-h-12 min-w-0 flex-1 cursor-pointer rounded-xl border border-border bg-surface/60 px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <option value="">
+                  Transaksi Baru{saleLines.length > 0 ? ` (${saleLines.length} item)` : ''}
+                </option>
+                {openBills.map((bill) => (
+                  <option key={bill.id} value={bill.id}>
+                    {bill.buyerName} (#{bill.number}) · {formatRupiah(billDisplayTotal(bill))}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={openBills.length >= maxBills}
+                title={openBills.length >= maxBills ? `Maksimal ${maxBills} bill terbuka` : 'Buat bill terbuka baru'}
+                onClick={() => setBillCatalogMode({ kind: 'new-bill' })}
+                className="inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-bold text-primary-strong transition-colors hover:bg-primary-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus aria-hidden className="size-3.5" />
+                <span>Bill ({openBills.length}/{maxBills})</span>
+              </button>
+            </div>
+          </div>
 
           {added && (
             <div
@@ -970,25 +1049,52 @@ export function PosScreen() {
               className="mb-4 flex items-center gap-2 rounded-xl border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-bold text-success-strong"
             >
               <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-              <span>{added.name} ditambahkan ke keranjang</span>
+              <span>{added.name} ditambahkan ke {activeBill ? `bill ${activeBill.buyerName}` : 'keranjang'}</span>
             </div>
           )}
 
-          {count > 0 && (
-            <div className="sticky top-2 z-10 mb-4 lg:hidden">
-              {cartMode === 'sale' ? (
-                <Button size="lg" className="w-full justify-between shadow-lg" onClick={() => setPaying(true)}>
-                  <span className="inline-flex items-center gap-2"><ShoppingBasket aria-hidden />{count} jenis barang</span>
-                  <span className="tabular-nums">{formatRupiah(priced.total)}</span>
+          {activeBill ? (
+            <div className="sticky top-2 z-10 mb-4 flex gap-2 lg:hidden">
+              {count > 0 ? (
+                <Button
+                  size="lg"
+                  loading={savingBillDraft}
+                  disabled={savingBillDraft}
+                  onClick={() => void saveBillDraftAdditions()}
+                  className="flex-1 justify-between shadow-lg"
+                >
+                  <span>Simpan tambahan ke {activeBill.buyerName}</span>
+                  <span className="tabular-nums">{count} item</span>
                 </Button>
               ) : (
-                <Button size="lg" className="w-full justify-between shadow-lg" loading={savingBill} disabled={savingBill} onClick={() => void submitBillCart()}>
-                  <span>{cartMode === 'new-bill' ? 'Simpan bill' : 'Tambahkan ke bill'} ({count} barang)</span>
-                  <span className="tabular-nums">{formatRupiah(priced.total)}</span>
+                <Button
+                  size="lg"
+                  onClick={() => setSelectedBillId(activeBill.id)}
+                  className="flex-1 justify-between shadow-lg"
+                >
+                  <span className="inline-flex items-center gap-2"><ReceiptText aria-hidden className="size-4" />{activeBill.buyerName}</span>
+                  <span className="tabular-nums">Bayar · {formatRupiah(billDisplayTotal(activeBill))}</span>
                 </Button>
               )}
             </div>
-          )}
+          ) : count > 0 ? (
+            <div className="sticky top-2 z-10 mb-4 flex gap-2 lg:hidden">
+              <Button size="lg" className="flex-1 justify-between shadow-lg" onClick={() => setPaying(true)}>
+                <span className="inline-flex items-center gap-2"><ShoppingBasket aria-hidden />{count} jenis</span>
+                <span className="tabular-nums">{formatRupiah(priced.total)}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => setSavingToBillOpen(true)}
+                className="shrink-0 gap-1.5 border border-border bg-card text-foreground shadow-lg hover:bg-surface"
+              >
+                <ReceiptText aria-hidden className="size-4 text-primary-strong" />
+                Bill
+              </Button>
+            </div>
+          ) : null}
 
           {body}
         </>
@@ -1001,10 +1107,44 @@ export function PosScreen() {
         storeName={store.name}
         canVoid={store.permissions.includes('pesanan.batalkan')}
         canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
-        lines={salePriced.lines}
-        total={salePriced.total}
-        onChange={(next) => { setSaleLines(next); if (next.length === 0) setPaying(false); }}
-        onDone={() => { setSaleLines([]); setPaying(false); setAdded(null); catalog.reload(); }}
+        lines={priced.lines}
+        total={priced.total}
+        onChange={(next) => { setLines(next); if (next.length === 0) setPaying(false); }}
+        onDone={() => { setLines([]); setPaying(false); setAdded(null); catalog.reload(); }}
+      />
+
+      <PosSaveToBillSheet
+        open={savingToBillOpen}
+        onOpenChange={setSavingToBillOpen}
+        storeId={store.storeId}
+        lines={priced.lines}
+        total={priced.total}
+        openBills={openBills}
+        maxBills={maxBills}
+        onDone={(message) => {
+          setSavingToBillOpen(false);
+          setLines([]);
+          setAdded(null);
+          setBillNotice(message);
+          bills.reload();
+          catalog.reload();
+        }}
+        onReloadBills={() => { bills.reload(); catalog.reload(); }}
+      />
+
+      <PosBillCatalogSheet
+        mode={billCatalogMode}
+        onClose={() => setBillCatalogMode(null)}
+        storeId={store.storeId}
+        products={products}
+        onSaved={(message, reopenBillId) => {
+          setBillCatalogMode(null);
+          setBillNotice(message);
+          bills.reload();
+          catalog.reload();
+          if (reopenBillId) setSelectedBillId(reopenBillId);
+        }}
+        onReloadBills={() => { bills.reload(); catalog.reload(); }}
       />
 
       <PosBillDetail
@@ -1016,15 +1156,13 @@ export function PosScreen() {
         canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
         onAddItems={(bill) => {
           setSelectedBillId(null);
-          setBillLines([]);
-          setBillSubmitError(null);
-          billKey.current = null;
-          setCartMode({ kind: 'add-to-bill', bill });
-          setTab('kasir');
+          setBillCatalogMode({ kind: 'add-to-bill', bill });
         }}
         onBillUpdated={() => { bills.reload(); catalog.reload(); }}
         onBillClosed={(message) => {
           setSelectedBillId(null);
+          setActiveBillId(null);
+          setBillDraftLines([]);
           setBillNotice(message);
           bills.reload();
           catalog.reload();
