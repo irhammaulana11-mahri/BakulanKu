@@ -533,6 +533,16 @@ describe('paying a bill on credit (bon)', () => {
 });
 
 describe('voiding a paid bill', () => {
+  it('is refused on a bill that is still open: it can only be cancelled as a bill, and the refusal is audited', async () => {
+    const bill = (await open([line(noodles, '2')])).json();
+    const stockBefore = await state(noodles);
+    refused(await voidSale(bill.id), 409, 'bill_belum_dibayar');
+    expect((await h.t.owner.db.select().from(h.s.orders).where(eq(h.s.orders.id, bill.id)))[0]!.status).toBe('bill_terbuka');
+    expect(await state(noodles)).toEqual(stockBefore);
+    expect((await audits(bill.id)).filter((a) => a.action === 'kasir.dibatalkan' && a.result === 'ditolak')).toHaveLength(1);
+    await cancelBill(bill.id);
+  });
+
   it('after a line was cancelled returns stock once: stock and value end as they were before the bill, and the cash is reversed', async () => {
     await clear(A.storeId);
     const noodlesBefore = await state(noodles);

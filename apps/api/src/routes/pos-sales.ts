@@ -158,6 +158,9 @@ async function voidSale(tx: Transaction, request: FastifyRequest, now: Date) {
     .where(and(eq(s.orders.id, orderId), eq(s.orders.storeId, store.storeId), eq(s.orders.source, 'kasir'))).for('update');
   if (!order) return refuse(404, 'penjualan_tidak_ada', 'Penjualan Kasir tidak ditemukan.');
   if (order.status === 'dibatalkan') return refuse(409, 'sudah_dibatalkan', 'Penjualan ini sudah dibatalkan.');
+  if (order.status !== 'selesai') {
+    return refuse(409, 'bill_belum_dibayar', 'Bill ini belum dibayar, jadi tidak bisa dibatalkan lewat riwayat penjualan. Batalkan bill-nya dari daftar bill.');
+  }
   if (now.getTime() - order.createdAt.getTime() > POS_VOID_WINDOW_HOURS * 3_600_000) {
     return refuse(409, 'lewat_batas_waktu', `Penjualan ini sudah lewat ${POS_VOID_WINDOW_HOURS} jam, jadi tidak bisa dibatalkan lagi. Catat koreksinya di buku kas.`);
   }
