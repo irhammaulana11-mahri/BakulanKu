@@ -7,7 +7,7 @@ Branch: `feature/open-bill-kasir-fe`
 
 - **`apps/web/src/lib/pos/bill.ts`**: Helper murni untuk open bill:
   - `validateBillBuyerName` (2–40 huruf setelah trim)
-  - `isBillFromYesterday` (membandingkan tanggal di zona waktu toko `Asia/Jakarta`)
+  - `isBillFromYesterday` (membandingkan tanggal di zona waktu `Asia/Jakarta`)
   - `formatBillAge` (lama bill terbuka)
   - `activeBillItems` & `billDisplayTotal` (memakai `finalTotal`, bukan `estimatedTotal`)
   - `billErrorMessage` (pesan ramah Bahasa Indonesia "Anda" untuk `stok_kurang`, `bill_penuh`, `bill_kosong`, `bill_sudah_ditutup`, `baris_sudah_dibatalkan`, `transaksi_penuh`, `melebihi_batas_bon`, `kunci_dipakai` dengan arahan muat ulang, serta galat jaringan tanpa klaim offline)
@@ -73,3 +73,16 @@ Branch: `feature/open-bill-kasir-fe`
 
 - **Tes struk menunggu muat ulang daftar (`apps/web/e2e/kasir-open-bill.spec.ts`)**: Setelah `Selesai bayar`, tes kini menunggu `waitForResponse` `GET /pos-bills`, `expect.poll` jumlah panggilan `GET /pos-bills`, dan `networkidle` sebelum memeriksa heading struk (`Penjualan #88 selesai`), kembalian, dan tombol `Tutup` (exact). Diverifikasi secara lokal bahwa tes gagal bila perbaikan `open={selectedBillId !== null}` dicabut sementara.
 - **Verifikasi Putaran 2**: `npx eslint apps/web --max-warnings 0` lulus; `API_INTERNAL_URL=http://localhost:4999 E2E_PORT=3300 NEXT_PUBLIC_MAPTILER_KEY=dummy npx playwright test e2e/kasir.spec.ts e2e/kasir-open-bill.spec.ts` lulus **18/18** pada **3 kali run berturut-turut**.
+
+## Perbaikan putaran 3
+
+- **Muat ulang total terbaru saat masuk langkah Bayar (`pos-bill-detail.tsx`)**: Menekan `"Bayar"` memicu `GET /pos-bills` terbaru; tombol `"Selesai bayar"` dinonaktifkan selama memuat dan total di drawer diperbarui dari respons server (atau menampilkan galat `bill_sudah_ditutup` dengan tombol muat ulang bila bill sudah ditutup dari perangkat lain).
+- **Kembalian & peringatan dari `finalTotal` server (`pos-bill-detail.tsx`)**: Setelah `payPosBill` sukses, total struk dan kembalian (`changeDue`) dihitung dari `paid.finalTotal` (`billDisplayTotal(paid)`). Bila `paid.finalTotal` berbeda dari total saat kasir menekan bayar, tampil peringatan: `"Total bill berubah menjadi Rp X karena ada tambahan dari perangkat lain. Pastikan Anda menagih selisihnya."`.
+- **Waktu bayar pada struk & zona waktu (`pos-receipt.tsx`, `lib/merchant/printer.ts`, `lib/pos/bill.ts`)**: `merchantOrder` belum menyediakan field `completedAt` terpisah, sehingga struk memakai timestamp status `selesai` dari `order.history` (jatuh balik ke `createdAt`). `isBillFromYesterday` memakai zona waktu `Asia/Jakarta` karena `MeStore` tidak membawa field `timezone`.
+- **Tes & Verifikasi Putaran 3**:
+  - Menambahkan 2 e2e di `apps/web/e2e/kasir-open-bill.spec.ts`: refresh `GET /pos-bills` saat masuk langkah Bayar dan peringatan + hitung ulang kembalian saat `finalTotal` server lebih tinggi.
+  - `pnpm --filter @bakulanku/web test`: **lulus** (46 berkas, 436 lulus, 1 skip bawaan `qr.test.ts`).
+  - `npx eslint apps/web --max-warnings 0`: **lulus**.
+  - `pnpm --filter @bakulanku/web typecheck`: **lulus**.
+  - `NEXT_PUBLIC_MAPTILER_KEY=dummy npx next build`: **lulus**.
+  - `API_INTERNAL_URL=http://localhost:4999 E2E_PORT=3300 NEXT_PUBLIC_MAPTILER_KEY=dummy npx playwright test e2e/kasir.spec.ts e2e/kasir-open-bill.spec.ts e2e/admin-akses-bantuan.spec.ts`: **lulus** (31/31 lulus).

@@ -118,8 +118,9 @@ function receiptMetaLines(order: Order): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [
     { label: 'No. Struk', value: order.code ? `#${order.number} (${order.code})` : `#${order.number}` },
   ];
-  if (order.createdAt) {
-    rows.push({ label: 'Tanggal', value: `${receiptDate.format(new Date(order.createdAt))} WIB` });
+  const paidAt = order.history?.find((h) => h.status === 'selesai')?.at ?? order.createdAt;
+  if (paidAt) {
+    rows.push({ label: 'Tanggal', value: `${receiptDate.format(new Date(paidAt))} WIB` });
   }
   rows.push({ label: 'Pelanggan', value: order.buyerName });
   if (order.buyerPhone && order.buyerPhone !== '-') {

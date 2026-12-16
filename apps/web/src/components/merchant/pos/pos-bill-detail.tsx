@@ -21,7 +21,7 @@ import {
   isBillFromYesterday,
   type PosBill,
 } from '@/lib/pos/bill';
-import type { PaymentChannel } from '@/lib/pos/sale';
+import { changeDue, type PaymentChannel } from '@/lib/pos/sale';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { PosPaymentFields, PosPaymentReceipt, usePosPayment } from './pos-payment';
@@ -66,6 +66,7 @@ export function PosBillDetail({
   const [cancellingItemId, setCancellingItemId] = useState<string | null>(null);
   const [itemError, setItemError] = useState<unknown>(null);
   const [cancellingBill, setCancellingBill] = useState(false);
+  const [refreshingPay, setRefreshingPay] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payFailure, setPayFailure] = useState<unknown>(null);
   const [printError, setPrintError] = useState('');
@@ -73,6 +74,7 @@ export function PosBillDetail({
     order: PaidOrder;
     total: number;
     change: number | null;
+    totalChangedFrom: number | null;
     channel: PaymentChannel;
     customerName: string | null;
   } | null>(null);
@@ -100,6 +102,7 @@ export function PosBillDetail({
       setConfirmItemId(null);
       setCancellingItemId(null);
       setItemError(null);
+      setRefreshingPay(false);
       setPayFailure(null);
       setPrintError('');
       setReceipt(null);
@@ -139,8 +142,29 @@ export function PosBillDetail({
     }
   }
 
+  async function enterPayStep() {
+    if (!activeBill || refreshingPay) return;
+    setPayFailure(null);
+    setStep('pay');
+    setRefreshingPay(true);
+    try {
+      const list = await api.request('listPosBills', { params: { storeId } });
+      const fresh = list.items.find((b) => b.id === activeBill.id);
+      if (!fresh) {
+        setPayFailure(new ApiError(409, 'bill_sudah_ditutup', 'Bill ini sudah dibayar atau dibatalkan. Muat ulang daftar bill Anda.'));
+        return;
+      }
+      setLatchedBill(fresh);
+      onBillUpdated(fresh);
+    } catch (err) {
+      setPayFailure(err);
+    } finally {
+      setRefreshingPay(false);
+    }
+  }
+
   async function handlePay() {
-    if (paying || !activeBill) return;
+    if (paying || refreshingPay || !activeBill) return;
     setPayFailure(null);
     setPaying(true);
     if (payKey.current?.for !== paySignature) {
@@ -156,10 +180,13 @@ export function PosBillDetail({
         idempotencyKey: payKey.current.value,
       });
       payKey.current = null;
+      const serverTotal = billDisplayTotal(paid);
+      const serverChange = payment.channel === 'tunai' ? changeDue(serverTotal, payment.received) : null;
       setReceipt({
         order: paid,
-        total,
-        change: payment.change,
+        total: serverTotal,
+        change: serverChange,
+        totalChangedFrom: serverTotal !== total ? total : null,
         channel: payment.channel,
         customerName: payment.debtor?.name ?? null,
       });
@@ -241,11 +268,11 @@ export function PosBillDetail({
           type="button"
           size="lg"
           className="w-full"
-          loading={paying}
-          disabled={paying || activeItems.length === 0 || payment.short || payment.needsCustomer}
+          loading={paying || refreshingPay}
+          disabled={refreshingPay || paying || activeItems.length === 0 || payment.short || payment.needsCustomer}
           onClick={() => void handlePay()}
         >
-          Selesai bayar · {formatRupiah(total)}
+          {refreshingPay ? 'Memuat total terbaru…' : `Selesai bayar · ${formatRupiah(total)}`}
         </Button>
         <Button
           type="button"
@@ -277,7 +304,7 @@ export function PosBillDetail({
             type="button"
             size="lg"
             disabled={activeItems.length === 0 || cancellingItemId !== null}
-            onClick={() => { setPayFailure(null); setStep('pay'); }}
+            onClick={() => void enterPayStep()}
           >
             Bayar · {formatRupiah(total)}
           </Button>
@@ -306,17 +333,27 @@ export function PosBillDetail({
         footer={footer}
       >
         {step === 'receipt' && receipt ? (
-          <PosPaymentReceipt
-            order={receipt.order}
-            total={receipt.total}
-            channel={receipt.channel}
-            change={receipt.change}
-            customerName={receipt.customerName}
-            storeId={storeId}
-            storeName={storeName}
-            storeMeta={storeMeta}
-            printError={printError}
-          />
+          <div className="space-y-4">
+            {receipt.totalChangedFrom !== null && (
+              <p
+                role="alert"
+                className="rounded-xl border border-primary/40 bg-primary-soft p-3.5 text-sm font-bold text-primary-strong"
+              >
+                Total bill berubah menjadi {formatRupiah(receipt.total)} karena ada tambahan dari perangkat lain. Pastikan Anda menagih selisihnya.
+              </p>
+            )}
+            <PosPaymentReceipt
+              order={receipt.order}
+              total={receipt.total}
+              channel={receipt.channel}
+              change={receipt.change}
+              customerName={receipt.customerName}
+              storeId={storeId}
+              storeName={storeName}
+              storeMeta={storeMeta}
+              printError={printError}
+            />
+          </div>
         ) : step === 'pay' && activeBill ? (
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-between rounded-2xl border border-border bg-surface/70 px-4 py-3.5">

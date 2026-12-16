@@ -346,4 +346,62 @@ test.describe('Kasir Open Bill', () => {
     expect(openCalls[1]!.headers['idempotency-key']).toBe(openCalls[0]!.headers['idempotency-key']);
     expect(openCalls[2]!.headers['idempotency-key']).not.toBe(openCalls[0]!.headers['idempotency-key']);
   });
+
+  test('refreshes bill total via GET /pos-bills when entering pay step', async ({ page }) => {
+    let getCount = 0;
+    const calls = await mockApi(page, merchantRoutes({
+      [`GET ${storePath('/pos-bills')}`]: () => {
+        getCount += 1;
+        return apiSchema.posBillList.parse({
+          items: [makeBill({ finalTotal: getCount === 1 ? 1500 : 4500 })],
+          max: 5,
+        });
+      },
+    }));
+
+    await page.goto('/pedagang/kasir');
+    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByRole('button', { name: /Meja 2/ }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Rp1.500');
+    await dialog.getByRole('button', { name: /Bayar · Rp1\.500/ }).click();
+
+    await expect.poll(() => calls.filter((c) => c.path === `GET ${storePath('/pos-bills')}`).length).toBeGreaterThanOrEqual(2);
+    await expect(dialog).toContainText('Rp4.500');
+    await expect(dialog.getByRole('button', { name: /Selesai bayar · Rp4\.500/ })).toBeVisible();
+  });
+
+  test('computes change from server finalTotal and warns when server total changed', async ({ page }) => {
+    await mockApi(page, merchantRoutes({
+      [`GET ${storePath('/pos-bills')}`]: () => apiSchema.posBillList.parse({
+        items: [makeBill({ estimatedTotal: 1500, finalTotal: 4500 })],
+        max: 5,
+      }),
+      [`POST ${storePath(`/pos-bills/${BILL_ID}/pay`)}`]: () => ({
+        body: makeBill({
+          status: 'selesai',
+          estimatedTotal: 1500,
+          finalTotal: 6000,
+          history: [
+            { status: 'bill_terbuka', at: new Date().toISOString() },
+            { status: 'selesai', at: new Date().toISOString() },
+          ],
+        }),
+      }),
+    }));
+
+    await page.goto('/pedagang/kasir');
+    await page.getByRole('tab', { name: /Bill Terbuka/ }).click();
+    await page.getByRole('button', { name: /Meja 2/ }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: /Bayar · Rp4\.500/ }).click();
+    await dialog.getByLabel('Uang dari pembeli').fill('10000');
+    await dialog.getByRole('button', { name: /Selesai bayar · Rp4\.500/ }).click();
+
+    await expect(dialog.getByRole('heading', { name: 'Penjualan #88 selesai' })).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText('Total bill berubah menjadi Rp6.000');
+    await expect(dialog.getByText('Kembalian Rp4.000').first()).toBeVisible();
+  });
 });

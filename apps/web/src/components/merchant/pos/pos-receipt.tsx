@@ -24,11 +24,12 @@ export function PosReceipt({ orderId }: { orderId: string }) {
   else if (order.source !== 'kasir') body = <StatusBlock kind="error" title="Bukan penjualan Kasir" description="Struk hanya untuk penjualan di Kasir." />;
   else {
     const lines = order.items.filter((item) => item.status === 'tersedia');
+    const paidAt = order.history.find((h) => h.status === 'selesai')?.at ?? order.createdAt;
     body = (
       <article aria-label={`Struk penjualan ${order.number}`} className="mx-auto w-full max-w-[80mm] rounded-xl border bg-card p-4 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black">
         <div className="text-center">
           <p className="text-base font-extrabold">{store.name}</p>
-          <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(order.createdAt))}</p>
+          <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(paidAt))}</p>
           <p className="text-xs text-muted-foreground print:text-black">Penjualan #{order.number}</p>
           {order.buyerName && order.buyerName !== 'Pembeli di lapak' && (
             <p className="text-xs font-semibold text-foreground print:text-black">Pemesan: {order.buyerName}</p>
