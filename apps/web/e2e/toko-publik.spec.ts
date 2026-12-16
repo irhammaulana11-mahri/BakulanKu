@@ -187,6 +187,19 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
     await expect(reloadedCabai.getByRole('checkbox', { name: /Boleh diganti merek lain/ })).not.toBeChecked();
   });
 
+  test('says delivery cannot be ordered yet when the store takes no prepayment, instead of a dead end', async ({ page }) => {
+    const noPrepay = { ...STORE, acceptsPrepay: false, latitude: -7.25, longitude: 112.75, delivery: { enabled: true, radiusKm: 1, fee: 2_000 } };
+    await mockApi(page, storeRoutes({ [`GET /v1/stores/${SLUG}`]: () => ok(apiSchema.publicStore, noPrepay) }));
+    await page.goto(`/${SLUG}`);
+    await page.locator('article', { hasText: 'Cabai Rawit Merah' }).getByRole('button', { name: '¼ kg' }).click();
+    await page.getByRole('button', { name: /Keranjang ·/ }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByRole('button', { name: 'Lanjut isi data pemesan' }).click();
+    await expect(dialog.getByText(/belum menerima bayar di muka, jadi pesanan kirim belum bisa dibuat/)).toBeVisible();
+    await dialog.getByRole('radio', { name: /Kirim ke lokasi/ }).check();
+    await expect(dialog.getByText(/hanya bisa dibuat oleh pelanggan yang sudah beberapa kali selesai belanja/)).toBeVisible();
+  });
+
   test('validates guest checkout, reuses Idempotency-Key on retry, and clears cart on success', async ({ page }) => {
     const idempotencyKeys: string[] = [];
     let attempt = 0;

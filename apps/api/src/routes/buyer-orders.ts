@@ -212,9 +212,14 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
               && (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
             throw new Refused(409, 'wajib_bayar_di_muka', 'Untuk pesanan berikutnya di toko ini, mohon pilih "Bayar di muka" karena ada pesanan sebelumnya yang tidak diambil.');
           }
-          if (body.paymentMethod === 'qris'
-            && !(await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
-            throw new Refused(409, 'bayar_di_muka_belum_tersedia', 'Toko ini belum bisa menerima bayar di muka. Pilih bayar saat ambil, atau hubungi pedagang.');
+          const storeTakesPrepayment = (await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok === true;
+          // A delivery order can only be prepaid, so do not send the buyer to "bayar saat ambil" (it is refused for delivery).
+          const noPrepayForDelivery = new Refused(409, 'bayar_di_muka_belum_tersedia',
+            'Toko ini belum bisa menerima bayar di muka, jadi pesanan kirim belum bisa dibuat. Pilih ambil sendiri, atau hubungi pedagang lewat WhatsApp.');
+          if (body.paymentMethod === 'qris' && !storeTakesPrepayment) {
+            throw body.delivery.method === 'kirim'
+              ? noPrepayForDelivery
+              : new Refused(409, 'bayar_di_muka_belum_tersedia', 'Toko ini belum bisa menerima bayar di muka. Pilih bayar saat ambil, atau hubungi pedagang.');
           }
           // Delivery (CR gratis ongkir): the fee and distance are frozen here, never recomputed from the store's live settings later.
           let deliveryDistanceKm: number | null = null;
@@ -233,6 +238,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             }
             const completedHere = (await tx.execute<{ r: number }>(sql`select riwayat_selesai_pembeli(${store.id}, ${body.buyerPhone}) as r`)).rows[0]?.r ?? 0;
             if (completedHere <= 3 && body.paymentMethod !== 'qris') {
+              if (!storeTakesPrepayment) throw noPrepayForDelivery;
               throw new Refused(409, 'wajib_bayar_dimuka_pelanggan_baru', 'Pelanggan baru wajib bayar di muka untuk pesanan kirim. Pilih "Bayar di muka", atau ambil sendiri.');
             }
             deliveryDistanceKm = computedDistanceKm;

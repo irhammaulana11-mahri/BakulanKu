@@ -2,7 +2,7 @@
  * CR gratis ongkir (Task 6): the three refusal gates on order creation (delivery off, out of radius, new buyer without
  * prepayment) and the freezing of the computed fee and distance onto the order, never recomputed later.
  */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, WEB, type Harness } from './harness';
 
@@ -115,6 +115,34 @@ describe('ordering with delivery', () => {
     const res = await order({ buyerPhone: phone, paymentMethod: 'bayar_saat_ambil', delivery: { method: 'kirim', address: 'Dekat', latitude: -7.251, longitude: 112.751 } });
     expect(res.statusCode, res.body).toBe(409);
     expect(res.json().error.code).toBe('wajib_bayar_dimuka_pelanggan_baru');
+  });
+
+  it('tells a new buyer to pick up when the store can no longer take prepayment, instead of sending them in a circle', async () => {
+    const noPay = await h.store('kirim-tanpa-bayar');
+    await h.t.owner.db.update(h.s.stores).set({
+      deliveryEnabled: true, deliveryRadiusKm: '1.00', deliveryFee: 2000, latitude: '-7.250000', longitude: '112.750000',
+    }).where(eq(h.s.stores.id, noPay.storeId));
+    await h.t.owner.db.delete(h.s.storeQris).where(eq(h.s.storeQris.storeId, noPay.storeId));
+    await h.t.owner.db.delete(h.s.storeBankAccounts).where(eq(h.s.storeBankAccounts.storeId, noPay.storeId));
+    const can = await h.t.owner.db.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${noPay.storeId}) as ok`);
+    expect(can.rows[0]?.ok).toBe(false); // the precondition: this store cannot take prepayment
+    const made = await h.request('POST', `${M(noPay.storeId)}/products`, noPay.cookie, { name: 'Beras', kind: 'kemasan', unit: 'pcs', price: itemsTotal, initialStock: '1000' });
+    const product = made.json() as Product;
+    const point = { method: 'kirim', address: 'Dekat', latitude: -7.251, longitude: 112.751 };
+
+    // Cash on delivery for a new buyer: refused, and the message does not tell them to prepay (which the store cannot take).
+    const cod = await orderAt('kirim-tanpa-bayar', product, { paymentMethod: 'bayar_saat_ambil', delivery: point });
+    expect(cod.statusCode, cod.body).toBe(409);
+    expect(cod.json().error.message).toMatch(/ambil sendiri/i);
+    expect(cod.json().error.message).not.toMatch(/pilih "bayar di muka"/i);
+    expect(cod.json().error.code).toBe('bayar_di_muka_belum_tersedia');
+    // Prepaying is refused too, and that message points to picking up, not to cash on delivery.
+    const prepay = await orderAt('kirim-tanpa-bayar', product, { paymentMethod: 'qris', delivery: point });
+    expect(prepay.statusCode, prepay.body).toBe(409);
+    expect(prepay.json().error.message).toMatch(/ambil sendiri/i);
+    // Picking up still works for the same buyer.
+    const pickup = await orderAt('kirim-tanpa-bayar', product, { paymentMethod: 'bayar_saat_ambil', delivery: { method: 'ambil_sendiri' } });
+    expect(pickup.statusCode, pickup.body).toBe(201);
   });
 
   it('accepts a point exactly at the radius, refuses one just past it', async () => {

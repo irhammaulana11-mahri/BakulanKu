@@ -532,9 +532,9 @@ export function CartSheet({
                   [
                     'kirim',
                     'Kirim ke lokasi',
-                    store.delivery.radiusKm
-                      ? `Diantar kurir toko (maks. ${store.delivery.radiusKm} km).`
-                      : 'Diantar kurir toko.',
+                    `${store.delivery.radiusKm ? `Diantar kurir toko (maks. ${store.delivery.radiusKm} km).` : 'Diantar kurir toko.'}${
+                      store.acceptsPrepay ? '' : ' Toko ini belum menerima bayar di muka, jadi pesanan kirim belum bisa dibuat. Silakan ambil di lapak.'
+                    }`,
                   ],
                 ] as const
               ).map(([value, label, hint]) => (
@@ -561,7 +561,9 @@ export function CartSheet({
           {isDelivery && (
             <div className="space-y-3 rounded-2xl border bg-surface/50 p-3.5">
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Pembeli baru untuk pesanan kirim wajib bayar di muka.
+                {store.acceptsPrepay
+                  ? 'Pembeli baru untuk pesanan kirim wajib bayar di muka.'
+                  : 'Toko ini belum menerima bayar di muka, jadi pesanan kirim hanya bisa dibuat oleh pelanggan yang sudah beberapa kali selesai belanja di sini. Bila belum, silakan ambil di lapak.'}
               </p>
               <div className="space-y-1.5">
                 <p className="text-sm font-semibold text-foreground">Tandai lokasi kirim di peta</p>
