@@ -38,6 +38,7 @@ const check = (page: Page) => page.getByRole('button', { name: 'Verifikasi' }).c
 const storage = (page: Page) => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
 
 test('signs a merchant up in four steps with location and stall photo, keeping nothing personal in the browser', async ({ page, context }) => {
+  test.slow(); // five axe scans and three full-page screenshots: past 30s on a loaded machine
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: -7.5666, longitude: 110.8166 });
   const calls = await mockApi(page, routes);
