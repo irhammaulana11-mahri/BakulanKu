@@ -3,7 +3,7 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, CONFIRMATION_RESEND_WAIT_SECONDS, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, CONFIRMATION_RESEND_WAIT_SECONDS, distanceKm, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
@@ -87,6 +87,13 @@ async function viewOrder(tx: Transaction, orderId: string) {
     history: history.map((entry) => ({ status: entry.status, at: entry.at.toISOString() })),
     createdAt: order.createdAt.toISOString(),
     review: review ? { rating: review.rating, comment: review.comment } : null,
+    delivery: {
+      method: order.deliveryMethod, address: order.deliveryAddress,
+      latitude: order.deliveryLatitude === null ? null : Number(order.deliveryLatitude),
+      longitude: order.deliveryLongitude === null ? null : Number(order.deliveryLongitude),
+      distanceKm: order.deliveryDistanceKm === null ? null : Number(order.deliveryDistanceKm),
+      fee: order.deliveryFee,
+    },
   };
 }
 
@@ -209,6 +216,28 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             && !(await tx.execute<{ ok: boolean }>(sql`select toko_bisa_bayar_di_muka(${store.id}) as ok`)).rows[0]?.ok) {
             throw new Refused(409, 'bayar_di_muka_belum_tersedia', 'Toko ini belum bisa menerima bayar di muka. Pilih bayar saat ambil, atau hubungi pedagang.');
           }
+          // Delivery (CR gratis ongkir): the fee and distance are frozen here, never recomputed from the store's live settings later.
+          let deliveryDistanceKm: number | null = null;
+          let deliveryFee = 0;
+          if (body.delivery.method === 'kirim') {
+            if (!store.deliveryEnabled) {
+              throw new Refused(409, 'pengiriman_tidak_tersedia', 'Toko ini belum menerima pesanan kirim. Pilih ambil sendiri, atau hubungi pedagang lewat WhatsApp.');
+            }
+            const computedDistanceKm = distanceKm(
+              { latitude: Number(store.latitude), longitude: Number(store.longitude) },
+              { latitude: body.delivery.latitude!, longitude: body.delivery.longitude! },
+            );
+            const radiusKm = Number(store.deliveryRadiusKm);
+            if (computedDistanceKm > radiusKm) {
+              throw new Refused(409, 'di_luar_jangkauan_kirim', `Alamat ini di luar jangkauan kirim toko (maksimal ${radiusKm} km).`);
+            }
+            const completedHere = (await tx.execute<{ r: number }>(sql`select riwayat_selesai_pembeli(${store.id}, ${body.buyerPhone}) as r`)).rows[0]?.r ?? 0;
+            if (completedHere <= 3 && body.paymentMethod !== 'qris') {
+              throw new Refused(409, 'wajib_bayar_dimuka_pelanggan_baru', 'Pelanggan baru wajib bayar di muka untuk pesanan kirim. Pilih "Bayar di muka", atau ambil sendiri.');
+            }
+            deliveryDistanceKm = computedDistanceKm;
+            deliveryFee = store.deliveryFee;
+          }
           const lines = await priceItems(tx, store.id, todayIn(store.timezone, now()), body.items);
           // Takes the store's lock on limited plans until this transaction ends.
           if (!(await storeCanTakeOrder(tx, store.id, now()))) {
@@ -218,7 +247,13 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
           const [created] = await tx.insert(s.orders).values({
             storeId: store.id, buyerUserId: request.session?.user.id, buyerName: body.buyerName,
             buyerPhone: body.buyerPhone, source: body.source, paymentMethod: body.paymentMethod, pickupAt, note: body.note,
-            estimatedTotal: sumRupiah(lines.map((l) => l.estimatedSubtotal)), trackingTokenHash, idempotencyKey,
+            deliveryMethod: body.delivery.method,
+            deliveryAddress: body.delivery.method === 'kirim' ? body.delivery.address! : null,
+            deliveryLatitude: body.delivery.method === 'kirim' ? body.delivery.latitude!.toFixed(6) : null,
+            deliveryLongitude: body.delivery.method === 'kirim' ? body.delivery.longitude!.toFixed(6) : null,
+            deliveryDistanceKm: deliveryDistanceKm === null ? null : deliveryDistanceKm.toFixed(2),
+            deliveryFee,
+            estimatedTotal: sumRupiah([...lines.map((l) => l.estimatedSubtotal), deliveryFee]), trackingTokenHash, idempotencyKey,
             createdAt: now(),
           }).returning({ id: s.orders.id });
           await tx.insert(s.orderItems).values(lines.map((line) => ({ ...line, orderId: created!.id })));
