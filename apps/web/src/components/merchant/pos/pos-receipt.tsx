@@ -10,7 +10,8 @@ import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 
-const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+// Asia/Jakarta, like the printed receipt (lib/merchant/printer.ts): the screen must not follow the phone's own zone.
+const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 
 /** A receipt that prints on a thermal printer or an ordinary page: the rest of the screen is hidden when printing (see globals.css). */
 export function PosReceipt({ orderId }: { orderId: string }) {
@@ -29,7 +30,7 @@ export function PosReceipt({ orderId }: { orderId: string }) {
       <article aria-label={`Struk penjualan ${order.number}`} className="mx-auto w-full max-w-[80mm] rounded-xl border bg-card p-4 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black">
         <div className="text-center">
           <p className="text-base font-extrabold">{store.name}</p>
-          <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(paidAt))}</p>
+          <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(paidAt))} WIB</p>
           <p className="text-xs text-muted-foreground print:text-black">Penjualan #{order.number}</p>
           {order.buyerName && order.buyerName !== 'Pembeli di lapak' && (
             <p className="text-xs font-semibold text-foreground print:text-black">Pemesan: {order.buyerName}</p>

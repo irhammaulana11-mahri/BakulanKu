@@ -385,8 +385,12 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
       return { items: await views(tx, store, rows), nextCursor: rows.length === query.limit ? String(offset + query.limit) : null };
     }),
 
-    [`GET ${M}/orders/:orderId`]: (request, reply) => inStore(deps, request, reply, (tx) =>
-      view(tx, context(request).store, (request.params as { orderId: string }).orderId)),
+    [`GET ${M}/orders/:orderId`]: (request, reply) => inStore(deps, request, reply, async (tx) => {
+      const order = await view(tx, context(request).store, (request.params as { orderId: string }).orderId);
+      // An open Kasir bill is not an order: the till's bill list is where it is read and changed.
+      if (order.status === 'bill_terbuka') throw new Refused(404, 'pesanan_tidak_ditemukan', 'Pesanan tidak ditemukan.');
+      return order;
+    }),
 
     /**
      * The last message to the buyer did not arrive (the gateway was down for longer than we kept trying): say it again, rebuilt from the

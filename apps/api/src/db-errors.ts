@@ -40,6 +40,8 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
   kulakan_tanggal_wajar: { status: 400, code: 'tanggal_lama', message: 'Tanggal kulakan terlalu lama.' },
   kategori_nama_unik: { status: 409, code: 'kategori_sudah_ada', message: 'Kategori dengan nama itu sudah ada.' },
   pengaturan_wa_toko_konfigurasi: { status: 400, code: 'data_tidak_valid', message: 'Alamat atau batas waktu WhatsApp lapak belum benar. Periksa lagi.' },
+  // The same client key reused for another debt note (a bon sale races another with the same key): answer like the sequential case does.
+  piutang_idempotensi: { status: 409, code: 'kunci_dipakai', message: 'Permintaan ini sudah dipakai untuk catatan bon lain. Muat ulang lalu coba lagi.' },
   kemasan_lacak_stok: { status: 400, code: 'kemasan_lacak_stok', message: 'Stok barang kemasan wajib dicatat.' },
 };
 

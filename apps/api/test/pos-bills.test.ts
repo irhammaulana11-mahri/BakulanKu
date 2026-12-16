@@ -616,6 +616,18 @@ describe('an open bill stays out of reports and lists until it is paid', () => {
     await cancelBill(bill.id);
   });
 
+  it('cannot be read as an order by its id while it is open, but can once it is paid', async () => {
+    await clear(A.storeId);
+    const bill = (await open([line(noodles, '1')])).json();
+    const open404 = await h.request('GET', `${M(A.storeId)}/orders/${bill.id}`, A.cookie);
+    expect(open404.statusCode).toBe(404);
+    expect(open404.json().error.code).toBe('pesanan_tidak_ditemukan');
+    expect((await pay(bill.id)).statusCode).toBe(200);
+    const paid = await h.request('GET', `${M(A.storeId)}/orders/${bill.id}`, A.cookie);
+    expect(paid.statusCode, paid.body).toBe(200);
+    expect(paid.json().status).toBe('selesai');
+  });
+
   it('is not in the Kasir history nor in the day total; once paid it is, with the paid amount', async () => {
     await clear(A.storeId);
     const bill = (await open([line(noodles, '2')])).json();
