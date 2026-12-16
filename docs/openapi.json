@@ -11230,6 +11230,11 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "bill_terbuka": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
                         "konfirmasi_harga": {
                           "type": "integer",
                           "minimum": 0,
@@ -11268,6 +11273,7 @@
                       },
                       "required": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -24818,6 +24824,7 @@
                           "type": "string",
                           "enum": [
                             "baru",
+                            "bill_terbuka",
                             "konfirmasi_harga",
                             "menunggu_bayar",
                             "bayar_saat_ambil",
@@ -24882,6 +24889,7 @@
                                 "type": "string",
                                 "enum": [
                                   "baru",
+                                  "bill_terbuka",
                                   "konfirmasi_harga",
                                   "menunggu_bayar",
                                   "bayar_saat_ambil",
@@ -25154,7 +25162,8 @@
                                 "enum": [
                                   "tersedia",
                                   "habis",
-                                  "diganti"
+                                  "diganti",
+                                  "dibatalkan"
                                 ]
                               },
                               "allowSubstitute": {
@@ -25216,6 +25225,7 @@
                                 "type": "string",
                                 "enum": [
                                   "baru",
+                                  "bill_terbuka",
                                   "konfirmasi_harga",
                                   "menunggu_bayar",
                                   "bayar_saat_ambil",
@@ -26325,6 +26335,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -26672,6 +26683,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -26736,6 +26748,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -27008,7 +27021,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -27070,6 +27084,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -27543,6 +27558,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -27607,6 +27623,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -27879,7 +27896,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -27941,6 +27959,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -28414,6 +28433,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -28478,6 +28498,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -28750,7 +28771,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -28812,6 +28834,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -29634,6 +29657,7 @@
                           "type": "string",
                           "enum": [
                             "baru",
+                            "bill_terbuka",
                             "konfirmasi_harga",
                             "menunggu_bayar",
                             "bayar_saat_ambil",
@@ -29698,6 +29722,7 @@
                                 "type": "string",
                                 "enum": [
                                   "baru",
+                                  "bill_terbuka",
                                   "konfirmasi_harga",
                                   "menunggu_bayar",
                                   "bayar_saat_ambil",
@@ -29970,7 +29995,8 @@
                                 "enum": [
                                   "tersedia",
                                   "habis",
-                                  "diganti"
+                                  "diganti",
+                                  "dibatalkan"
                                 ]
                               },
                               "allowSubstitute": {
@@ -30032,6 +30058,7 @@
                                 "type": "string",
                                 "enum": [
                                   "baru",
+                                  "bill_terbuka",
                                   "konfirmasi_harga",
                                   "menunggu_bayar",
                                   "bayar_saat_ambil",
@@ -30533,6 +30560,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -30597,6 +30625,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -30869,7 +30898,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -30931,6 +30961,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -31415,6 +31446,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -31479,6 +31511,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -31751,7 +31784,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -31813,6 +31847,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -32875,6 +32910,7 @@
               "type": "string",
               "enum": [
                 "baru",
+                "bill_terbuka",
                 "konfirmasi_harga",
                 "menunggu_bayar",
                 "bayar_saat_ambil",
@@ -32952,6 +32988,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -33016,6 +33053,7 @@
                                   "type": "string",
                                   "enum": [
                                     "baru",
+                                    "bill_terbuka",
                                     "konfirmasi_harga",
                                     "menunggu_bayar",
                                     "bayar_saat_ambil",
@@ -33238,7 +33276,8 @@
                                   "enum": [
                                     "tersedia",
                                     "habis",
-                                    "diganti"
+                                    "diganti",
+                                    "dibatalkan"
                                   ]
                                 },
                                 "allowSubstitute": {
@@ -33332,6 +33371,7 @@
                                   "type": "string",
                                   "enum": [
                                     "baru",
+                                    "bill_terbuka",
                                     "konfirmasi_harga",
                                     "menunggu_bayar",
                                     "bayar_saat_ambil",
@@ -33828,6 +33868,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -33892,6 +33933,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -34114,7 +34156,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -34208,6 +34251,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -35028,6 +35072,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -35092,6 +35137,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -35314,7 +35360,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -35408,6 +35455,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -35911,6 +35959,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -35975,6 +36024,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -36197,7 +36247,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -36291,6 +36342,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -36773,6 +36825,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -36837,6 +36890,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -37059,7 +37113,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -37153,6 +37208,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -37635,6 +37691,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -37699,6 +37756,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -37921,7 +37979,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -38015,6 +38074,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -38507,6 +38567,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -38571,6 +38632,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -38793,7 +38855,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -38887,6 +38950,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -39479,6 +39543,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -39543,6 +39608,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -39765,7 +39831,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -39859,6 +39926,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -40364,6 +40432,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -40428,6 +40497,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -40650,7 +40720,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -40744,6 +40815,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -41251,6 +41323,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -41315,6 +41388,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -41537,7 +41611,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -41631,6 +41706,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -43108,6 +43184,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -43172,6 +43249,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -43394,7 +43472,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -43488,6 +43567,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -44030,6 +44110,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -44094,6 +44175,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -44316,7 +44398,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -44410,6 +44493,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -44900,6 +44984,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -44964,6 +45049,7 @@
                                   "type": "string",
                                   "enum": [
                                     "baru",
+                                    "bill_terbuka",
                                     "konfirmasi_harga",
                                     "menunggu_bayar",
                                     "bayar_saat_ambil",
@@ -45186,7 +45272,8 @@
                                   "enum": [
                                     "tersedia",
                                     "habis",
-                                    "diganti"
+                                    "diganti",
+                                    "dibatalkan"
                                   ]
                                 },
                                 "allowSubstitute": {
@@ -45280,6 +45367,7 @@
                                   "type": "string",
                                   "enum": [
                                     "baru",
+                                    "bill_terbuka",
                                     "konfirmasi_harga",
                                     "menunggu_bayar",
                                     "bayar_saat_ambil",
@@ -45797,6 +45885,7 @@
                       "type": "string",
                       "enum": [
                         "baru",
+                        "bill_terbuka",
                         "konfirmasi_harga",
                         "menunggu_bayar",
                         "bayar_saat_ambil",
@@ -45861,6 +45950,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",
@@ -46083,7 +46173,8 @@
                             "enum": [
                               "tersedia",
                               "habis",
-                              "diganti"
+                              "diganti",
+                              "dibatalkan"
                             ]
                           },
                           "allowSubstitute": {
@@ -46177,6 +46268,7 @@
                             "type": "string",
                             "enum": [
                               "baru",
+                              "bill_terbuka",
                               "konfirmasi_harga",
                               "menunggu_bayar",
                               "bayar_saat_ambil",

@@ -216,7 +216,7 @@ describe('support access and order counts (rule 5)', () => {
     expect(SUPPORT_ACCESS_MAX_HOURS).toBe(8);
   });
 
-  const counts = { baru: 1, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 };
+  const counts = { baru: 1, bill_terbuka: 0, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 2, disiapkan: 0, siap_diambil: 0, selesai: 3, dibatalkan: 0 };
   const orders = { storeId: '00000000-0000-4000-8000-000000000001', generatedAt: '2026-12-09T05:00:00.000Z', timezone: 'Asia/Jakarta', total: 6, byStatus: counts };
 
   it('carries a count for every order status, and nothing else', () => {

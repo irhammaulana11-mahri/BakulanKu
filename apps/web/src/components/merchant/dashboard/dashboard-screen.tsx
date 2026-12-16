@@ -38,6 +38,8 @@ interface DashboardData {
 
 const STATUS_BADGE: Record<OrderStatus, { label: string; tone: 'warning' | 'neutral' | 'success' | 'outline' }> = {
   baru: { label: 'Baru', tone: 'warning' },
+  // An open Kasir bill is not an online order; the dashboard order list never receives it, the entry only completes the map.
+  bill_terbuka: { label: 'Bill terbuka', tone: 'neutral' },
   konfirmasi_harga: { label: 'Konfirmasi harga', tone: 'warning' },
   disiapkan: { label: 'Disiapkan', tone: 'neutral' },
   siap_diambil: { label: 'Siap diambil', tone: 'success' },

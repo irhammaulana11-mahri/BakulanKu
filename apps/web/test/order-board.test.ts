@@ -6,8 +6,9 @@ import { order, orderLine } from './support/orders';
 const ALL: Permission[] = ['pesanan.lihat', 'pesanan.proses', 'pesanan.konfirmasi_harga', 'pesanan.batalkan'];
 
 describe('board tabs', () => {
-  it('put every status in exactly one tab', () => {
-    expect(BOARD_TABS.flatMap((tab) => tab.statuses).sort()).toEqual([...ORDER_STATUSES].sort());
+  it('put every online order status in exactly one tab; an open Kasir bill is not an online order', () => {
+    const online = ORDER_STATUSES.filter((status) => status !== 'bill_terbuka');
+    expect(BOARD_TABS.flatMap((tab) => tab.statuses).sort()).toEqual([...online].sort());
   });
 
   it('serve the waiting orders oldest first and show finished ones newest first', () => {

@@ -432,6 +432,8 @@ export const orderItems = pgTable('item_pesanan', {
   /** Set on a substitute line; the buyer's request stays as it was. */
   replacesItemId: uuid('menggantikan_item_id'),
   approval: substituteAnswer('persetujuan'),
+  /** Idempotency key of an item added to an open bill; the same key never adds the line twice. */
+  addKey: text('kunci_tambah'),
 }, (t) => [
   foreignKey({ name: 'item_satuan_fk', columns: [t.unitId, t.storeId], foreignColumns: [productUnits.id, productUnits.storeId] }),
   foreignKey({ name: 'item_pengganti_fk', columns: [t.replacesItemId, t.storeId], foreignColumns: [t.id, t.storeId] }),

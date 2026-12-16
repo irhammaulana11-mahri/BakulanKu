@@ -42,7 +42,7 @@ const ruleFor = (from: OrderStatus, to: OrderStatus, actor: OrderActor) =>
 describe('order state machine', () => {
   it('has exactly the statuses from the PRD', () => {
     expect([...ORDER_STATUSES]).toEqual([
-      'baru', 'konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil',
+      'baru', 'bill_terbuka', 'konfirmasi_harga', 'menunggu_bayar', 'bayar_saat_ambil',
       'disiapkan', 'siap_diambil', 'selesai', 'dibatalkan',
     ]);
   });

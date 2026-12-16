@@ -178,7 +178,7 @@ describe('GET orders-today', () => {
     expect(res.statusCode).toBe(200);
     const data = apiSchema.adminStoreOrdersToday.parse(res.json());
     expect(data).toMatchObject({ storeId: stores.a!.id, timezone: 'Asia/Jakarta', generatedAt: clock.now.toISOString(), total: 4 });
-    expect(data.byStatus).toEqual({ baru: 2, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 0, disiapkan: 0, siap_diambil: 0, selesai: 1, dibatalkan: 1 });
+    expect(data.byStatus).toEqual({ baru: 2, bill_terbuka: 0, konfirmasi_harga: 0, menunggu_bayar: 0, bayar_saat_ambil: 0, disiapkan: 0, siap_diambil: 0, selesai: 1, dibatalkan: 1 });
     const [row] = await audit('admin.pesanan_hari_ini_dibaca');
     expect(row).toMatchObject({ result: 'berhasil', storeId: stores.a!.id, actorUserId: adminId, category: 'akses_support' });
   });
@@ -208,7 +208,7 @@ describe('GET orders-today', () => {
     const data = apiSchema.adminStoreOrdersToday.parse((await today(d.storeId)).json());
     expect(data.total).toBe(0);
     expect(Object.values(data.byStatus).every((n) => n === 0)).toBe(true);
-    expect(Object.keys(data.byStatus)).toHaveLength(8);
+    expect(Object.keys(data.byStatus)).toHaveLength(9);
   });
 
   it('answers 404 for a store that does not exist, recorded without a store id', async () => {

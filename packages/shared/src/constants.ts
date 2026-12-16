@@ -3,7 +3,7 @@ export const PAYMENT_METHODS = ['bayar_saat_ambil', 'qris'] as const;
 export const PAYMENT_CHANNELS = ['tunai', 'qris_di_lapak', 'qris_online', 'transfer'] as const;
 export const PAYMENT_STATUSES = ['menunggu', 'lunas', 'gagal', 'kedaluwarsa'] as const;
 export const ORDER_SOURCES = ['web', 'whatsapp', 'aplikasi', 'kasir'] as const;
-export const ORDER_ITEM_STATUSES = ['tersedia', 'habis', 'diganti'] as const;
+export const ORDER_ITEM_STATUSES = ['tersedia', 'habis', 'diganti', 'dibatalkan'] as const;
 /** The buyer's answer on a substitute line. */
 export const SUBSTITUTE_ANSWERS = ['menunggu', 'disetujui', 'ditolak'] as const;
 export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
@@ -154,6 +154,8 @@ export const REAUTH_WINDOW_MINUTES = 5;
 
 /** Protecting a store from made-up orders (PO decision, 12 Des 2026). */
 export const MAX_OPEN_ORDERS_PER_PHONE = 3;
+/** Open bills (Kasir) a store can hold at once. */
+export const MAX_OPEN_BILLS = 5;
 /** A number with this many orders not picked up, within `NO_SHOW_WINDOW_DAYS`, must pay up front at that store. */
 export const NO_SHOW_LIMIT = 2;
 export const NO_SHOW_WINDOW_DAYS = 90;
