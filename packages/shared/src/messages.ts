@@ -106,6 +106,13 @@ export function readyForPickupMessage({ storeName, orderNumber, pickupCode }: Or
     `Kode ambil: *${pickupCode}*\nSebutkan kode ini ke pedagang saat mengambil pesanan.`;
 }
 
+/** Sent when a delivery order is ready: a courier brings it, and the same code proves the handoff. */
+export function readyForDeliveryMessage({ storeName, orderNumber, pickupCode }: OrderMessageInput & { pickupCode: string }) {
+  if (!PICKUP_CODE.test(pickupCode)) throw new RangeError('Pickup code has the wrong format');
+  return `Pesanan ${inline(orderNumber)} dari ${inline(storeName)} sedang diantar kurir ke lokasi Anda.\n\n` +
+    `Kode antar: *${pickupCode}*\nSebutkan kode ini ke kurir saat barang sampai.`;
+}
+
 export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderMessageInput & { reason?: string }) =>
   `Maaf, pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan.` +
   (reason?.trim() ? `\nAlasan: ${inline(reason, 200)}` : '') +

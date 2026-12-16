@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForPickupMessage, staffInvitedMessage,
+  merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForDeliveryMessage, readyForPickupMessage, staffInvitedMessage,
   registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
 } from '../src/messages';
 import { TRIAL_DAYS } from '../src/plans';
@@ -104,6 +104,14 @@ describe('order messages', () => {
 
   it('ready for pickup refuses a malformed pickup code', () => {
     expect(() => readyForPickupMessage({ ...order, pickupCode: '12' })).toThrow();
+  });
+
+  it('tells a delivery buyer a courier is bringing it, with the same code as pickup', () => {
+    const text = readyForDeliveryMessage({ storeName: 'Warung Bu Sri', orderNumber: 'BK-ABC123', pickupCode: '0731' });
+    expect(text).toContain('Warung Bu Sri');
+    expect(text).toContain('BK-ABC123');
+    expect(text).toContain('0731');
+    expect(text).not.toMatch(/datang|ambil di/i);
   });
 
   it('order cancelled apologises, with or without a reason', () => {
