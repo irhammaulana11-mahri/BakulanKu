@@ -121,6 +121,10 @@ export const stores = pgTable('toko', {
   /** A point on the map (migration 0041), carried over from the application; null when none was given. */
   latitude: numeric('lintang', { precision: 9, scale: 6 }),
   longitude: numeric('bujur', { precision: 9, scale: 6 }),
+  /** Delivery (feature "gratis ongkir", migration 0052): off unless the merchant turns it on. */
+  deliveryEnabled: boolean('bisa_kirim').notNull().default(false),
+  deliveryRadiusKm: numeric('radius_kirim_km', { precision: 5, scale: 2 }),
+  deliveryFee: money('biaya_kirim').notNull().default(0),
   goodsCategory: goodsCategory('jenis_dagangan').notNull(),
   status: storeStatus('status').notNull().default('aktif'),
   phone: text('no_wa').notNull(),
@@ -369,6 +373,13 @@ export const orders = pgTable('pesanan', {
   finalTotal: money('total_final'),
   pickupCode: text('kode_ambil'),
   pickupAttempts: integer('percobaan_kode').notNull().default(0),
+  /** Delivery (feature "gratis ongkir", migration 0052): default is the buyer picking it up themselves. */
+  deliveryMethod: text('metode_kirim').notNull().default('ambil_sendiri'),
+  deliveryAddress: text('alamat_kirim'),
+  deliveryLatitude: numeric('lintang_kirim', { precision: 9, scale: 6 }),
+  deliveryLongitude: numeric('bujur_kirim', { precision: 9, scale: 6 }),
+  deliveryDistanceKm: numeric('jarak_kirim_km', { precision: 6, scale: 2 }),
+  deliveryFee: money('biaya_kirim').notNull().default(0),
   trackingTokenHash: text('token_lacak_hash').notNull().unique(),
   idempotencyKey: text('idempotency_key'),
   cancelReason: text('alasan_batal'),
