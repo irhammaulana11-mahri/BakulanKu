@@ -46,7 +46,7 @@ import { BackupSettingsCard } from './backup-settings-card';
 import { ConfirmDialog } from './confirm-dialog';
 import { useWide } from './use-wide';
 
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = 3_000;
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
 function formatWibDateParts(iso: string): { date: string; time: string } {

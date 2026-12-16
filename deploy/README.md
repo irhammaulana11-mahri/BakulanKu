@@ -19,7 +19,7 @@ Cloudflare Tunnel → nginx :80 → web (Next) 127.0.0.1:3200 → API 127.0.0.1:
 
 ## Pencadangan dari menu admin
 Menu **Pencadangan** di panel admin menampilkan riwayat (harian, sebelum migrasi, atas permintaan) dan tombol "Cadangkan sekarang". Aplikasi
-hanya mencatat permintaan di tabel `cadangan_database`; `bakulanku-backup-request.timer` (tiap menit) menjalankan `backup-request.sh`, yang
+hanya mencatat permintaan di tabel `cadangan_database`; `bakulanku-backup-request.timer` (tiap 10 detik) menjalankan `backup-request.sh`, yang
 membuat dump sebagai root lewat `backup.sh`. File dump **tidak** bisa diunduh lewat web (isinya data semua toko); ambil dari
 `/srv/data/bakulanku/backup/db` lewat server. Server yang sudah terpasang cukup menjalankan `update.sh` (memasang unit baru).
 

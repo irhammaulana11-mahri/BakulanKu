@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Called every minute by backup-request.sh. Checks the backup the admin asked to verify in the menu (cadangan_database.verifikasi_status =
+# Called every 10 seconds by backup-request.sh. Checks the backup the admin asked to verify in the menu (cadangan_database.verifikasi_status =
 # 'diminta'): the file is there, has the size that was recorded, has the checksum that was recorded (backups made before checksums
 # existed are not checked for it, and the note says so), and pg_restore can read its table of contents. It restores nothing.
 # The result and a short note go back to the row. The names come from the table, so only a file a backup really made is opened.

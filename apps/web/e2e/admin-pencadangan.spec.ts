@@ -297,7 +297,7 @@ test('verifies a backup, polls while requested/running, and handles 409 conflict
   await verifyBtn.click();
   await expect(page.getByText('Menunggu periksa')).toBeVisible();
 
-  await page.clock.runFor(10_500);
+  await page.clock.runFor(3_500);
   await expect(page.getByText('Lolos', { exact: true })).toBeVisible();
   await expect(page.getByText('pg_restore cocok.')).toBeVisible();
   expect(getCalls).toBe(2);
@@ -307,7 +307,7 @@ test('verifies a backup, polls while requested/running, and handles 409 conflict
   expect(getCalls).toBe(2);
 });
 
-test('requests manual backup, polls every 10s while running, and stops polling once finished', async ({ page }) => {
+test('requests manual backup, polls every 3s while running, and stops polling once finished', async ({ page }) => {
   await page.clock.install();
   let getCalls = 0;
   const queuedItem = {
@@ -366,8 +366,8 @@ test('requests manual backup, polls every 10s while running, and stops polling o
   await expect(requestBtn).toBeDisabled();
   await expect(page.getByText('Proses berjalan')).toBeVisible();
 
-  // Advance 10s to trigger the first poll; server answers with 'berhasil'.
-  await page.clock.runFor(10_500);
+  // Advance 3s to trigger the first poll; server answers with 'berhasil'.
+  await page.clock.runFor(3_500);
   await expect(page.getByText('bakulanku-manual-20261215.dump')).toBeVisible();
   await expect(requestBtn).toBeEnabled();
   expect(getCalls).toBe(2);

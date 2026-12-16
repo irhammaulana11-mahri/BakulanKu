@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every minute (systemd timer). Carries out the backup an admin asked for in the app (menu Pencadangan): the app only adds a row
+# Every 10 seconds (systemd timer). Carries out the backup an admin asked for in the app (menu Pencadangan): the app only adds a row
 # with status 'diminta'; the dump is made here, by root, so the application never gets a way to read or write the backup folder.
 set -euo pipefail
 cd "$(dirname "$0")"

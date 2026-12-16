@@ -496,7 +496,10 @@ esac
     }
   });
 
-  it('is called by backup-request.sh, which the timer runs every minute', () => {
+  it('is called by backup-request.sh, which the timer runs every 10 seconds so the admin does not wait long', () => {
     expect(read('deploy/backup-request.sh')).toMatch(/\.\/verify-backup\.sh/);
+    const timer = read('deploy/systemd/bakulanku-backup-request.timer');
+    expect(timer).toMatch(/^OnUnitActiveSec=10s$/m);
+    expect(timer).toMatch(/^AccuracySec=1s$/m);
   });
 });

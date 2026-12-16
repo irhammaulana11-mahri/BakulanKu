@@ -1,10 +1,10 @@
 [Unit]
-Description=BakulanKu look for a backup request every minute
+Description=BakulanKu look for a backup request every 10 seconds
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=1min
-AccuracySec=10s
+OnUnitActiveSec=10s
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target
