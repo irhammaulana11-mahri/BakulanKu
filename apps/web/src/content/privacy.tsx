@@ -18,7 +18,7 @@ export const privacyPage: InfoPageContent = {
   path: '/kebijakan-privasi',
   title: 'Kebijakan Privasi',
   description: 'Data apa yang dikumpulkan BakulanKu, untuk apa, di mana disimpan, dan apa hak Anda.',
-  updatedAt: '2026-12-15',
+  updatedAt: '2026-12-16',
   numbered: true,
   intro: (
     <p>
@@ -54,12 +54,26 @@ export const privacyPage: InfoPageContent = {
             <Item>Nama dan nomor WhatsApp. Anda bisa memesan tanpa akun; cukup dua data ini.</Item>
             <Item>Isi pesanan: barang, jumlah atau berat, harga, total, catatan, waktu ambil, dan apakah barang boleh diganti.</Item>
             <Item>Cara bayar, status pembayaran, kode ambil, dan bukti bayar (foto atau PDF) bila Anda membayar di muka. Berkas bukti hanya bisa dibuka oleh Anda dan pedagang.</Item>
+            <Item>
+              Bila Anda memilih kirim: alamat pengantaran, titik lokasi yang Anda pilih di peta (koordinat), jarak ke toko,
+              dan ongkir. Data ini dipakai untuk menghitung ongkir dan mengantar pesanan, dan dilihat oleh pedagang tempat
+              Anda memesan.
+            </Item>
+            <Item>
+              Rating bintang dan ulasan, bila Anda memberinya. Yang tampil di halaman toko hanya nama yang Anda isi saat
+              memesan, bintang, dan komentar; nomor WhatsApp Anda tidak ditampilkan. Admin BakulanKu bisa menghapus ulasan
+              yang melanggar aturan, dan penghapusan itu tercatat.
+            </Item>
             <Item>Riwayat pesanan, bila Anda masuk dengan akun.</Item>
           </List>
           <Sub>Kalau Anda berdagang atau bekerja di toko</Sub>
           <List>
             <Item>Data pendaftaran: nama, nomor WhatsApp, nama toko, pasar, jenis dagangan, dan kode referral bila ada.</Item>
             <Item>Data toko: nama dan link toko, nomor los, nomor WhatsApp toko, dan jam buka.</Item>
+            <Item>
+              Titik lokasi lapak di peta, bila Anda mengisinya, serta pengaturan kirim (jangkauan dan ongkir). Titik ini
+              terlihat oleh pembeli di peta &quot;Cari lapak&quot; dan dipakai untuk menghitung jarak kirim.
+            </Item>
             <Item>Rekening pencairan: nama bank, nomor rekening, dan nama pemilik rekening.</Item>
             <Item>Catatan usaha: produk, harga, stok, pesanan, uang masuk, dan pengeluaran.</Item>
             <Item>Paket langganan dan masa uji coba toko.</Item>
@@ -179,9 +193,9 @@ export const privacyPage: InfoPageContent = {
               HP Anda, termasuk alamat IP, melewati jaringan ini.
             </Item>
             <Item>
-              <strong>MapTiler</strong>, penyedia gambar peta di halaman &quot;Cari lapak&quot; dan di pemilih lokasi lapak. Saat peta dibuka, HP Anda meminta
+              <strong>MapTiler</strong>, penyedia gambar peta di halaman &quot;Cari lapak&quot;, di pemilih lokasi lapak, dan di pemilih titik pengantaran saat memesan. Saat peta dibuka, HP Anda meminta
               potongan gambar peta langsung ke server MapTiler, sehingga alamat IP dan area peta yang Anda lihat sampai ke
-              sana. Lokasi GPS Anda, bila Anda mengizinkan, hanya dipakai di HP untuk memusatkan peta dan tidak dikirim ke mana pun.
+              sana. Lokasi GPS Anda, bila Anda mengizinkan, hanya dipakai di HP untuk memusatkan peta dan tidak dikirim ke MapTiler. Titik pengantaran yang Anda pilih dikirim ke BakulanKu bersama pesanan, bukan ke MapTiler.
             </Item>
           </List>
           <P>
