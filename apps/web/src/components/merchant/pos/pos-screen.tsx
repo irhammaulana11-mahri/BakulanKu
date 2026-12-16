@@ -1,6 +1,6 @@
 'use client';
 
-import { canUse, formatQuantity, formatRupiah } from '@bakulanku/shared';
+import { canUse, formatQuantity, formatRupiah, parseQuantity } from '@bakulanku/shared';
 import { Calculator, CheckCircle2, ChevronLeft, ChevronRight, Clock, History, LayoutGrid, List, Minus, Plus, Search, ShoppingBasket, Store, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api } from '@/lib/api';
+import { formatUnitContent, WEIGHED_QUICK_AMOUNTS } from '@/lib/buyer/catalog';
 import { storePlan } from '@/lib/merchant/access';
 import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { fetchCatalog } from '@/lib/products/fetch';
@@ -404,12 +405,14 @@ export function PosScreen() {
                   })}
                 </ul>
               ) : (
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleProducts.map((product) => {
                 const reason = unsellableReason(product);
                 const units = sellableUnits(product);
                 const activeUnit = activeUnitFor(product);
+                const baseUnitName = product.units.find((u) => u.isBase)?.name ?? activeUnit?.name ?? '';
                 const activePrice = activeUnit ? unitPrice(product, activeUnit) : null;
+                const weighed = activeUnit ? isWeighed(product, activeUnit) : false;
                 const inCartLines = priced.lines.filter((l) => l.line.productId === product.id);
                 const inlineLine = activeUnit ? inCartLines.find((l) => l.line.unitId === activeUnit.id) : undefined;
                 const badgeText = inlineLine
@@ -422,93 +425,160 @@ export function PosScreen() {
                   <li
                     key={product.id}
                     className={cn(
-                      'flex h-full flex-col justify-between gap-2.5 rounded-2xl border bg-card p-3.5 shadow-card transition-all',
+                      'flex h-full flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card transition-all',
                       inCartLines.length > 0 && 'border-primary/50 ring-1 ring-primary/15',
                       reason !== null && 'bg-muted/60',
                     )}
                   >
-                    <button
-                      type="button"
-                      disabled={reason !== null}
-                      onClick={() => tap(product)}
-                      className="flex flex-1 cursor-pointer flex-col justify-start gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-muted-foreground"
-                    >
-                      <div className="flex w-full items-start justify-between gap-2">
-                        {product.photoId ? (
-                          <ProductPhoto
-                            url={photoUrl(store.storeId, product.id, product.photoId)}
-                            name={product.name}
-                            className="size-12 rounded-xl"
-                          />
-                        ) : (
-                          <span
-                            aria-hidden="true"
-                            className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface text-xs font-extrabold text-primary-strong"
-                          >
-                            {productInitials(product.name)}
-                          </span>
-                        )}
-                        {badgeText && (
-                          <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-primary-foreground">
-                            {badgeText}
-                          </span>
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">{product.name}</p>
-                        <p className="text-sm font-extrabold tabular-nums text-primary-strong">
-                          {activeUnit && activePrice !== null ? `${formatRupiah(activePrice)} / ${activeUnit.name}` : priceLabel(product)}
-                        </p>
-                        {reason && <Badge tone="warning">{reason}</Badge>}
-                      </div>
-                    </button>
-
-                    {units.length > 1 && (
-                      <div className="flex flex-wrap gap-1" role="group" aria-label={`Pilih satuan ${product.name}`}>
-                        {units.map((u) => {
-                          const selected = activeUnit?.id === u.id;
-                          return (
-                            <button
-                              key={u.id}
-                              type="button"
-                              aria-pressed={selected}
-                              onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
-                              className={cn(
-                                'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-2.5 text-xs font-bold transition-colors',
-                                selected
-                                  ? 'border-primary bg-primary-soft text-primary-strong'
-                                  : 'border-border bg-surface/60 text-muted-foreground hover:text-foreground',
-                              )}
+                    <div className="space-y-3">
+                      <button
+                        type="button"
+                        disabled={reason !== null}
+                        onClick={() => tap(product)}
+                        className="flex w-full cursor-pointer items-start justify-between gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-muted-foreground"
+                      >
+                        <div className="flex min-w-0 items-start gap-3">
+                          {product.photoId ? (
+                            <ProductPhoto
+                              url={photoUrl(store.storeId, product.id, product.photoId)}
+                              name={product.name}
+                              className="size-12 shrink-0 rounded-xl"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface text-xs font-extrabold text-primary-strong"
                             >
-                              {u.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                              {productInitials(product.name)}
+                            </span>
+                          )}
+                          <div className="min-w-0 space-y-1">
+                            <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">{product.name}</p>
+                            <p className="text-sm font-extrabold tabular-nums text-primary-strong">
+                              {activeUnit && activePrice !== null ? `${formatRupiah(activePrice)} / ${activeUnit.name}` : priceLabel(product)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0">
+                          {reason ? (
+                            <Badge tone="warning">{reason}</Badge>
+                          ) : badgeText ? (
+                            <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-primary-foreground">
+                              {badgeText}
+                            </span>
+                          ) : null}
+                        </div>
+                      </button>
 
-                    {inlineLine && (
-                      <div className="flex items-center justify-between gap-1 border-t pt-2.5">
-                        <button
+                      {activeUnit?.wholesale && (
+                        <p className="rounded-lg bg-surface/70 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
+                          Grosir {formatRupiah(activeUnit.wholesale.price)} / {activeUnit.name} mulai{' '}
+                          {formatQuantity(activeUnit.wholesale.minQuantity, activeUnit.name)}
+                        </p>
+                      )}
+
+                      {units.length > 1 && (
+                        <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Pilih satuan ${product.name}`}>
+                          {units.map((u) => {
+                            const selected = activeUnit?.id === u.id;
+                            const content = formatUnitContent(u.content, baseUnitName);
+                            return (
+                              <button
+                                key={u.id}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
+                                className={cn(
+                                  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors',
+                                  selected
+                                    ? 'border-primary bg-primary-soft/80 text-primary-strong'
+                                    : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                                )}
+                              >
+                                <span>{u.name}</span>
+                                {content && <span className="text-[11px] font-medium text-muted-foreground">({content})</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {reason === null && activeUnit && (
+                      inlineLine ? (
+                        <div className="space-y-2 border-t pt-2.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Kurangi ${product.name}`}
+                              onClick={() => stepLine(inlineLine, 'down')}
+                              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
+                            >
+                              <Minus className="size-4" aria-hidden="true" />
+                            </button>
+                            <span className="text-center text-sm font-extrabold tabular-nums text-foreground">
+                              {formatQuantity(inlineLine.line.quantity, activeUnit.name)}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Tambah ${product.name}`}
+                              onClick={() => stepLine(inlineLine, 'up')}
+                              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
+                            >
+                              <Plus className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                          {weighed && (
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {WEIGHED_QUICK_AMOUNTS.map((preset) => {
+                                const isCurrent = parseQuantity(inlineLine.line.quantity) === parseQuantity(preset.value);
+                                return (
+                                  <button
+                                    key={preset.value}
+                                    type="button"
+                                    aria-pressed={isCurrent}
+                                    onClick={() => setLines((current) => {
+                                      const without = current.filter((l) => !(l.productId === product.id && l.unitId === activeUnit.id));
+                                      return addToSale(without, product, activeUnit, preset.value);
+                                    })}
+                                    className={cn(
+                                      'min-h-10 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
+                                      isCurrent
+                                        ? 'border-primary bg-primary-soft/80 text-primary-strong'
+                                        : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                                    )}
+                                  >
+                                    {preset.label} {activeUnit.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ) : weighed ? (
+                        <div className="grid grid-cols-3 gap-1.5 border-t pt-2.5">
+                          {WEIGHED_QUICK_AMOUNTS.map((preset) => (
+                            <button
+                              key={preset.value}
+                              type="button"
+                              onClick={() => add(product, activeUnit.id, preset.value)}
+                              className="min-h-11 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong"
+                            >
+                              + {preset.label} {activeUnit.name}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <Button
                           type="button"
-                          aria-label={`Kurangi ${product.name}`}
-                          onClick={() => stepLine(inlineLine, 'down')}
-                          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
+                          variant="ghost"
+                          onClick={() => add(product, activeUnit.id, '1')}
+                          className="w-full gap-1.5 border border-primary/25 bg-primary-soft/60 text-sm font-bold text-primary-strong hover:bg-primary hover:text-primary-foreground"
                         >
-                          <Minus className="size-4" aria-hidden="true" />
-                        </button>
-                        <span className="text-center text-sm font-extrabold tabular-nums text-foreground">
-                          {inlineLine.line.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Tambah ${product.name}`}
-                          onClick={() => stepLine(inlineLine, 'up')}
-                          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
-                        >
-                          <Plus className="size-4" aria-hidden="true" />
-                        </button>
-                      </div>
+                          <Plus aria-hidden className="size-4" />
+                          Tambah ke keranjang
+                        </Button>
+                      )
                     )}
                   </li>
                 );
