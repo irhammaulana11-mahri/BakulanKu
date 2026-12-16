@@ -69,12 +69,16 @@ describe('store profile', () => {
     });
   });
 
-  it('shows the store\'s map point when it has one', async () => {
+  it('shows the store\'s map point only once it delivers (the buyer\'s fee preview needs it); otherwise the point stays private', async () => {
     await h.t.owner.db.update(h.s.stores).set({ latitude: '-7.250000', longitude: '112.750000' }).where(eq(h.s.stores.id, A.storeId));
+    const hidden = (await get('/v1/stores/katalog-umum')).json();
+    expect(hidden.latitude).toBeNull();
+    expect(hidden.longitude).toBeNull();
+    await h.t.owner.db.update(h.s.stores).set({ deliveryEnabled: true, deliveryRadiusKm: '3.00' }).where(eq(h.s.stores.id, A.storeId));
     const store = (await get('/v1/stores/katalog-umum')).json();
     expect(store.latitude).toBe(-7.25);
     expect(store.longitude).toBe(112.75);
-    await h.t.owner.db.update(h.s.stores).set({ latitude: null, longitude: null }).where(eq(h.s.stores.id, A.storeId));
+    await h.t.owner.db.update(h.s.stores).set({ latitude: null, longitude: null, deliveryEnabled: false, deliveryRadiusKm: null }).where(eq(h.s.stores.id, A.storeId));
   });
 
   it('a store that stopped taking online orders says so', async () => {

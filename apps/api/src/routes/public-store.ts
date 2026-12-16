@@ -115,8 +115,10 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         isAcceptingOrders: store.acceptsOnlineOrders, acceptsPrepay,
         rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },
         delivery: { enabled: store.deliveryEnabled, radiusKm: store.deliveryRadiusKm === null ? null : Number(store.deliveryRadiusKm), fee: store.deliveryFee },
-        latitude: store.latitude === null ? null : Number(store.latitude),
-        longitude: store.longitude === null ? null : Number(store.longitude),
+        // The point is public only for a store that delivers (the buyer's fee preview needs it; delivery is only ever on for a
+        // vouched store). Otherwise it stays private, as before: a stall run from home is not put on the map by its own page.
+        latitude: store.deliveryEnabled && store.latitude !== null ? Number(store.latitude) : null,
+        longitude: store.deliveryEnabled && store.longitude !== null ? Number(store.longitude) : null,
       };
     },
 
