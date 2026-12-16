@@ -37,6 +37,8 @@ const list = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), 
 const page = { cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(100).default(30) };
 /** One rating per completed order; the average and count are by distinct phone number, not by rating (PO decision). */
 const ratingSummary = z.object({ average: z.number().nullable(), count: z.int() });
+/** Delivery as the store set it up: whether it is on, how far it reaches, and the flat fee. */
+const storeDeliveryInfo = z.object({ enabled: z.boolean(), radiusKm: z.number().nullable(), fee: rupiahSchema });
 const starRating = z.int().min(1).max(5);
 const reviewComment = z.string().trim().max(500).nullable();
 
@@ -226,6 +228,7 @@ export const adminStore = z.object({
   /** Only products the public catalogue shows (active, in an active store): row-level security hides the rest from an admin. */
   productCount: z.int().describe('Jumlah produk yang tampil di katalog publik (aktif, di toko aktif)'),
   rating: ratingSummary,
+  delivery: storeDeliveryInfo,
   createdAt: dateTime,
 });
 export const adminStoreReview = z.object({
@@ -412,6 +415,7 @@ export const publicStore = z.object({
   /** Prepayment (QRIS or transfer with proof) is open: the store has an account to pay into and is vouched for (see `toko_terpercaya`). */
   acceptsPrepay: z.boolean(),
   rating: ratingSummary,
+  delivery: storeDeliveryInfo,
 });
 /** A public review: the buyer's own display name, never a phone number. */
 export const storeReview = z.object({ id, rating: starRating, comment: reviewComment, buyerName: z.string(), createdAt: dateTime });
@@ -428,6 +432,7 @@ export const storeSearchResult = z.object({
     latitude: z.number().nullable(), longitude: z.number().nullable(),
     isOpen: z.boolean().nullable().describe('Kosong bila lapak belum mengisi jam buka'), isAcceptingOrders: z.boolean(),
     categories: z.array(z.string()).max(3), rating: ratingSummary,
+    delivery: storeDeliveryInfo,
   })),
   nextCursor: z.string().nullable(),
 });
@@ -470,6 +475,16 @@ export const createOrderBody = z.strictObject({
     /** The buyer allows the merchant to offer something else; each offer still needs approval. */
     allowSubstitute: z.boolean().default(false),
   })).min(1).max(50),
+  /** `ambil_sendiri` is the default; `kirim` needs an address and a point so the store can work out the fee and distance. */
+  delivery: z.object({
+    method: z.enum(['ambil_sendiri', 'kirim']),
+    address: z.string().trim().max(200).optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+  }).refine(
+    (d) => d.method === 'ambil_sendiri' || (d.address !== undefined && d.latitude !== undefined && d.longitude !== undefined),
+    'Alamat dan titik lokasi wajib diisi untuk pesanan kirim.',
+  ).default({ method: 'ambil_sendiri' }),
 });
 export const orderItem = z.object({
   id, productId: id.nullable(), unitId: id.nullable(), productName: z.string(), unit: z.string(),
@@ -489,6 +504,15 @@ export const orderProof = z.object({
 export const orderProofSaved = z.object({ proofId: id });
 export const paymentAcceptBody = z.strictObject({ channel: z.enum(['qris_di_lapak', 'transfer']) });
 export const paymentRefuseBody = z.strictObject({ reason: z.string().trim().min(3).max(300) });
+/** How this order reaches the buyer. `method` alone says whether the rest is null: pickup carries none of it. */
+export const orderDelivery = z.object({
+  method: z.enum(['ambil_sendiri', 'kirim']),
+  address: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  distanceKm: z.number().nullable(),
+  fee: rupiahSchema,
+});
 export const order = z.object({
   id, number: z.string(),
   /** What the buyer types to follow the order, with the number that ordered: BK- and six characters. */
@@ -517,6 +541,7 @@ export const order = z.object({
   createdAt: dateTime,
   /** The buyer's own rating of the store for this order; null until given, only possible once the order is "selesai". */
   review: z.object({ rating: starRating, comment: reviewComment }).nullable(),
+  delivery: orderDelivery,
 });
 export const merchantOrderItem = orderItem.extend({
   unitContent: stockQuantitySchema,
@@ -836,6 +861,7 @@ export const storeProfile = z.object({
   status: z.enum(STORE_STATUSES),
   deactivatedBy,
   deactivationReason: z.string().nullable(),
+  delivery: storeDeliveryInfo,
 });
 export const storeProfileBody = z.strictObject({
   name: name.optional(),
@@ -844,11 +870,15 @@ export const storeProfileBody = z.strictObject({
   goodsCategory: z.enum(GOODS_CATEGORIES).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
+  delivery: z.object({ enabled: z.boolean(), radiusKm: z.number().positive().max(50).nullable(), fee: rupiahSchema }).optional(),
 }).refine(
   (v) => (v.latitude === undefined && v.longitude === undefined)
     || (v.latitude === null && v.longitude === null)
     || (typeof v.latitude === 'number' && typeof v.longitude === 'number'),
   'Koordinat lintang dan bujur harus diisi keduanya atau dikosongkan keduanya.',
+).refine(
+  (v) => v.delivery === undefined || v.delivery.enabled !== true || v.delivery.radiusKm !== null,
+  'Radius wajib diisi kalau pengiriman dinyalakan.',
 );
 
 /**

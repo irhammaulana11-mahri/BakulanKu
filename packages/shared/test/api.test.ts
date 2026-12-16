@@ -501,3 +501,23 @@ describe('merchant sign-up with a market that is not listed', () => {
     expect(parse({}).success).toBe(false);
   });
 });
+
+describe('delivery', () => {
+  const order = (item: object) => ({ buyerName: 'Bu Sri', buyerPhone: '081234562210', items: [item] });
+  const line = { productId: id(), unitId: id(), quantity: '2' };
+
+  it('order creation defaults to pickup, no address needed', () => {
+    expect(api.createOrderBody.parse(order(line)).delivery).toEqual({ method: 'ambil_sendiri' });
+  });
+
+  it('a delivery order needs an address and a point', () => {
+    expect(accepts(api.createOrderBody, { ...order(line), delivery: { method: 'kirim' } })).toBe(false);
+    expect(accepts(api.createOrderBody, { ...order(line), delivery: { method: 'kirim', address: 'Jl. Mawar 1', latitude: -7.1, longitude: 112.7 } })).toBe(true);
+  });
+
+  it('turning delivery on needs a radius', () => {
+    expect(accepts(api.storeProfileBody, { delivery: { enabled: true, radiusKm: null, fee: 0 } })).toBe(false);
+    expect(accepts(api.storeProfileBody, { delivery: { enabled: true, radiusKm: 3, fee: 0 } })).toBe(true);
+    expect(accepts(api.storeProfileBody, { delivery: { enabled: false, radiusKm: null, fee: 0 } })).toBe(true);
+  });
+});
