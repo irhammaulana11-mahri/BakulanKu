@@ -1,5 +1,5 @@
 /** Kasir open bills: a tab kept for a buyer who is still shopping. Goods leave stock at once; nothing is paid or booked until the bill is paid. */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 
@@ -597,3 +597,115 @@ describe('cancelling a line of weighed and multi-unit goods', () => {
 async function listBill() {
   return (await list()).json().items as { id: string }[];
 }
+
+describe('an open bill stays out of reports and lists until it is paid', () => {
+  const orders = (query = '') => h.request('GET', `${M(A.storeId)}/orders${query}`, A.cookie);
+  const day = (date: string, store = A) => h.request('GET', `${M(store.storeId)}/pos-sales?date=${date}`, store.cookie);
+  const withClock = async (at: Date, fn: () => Promise<void>) => {
+    const before = h.clock.now;
+    h.clock.now = at;
+    try { await fn(); } finally { h.clock.now = before; }
+  };
+
+  it('is not on the online order board, with or without the status filter', async () => {
+    await clear(A.storeId);
+    const bill = (await open([line(noodles, '1')])).json();
+    const all = (await orders('?limit=100')).json().items as { id: string }[];
+    expect(all.some((o) => o.id === bill.id)).toBe(false);
+    expect((await orders('?status=bill_terbuka')).json().items).toEqual([]);
+    await cancelBill(bill.id);
+  });
+
+  it('is not in the Kasir history nor in the day total; once paid it is, with the paid amount', async () => {
+    await clear(A.storeId);
+    const bill = (await open([line(noodles, '2')])).json();
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(h.clock.now);
+    const before = (await day(date)).json();
+    expect(before.items.some((o: { id: string }) => o.id === bill.id)).toBe(false);
+    expect((await pay(bill.id)).statusCode).toBe(200);
+    const after = (await day(date)).json();
+    expect(after.items.some((o: { id: string }) => o.id === bill.id)).toBe(true);
+    expect(after.total).toBe(before.total + 7000);
+  });
+
+  it('a cancelled open bill never reaches the history', async () => {
+    const bill = (await open([line(noodles, '1')])).json();
+    await cancelBill(bill.id);
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(h.clock.now);
+    expect((await day(date)).json().items.some((o: { id: string }) => o.id === bill.id)).toBe(false);
+  });
+
+  it('opened on one day and paid the next belongs to the day it was paid, like its cash entry', async () => {
+    await clear(A.storeId);
+    const openedAt = h.clock.now;
+    const bill = (await open([line(noodles, '1')])).json();
+    const paidAt = new Date(openedAt.getTime() + 20 * 3_600_000);
+    await withClock(paidAt, async () => {
+      expect((await pay(bill.id)).statusCode).toBe(200);
+    });
+    const [{ timezone }] = await h.t.owner.db.select({ timezone: h.s.stores.timezone }).from(h.s.stores).where(eq(h.s.stores.id, A.storeId)) as [{ timezone: string }];
+    const local = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(at);
+    expect(local(paidAt)).not.toBe(local(openedAt));
+    const listed = async (date: string) => ((await day(date)).json().items as { id: string }[]).some((o) => o.id === bill.id);
+    expect(await listed(local(openedAt))).toBe(false);
+    expect(await listed(local(paidAt))).toBe(true);
+    expect((await cashOf(bill.id))[0]!.date).toBe(local(paidAt));
+  });
+
+  it('can be voided within 24 hours of the payment even when it was opened more than 24 hours earlier; 25 hours after payment it is refused', async () => {
+    await clear(A.storeId);
+    const openedAt = h.clock.now;
+    const bill = (await open([line(noodles, '1')])).json();
+    const paidAt = new Date(openedAt.getTime() + 30 * 3_600_000);
+    await withClock(paidAt, async () => { expect((await pay(bill.id)).statusCode).toBe(200); });
+    await withClock(new Date(paidAt.getTime() + 25 * 3_600_000), async () => { refused(await voidSale(bill.id), 409, 'lewat_batas_waktu'); });
+    await withClock(new Date(paidAt.getTime() + 1 * 3_600_000), async () => {
+      const response = await voidSale(bill.id);
+      expect(response.statusCode, response.body).toBe(200);
+    });
+  });
+
+  it('does not touch the cash book receivables, the profit report, the cash report or the customers list', async () => {
+    await clear(A.storeId);
+    const get = async () => ({
+      summary: (await h.request('GET', `${M(A.storeId)}/cash/summary`, A.cookie)).json(),
+      profit: (await h.request('GET', `${M(A.storeId)}/profit/report`, A.cookie)).json(),
+      report: (await h.request('GET', `${M(A.storeId)}/cash/report`, A.cookie)).json(),
+      customers: (await h.request('GET', `${M(A.storeId)}/customers`, A.cookie)).json(),
+    });
+    const before = await get();
+    const bill = (await open([line(noodles, '5'), line(rice, '2')])).json();
+    expect(await get()).toEqual(before);
+    await cancelBill(bill.id);
+    expect(await get()).toEqual(before);
+  });
+
+  it('opening several bills (buyer number "-") does not trip the open-order limit of online orders', async () => {
+    const store = await h.store('toko-lima-bill');
+    const product = await create(store, { name: 'Permen', kind: 'kemasan', unit: 'pcs', price: 500, initialStock: '1000' });
+    for (let i = 0; i < 5; i += 1) expect((await open([line(product, '1')], `Bill ${i}`, crypto.randomUUID(), store)).statusCode).toBe(201);
+    const limit = await h.t.owner.db.execute(sql`select batas_pesanan_nomor(${store.storeId}, '-', 3, 3, 30, now()) as r`);
+    expect((limit.rows[0] as { r: string | null }).r).toBeNull();
+  });
+
+  it('counts once toward the month’s transactions while open, and not at all once cancelled', async () => {
+    const store = await h.store('toko-kuota-bill');
+    const product = await create(store, { name: 'Permen', kind: 'kemasan', unit: 'pcs', price: 500, initialStock: '1000' });
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pemula' }).where(eq(h.s.subscriptions.storeId, store.storeId));
+    const [{ id: userId }] = await h.t.owner.db.select({ id: h.s.users.id }).from(h.s.users).limit(1) as [{ id: string }];
+    // The store may already have orders of its own: move them out of the month under test.
+    await h.t.owner.db.update(h.s.orders).set({ createdAt: new Date('2026-01-01T00:00:00Z') }).where(eq(h.s.orders.storeId, store.storeId));
+    await h.t.owner.db.insert(h.s.orders).values(Array.from({ length: 98 }, (_, i) => ({
+      storeId: store.storeId, buyerName: 'x', buyerPhone: '+628120000000', source: 'kasir' as const, status: 'selesai' as const,
+      estimatedTotal: 1, finalTotal: 1, trackingTokenHash: `bukan-token-${i}-${crypto.randomUUID()}`, createdAt: h.clock.now, buyerUserId: userId,
+    })));
+    const first = await open([line(product, '1')], 'Satu', crypto.randomUUID(), store);
+    expect(first.statusCode, first.body).toBe(201);          // 98 + 1 = 99: a bill is one transaction, however many lines
+    await add(first.json().id, [line(product, '1')], crypto.randomUUID(), store);
+    const second = await open([line(product, '1')], 'Dua', crypto.randomUUID(), store);
+    expect(second.statusCode, second.body).toBe(201);        // 100
+    refused(await open([line(product, '1')], 'Tiga', crypto.randomUUID(), store), 409, 'transaksi_penuh');
+    await cancelBill(second.json().id, undefined, store);
+    expect((await open([line(product, '1')], 'Tiga', crypto.randomUUID(), store)).statusCode).toBe(201); // the cancelled one counts zero
+  });
+});

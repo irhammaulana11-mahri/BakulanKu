@@ -161,7 +161,8 @@ async function voidSale(tx: Transaction, request: FastifyRequest, now: Date) {
   if (order.status !== 'selesai') {
     return refuse(409, 'bill_belum_dibayar', 'Bill ini belum dibayar, jadi tidak bisa dibatalkan lewat riwayat penjualan. Batalkan bill-nya dari daftar bill.');
   }
-  if (now.getTime() - order.createdAt.getTime() > POS_VOID_WINDOW_HOURS * 3_600_000) {
+  // The window runs from the moment it was paid: a bill may have been opened long before.
+  if (now.getTime() - (order.completedAt ?? order.createdAt).getTime() > POS_VOID_WINDOW_HOURS * 3_600_000) {
     return refuse(409, 'lewat_batas_waktu', `Penjualan ini sudah lewat ${POS_VOID_WINDOW_HOURS} jam, jadi tidak bisa dibatalkan lagi. Catat koreksinya di buku kas.`);
   }
 
@@ -278,11 +279,13 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
       const { date = today } = request.query as z.infer<typeof apiSchema.posSalesQuery>;
       const { store } = context(request);
       const [row] = await tx.select({ timezone: s.stores.timezone }).from(s.stores).where(eq(s.stores.id, store.storeId));
-      // The day is the store's own, not the server's: a sale at 23:30 belongs to that evening.
+      // The day is the store's own, not the server's: a sale at 23:30 belongs to that evening. It is the day the money came in
+      // (`completedAt`; the same instant as `createdAt` for a plain sale), so a bill opened yesterday and paid today is today's.
+      // An open bill, or one cancelled before it was paid, has no `completedAt` and is never listed.
       const rows = await tx.select().from(s.orders).where(and(
         eq(s.orders.storeId, store.storeId), eq(s.orders.source, 'kasir'),
-        sql`(${s.orders.createdAt} at time zone ${row!.timezone})::date = ${date}::date`))
-        .orderBy(desc(s.orders.createdAt), desc(s.orders.number)).limit(300);
+        sql`(${s.orders.completedAt} at time zone ${row!.timezone})::date = ${date}::date`))
+        .orderBy(desc(s.orders.completedAt), desc(s.orders.number)).limit(300);
       const kept = rows.filter((o) => o.status === 'selesai');
       return { date, items: await views(tx, store, rows), total: sumRupiah(kept.map((o) => o.finalTotal ?? 0)) };
     }),

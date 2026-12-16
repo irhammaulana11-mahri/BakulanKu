@@ -61,12 +61,13 @@ beforeAll(async () => {
   // The fixture's own orders are made "now" for real; move them out of the day under test.
   await t.owner.db.update(s.orders).set({ createdAt: new Date('2026-01-01T00:00:00Z') });
   await t.owner.db.update(s.stores).set({ timezone: 'Asia/Makassar' }).where(eq(s.stores.id, b.storeId)); // WITA, UTC+8
-  const order = (storeId: string, status: 'baru' | 'selesai' | 'dibatalkan', createdAt: string) => ({
+  const order = (storeId: string, status: 'baru' | 'selesai' | 'dibatalkan' | 'bill_terbuka', createdAt: string) => ({
     storeId, buyerName: 'Bu Sri', buyerPhone: '+628100000000', source: 'web' as const, status, estimatedTotal: 14000,
     finalTotal: status === 'baru' || status === 'dibatalkan' ? null : 14000, trackingTokenHash: randomUUID(), createdAt: new Date(createdAt),
   });
   await t.owner.db.insert(s.orders).values([
     order(a.storeId, 'baru', '2026-12-09T01:00:00Z'), order(a.storeId, 'baru', '2026-12-08T17:00:00Z'), // first moment of the day
+    { ...order(a.storeId, 'bill_terbuka', '2026-12-09T03:30:00Z'), source: 'kasir' as const }, // an open Kasir bill is not an order of the day
     order(a.storeId, 'selesai', '2026-12-09T03:00:00Z'), order(a.storeId, 'dibatalkan', '2026-12-09T16:59:59Z'),
     order(a.storeId, 'baru', '2026-12-09T17:00:00Z'),   // tomorrow in WIB
     order(a.storeId, 'baru', '2026-12-08T16:59:59Z'),   // yesterday in WIB

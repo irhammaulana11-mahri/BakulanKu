@@ -7,7 +7,7 @@
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
 import { ORDER_STATUSES, apiSchema, type OrderStatus } from '@bakulanku/shared';
-import { and, count, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { asAdmin, type AdminDeps } from './admin-common';
 import type { Handler } from './auth';
@@ -96,7 +96,9 @@ export function adminSupportHandlers(deps: AdminDeps & { now: () => Date }): Rec
       const dayStart = sql`(${localDay} at time zone ${store.timezone})`;
       const dayEnd = sql`((${localDay} + interval '1 day') at time zone ${store.timezone})`;
       const rows = await tx.select({ status: s.orders.status, total: count() }).from(s.orders)
-        .where(and(eq(s.orders.storeId, targetStoreId), gte(s.orders.createdAt, dayStart), lt(s.orders.createdAt, dayEnd)))
+        .where(and(eq(s.orders.storeId, targetStoreId), gte(s.orders.createdAt, dayStart), lt(s.orders.createdAt, dayEnd),
+          // An open Kasir bill is not yet a sale; the key stays in `byStatus` (the contract lists every status) and reads 0.
+          ne(s.orders.status, 'bill_terbuka')))
         .groupBy(s.orders.status);
       const byStatus = Object.fromEntries(ORDER_STATUSES.map((status) => [status, 0])) as Record<OrderStatus, number>;
       for (const row of rows) byStatus[row.status] = row.total;
