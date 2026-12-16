@@ -1,16 +1,20 @@
 'use client';
 
 import { canUse, formatQuantity, formatRupiah, parseQuantity } from '@bakulanku/shared';
-import { Calculator, CheckCircle2, ChevronLeft, ChevronRight, Clock, History, LayoutGrid, List, Minus, Plus, Search, ShoppingBasket, Store, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Calculator, CheckCircle2, ChevronLeft, ChevronRight, Clock, History, LayoutGrid, List, Minus, Plus, ReceiptText, Search, ShoppingBasket, Store, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
+import { FormError } from '@/components/form-error';
 import { ProductPhoto } from '@/components/product-photo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { api } from '@/lib/api';
+import { TextField } from '@/components/ui/text-field';
+import { api, ApiError, newIdempotencyKey } from '@/lib/api';
 import { formatUnitContent, WEIGHED_QUICK_AMOUNTS } from '@/lib/buyer/catalog';
 import { storePlan } from '@/lib/merchant/access';
+import { billErrorMessage, validateBillBuyerName, type PosBill } from '@/lib/pos/bill';
 import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unitPrice, unsellableReason, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { filterProducts, type CategoryFilter, type Product } from '@/lib/products/list';
@@ -21,6 +25,8 @@ import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { BarcodeScanner } from './barcode-scanner';
+import { PosBillDetail } from './pos-bill-detail';
+import { PosBills } from './pos-bills';
 import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
 
@@ -49,7 +55,8 @@ const PAGE_SIZE_OPTIONS: { value: PageSize; label: string }[] = [
   { value: 'semua', label: 'Semua' },
 ];
 
-type PosTab = 'kasir' | 'histori';
+type PosTab = 'kasir' | 'bill' | 'histori';
+type CartMode = 'sale' | 'new-bill' | { kind: 'add-to-bill'; bill: PosBill };
 
 function LiveStoreClock({ storeName }: { storeName: string }) {
   const [now, setNow] = useState<Date | null>(null);
@@ -92,7 +99,21 @@ export function PosScreen() {
     `${store.storeId}:${tab}`,
   );
   const todaySalesCount = todaySales.data?.items.filter((sale) => sale.status === 'selesai').length;
+  const bills = useLoad(
+    (signal) => api.request('listPosBills', { params: { storeId: store.storeId }, signal }),
+    store.storeId,
+  );
+  const openBills = bills.data?.items ?? [];
+  const maxBills = bills.data?.max ?? 5;
   const [lines, setLines] = useState<SaleLine[]>([]);
+  const [cartMode, setCartMode] = useState<CartMode>('sale');
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerNameError, setBuyerNameError] = useState<string | null>(null);
+  const [savingBill, setSavingBill] = useState(false);
+  const [billSubmitError, setBillSubmitError] = useState<unknown>(null);
+  const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
+  const [billNotice, setBillNotice] = useState('');
+  const billKey = useRef<{ for: string; value: string } | null>(null);
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState<CategoryFilter>('semua');
   const [pageSize, setPageSize] = useState<PageSize>(12);
@@ -112,6 +133,90 @@ export function PosScreen() {
   const products = catalog.data?.products ?? [];
   const priced = useMemo(() => priceSale(lines, products), [lines, products]);
   const count = priced.lines.length;
+  const selectedBill = openBills.find((b) => b.id === selectedBillId) ?? null;
+
+  function cancelBillCartMode() {
+    const returnToBillId = typeof cartMode === 'object' ? cartMode.bill.id : null;
+    setCartMode('sale');
+    setLines([]);
+    setBuyerName('');
+    setBuyerNameError(null);
+    setBillSubmitError(null);
+    billKey.current = null;
+    setTab('bill');
+    if (returnToBillId) setSelectedBillId(returnToBillId);
+  }
+
+  async function submitBillCart() {
+    if (cartMode === 'sale' || priced.lines.length === 0 || savingBill) return;
+    setBillSubmitError(null);
+    const items = priced.lines.map((l) => ({
+      productId: l.line.productId,
+      unitId: l.line.unitId,
+      quantity: l.line.quantity,
+    }));
+
+    if (cartMode === 'new-bill') {
+      const nameErr = validateBillBuyerName(buyerName);
+      if (nameErr) {
+        setBuyerNameError(nameErr);
+        return;
+      }
+      setBuyerNameError(null);
+      const trimmed = buyerName.trim();
+      const signature = JSON.stringify(['open', trimmed, items]);
+      if (billKey.current?.for !== signature) {
+        billKey.current = { for: signature, value: newIdempotencyKey() };
+      }
+      setSavingBill(true);
+      try {
+        const created = await api.request('openPosBill', {
+          params: { storeId: store.storeId },
+          body: { buyerName: trimmed, items },
+          idempotencyKey: billKey.current.value,
+        });
+        billKey.current = null;
+        setLines([]);
+        setBuyerName('');
+        setCartMode('sale');
+        setBillNotice(`Bill ${created.buyerName} (#${created.number}) dibuka.`);
+        setTab('bill');
+        bills.reload();
+        catalog.reload();
+      } catch (err) {
+        setBillSubmitError(err);
+      } finally {
+        setSavingBill(false);
+      }
+      return;
+    }
+
+    const targetBill = cartMode.bill;
+    const signature = JSON.stringify(['add', targetBill.id, items]);
+    if (billKey.current?.for !== signature) {
+      billKey.current = { for: signature, value: newIdempotencyKey() };
+    }
+    setSavingBill(true);
+    try {
+      const updated = await api.request('addPosBillItems', {
+        params: { storeId: store.storeId, orderId: targetBill.id },
+        body: { items },
+        idempotencyKey: billKey.current.value,
+      });
+      billKey.current = null;
+      setLines([]);
+      setCartMode('sale');
+      setBillNotice(`Barang ditambahkan ke bill ${updated.buyerName}.`);
+      setTab('bill');
+      setSelectedBillId(updated.id);
+      bills.reload();
+      catalog.reload();
+    } catch (err) {
+      setBillSubmitError(err);
+    } finally {
+      setSavingBill(false);
+    }
+  }
 
   function activeUnitFor(product: Product) {
     const units = sellableUnits(product);
@@ -489,7 +594,7 @@ export function PosScreen() {
                                 aria-pressed={selected}
                                 onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
                                 className={cn(
-                                  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors',
+                                  'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors',
                                   selected
                                     ? 'border-primary bg-primary-soft/80 text-primary-strong'
                                     : 'border-border bg-surface/60 text-foreground hover:bg-surface',
@@ -512,7 +617,7 @@ export function PosScreen() {
                               type="button"
                               aria-label={`Kurangi ${product.name}`}
                               onClick={() => stepLine(inlineLine, 'down')}
-                              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
+                              className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface/60 hover:bg-surface"
                             >
                               <Minus className="size-4" aria-hidden="true" />
                             </button>
@@ -523,7 +628,7 @@ export function PosScreen() {
                               type="button"
                               aria-label={`Tambah ${product.name}`}
                               onClick={() => stepLine(inlineLine, 'up')}
-                              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
+                              className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-primary-soft/60 text-primary-strong hover:bg-primary-soft"
                             >
                               <Plus className="size-4" aria-hidden="true" />
                             </button>
@@ -542,7 +647,7 @@ export function PosScreen() {
                                       return addToSale(without, product, activeUnit, preset.value);
                                     })}
                                     className={cn(
-                                      'min-h-10 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
+                                      'min-h-12 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
                                       isCurrent
                                         ? 'border-primary bg-primary-soft/80 text-primary-strong'
                                         : 'border-border bg-surface/60 text-foreground hover:bg-surface',
@@ -562,7 +667,7 @@ export function PosScreen() {
                               key={preset.value}
                               type="button"
                               onClick={() => add(product, activeUnit.id, preset.value)}
-                              className="min-h-11 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong"
+                              className="min-h-12 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong"
                             >
                               + {preset.label} {activeUnit.name}
                             </button>
@@ -697,9 +802,15 @@ export function PosScreen() {
                     <span className="text-sm font-semibold text-muted-foreground">Total</span>
                     <span className="text-xl font-extrabold tabular-nums text-foreground">{formatRupiah(priced.total)}</span>
                   </div>
-                  <Button size="lg" className="w-full" onClick={() => setPaying(true)}>
-                    Lanjut bayar
-                  </Button>
+                  {cartMode === 'sale' ? (
+                    <Button size="lg" className="w-full" onClick={() => setPaying(true)}>
+                      Lanjut bayar
+                    </Button>
+                  ) : (
+                    <Button size="lg" className="w-full" loading={savingBill} disabled={savingBill} onClick={() => void submitBillCart()}>
+                      {cartMode === 'new-bill' ? 'Simpan bill' : 'Tambahkan ke bill'}
+                    </Button>
+                  )}
                 </div>
               </>
             )}
@@ -724,6 +835,7 @@ export function PosScreen() {
       >
         {([
           { id: 'kasir', label: 'Kasir', icon: Calculator, badge: undefined },
+          { id: 'bill', label: 'Bill Terbuka', icon: ReceiptText, badge: bills.data ? `${openBills.length}/${maxBills}` : undefined },
           { id: 'histori', label: 'Histori Transaksi', icon: History, badge: todaySalesCount },
         ] as const).map(({ id, label, icon: Icon, badge }) => {
           const active = tab === id;
@@ -744,11 +856,11 @@ export function PosScreen() {
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span>{label}</span>
-              {badge !== undefined && badge > 0 && (
+              {badge !== undefined && (typeof badge === 'string' || badge > 0) && (
                 <span
                   className={cn(
                     'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums',
-                    active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-chip text-foreground',
+                    active ? 'bg-primary-foreground text-primary-strong' : 'bg-chip text-foreground',
                   )}
                 >
                   {badge}
@@ -761,8 +873,77 @@ export function PosScreen() {
 
       {tab === 'histori' ? (
         <PosHistory embedded />
+      ) : tab === 'bill' ? (
+        <div className="space-y-4">
+          <NoticeBadge message={billNotice} onDismiss={() => setBillNotice('')} />
+          <PosBills
+            bills={openBills}
+            max={maxBills}
+            loading={bills.loading}
+            error={bills.error}
+            onRetry={bills.reload}
+            onNewBill={() => {
+              setLines([]);
+              setBuyerName('');
+              setBuyerNameError(null);
+              setBillSubmitError(null);
+              billKey.current = null;
+              setCartMode('new-bill');
+              setTab('kasir');
+            }}
+            onSelectBill={(bill) => setSelectedBillId(bill.id)}
+          />
+        </div>
       ) : (
         <>
+          {cartMode !== 'sale' && (
+            <div className="mb-4 space-y-3 rounded-2xl border border-primary/30 bg-primary-soft/50 p-4 shadow-card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-extrabold text-foreground">
+                    {cartMode === 'new-bill'
+                      ? 'Membuka bill baru'
+                      : `Tambah barang ke bill ${cartMode.bill.buyerName} (#${cartMode.bill.number})`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {cartMode === 'new-bill'
+                      ? 'Isi nama pemesan lalu pilih barang dari daftar di bawah.'
+                      : 'Pilih barang yang ingin ditambahkan ke bill ini.'}
+                  </p>
+                </div>
+                <Button type="button" variant="outline" size="lg" disabled={savingBill} onClick={cancelBillCartMode}>
+                  Batal
+                </Button>
+              </div>
+
+              {cartMode === 'new-bill' && (
+                <TextField
+                  label="Nama pemesan"
+                  value={buyerName}
+                  maxLength={40}
+                  onChange={(event) => {
+                    setBuyerName(event.target.value);
+                    if (buyerNameError) setBuyerNameError(validateBillBuyerName(event.target.value));
+                  }}
+                  placeholder="Contoh: Meja 2 atau Pak Budi"
+                  hint="2–40 huruf"
+                  error={buyerNameError ?? undefined}
+                />
+              )}
+
+              {billSubmitError !== null && (
+                <div className="space-y-2">
+                  <FormError message={billErrorMessage(billSubmitError)} />
+                  {billSubmitError instanceof ApiError && billSubmitError.code === 'kunci_dipakai' && (
+                    <Button type="button" variant="outline" size="lg" onClick={() => { bills.reload(); setBillSubmitError(null); }}>
+                      Muat ulang daftar bill
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {added && (
             <div
               key={added.at}
@@ -776,10 +957,17 @@ export function PosScreen() {
 
           {count > 0 && (
             <div className="sticky top-2 z-10 mb-4 lg:hidden">
-              <Button size="lg" className="w-full justify-between shadow-lg" onClick={() => setPaying(true)}>
-                <span className="inline-flex items-center gap-2"><ShoppingBasket aria-hidden />{count} jenis barang</span>
-                <span className="tabular-nums">{formatRupiah(priced.total)}</span>
-              </Button>
+              {cartMode === 'sale' ? (
+                <Button size="lg" className="w-full justify-between shadow-lg" onClick={() => setPaying(true)}>
+                  <span className="inline-flex items-center gap-2"><ShoppingBasket aria-hidden />{count} jenis barang</span>
+                  <span className="tabular-nums">{formatRupiah(priced.total)}</span>
+                </Button>
+              ) : (
+                <Button size="lg" className="w-full justify-between shadow-lg" loading={savingBill} disabled={savingBill} onClick={() => void submitBillCart()}>
+                  <span>{cartMode === 'new-bill' ? 'Simpan bill' : 'Tambahkan ke bill'} ({count} barang)</span>
+                  <span className="tabular-nums">{formatRupiah(priced.total)}</span>
+                </Button>
+              )}
             </div>
           )}
 
@@ -798,6 +986,31 @@ export function PosScreen() {
         total={priced.total}
         onChange={(next) => { setLines(next); if (next.length === 0) setPaying(false); }}
         onDone={() => { setLines([]); setPaying(false); setAdded(null); catalog.reload(); }}
+      />
+
+      <PosBillDetail
+        bill={selectedBill}
+        open={selectedBill !== null}
+        onOpenChange={(open) => { if (!open) setSelectedBillId(null); }}
+        storeId={store.storeId}
+        storeName={store.name}
+        canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
+        onAddItems={(bill) => {
+          setSelectedBillId(null);
+          setLines([]);
+          setBillSubmitError(null);
+          billKey.current = null;
+          setCartMode({ kind: 'add-to-bill', bill });
+          setTab('kasir');
+        }}
+        onBillUpdated={() => { bills.reload(); catalog.reload(); }}
+        onBillClosed={(message) => {
+          setSelectedBillId(null);
+          setBillNotice(message);
+          bills.reload();
+          catalog.reload();
+        }}
+        onReloadBills={() => { bills.reload(); catalog.reload(); }}
       />
     </main>
   );

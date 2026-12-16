@@ -1,22 +1,20 @@
 'use client';
 
 import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { ChevronDown, CircleCheck, Minus, Plus, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import { ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useLoad } from '@/lib/use-load';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { ChoiceChips, FieldError, RupiahField } from '@/components/ui/form-controls';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
-import { PrinterStatusBar, ReceiptPrintActions, ThermalReceiptCard } from '@/components/merchant/thermal-receipt';
+import { ReceiptPrintActions } from '@/components/merchant/thermal-receipt';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
-import { buildSaleBody, changeDue, hasTobacco, isWeighed, PAYMENT_LABELS, quickAmounts, type PaymentChannel, type PricedLine, type SaleLine } from '@/lib/pos/sale';
+import { buildSaleBody, hasTobacco, isWeighed, type PaymentChannel, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { stepQuantity } from '@/lib/quantity-step';
+import { PosPaymentFields, PosPaymentReceipt, usePosPayment } from './pos-payment';
 
 type Receipt = ResponseOf<'createPosSale'>;
 
@@ -46,9 +44,8 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
     marketName: storeProfile.data?.marketName,
     stall: storeProfile.data?.stall,
   };
-  const [channel, setChannel] = useState<PaymentChannel>('tunai');
-  const [received, setReceived] = useState<number | null>(null);
-  const [customerId, setCustomerId] = useState('');
+  const payment = usePosPayment({ storeId, open, total });
+  const { channel, customerId, debtor, change, short, needsCustomer } = payment;
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [printError, setPrintError] = useState('');
@@ -57,17 +54,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
   // One key per sale: pressing "Selesai" again after a bad connection is the same sale, never a second one. Changing the sale makes a new one.
   const key = useRef<{ for: string; value: string } | null>(null);
 
-  const customers = useLoad(
-    (signal) => api.request('listCustomers', { params: { storeId }, query: { limit: 100, onlyOwing: 'false' }, signal }),
-    open && channel === 'bon' ? `${storeId}:bon` : null,
-  );
-  const debtors = customers.data?.items ?? [];
-  const debtor = debtors.find((c) => c.id === customerId) ?? null;
-  const overLimit = debtor !== null && debtor.creditLimit !== null && debtor.balance + total > debtor.creditLimit;
   const signature = JSON.stringify([channel, customerId, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
-  const change = channel === 'tunai' ? changeDue(total, received) : null;
-  const short = channel === 'tunai' && received !== null && received < total;
-  const needsCustomer = channel === 'bon' && (debtor === null || overLimit);
 
   const setQuantity = (target: PricedLine, direction: 'up' | 'down') => {
     const next = stepQuantity(target.line.quantity, direction, { step: stepOf(target), min: '0', max: '999999' });
@@ -95,9 +82,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
 
   function startNew() {
     setReceipt(null);
-    setReceived(null);
-    setChannel('tunai');
-    setCustomerId('');
+    payment.reset();
     setFailure(null);
     onDone();
   }
@@ -151,35 +136,17 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
             <p className="text-muted-foreground">Barangnya kembali ke stok dan uangnya dibalik di buku kas. Tercatat di riwayat aktivitas.</p>
           </div>
         ) : (
-        <div className="flex flex-col gap-4" role="status">
-          <div className="flex flex-col items-center gap-2.5 py-2 text-center">
-            <CircleCheck aria-hidden className="size-12 text-success-strong" />
-            <p className="text-3xl font-extrabold tabular-nums">{formatRupiah(receipt.order.finalTotal ?? total)}</p>
-            <p className="text-sm text-muted-foreground">
-              {receipt.channel === 'bon'
-                ? `Dicatat sebagai bon ${receipt.customerName ?? ''}. Stok berkurang, uangnya belum masuk sampai dibayar.`
-                : `Dibayar ${PAYMENT_LABELS[receipt.channel]}. Sudah masuk ke Uang masuk dan stok berkurang.`}
-            </p>
-            {receipt.change !== null && receipt.change > 0 && (
-              <p className="rounded-xl bg-primary-soft px-4 py-2.5 text-lg font-extrabold text-primary-strong">Kembalian {formatRupiah(receipt.change)}</p>
-            )}
-          </div>
-
-          <PrinterStatusBar storeId={storeId} />
-          <FormError message={printError} />
-          <ThermalReceiptCard
-            order={receipt.order}
-            storeId={storeId}
-            storeName={storeName}
-            storeMeta={storeMeta}
-            extraMeta={[
-              { label: 'Metode', value: PAYMENT_LABELS[receipt.channel] },
-              ...(receipt.change !== null && receipt.change > 0
-                ? [{ label: 'Kembalian', value: formatRupiah(receipt.change) }]
-                : []),
-            ]}
-          />
-        </div>
+        <PosPaymentReceipt
+          order={receipt.order}
+          total={total}
+          channel={receipt.channel}
+          change={receipt.change}
+          customerName={receipt.customerName}
+          storeId={storeId}
+          storeName={storeName}
+          storeMeta={storeMeta}
+          printError={printError}
+        />
         )
       ) : (
         <div className="flex flex-col gap-5">
@@ -199,55 +166,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
             </p>
           )}
 
-          <ChoiceChips
-            legend="Dibayar dengan"
-            name="bayar-kasir"
-            options={(canCredit ? ['tunai', 'qris_di_lapak', 'bon'] as const : ['tunai', 'qris_di_lapak'] as const).map((value) => ({ value, label: PAYMENT_LABELS[value] }))}
-            value={channel}
-            onChange={setChannel}
-          />
-          {channel === 'tunai' && (
-            <div className="flex flex-col gap-3">
-              <RupiahField label="Uang dari pembeli" value={received} onChange={setReceived} hint="Boleh dikosongkan bila tidak perlu kembalian." />
-              <div className="flex flex-wrap gap-2">
-                {quickAmounts(total).map((amount) => (
-                  <Button key={amount} type="button" variant="outline" onClick={() => setReceived(amount)}>{formatRupiah(amount)}</Button>
-                ))}
-              </div>
-              {change !== null && change > 0 && <p className="rounded-xl bg-success-soft px-3.5 py-2.5 text-base font-extrabold text-success-strong">Kembalian {formatRupiah(change)}</p>}
-              {short && <FieldError>Uang dari pembeli kurang dari total.</FieldError>}
-            </div>
-          )}
-          {channel === 'bon' && (
-            <div className="flex flex-col gap-3">
-              {customers.error ? (
-                <FieldError>Daftar pelanggan belum bisa dimuat. Coba lagi sebentar.</FieldError>
-              ) : debtors.length === 0 && !customers.loading ? (
-                <p className="text-sm text-muted-foreground">
-                  Belum ada pelanggan. Tambahkan dulu di <Link className="font-semibold text-primary-strong underline" href="/pedagang/bon">Bon pelanggan</Link>.
-                </p>
-              ) : (
-                <SearchDropdown
-                  label="Bon atas nama"
-                  value={customerId}
-                  onChange={setCustomerId}
-                  placeholder="Pilih pelanggan"
-                  searchPlaceholder="Cari nama pelanggan…"
-                  options={debtors.filter((c) => c.isActive).map((c) => ({
-                    value: c.id, label: c.balance > 0 ? `${c.name} · utang ${formatRupiah(c.balance)}` : c.name,
-                  }))}
-                  error={overLimit ? 'Bon ini melewati batas bon pelanggan.' : undefined}
-                  hint={debtor && debtor.creditLimit !== null && !overLimit ? `Batas bon ${formatRupiah(debtor.creditLimit)}.` : undefined}
-                />
-              )}
-              <p className="text-sm text-muted-foreground">Barang dibawa sekarang, dibayar nanti. Belum ada uang masuk di buku kas.</p>
-            </div>
-          )}
-          {channel === 'qris_di_lapak' && (
-            <p className="rounded-xl border border-border bg-surface/60 p-3 text-sm text-muted-foreground">
-              Pastikan uang QRIS sudah masuk ke rekening Anda sebelum menekan Selesai.
-            </p>
-          )}
+          <PosPaymentFields canCredit={canCredit} total={total} payment={payment} />
 
           <details className="group rounded-xl border border-border bg-card">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">

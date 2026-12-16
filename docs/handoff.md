@@ -793,3 +793,7 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Butuh keputusan PO: view `admin_daily_platform_activity` (0042) menghitung bill terbuka sebagai transaksi pada hari pembukaannya. Perbaikan: migrasi baru yang mengecualikan `bill_terbuka` dan menanggali bill yang sudah dibayar menurut waktu selesai. Belum dikerjakan.
 - Gerbang lokal lulus (eslint, typecheck, test, build); `pnpm openapi` tidak mengubah `docs/openapi.json` maupun `docs/api.md`. Belum di-push.
 - UI (Task 8) didelegasikan ke Antigravity dengan kontrak di `docs/openapi.json`; Claude Code mereview hasilnya.
+- **UI Open bill di Kasir (Task 8, Antigravity, 16 Des 2026 — `feature/open-bill-kasir-fe`, belum di-push):**
+  - Ditambahkan `apps/web/src/lib/pos/bill.ts`, `pos-payment.tsx` (ekstraksi pembayaran Tunai/QRIS/Bon dari `pos-checkout.tsx`), `pos-bills.tsx`, `pos-bill-detail.tsx`, serta integrasi tab `Bill Terbuka` + mode `new-bill` / `add-to-bill` di `pos-screen.tsx`, nama pemesan di `pos-receipt.tsx`, dan penyesuaian waktu pembayaran untuk void di `pos-history.tsx`.
+  - Tes: `apps/web/test/pos-bill.test.ts` (5 tes) dan `apps/web/e2e/kasir-open-bill.spec.ts` (4 skenario e2e API tiruan).
+  - Verifikasi: `pnpm --filter @bakulanku/web test` (46 berkas, 436 lulus, 1 skip), `npx eslint apps/web --max-warnings 0`, `pnpm --filter @bakulanku/web typecheck`, `next build`, dan `playwright test e2e/kasir-open-bill.spec.ts e2e/kasir*.spec.ts` (16/16 lulus). Catatan review lengkap di `docs/review/OPEN-BILL-UI.md`.

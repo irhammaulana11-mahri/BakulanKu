@@ -30,6 +30,9 @@ export function PosReceipt({ orderId }: { orderId: string }) {
           <p className="text-base font-extrabold">{store.name}</p>
           <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(order.createdAt))}</p>
           <p className="text-xs text-muted-foreground print:text-black">Penjualan #{order.number}</p>
+          {order.buyerName && order.buyerName !== 'Pembeli di lapak' && (
+            <p className="text-xs font-semibold text-foreground print:text-black">Pemesan: {order.buyerName}</p>
+          )}
           {order.status === 'dibatalkan' && <p className="mt-1 font-extrabold uppercase">Dibatalkan</p>}
         </div>
         <ul className="mt-3 flex flex-col gap-1.5 border-y border-dashed py-3">
