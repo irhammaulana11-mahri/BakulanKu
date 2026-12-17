@@ -10,15 +10,15 @@ import { Button } from '@/components/ui/button';
 export function PublicHeader({ offer }: { offer: 'login' | 'register' | 'both' }) {
   return (
     <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-10">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 lg:px-10">
         <Link
           href="/"
           aria-label="BakulanKu — Beranda"
-          className="flex min-h-12 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex min-h-12 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <BrandLogo />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
           {offer !== 'both' && (
             <Button asChild variant="ghost" className="hidden sm:inline-flex">
@@ -31,13 +31,16 @@ export function PublicHeader({ offer }: { offer: 'login' | 'register' | 'both' }
             </Button>
           )}
           {offer !== 'register' && (
-            <Button asChild variant="ghost">
+            <Button asChild variant="ghost" className="px-2.5 sm:px-4">
               <Link href="/masuk" prefetch={false}>Masuk</Link>
             </Button>
           )}
           {offer !== 'login' && (
-            <Button asChild>
-              <Link href="/daftar">Daftar Gratis</Link>
+            <Button asChild className="px-3 sm:px-4">
+              <Link href="/daftar">
+                <span className="sm:hidden">Daftar</span>
+                <span className="hidden sm:inline">Daftar Gratis</span>
+              </Link>
             </Button>
           )}
         </div>

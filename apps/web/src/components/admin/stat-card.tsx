@@ -42,7 +42,7 @@ export function AdminStatCard({
   const topContent = (
     <div className="flex items-start justify-between gap-2 sm:gap-3">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">{label}</p>
+        <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-wide text-muted-foreground sm:text-xs">{label}</p>
         <p className="mt-1 text-xl font-extrabold tabular-nums tracking-tight sm:mt-1.5 sm:text-2xl xl:text-3xl">{formatted}</p>
       </div>
       <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-11 ${ICON_TONE[tone]}`}>
@@ -63,7 +63,7 @@ export function AdminStatCard({
           type="button"
           onClick={onClick}
           aria-pressed={active}
-          className="w-full cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="min-h-12 w-full cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {topContent}
         </button>

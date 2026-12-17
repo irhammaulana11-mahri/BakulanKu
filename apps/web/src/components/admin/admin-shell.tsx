@@ -315,8 +315,8 @@ export function AdminShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Navbar */}
         <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
-          <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex w-full items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               {showMenu && !sidebar && (
                 <button
                   type="button"
@@ -333,30 +333,30 @@ export function AdminShell({
                 </Link>
               )}
               {showMenu && (
-                <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
-                  <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong">
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-xs sm:text-sm">
+                  <span className="hidden shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong sm:inline-flex">
                     Admin
                   </span>
-                  <span aria-hidden className="text-muted-foreground">/</span>
+                  <span aria-hidden className="hidden text-muted-foreground sm:inline">/</span>
                   {breadcrumbDetail && currentSection ? (
                     <>
                       <Link
                         href={currentSection.href}
-                        className="inline-flex min-h-12 min-w-12 max-w-full items-center rounded-lg px-1 font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                        className="hidden min-h-12 min-w-12 max-w-full items-center rounded-lg px-1 font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:inline-flex"
                       >
                         <span className="truncate">{headingTitle}</span>
                       </Link>
-                      <span aria-hidden className="text-muted-foreground">/</span>
-                      <span className="truncate font-bold text-foreground">{breadcrumbDetail}</span>
+                      <span aria-hidden className="hidden text-muted-foreground sm:inline">/</span>
+                      <span className="font-bold leading-tight text-foreground sm:truncate">{breadcrumbDetail}</span>
                     </>
                   ) : (
-                    <span className="truncate font-bold text-foreground">{headingTitle}</span>
+                    <span className="font-bold leading-tight text-foreground sm:truncate">{headingTitle}</span>
                   )}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <ThemeToggle />
 
               {/* Notification Bell Dropdown */}

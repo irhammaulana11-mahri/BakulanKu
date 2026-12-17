@@ -49,8 +49,8 @@ export function DateStepperFilter({
   }
 
   return (
-    <div className={cn('inline-flex w-full items-center gap-1.5 sm:w-auto', className)}>
-      <div className="inline-flex min-h-12 flex-1 items-center justify-between rounded-full border border-border bg-surface/60 p-0.5 sm:flex-initial">
+    <div className={cn('flex w-full min-w-0 max-w-full items-center gap-1.5 sm:inline-flex sm:w-auto', className)}>
+      <div className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-between rounded-full border border-border bg-surface/60 p-0.5 sm:flex-initial">
         <button
           type="button"
           aria-label="Hari sebelumnya"
@@ -62,7 +62,7 @@ export function DateStepperFilter({
         </button>
 
         <div className="relative flex min-w-0 flex-1 items-center justify-center sm:flex-initial">
-          <span className="inline-flex min-h-12 min-w-12 items-center truncate rounded-full px-3 text-center text-sm font-bold text-foreground">
+          <span className="inline-flex min-h-12 min-w-12 max-w-full items-center justify-center rounded-full px-1.5 text-center text-xs font-bold leading-tight text-foreground sm:px-3 sm:text-sm sm:whitespace-nowrap">
             {label}
           </span>
           <input

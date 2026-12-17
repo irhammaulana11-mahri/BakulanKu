@@ -253,8 +253,8 @@ export function MerchantShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
-          <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex w-full items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               {showChrome ? (
                 <>
                   <button
@@ -266,11 +266,11 @@ export function MerchantShell({
                     <Menu aria-hidden className="size-5" />
                   </button>
                   <div className="flex min-w-0 flex-1 items-center gap-2 text-xs sm:text-sm">
-                    <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong">
+                    <span className="hidden shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong sm:inline-flex">
                       {roleLabel}
                     </span>
-                    <span aria-hidden className="shrink-0 text-muted-foreground">/</span>
-                    <span className="truncate font-bold text-foreground">{currentTitle}</span>
+                    <span aria-hidden className="hidden shrink-0 text-muted-foreground sm:inline">/</span>
+                    <span className="line-clamp-2 font-bold leading-tight text-foreground sm:truncate">{currentTitle}</span>
                   </div>
                 </>
               ) : (
@@ -280,7 +280,7 @@ export function MerchantShell({
               )}
             </div>
 
-            <div ref={menusRef} className="relative flex shrink-0 items-center gap-2">
+            <div ref={menusRef} className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
               <ThemeToggle />
 
               {/* Notification Bell */}
