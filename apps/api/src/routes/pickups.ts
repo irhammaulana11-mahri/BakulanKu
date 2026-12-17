@@ -3,17 +3,18 @@
  * stock, cost of goods and status are written in one database transaction.
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
-import { canTransition, costOfStock, formatStock, parseStock, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
+import { canTransition, costOfStock, formatStock, orderCompletedMessage, parseStock, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
+import type { Handler, Services } from './auth';
 import type { OrderGate } from '../order-gate';
 import { trimDecimal } from '../store-time';
-import type { Handler } from './auth';
 import { PICKUP_REPEAT_MS, view } from './merchant-orders';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 export interface PickupDeps extends StoreDeps {
   gate: OrderGate;
+  notify?: Services['notify'];
 }
 
 type PickupBody = z.infer<typeof apiSchema.pickupBody>;
@@ -49,7 +50,10 @@ export async function takeFromStock(tx: Transaction, order: Order, userId: strin
 
 export function pickupHandlers(deps: PickupDeps): Record<string, Handler> {
   return {
-    [`POST ${M}/pickups`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
+    [`POST ${M}/pickups`]: async (request, reply) => {
+      // Set only by the call that finishes the order, so a repeated code sends nothing.
+      let notice: { to: string; text: string; storeId: string; orderId: string } | undefined;
+      const answer = await inStore(deps, request, reply, async (tx, today) => {
       const { code, paymentChannel } = request.body as PickupBody;
       const { store, userId } = context(request);
       if (!(await deps.gate.tryPickupCode(store.storeId))) {
@@ -89,7 +93,18 @@ export function pickupHandlers(deps: PickupDeps): Record<string, Handler> {
       }
       await takeFromStock(tx, order, userId);
       await tx.update(s.orders).set({ status: 'selesai', completedAt: now, updatedAt: now }).where(eq(s.orders.id, order.id));
-      return view(tx, store, order.id);
-    }),
+      const result = await view(tx, store, order.id);
+      notice = {
+        to: order.buyerPhone, text: orderCompletedMessage({ storeName: result.storeName, orderNumber: order.code, total: amount }),
+        storeId: store.storeId, orderId: order.id,
+      };
+      return result;
+      });
+      // After the transaction: a queue that is down must not undo a handover already booked.
+      if (notice && !reply.sent && deps.notify) {
+        await deps.notify(notice).catch(() => request.log.warn('completion notification was not queued'));
+      }
+      return answer;
+    },
   };
 }
