@@ -74,6 +74,24 @@ test.describe('the photo of a product', () => {
     expect(calls.filter((c) => c.path.includes('/photo'))).toEqual([]);
   });
 
+  test('can be taken straight from the camera, or picked from the gallery', async ({ page }) => {
+    await mockApi(page, merchantRoutes({}));
+    await page.goto('/pedagang/produk/baru');
+    await fillBasics(page);
+    const region = page.getByRole('region', { name: /Foto barang/ });
+    const camera = region.locator('input[type="file"][capture="environment"]');
+
+    const chooser = page.waitForEvent('filechooser');
+    await region.getByRole('button', { name: 'Ambil foto' }).click();
+    expect(await (await chooser).element().getAttribute('capture')).toBe('environment');
+    await expect(region.getByRole('button', { name: 'Dari galeri' })).toBeVisible();
+
+    await camera.setInputFiles({ name: 'jepret.png', mimeType: 'image/png', buffer: png(64, 64) });
+    await expect(page.getByRole('img', { name: 'Foto barang' })).toBeVisible();
+    expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
   test('is shrunk on the phone before it is sent, as a JPEG under the server\'s limit, and the product is saved first', async ({ page }) => {
     const calls = await mockApi(page, merchantRoutes({
       [`POST ${storePath('/products')}`]: (r) => created(r.postDataJSON() as never),
@@ -81,7 +99,7 @@ test.describe('the photo of a product', () => {
     }));
     await page.goto('/pedagang/produk/baru');
     await fillBasics(page);
-    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'kamera.png', mimeType: 'image/png', buffer: png(2400, 1600) });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]:not([capture])').setInputFiles({ name: 'kamera.png', mimeType: 'image/png', buffer: png(2400, 1600) });
     await expect(page.getByRole('img', { name: 'Foto barang' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ganti foto barang' })).toBeVisible();
 
@@ -106,9 +124,9 @@ test.describe('the photo of a product', () => {
     const calls = await mockApi(page, merchantRoutes({ [`POST ${storePath('/products')}`]: (r) => created(r.postDataJSON() as never) }));
     await page.goto('/pedagang/produk/baru');
     await fillBasics(page);
-    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'catatan.txt', mimeType: 'text/plain', buffer: Buffer.from('bukan foto') });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]:not([capture])').setInputFiles({ name: 'catatan.txt', mimeType: 'text/plain', buffer: Buffer.from('bukan foto') });
     await expect(page.getByText('File ini bukan foto. Pilih foto dari kamera atau galeri.')).toBeVisible();
-    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(64, 64) });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]:not([capture])').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(64, 64) });
     await expect(page.getByRole('img', { name: 'Foto barang' })).toBeVisible();
     await page.getByRole('button', { name: 'Hapus foto' }).click();
     await expect(page.getByRole('img', { name: 'Foto barang' })).toHaveCount(0);
@@ -124,7 +142,7 @@ test.describe('the photo of a product', () => {
     }));
     await page.goto('/pedagang/produk/baru');
     await fillBasics(page);
-    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(300, 200) });
+    await page.getByRole('region', { name: /Foto barang/ }).locator('input[type="file"]:not([capture])').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png(300, 200) });
     await page.getByRole('button', { name: 'Simpan barang' }).click();
     await expect(page.getByText('Sabun Nuvo sudah tersimpan, tetapi fotonya belum terunggah')).toBeVisible();
     await expect(page.getByText('Foto harus berupa JPEG atau WebP yang utuh.')).toBeVisible();

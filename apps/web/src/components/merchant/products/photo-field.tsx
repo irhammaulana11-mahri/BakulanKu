@@ -24,6 +24,7 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const preview = useMemo(() => (draft.blob ? URL.createObjectURL(draft.blob) : null), [draft.blob]);
@@ -84,10 +85,40 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
           disabled={disabled || working}
           onChange={(event) => void choose(event)}
         />
+        {/* `capture` opens the camera itself; without it many Android phones offer only the gallery. */}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          disabled={disabled || working}
+          onChange={(event) => void choose(event)}
+        />
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            {shown ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled || working}
+              onClick={() => cameraRef.current?.click()}
+              className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
+            >
+              <Camera aria-hidden className="size-4" />
+              {working ? 'Memproses foto…' : 'Ambil foto'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled || working}
+              onClick={() => inputRef.current?.click()}
+              className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
+            >
+              <ImageIcon aria-hidden className="size-4" />
+              Dari galeri
+            </Button>
+            {shown && (
               <Button
                 type="button"
                 variant="outline"
@@ -99,25 +130,14 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
                 className="gap-1.5 border border-border bg-card text-destructive hover:bg-primary-soft/40"
               >
                 <Trash2 aria-hidden className="size-4" />
-                {working ? 'Memproses foto…' : 'Hapus foto'}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled || working}
-                onClick={() => inputRef.current?.click()}
-                className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
-              >
-                <Camera aria-hidden className="size-4" />
-                {working ? 'Memproses foto…' : 'Pilih foto'}
+                Hapus foto
               </Button>
             )}
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
             {shown
-              ? 'Ketuk gambar di sebelah kiri bila ingin mengganti foto.'
-              : 'Dari kamera atau galeri. Foto dikecilkan otomatis di perangkat Anda supaya hemat kuota.'}
+              ? 'Ambil foto baru atau pilih dari galeri bila ingin mengganti.'
+              : 'Foto dikecilkan otomatis di perangkat Anda supaya hemat kuota.'}
           </p>
         </div>
       </div>

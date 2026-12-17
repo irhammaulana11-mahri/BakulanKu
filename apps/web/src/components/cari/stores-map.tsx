@@ -85,7 +85,7 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
         const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
         setUserCoords(coords);
         if (focusMap && mapRef.current) {
-          mapRef.current.setView(coords, 14, { animate: true });
+          mapRef.current.setView(coords, 16, { animate: true });
         }
         setLocating(false);
       },
