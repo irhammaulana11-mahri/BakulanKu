@@ -1,4 +1,4 @@
-/** A new store is not vouched for yet: out of the public search and no prepayment, until one real order was handed over. */
+/** A new store is listed in the public search at once, but takes no prepayment until one real order was handed over. */
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contract } from '../src/routes/contract';
@@ -22,9 +22,9 @@ beforeAll(async () => { h = await createHarness({ routes: contract.map(({ rateLi
 afterAll(() => h?.close());
 
 describe('the trial of a new store', () => {
-  it('is left out of the search and takes no prepayment, but opens by its link', async () => {
+  it('is listed in the search at once and opens by its link, but takes no prepayment', async () => {
     const A = await h.store('baru-a', { vouched: false });
-    expect(await names()).not.toContain('baru-a');
+    expect(await names()).toContain('baru-a');
     expect((await h.app.inject({ method: 'GET', url: '/v1/stores/baru-a' })).statusCode).toBe(200);
     expect((await profile('baru-a')).acceptsPrepay).toBe(false);
     const res = await prepay('baru-a');
@@ -35,7 +35,6 @@ describe('the trial of a new store', () => {
   it('is vouched for by one finished order of a stranger', async () => {
     const A = await h.store('baru-b', { vouched: false });
     await order(A.storeId, '+6281277770001');
-    expect(await names()).toContain('baru-b');
     expect((await profile('baru-b')).acceptsPrepay).toBe(true);
   });
 
@@ -47,7 +46,6 @@ describe('the trial of a new store', () => {
     await order(A.storeId, staff.user.phone);
     await order(A.storeId, '+6281277770002', { source: 'kasir' });
     await order(A.storeId, '+6281277770003', { status: 'baru', finalTotal: null });
-    expect(await names()).not.toContain('baru-c');
     expect((await profile('baru-c')).acceptsPrepay).toBe(false);
   });
 
@@ -55,8 +53,8 @@ describe('the trial of a new store', () => {
     const A = await h.store('baru-d', { vouched: false });
     const B = await h.store('baru-e', { vouched: false });
     await order(B.storeId, '+6281277770004');
-    expect(await names()).toContain('baru-e');
-    expect(await names()).not.toContain('baru-d');
+    expect((await profile('baru-e')).acceptsPrepay).toBe(true);
+    expect((await profile('baru-d')).acceptsPrepay).toBe(false);
     expect(A.storeId).not.toBe(B.storeId);
   });
 });
