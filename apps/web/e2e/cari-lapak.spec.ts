@@ -57,6 +57,8 @@ test('the map takes its tiles from MapTiler only, and the pins are styled under 
     'GET /v1/markets': () => ok(apiSchema.marketList, { items: [] }),
     'GET /v1/search/stores': () => ok(apiSchema.storeSearchResult, { items: [{ ...item, latitude: -6.9175, longitude: 107.6191 }], nextCursor: null }),
   });
+  // Refused at once: left to the browser, a visible window keeps asking and a headless one refuses.
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_ok, refused) => refused?.({} as GeolocationPositionError); });
   await page.goto('/cari');
   const ring = page.locator('.bk-pin__ring').first();
   await expect(ring).toBeVisible();
@@ -94,4 +96,17 @@ test('with the buyer\'s location the search starts at 2 km, and the slider widen
   await expect(page.getByRole('slider', { name: 'Jarak pencarian' })).toBeHidden();
   await expect.poll(() => searches().at(-1)!.get('q')).toBe('bu siti');
   expect(searches().at(-1)!.has('radiusKm')).toBe(false);
+});
+
+test('a location question nobody answers is explained, and the stalls still load', async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = () => {}; });
+  const calls = await mockApi(page, {
+    'GET /v1/markets': () => ok(apiSchema.marketList, { items: [] }),
+    'GET /v1/search/stores': () => ok(apiSchema.storeSearchResult, { items: [item], nextCursor: null }),
+  });
+  await page.goto('/cari');
+  await expect(page.getByText('Mencari lokasi Anda…')).toBeVisible();
+  expect(calls.some((c) => c.key === 'GET /v1/search/stores')).toBe(false);
+  await expect(page.getByRole('button', { name: '1 lapak' })).toBeVisible({ timeout: 12_000 });
+  expect(calls.find((c) => c.key === 'GET /v1/search/stores')!.url.searchParams.has('radiusKm')).toBe(false);
 });

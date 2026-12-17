@@ -136,7 +136,12 @@ export function SearchStores() {
     setSelectedSlug(undefined);
   }
 
-  const slider = near && (
+  // Nothing is fetched until the location question is settled, so say what the wait is for.
+  const slider = byDistance && location.pending ? (
+    <p role="status" className="rounded-2xl border border-border bg-card/95 px-4 py-3 text-xs font-bold text-foreground shadow-md backdrop-blur-md">
+      Mencari lokasi Anda… Izinkan lokasi untuk melihat lapak terdekat.
+    </p>
+  ) : near && (
     <RadiusSlider
       value={radiusKm}
       onChange={changeRadius}
