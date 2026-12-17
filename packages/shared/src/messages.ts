@@ -85,32 +85,44 @@ export function orderReceivedMessage({
     ? 'Pesanan Anda sudah diterima. Bayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayarnya di link pesanan.'
     : accepted
     ? 'Pesanan Anda sedang disiapkan. Bayar saat ambil.'
-    : 'Pedagang akan menimbang dulu, lalu mengabari total harganya. Belum perlu bayar sekarang.');
+    : 'Pedagang akan menyiapkan dan memeriksa pesanan Anda, lalu mengabari total harganya. Belum perlu bayar sekarang.');
   if (orderUrl) lines.push('', `Pantau pesanan Anda di sini:\n${orderUrl}`);
   if (trackPageUrl) lines.push('', `Lacak kapan saja di ${trackPageUrl} dengan kode ${inline(orderNumber)} dan nomor WhatsApp ini.`);
   return lines.join('\n');
 }
 
-export const totalConfirmedMessage = ({
-  storeName, orderNumber, total, orderUrl, prepay,
-}: OrderMessageInput & { total: Rupiah; orderUrl?: string; prepay?: boolean }) =>
-  `Total pesanan ${inline(orderNumber)} di ${inline(storeName)}: ${formatRupiah(total)}.` +
-  (prepay ? '\n\nBayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayarnya di link pesanan. Pesanan disiapkan setelah pembayaran dicek.' : '') +
-  (orderUrl ? `\n\n${prepay ? 'Cara bayar dan kirim bukti' : 'Cek rinciannya (barang habis atau diganti)'} di sini:\n${orderUrl}` : '');
+export function totalConfirmedMessage({
+  storeName, orderNumber, total, orderUrl, prepay, delivery,
+}: OrderMessageInput & { total: Rupiah; orderUrl?: string; prepay?: boolean; delivery?: boolean }) {
+  const next = prepay
+    ? `Silakan bayar lewat QRIS atau transfer ke pedagang, lalu unggah bukti bayarnya di link di bawah agar pesanan Anda segera disiapkan.`
+    : delivery
+    ? 'Pembayaran dilakukan ke kurir saat barang sampai. Kami kabari lagi kalau pesanan sudah diantar.'
+    : 'Pembayaran dilakukan saat pengambilan. Kami kabari lagi kalau pesanan sudah siap.';
+  return `Total pesanan ${inline(orderNumber)} di ${inline(storeName)}: ${formatRupiah(total)}.\n\n${next}` +
+    (orderUrl ? `\n\n${prepay ? 'Cara bayar dan kirim bukti' : 'Cek rinciannya (barang habis atau diganti)'} di sini:\n${orderUrl}` : '');
+}
 
 const PICKUP_CODE = new RegExp(`^\\d{${PICKUP_CODE_LENGTH}}$`);
 
-export function readyForPickupMessage({ storeName, orderNumber, pickupCode }: OrderMessageInput & { pickupCode: string }) {
+/** `paid` is true when the money was already booked (paid up front); otherwise the buyer is asked to pay. */
+type ReadyInput = OrderMessageInput & { pickupCode: string; total: Rupiah; paid: boolean };
+
+export function readyForPickupMessage({ storeName, orderNumber, pickupCode, total, paid }: ReadyInput) {
   if (!PICKUP_CODE.test(pickupCode)) throw new RangeError('Pickup code has the wrong format');
   return `Pesanan ${inline(orderNumber)} sudah siap diambil di ${inline(storeName)}.\n\n` +
-    `Kode ambil: *${pickupCode}*\nSebutkan kode ini ke pedagang saat mengambil pesanan.`;
+    `Kode ambil: *${pickupCode}*\nSebutkan kode ini ke pedagang saat mengambil pesanan.` +
+    (paid ? '\n\nPembayaran sudah kami terima, Anda tinggal mengambil barang.'
+      : `\n\nTotal: ${formatRupiah(total)}. Mohon lakukan pembayaran di lapak sebelum barang diambil.`);
 }
 
 /** Sent when a delivery order is ready: a courier brings it, and the same code proves the handoff. */
-export function readyForDeliveryMessage({ storeName, orderNumber, pickupCode }: OrderMessageInput & { pickupCode: string }) {
+export function readyForDeliveryMessage({ storeName, orderNumber, pickupCode, total, paid }: ReadyInput) {
   if (!PICKUP_CODE.test(pickupCode)) throw new RangeError('Pickup code has the wrong format');
   return `Pesanan ${inline(orderNumber)} dari ${inline(storeName)} sedang diantar kurir ke lokasi Anda.\n\n` +
-    `Kode antar: *${pickupCode}*\nSebutkan kode ini ke kurir saat barang sampai.`;
+    `Kode antar: *${pickupCode}*\nSebutkan kode ini ke kurir saat barang sampai.` +
+    (paid ? '\n\nPembayaran sudah kami terima.'
+      : `\n\nTotal: ${formatRupiah(total)}. Mohon siapkan pembayaran dan bayar ke kurir sebelum barang diterima.`);
 }
 
 /** Sent once the goods are handed over and the order is finished. The wording is fixed (PO decision, 17 Des 2026). */
