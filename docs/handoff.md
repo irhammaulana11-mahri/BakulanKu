@@ -832,3 +832,12 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Branch lokal (belum di-push, belum direview): `fix/web-kamera-dan-zoom-peta` (tombol Ambil foto; peta zoom 16 saat lokasi ditemukan), `fix/web-printer-dan-footer-struk` (printer diingat selama aplikasi terbuka; footer struk sampai 400 huruf, tersimpan per HP), `feat/wa-ucapan-pesanan-selesai` (ucapan teks tetap sesudah serah terima pesanan online; penjualan Kasir tidak), `feat/toko-baru-tampil-di-pencarian` (migrasi `0058`).
 - **Mengubah keputusan 13 Des 2026:** toko baru langsung tampil di pencarian dan peta. Bayar di muka dan pengiriman tetap menunggu satu pesanan online selesai.
 - Belum: gerbang lokal penuh (`scripts/check-local.sh`), uji di HP nyata (kamera, printer Bluetooth). `0058` belum dijalankan di DB dev maupun server.
+
+## Perbaikan WA dan peta (18 Des 2026, disetujui PO)
+
+- Kalimat WA: "pesanan diterima" tidak lagi menyebut timbang; "total pesanan" memuat kapan dan bagaimana membayar (di muka: unggah bukti; saat ambil; ke kurir); "siap diambil/diantar" memuat total yang harus dibayar, atau bahwa pembayaran sudah diterima.
+- Cari lapak: filter jarak 2/4/8/14/20 km (bawaan 2 km) dari titik pembeli yang dibulatkan 3 desimal, disaring di `cari_lapak` (migrasi `0059`). Tidak dipakai saat mengetik kata atau memilih lokasi, atau bila lokasi tidak diizinkan. Zoom awal 18; menggeser jarak menyesuaikan peta ke radiusnya.
+- **Perbaikan penting:** cap waktu `0058` di journal lebih kecil daripada `0057`, sehingga akan dilewati di database yang sudah ada. Sudah dibetulkan dan dijaga `packages/db/test/migration-journal.test.ts`. `drizzle-kit generate` memberi cap waktu sekarang, yang masih lebih kecil daripada entri terakhir: naikkan dengan tangan.
+- Catatan enam perbaikan 17 Des: sudah di-merge dan di-push.
+- Belum dikerjakan: tombol filter di atas peta masih setinggi 40px (lama, di bawah 48px).
+- Branch: `fix/db-urutan-migrasi-0058`, `feat/peta-filter-jarak`, `feat/wa-kalimat-pesanan`, digabung di `integrasi/18des`. Deploy menunggu persetujuan PO terpisah.
