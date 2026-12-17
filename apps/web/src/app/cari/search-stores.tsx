@@ -24,6 +24,8 @@ import { Card } from '@/components/ui/card';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { RatingBadge } from '@/components/buyer/store-reviews';
+import { RADIUS_STEPS_KM, RadiusSlider } from '@/components/cari/radius-slider';
+import { useBuyerLocation } from '@/components/cari/use-buyer-location';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 
@@ -53,9 +55,21 @@ export function SearchStores() {
   const [selectedSlug, setSelectedSlug] = useState<string>();
 
   const markets = useLoad((signal) => api.request('listMarkets', { signal }), 'markets');
-  const found = useLoad((signal) => api.request('searchStores', {
-    query: { ...(q ? { q } : {}), ...(marketId ? { marketId } : {}) }, signal,
-  }), `${q}|${marketId}`);
+  const location = useBuyerLocation();
+  const [radiusKm, setRadiusKm] = useState<number>(RADIUS_STEPS_KM[0]);
+  const [movedSlider, setMovedSlider] = useState(false);
+  // Someone who types a name or picks a market is looking for that, wherever it is.
+  const byDistance = !q && !marketId;
+  // Three decimals is about 100 m: enough for a radius in kilometres, without sending the buyer's doorstep.
+  const near = byDistance && location.coords
+    ? { latitude: Number(location.coords[0].toFixed(3)), longitude: Number(location.coords[1].toFixed(3)), radiusKm }
+    : null;
+  const filters = { ...(q ? { q } : {}), ...(marketId ? { marketId } : {}), ...near };
+
+  const found = useLoad(
+    (signal) => api.request('searchStores', { query: filters, signal }),
+    byDistance && location.pending ? null : JSON.stringify(filters),
+  );
 
   // Words that came from the landing page: /cari?q=…
   useEffect(() => {
@@ -99,7 +113,7 @@ export function SearchStores() {
     if (!cursor) return;
     setLoadingMore(true);
     try {
-      const next = await api.request('searchStores', { query: { ...(q ? { q } : {}), ...(marketId ? { marketId } : {}), cursor } });
+      const next = await api.request('searchStores', { query: { ...filters, cursor } });
       setMore((prev) => [...prev, ...next.items]);
       setCursor(next.nextCursor);
     } finally {
@@ -115,6 +129,22 @@ export function SearchStores() {
     setSelectedSlug(item.slug);
     setListOpen(false);
   }
+
+  function changeRadius(km: number) {
+    setRadiusKm(km);
+    setMovedSlider(true);
+    setSelectedSlug(undefined);
+  }
+
+  const slider = near && (
+    <RadiusSlider
+      value={radiusKm}
+      onChange={changeRadius}
+      summary={found.loading ? 'Mencari lapak…'
+        : items.length === 0 ? `Belum ada lapak dalam ${radiusKm} km. Geser untuk memperluas.`
+          : `${items.length}${cursor ? '+' : ''} lapak dalam ${radiusKm} km`}
+    />
+  );
 
   if (viewMode === 'list') {
     return (
@@ -177,6 +207,8 @@ export function SearchStores() {
           </form>
         </Card>
 
+        {slider}
+
         {found.error ? <ErrorBlock error={found.error} onRetry={found.reload} retrying={found.loading} />
           : !found.data ? <StatusBlock kind="loading" title="Mencari lapak…" />
             : items.length === 0 ? (
@@ -221,6 +253,10 @@ export function SearchStores() {
           <StoresMap
             items={items}
             selectedSlug={selectedSlug}
+            userCoords={location.coords}
+            locating={location.locating}
+            onLocate={location.locate}
+            fitRadiusKm={near && movedSlider ? radiusKm : null}
             onSelect={(slug) => {
               setSelectedSlug(slug);
               setListOpen(false);
@@ -341,6 +377,12 @@ export function SearchStores() {
             )}
           </div>
         </div>
+
+        {slider && !listOpen && !selectedItem && (
+          <div className="pointer-events-auto absolute right-16 bottom-7 left-3 z-[412] sm:right-auto sm:left-4 sm:w-[390px]">
+            {slider}
+          </div>
+        )}
 
         {/* Selected Store Preview Card (2nd click goes straight to store) */}
         {selectedItem && (

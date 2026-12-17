@@ -414,6 +414,13 @@
       "when": 1799159807972,
       "tag": "0058_toko_baru_tampil_di_pencarian",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1799159808972,
+      "tag": "0059_cari_lapak_radius",
+      "breakpoints": true
     }
   ]
 }

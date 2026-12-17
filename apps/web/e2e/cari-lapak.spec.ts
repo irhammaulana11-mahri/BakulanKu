@@ -68,3 +68,30 @@ test('the map takes its tiles from MapTiler only, and the pins are styled under 
   await expect(page.getByText('MapTiler').first()).toBeAttached();
   expect(violations).toEqual([]);
 });
+
+test('with the buyer\'s location the search starts at 2 km, and the slider widens it', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -6.917512, longitude: 107.619087 });
+  const calls = await mockApi(page, {
+    'GET /v1/markets': () => ok(apiSchema.marketList, { items: [] }),
+    'GET /v1/search/stores': () => ok(apiSchema.storeSearchResult, { items: [], nextCursor: null }),
+  });
+  const searches = () => calls.filter((c) => c.key === 'GET /v1/search/stores').map((c) => c.url.searchParams);
+  await page.goto('/cari');
+  await expect(page.getByText('Belum ada lapak dalam 2 km.')).toBeVisible();
+  // Never the whole list first, and the point is rounded to about 100 m before it leaves the phone.
+  expect(searches().map((p) => [p.get('latitude'), p.get('longitude'), p.get('radiusKm')])).toEqual([['-6.918', '107.619', '2']]);
+  // A thumb-sized control (48px).
+  expect((await page.getByRole('slider', { name: 'Jarak pencarian' }).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await page.screenshot({ path: '/tmp/claude-1000/s/516334498366/scratchpad/peta.png' });
+  await page.getByRole('slider', { name: 'Jarak pencarian' }).fill('2');
+  await expect(page.getByText('Belum ada lapak dalam 8 km.')).toBeVisible();
+  expect(searches().at(-1)!.get('radiusKm')).toBe('8');
+
+  // A typed word looks everywhere.
+  await page.getByRole('searchbox').fill('bu siti');
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page.getByRole('slider', { name: 'Jarak pencarian' })).toBeHidden();
+  await expect.poll(() => searches().at(-1)!.get('q')).toBe('bu siti');
+  expect(searches().at(-1)!.has('radiusKm')).toBe(false);
+});

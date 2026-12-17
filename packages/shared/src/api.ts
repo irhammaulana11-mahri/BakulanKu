@@ -469,6 +469,9 @@ export const storeReviewQuery = z.object({ ...page });
 /** "Cari lapak": the public search of stalls. Nothing here is private: no phone number, no figures. */
 export const storeSearchQuery = z.object({
   q: z.string().trim().max(60).optional(), marketId: id.optional(), cursor: z.string().max(10).optional(),
+  /** Stalls within `radiusKm` of the buyer's point. Applied only when all three are given; stalls with no point are left out. */
+  latitude: z.coerce.number().min(-90).max(90).optional(), longitude: z.coerce.number().min(-180).max(180).optional(),
+  radiusKm: z.coerce.number().positive().max(20).optional(),
 });
 export const storeSearchResult = z.object({
   items: z.array(z.object({

@@ -64,7 +64,8 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
           slug: string; nama: string; los: string | null; nama_pasar: string | null; kota: string | null;
           jam_buka: { open: string; close: string; days: number[] } | null; zona_waktu: string; terima_pesanan_online: boolean; kategori: string[];
           rating_rata: string | null; jumlah_rating: number;
-        }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset}, ${now.toISOString()}::timestamptz)`)).rows;
+        }>(sql`select * from cari_lapak(${query.q ?? ''}, ${query.marketId ?? null}, ${SEARCH_PAGE + 1}, ${offset}, ${now.toISOString()}::timestamptz,
+          ${query.latitude ?? null}::float8, ${query.longitude ?? null}::float8, ${query.radiusKm ?? null}::float8)`)).rows;
         const slugs = found.slice(0, SEARCH_PAGE).map((r) => r.slug);
         const coordRows = slugs.length > 0
           ? await tx.select({

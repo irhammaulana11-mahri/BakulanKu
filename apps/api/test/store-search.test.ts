@@ -124,3 +124,36 @@ describe('the order of the list', () => {
     expect((await names('?q=gula'))[0]).toBe('Gula Merah Tutup');
   });
 });
+
+describe('stalls within a distance of the buyer', () => {
+  // One hundredth of a degree of latitude is about 1.1 km.
+  const here = 'latitude=-6.200&longitude=106.800';
+  const near = async (km: number, extra = '') => (await names(`?${here}&radiusKm=${km}${extra}`)).filter((n) => n.startsWith('Radius'));
+
+  beforeAll(async () => {
+    const at = async (slug: string, name: string, latitude: string | null) =>
+      rename(await h.store(slug), name, { latitude, longitude: latitude === null ? null : '106.800000' });
+    await at('radius-dekat', 'Radius Dekat', '-6.210000');
+    await at('radius-sedang', 'Radius Sedang', '-6.230000');
+    await at('radius-jauh', 'Radius Jauh', '-6.350000');
+    await at('radius-tanpa', 'Radius Tanpa Titik', null);
+  });
+
+  it('keeps only the stalls inside the radius, and leaves out the ones with no point', async () => {
+    expect(await near(2)).toEqual(['Radius Dekat']);
+    expect((await near(4)).sort()).toEqual(['Radius Dekat', 'Radius Sedang']);
+    expect((await near(20)).sort()).toEqual(['Radius Dekat', 'Radius Jauh', 'Radius Sedang']);
+  });
+
+  it('shows every stall when the buyer\'s point or the radius is missing', async () => {
+    expect(await names('?q=radius')).toHaveLength(4);
+    expect(await names('?q=radius&radiusKm=2')).toHaveLength(4);
+    expect(await names(`?q=radius&${here}`)).toHaveLength(4);
+  });
+
+  it('refuses a point that is not on earth and a radius beyond the slider', async () => {
+    expect((await find('?latitude=91&longitude=106.8&radiusKm=2')).statusCode).toBe(400);
+    expect((await find(`?${here}&radiusKm=21`)).statusCode).toBe(400);
+    expect((await find(`?${here}&radiusKm=0`)).statusCode).toBe(400);
+  });
+});

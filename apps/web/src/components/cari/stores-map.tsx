@@ -3,7 +3,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ResponseOf } from '@/lib/api';
 import { MAPTILER_ATTRIBUTION, MAPTILER_KEY, MAPTILER_TILE_URL } from '@/lib/map-tiles';
 
@@ -13,7 +13,16 @@ interface Props {
   items: StoreItem[];
   selectedSlug?: string;
   onSelect: (slug: string) => void;
+  /** The buyer's point, owned by the page because the search needs it too. */
+  userCoords: [number, number] | null;
+  locating: boolean;
+  onLocate: (then: (found: [number, number]) => void) => void;
+  /** Set once the buyer moves the slider: the map then shows that whole distance around them. */
+  fitRadiusKm: number | null;
 }
+
+/** Close enough to tell one stall from the next (PO decision, 18 Des 2026). */
+const BUYER_ZOOM = 18;
 
 const DEFAULT_CENTER: [number, number] = [-7.2575, 112.7521];
 const DEFAULT_ZOOM = 6;
@@ -57,17 +66,13 @@ function userDotIcon(): L.DivIcon {
 }
 
 /** Full-viewport map view with BakulanKu store pins and visitor auto-geolocation. */
-export function StoresMap({ items, selectedSlug, onSelect }: Props) {
+export function StoresMap({ items, selectedSlug, onSelect, userCoords, locating, onLocate, fitRadiusKm }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const userLayerRef = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
-
-  const [userCoords, setUserCoords] = useState<[number, number] | null>(null);
-  const [locating, setLocating] = useState(false);
-  const didInitialLocate = useRef(false);
 
   const located = useMemo(
     () => items.filter((item): item is StoreItem & { latitude: number; longitude: number } => (
@@ -76,25 +81,6 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
     )),
     [items],
   );
-
-  const locateUser = useCallback((focusMap: boolean) => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setUserCoords(coords);
-        if (focusMap && mapRef.current) {
-          mapRef.current.setView(coords, 16, { animate: true });
-        }
-        setLocating(false);
-      },
-      () => {
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
-  }, []);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -123,11 +109,6 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
     resizeObserver.observe(el);
     const sizeTimer = window.setTimeout(() => map.invalidateSize(), 120);
 
-    if (!didInitialLocate.current) {
-      didInitialLocate.current = true;
-      locateUser(true);
-    }
-
     return () => {
       window.clearTimeout(sizeTimer);
       resizeObserver.disconnect();
@@ -136,7 +117,20 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
       userLayerRef.current = null;
       layerRef.current = null;
     };
-  }, [locateUser]);
+  }, []);
+
+  // Once, when the point first arrives; later moves of the map are the buyer's own.
+  const centred = useRef(false);
+  useEffect(() => {
+    if (!userCoords || centred.current || !mapRef.current) return;
+    centred.current = true;
+    mapRef.current.setView(userCoords, BUYER_ZOOM, { animate: true });
+  }, [userCoords]);
+
+  useEffect(() => {
+    if (!userCoords || fitRadiusKm === null || !mapRef.current) return;
+    mapRef.current.fitBounds(L.latLng(userCoords).toBounds(fitRadiusKm * 2000), { animate: true });
+  }, [userCoords, fitRadiusKm]);
 
   useEffect(() => {
     const userLayer = userLayerRef.current;
@@ -198,7 +192,7 @@ export function StoresMap({ items, selectedSlug, onSelect }: Props) {
 
       <button
         type="button"
-        onClick={() => locateUser(true)}
+        onClick={() => onLocate((found) => mapRef.current?.setView(found, BUYER_ZOOM, { animate: true }))}
         disabled={locating}
         aria-label="Pusatkan peta ke lokasi saya"
         title="Lokasi saya"
