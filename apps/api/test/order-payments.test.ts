@@ -180,6 +180,18 @@ describe('the money came in', () => {
     expect(h.sent.some((m) => /sudah diterima/.test(m.text))).toBe(true);
   });
 
+  it('the ready message of a paid order does not ask for the money again', async () => {
+    const o = await waiting();
+    await send(o);
+    await accept(o);
+    const before = h.sent.length;
+    const ready = await h.request('POST', `${M(A)}/orders/${o.id}/status`, A.cookie, { status: 'siap_diambil' });
+    expect(ready.statusCode, ready.body).toBe(200);
+    const text = h.sent.slice(before).map((m) => m.text).join('\n');
+    expect(text).toContain('Pembayaran sudah kami terima');
+    expect(text).not.toMatch(/lakukan pembayaran/);
+  });
+
   it('is booked once when the answer is repeated', async () => {
     const o = await waiting();
     await send(o);

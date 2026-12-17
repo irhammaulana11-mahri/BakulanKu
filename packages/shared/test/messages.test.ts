@@ -76,7 +76,8 @@ describe('order messages', () => {
     expect(text).toContain('Isi pesanan:\n• Cabai rawit 0,5 kg\n• Kopi sachet 3 sachet');
     expect(text).toContain('Lacak kapan saja di https://bakulanku.id/lacak');
     expect(text).toContain('Perkiraan total: Rp51.800');
-    expect(text).toMatch(/menimbang dulu/);
+    expect(text).toContain('Pedagang akan menyiapkan dan memeriksa pesanan Anda, lalu mengabari total harganya.');
+    expect(text).not.toMatch(/menimbang/);
     expect(text).toContain('https://bakulanku.id/pesanan/abc#t=xyz');
   });
 
@@ -84,7 +85,7 @@ describe('order messages', () => {
     const text = orderReceivedMessage({ ...order, total: 3500, accepted: true, items: [{ name: 'Mi goreng', quantity: '1', unit: 'pcs' }] });
     expect(text).toContain('Total: Rp3.500');
     expect(text).toMatch(/bayar saat ambil/i);
-    expect(text).not.toMatch(/menimbang dulu/);
+    expect(text).not.toMatch(/mengabari total harganya/);
   });
 
   it('a long order lists the first lines and counts the rest; names cannot add lines of their own', () => {
@@ -108,18 +109,39 @@ describe('order messages', () => {
     expect(() => totalConfirmedMessage({ ...order, total: 1.5 })).toThrow();
   });
 
+  it('total confirmed tells an up-front buyer to pay and send proof, and the others when to pay', () => {
+    const prepaid = totalConfirmedMessage({ ...order, total: 17000, prepay: true });
+    expect(prepaid).toContain('unggah bukti bayarnya');
+    expect(prepaid).toContain('segera disiapkan');
+    expect(totalConfirmedMessage({ ...order, total: 17000 })).toContain('Pembayaran dilakukan saat pengambilan');
+    const delivered = totalConfirmedMessage({ ...order, total: 17000, delivery: true });
+    expect(delivered).toContain('ke kurir saat barang sampai');
+    expect(delivered).not.toMatch(/pengambilan/);
+  });
+
+  it('a ready order asks for the money at the stall, or says it is already in', () => {
+    const unpaid = readyForPickupMessage({ ...order, pickupCode: '0731', total: 17000, paid: false });
+    expect(unpaid).toContain('Total: Rp17.000. Mohon lakukan pembayaran di lapak sebelum barang diambil.');
+    const paid = readyForPickupMessage({ ...order, pickupCode: '0731', total: 17000, paid: true });
+    expect(paid).toContain('Pembayaran sudah kami terima');
+    expect(paid).not.toMatch(/lakukan pembayaran/);
+    expect(readyForDeliveryMessage({ ...order, pickupCode: '0731', total: 17000, paid: false }))
+      .toContain('Total: Rp17.000. Mohon siapkan pembayaran dan bayar ke kurir sebelum barang diterima.');
+    expect(readyForDeliveryMessage({ ...order, pickupCode: '0731', total: 17000, paid: true })).toContain('Pembayaran sudah kami terima');
+  });
+
   it('ready for pickup shows the pickup code', () => {
-    const text = readyForPickupMessage({ ...order, pickupCode: '0731' });
+    const text = readyForPickupMessage({ ...order, pickupCode: '0731', total: 1000, paid: false });
     expect(text).toContain('0731');
     expect(text).toMatch(/siap diambil/i);
   });
 
   it('ready for pickup refuses a malformed pickup code', () => {
-    expect(() => readyForPickupMessage({ ...order, pickupCode: '12' })).toThrow();
+    expect(() => readyForPickupMessage({ ...order, pickupCode: '12', total: 1000, paid: false })).toThrow();
   });
 
   it('tells a delivery buyer a courier is bringing it, with the same code as pickup', () => {
-    const text = readyForDeliveryMessage({ storeName: 'Warung Bu Sri', orderNumber: 'BK-ABC123', pickupCode: '0731' });
+    const text = readyForDeliveryMessage({ storeName: 'Warung Bu Sri', orderNumber: 'BK-ABC123', pickupCode: '0731', total: 1000, paid: false });
     expect(text).toContain('Warung Bu Sri');
     expect(text).toContain('BK-ABC123');
     expect(text).toContain('0731');

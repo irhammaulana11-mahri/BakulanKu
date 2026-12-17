@@ -275,11 +275,13 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
     const base = { storeName, orderNumber: order.code };
     if (order.status === 'dibatalkan') return orderCancelledMessage({ ...base, reason: order.cancelReason ?? undefined });
     if (order.status === 'siap_diambil') {
-      return order.deliveryMethod === 'kirim'
-        ? readyForDeliveryMessage({ ...base, pickupCode: order.pickupCode! })
-        : readyForPickupMessage({ ...base, pickupCode: order.pickupCode! });
+      // An order paid up front is only prepared after the money is booked, so by now it is paid.
+      const ready = { ...base, pickupCode: order.pickupCode!, total: order.finalTotal!, paid: order.paymentMethod === 'qris' };
+      return order.deliveryMethod === 'kirim' ? readyForDeliveryMessage(ready) : readyForPickupMessage(ready);
     }
-    return totalConfirmedMessage({ ...base, total: order.finalTotal!, orderUrl: link(order), prepay: order.paymentMethod === 'qris' });
+    return totalConfirmedMessage({
+      ...base, total: order.finalTotal!, orderUrl: link(order), prepay: order.paymentMethod === 'qris', delivery: order.deliveryMethod === 'kirim',
+    });
   };
 
   /**
