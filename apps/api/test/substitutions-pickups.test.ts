@@ -127,6 +127,17 @@ describe('pickup by code', () => {
       .toMatchObject([{ kind: 'keluar', quantity: '-4.000', value: -10000 }]);
   });
 
+  it('thanks the buyer once over WhatsApp, however often the code is sent', async () => {
+    const order = await waiting([line(noodles, '2')]);
+    h.sent.length = 0;
+    expect((await pickup(order.code)).statusCode).toBe(200);
+    expect((await pickup(order.code)).statusCode).toBe(200);
+    expect(h.sent).toEqual([{
+      to: expect.stringMatching(/^\+62812902/), storeId: A.storeId, orderId: order.id,
+      text: expect.stringMatching(/Terima kasih sudah berbelanja[\s\S]*Rp7\.000/),
+    }]);
+  });
+
   it('the same code sent again, even at once, books nothing twice', async () => {
     const before = await balance(noodles);
     const order = await waiting([line(noodles, '2')]);

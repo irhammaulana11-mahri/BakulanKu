@@ -113,6 +113,13 @@ export function readyForDeliveryMessage({ storeName, orderNumber, pickupCode }: 
     `Kode antar: *${pickupCode}*\nSebutkan kode ini ke kurir saat barang sampai.`;
 }
 
+/** Sent once the goods are handed over and the order is finished. The wording is fixed (PO decision, 17 Des 2026). */
+export const orderCompletedMessage = ({ storeName, orderNumber, total }: OrderMessageInput & { total: Rupiah }) =>
+  `Terima kasih sudah berbelanja di ${inline(storeName)}!\n\n` +
+  `Pesanan ${inline(orderNumber)} sudah selesai, total ${formatRupiah(total)}.\n\n` +
+  'Semoga belanjaannya bermanfaat, dan Anda beserta keluarga selalu sehat serta dilancarkan rezekinya. ' +
+  'Kami tunggu pesanan Anda berikutnya.';
+
 export const orderCancelledMessage = ({ storeName, orderNumber, reason }: OrderMessageInput & { reason?: string }) =>
   `Maaf, pesanan ${inline(orderNumber)} di ${inline(storeName)} dibatalkan.` +
   (reason?.trim() ? `\nAlasan: ${inline(reason, 200)}` : '') +

@@ -1,12 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  merchantApprovedMessage, orderCancelledMessage, orderReceivedMessage, otpMessage, readyForDeliveryMessage, readyForPickupMessage, staffInvitedMessage,
+  merchantApprovedMessage, orderCancelledMessage, orderCompletedMessage, orderReceivedMessage, otpMessage, readyForDeliveryMessage, readyForPickupMessage, staffInvitedMessage,
   registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
 } from '../src/messages';
 import { TRIAL_DAYS } from '../src/plans';
 
 const order = { storeName: 'Lapak Bu Sri', orderNumber: 'BK-0042' };
+
+describe('orderCompletedMessage', () => {
+  it('thanks the buyer, names the store, the order and the total, and says more than thanks', () => {
+    const text = orderCompletedMessage({ ...order, total: 22500 });
+    expect(text).toContain('Terima kasih sudah berbelanja di Lapak Bu Sri');
+    expect(text).toContain('BK-0042');
+    expect(text).toContain('Rp22.500');
+    expect(text).toMatch(/sehat/);
+    expect(text).toMatch(/kami tunggu/i);
+    expect(text).not.toMatch(/\bkamu\b/i);
+  });
+});
 
 describe('otpMessage', () => {
   it('carries the code, how long it lasts and a warning not to share it', () => {

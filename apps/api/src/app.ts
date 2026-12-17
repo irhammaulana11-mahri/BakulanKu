@@ -212,7 +212,7 @@ export async function buildApp(options: AppOptions = {}) {
       db: services.db, gate: services.orders, otp: services.otp, now: services.now ?? (() => new Date()), notify: services.notify,
       webUrl: services.webUrl ?? 'http://localhost:3000',
     })),
-    ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()) })),
+    ...(services.orders && pickupHandlers({ db: services.db, gate: services.orders, now: services.now ?? (() => new Date()), notify: services.notify })),
     ...expenseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...cashBookHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockTakeHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
