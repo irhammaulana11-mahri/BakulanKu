@@ -6,6 +6,7 @@ import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api } from '@/lib/api';
+import { loadPrinterSettings } from '@/lib/merchant/printer';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
@@ -26,6 +27,7 @@ export function PosReceipt({ orderId }: { orderId: string }) {
   else {
     const lines = order.items.filter((item) => item.status === 'tersedia');
     const paidAt = order.history.find((h) => h.status === 'selesai')?.at ?? order.createdAt;
+    const footer = loadPrinterSettings(store.storeId).footerNote.trim();
     body = (
       <article aria-label={`Struk penjualan ${order.number}`} className="mx-auto w-full max-w-[80mm] rounded-xl border bg-card p-4 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black">
         <div className="text-center">
@@ -51,7 +53,7 @@ export function PosReceipt({ orderId }: { orderId: string }) {
         <p className="mt-3 flex justify-between gap-2 text-base font-extrabold tabular-nums">
           <span>Total</span><span>{formatRupiah(order.finalTotal ?? order.estimatedTotal)}</span>
         </p>
-        <p className="mt-4 text-center text-xs">Terima kasih sudah berbelanja.</p>
+        {footer && <p className="mt-4 whitespace-pre-line pb-8 text-center text-xs">{footer}</p>}
       </article>
     );
   }

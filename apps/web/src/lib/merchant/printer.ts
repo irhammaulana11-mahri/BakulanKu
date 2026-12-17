@@ -14,8 +14,10 @@ const DEFAULT_SETTINGS: PrinterSettings = {
   deviceId: null,
   deviceName: null,
   paperWidth: '58mm',
-  footerNote: 'Terima kasih sudah berbelanja!',
+  footerNote: 'Terima kasih sudah berbelanja!\nSemoga berkah dan sehat selalu.\nKami tunggu kedatangan Anda kembali.',
 };
+
+export const FOOTER_NOTE_MAX = 400;
 
 const storageKey = (storeId: string) => `bakulanku:printer:${storeId}`;
 
@@ -85,6 +87,16 @@ export function isBluetoothSupported(): boolean {
   return Boolean((navigator as BluetoothNavigator).bluetooth);
 }
 
+/**
+ * Chrome does not give a web page its paired printers back (getDevices is behind a flag on most phones), so the chosen one is
+ * kept here for as long as the app stays open. A reload or closing the app means choosing it once more.
+ */
+let remembered: BluetoothDeviceLike | null = null;
+
+export function forgetBluetoothPrinter(): void {
+  remembered = null;
+}
+
 export async function pairBluetoothPrinter(): Promise<{ id: string; name: string }> {
   const nav = navigator as BluetoothNavigator;
   if (!nav.bluetooth) {
@@ -94,6 +106,7 @@ export async function pairBluetoothPrinter(): Promise<{ id: string; name: string
     acceptAllDevices: true,
     optionalServices: THERMAL_SERVICE_UUIDS,
   });
+  remembered = device;
   return {
     id: device.id,
     name: device.name?.trim() || 'Printer Thermal',
@@ -132,6 +145,27 @@ function receiptMetaLines(order: Order): { label: string; value: string }[] {
   return rows;
 }
 
+/** Breaks text to the paper width at spaces, keeping the line breaks that were typed. */
+export function wrapLines(text: string, width: number): string[] {
+  return text.split('\n').flatMap((paragraph) => {
+    const lines: string[] = [];
+    let current = '';
+    for (let word of paragraph.trim().split(/\s+/)) {
+      if (current && current.length + 1 + word.length > width) {
+        lines.push(current);
+        current = '';
+      }
+      while (word.length > width) {
+        lines.push(word.slice(0, width));
+        word = word.slice(width);
+      }
+      current = current ? `${current} ${word}` : word;
+    }
+    lines.push(current);
+    return lines;
+  });
+}
+
 function buildPlainTextReceipt(order: Order, storeName: string, settings: PrinterSettings, storeMeta?: ReceiptStoreMeta): string {
   const width = settings.paperWidth === '80mm' ? 42 : 32;
   const line = '-'.repeat(width);
@@ -161,9 +195,10 @@ function buildPlainTextReceipt(order: Order, storeName: string, settings: Printe
   }
   if (settings.footerNote.trim()) {
     rows.push(line);
-    rows.push(settings.footerNote.trim());
+    // ESC a 1 centres, ESC a 0 goes back to the left.
+    rows.push(`\x1Ba\x01${wrapLines(settings.footerNote.trim(), width).join('\n')}\n\x1Ba\x00`);
   }
-  return `${rows.join('\n')}\n\n\n`;
+  return `${rows.join('\n')}\n\n\n\n`;
 }
 
 export async function printReceiptBluetooth(
@@ -177,8 +212,8 @@ export async function printReceiptBluetooth(
     throw new Error('Browser ini belum mendukung printer Bluetooth langsung.');
   }
 
-  let target: BluetoothDeviceLike | undefined;
-  if (settings.deviceId && nav.bluetooth.getDevices) {
+  let target: BluetoothDeviceLike | undefined = remembered ?? undefined;
+  if (!target && settings.deviceId && nav.bluetooth.getDevices) {
     const known = await nav.bluetooth.getDevices();
     target = known.find((d) => d.id === settings.deviceId);
   }
@@ -192,7 +227,12 @@ export async function printReceiptBluetooth(
     throw new Error('Perangkat tidak mendukung koneksi cetak GATT.');
   }
 
-  const server = await target.gatt.connect();
+  const server = await target.gatt.connect().catch((error: unknown) => {
+    // Off, out of range or swapped: the next tap shows the list again.
+    forgetBluetoothPrinter();
+    throw error;
+  });
+  remembered = target;
   const services = await server.getPrimaryServices();
   let writable: BluetoothGattCharacteristicLike | null = null;
   for (const service of services) {
@@ -321,6 +361,7 @@ export function printReceiptBrowser(order: Order, storeName: string, settings: P
     .row { display: flex; justify-content: space-between; gap: 8px; }
     .total { font-size: 14px; font-weight: 800; }
     .note { margin-top: 6px; font-size: 11px; }
+    .footer { white-space: pre-line; padding-bottom: 12mm; }
   </style>
 </head>
 <body>
@@ -337,7 +378,7 @@ export function printReceiptBrowser(order: Order, storeName: string, settings: P
     <span>${escapeHtml(formatRupiah(order.finalTotal ?? order.estimatedTotal))}</span>
   </div>
   ${order.note ? `<div class="note">Catatan: ${escapeHtml(order.note)}</div>` : ''}
-  ${settings.footerNote.trim() ? `<div class="divider"></div><div class="center">${escapeHtml(settings.footerNote.trim())}</div>` : ''}
+  ${settings.footerNote.trim() ? `<div class="divider"></div><div class="center footer">${escapeHtml(settings.footerNote.trim())}</div>` : ''}
 </body>
 </html>`;
 

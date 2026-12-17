@@ -6,10 +6,11 @@ import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { TextField } from '@/components/ui/text-field';
 import {
   isBluetoothSupported,
   loadPrinterSettings,
+  FOOTER_NOTE_MAX,
+  forgetBluetoothPrinter,
   pairBluetoothPrinter,
   printTestBluetooth,
   savePrinterSettings,
@@ -66,6 +67,7 @@ export function PrinterSettingsSection() {
   }
 
   function handleUnpair() {
+    forgetBluetoothPrinter();
     const next: PrinterSettings = { ...settings, deviceId: null, deviceName: null };
     setSettings(next);
     savePrinterSettings(store.storeId, next);
@@ -181,15 +183,21 @@ export function PrinterSettingsSection() {
           </div>
         </div>
 
-        <TextField
-          subtle
-          label="Catatan kaki struk"
-          optional
-          placeholder="Contoh: Terima kasih sudah berbelanja!"
-          maxLength={120}
-          value={settings.footerNote}
-          onChange={(event) => setSettings((prev) => ({ ...prev, footerNote: event.target.value }))}
-        />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="footer-note" className="text-sm font-semibold text-foreground">
+            Catatan kaki struk <span className="font-normal text-muted-foreground">(opsional)</span>
+          </label>
+          <textarea
+            id="footer-note"
+            rows={5}
+            maxLength={FOOTER_NOTE_MAX}
+            placeholder={'Contoh:\nTerima kasih sudah berbelanja!\nBuka setiap hari pukul 05.00–12.00.'}
+            value={settings.footerNote}
+            onChange={(event) => setSettings((prev) => ({ ...prev, footerNote: event.target.value }))}
+            className="w-full rounded-xl border border-input bg-card px-3.5 py-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          />
+          <p className="text-xs text-muted-foreground">Bisa beberapa baris, maksimal {FOOTER_NOTE_MAX} huruf. Tersimpan di HP ini.</p>
+        </div>
 
         <div className="flex justify-end pt-1">
           <Button type="submit" className="w-full sm:w-auto">
