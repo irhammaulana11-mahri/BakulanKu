@@ -128,7 +128,7 @@ export function ThermalReceiptCard({
       {printer.footerNote.trim() ? (
         <>
           <div className="my-3 border-t border-dashed border-border" />
-          <p className="text-center text-[11px] text-muted-foreground">{printer.footerNote.trim()}</p>
+          <p className="whitespace-pre-line text-center text-[11px] text-muted-foreground">{printer.footerNote.trim()}</p>
         </>
       ) : null}
     </div>
