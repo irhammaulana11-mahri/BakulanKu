@@ -827,3 +827,8 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 
 ## Tampilan backup terjadwal dan verifikasi (17 Des 2026, BK-FE Antigravity, direview Claude Code)
 - `/admin/pencadangan` kini memakai `summary`, panel pengaturan jadwal dan batas simpan, tombol "Periksa", dan penanda berkas yang sudah dihapus. Catatan di `docs/review/BACKUP-UI.md`. Server menyusul lewat `update.sh` setelah push (menunggu PO).
+
+## Enam perbaikan dari lapangan (17 Des 2026, keputusan PO, Claude Code)
+- Branch lokal (belum di-push, belum direview): `fix/web-kamera-dan-zoom-peta` (tombol Ambil foto; peta zoom 16 saat lokasi ditemukan), `fix/web-printer-dan-footer-struk` (printer diingat selama aplikasi terbuka; footer struk sampai 400 huruf, tersimpan per HP), `feat/wa-ucapan-pesanan-selesai` (ucapan teks tetap sesudah serah terima pesanan online; penjualan Kasir tidak), `feat/toko-baru-tampil-di-pencarian` (migrasi `0058`).
+- **Mengubah keputusan 13 Des 2026:** toko baru langsung tampil di pencarian dan peta. Bayar di muka dan pengiriman tetap menunggu satu pesanan online selesai.
+- Belum: gerbang lokal penuh (`scripts/check-local.sh`), uji di HP nyata (kamera, printer Bluetooth). `0058` belum dijalankan di DB dev maupun server.
