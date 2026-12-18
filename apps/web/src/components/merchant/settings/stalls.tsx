@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/form-controls';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
@@ -88,8 +89,9 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField subtle label="Nama lapak" placeholder="Contoh: Sayur Bu Sri 2" value={form.name} error={errors.name} maxLength={80} onChange={(e) => set('name')(e.target.value)} />
         {markets.error ? <ErrorBlock error={markets.error} onRetry={markets.reload} retrying={markets.loading} /> : null}
-        <SelectField label="Lokasi" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
-          options={[{ value: '', label: markets.data ? 'Pilih lokasi…' : 'Memuat lokasi…' }, ...(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))]} />
+        <SearchDropdown label="Lokasi" labelClassName="text-base" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
+          placeholder={markets.data ? 'Pilih lokasi…' : 'Memuat lokasi…'} searchPlaceholder="Cari nama lokasi atau kota…"
+          options={(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))} />
         <SelectField label="Jenis dagangan" value={form.goodsCategory} onChange={set('goodsCategory')} error={errors.goodsCategory}
           options={[{ value: '', label: 'Pilih jenis dagangan' }, ...GOODS_CATEGORIES.map((c) => ({ value: c, label: GOODS_LABELS[c] }))]} />
         <TextField subtle label="Patokan atau nomor lapak" optional placeholder="Contoh: B-12 atau depan Alfamart" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />

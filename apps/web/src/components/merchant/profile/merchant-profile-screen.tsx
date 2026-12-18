@@ -23,6 +23,7 @@ import { ProfileSection } from '@/components/profile/profile-section';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
 import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
@@ -338,22 +339,14 @@ function MerchantProfileInner() {
                       </div>
 
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <label htmlFor="store-market" className="block text-sm font-semibold text-foreground">
-                            Lokasi
-                          </label>
-                          <select
-                            id="store-market"
-                            value={marketId}
-                            onChange={(e) => setMarketId(e.target.value)}
-                            className="h-12 w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                          >
-                            <option value="">Pilih lokasi…</option>
-                            {(markets.data?.items ?? []).map((m) => (
-                              <option key={m.id} value={m.id}>{m.name}, {m.city}</option>
-                            ))}
-                          </select>
-                        </div>
+                        <SearchDropdown
+                          label="Lokasi"
+                          value={marketId}
+                          onChange={setMarketId}
+                          placeholder={markets.data ? 'Pilih lokasi…' : 'Memuat lokasi…'}
+                          searchPlaceholder="Cari nama lokasi atau kota…"
+                          options={(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))}
+                        />
                         <TextField
                           label="Patokan / nomor lapak / alamat"
                           value={stall}
