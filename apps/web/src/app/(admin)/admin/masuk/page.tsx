@@ -30,10 +30,10 @@ export default function AdminLoginPage() {
   return (
     <main className="grid min-h-dvh w-full bg-background lg:grid-cols-12">
       {/* Left Panel: Brand & Security Overview */}
-      <aside className="flex flex-col justify-between gap-6 bg-foreground p-6 text-background sm:p-10 lg:col-span-5 lg:p-12 xl:p-14">
+      <aside className="flex flex-col justify-between gap-6 bg-sidebar p-6 text-sidebar-foreground sm:p-10 lg:col-span-5 lg:p-12 xl:p-14">
         <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start">
           <BrandLogo tone="dark" size="lg" />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-background/15 px-3 py-1 text-xs font-bold text-background">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sidebar-foreground/15 px-3 py-1 text-xs font-bold text-sidebar-foreground">
             <ShieldCheck aria-hidden className="size-3.5" />
             Portal Pengelola Platform
           </span>
@@ -41,11 +41,11 @@ export default function AdminLoginPage() {
 
         <div className="my-auto hidden space-y-3 py-4 lg:block">
           {SECURITY_NOTES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex items-start gap-3 rounded-2xl bg-background/10 p-4">
+            <div key={title} className="flex items-start gap-3 rounded-2xl bg-sidebar-foreground/10 p-4">
               <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-soft" />
               <div className="space-y-0.5">
-                <p className="text-sm font-extrabold text-background">{title}</p>
-                <p className="text-xs leading-relaxed text-background/75">{text}</p>
+                <p className="text-sm font-extrabold text-sidebar-foreground">{title}</p>
+                <p className="text-xs leading-relaxed text-sidebar-foreground/75">{text}</p>
               </div>
             </div>
           ))}
@@ -53,7 +53,7 @@ export default function AdminLoginPage() {
 
         <Link
           href="/"
-          className="hidden min-h-12 items-center gap-1.5 text-xs font-semibold text-background/80 underline-offset-4 transition-colors hover:text-background hover:underline lg:inline-flex"
+          className="hidden min-h-12 items-center gap-1.5 text-xs font-semibold text-sidebar-foreground/80 underline-offset-4 transition-colors hover:text-sidebar-foreground hover:underline lg:inline-flex"
         >
           <ArrowLeft aria-hidden className="size-3.5" />
           Kembali ke beranda

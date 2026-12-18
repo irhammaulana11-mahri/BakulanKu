@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
+import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { SelectField } from '@/components/ui/select-field';
 import { PhoneField, TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
@@ -112,11 +113,20 @@ export function RegistrationForm({ values, onChange, onSubmit }: Props) {
       <TextField label="Nama Anda" autoComplete="name" maxLength={80} {...bind('name')} />
       <PhoneField {...bind('phone')} />
       <TextField label="Nama toko" hint="Contoh: Sayur Bu Sri" autoComplete="organization" maxLength={80} {...bind('storeName')} />
-      <SelectField label="Lokasi" {...bind('marketId')}>
-        <option value="">{markets ? 'Pilih lokasi' : marketError ? 'Daftar lokasi belum termuat' : 'Memuat daftar lokasi…'}</option>
-        {markets?.map((market) => <option key={market.id} value={market.id}>{market.name} ({market.city})</option>)}
-        <option value={OTHER_MARKET}>Lokasi belum terdaftar (isi manual)</option>
-      </SelectField>
+      <SearchDropdown
+        label="Lokasi"
+        labelClassName="text-base"
+        value={values.marketId}
+        onChange={(marketId) => onChange({ ...values, marketId })}
+        error={errors.marketId}
+        placeholder={markets ? 'Pilih lokasi' : marketError ? 'Daftar lokasi belum termuat' : 'Memuat daftar lokasi…'}
+        searchPlaceholder="Cari nama lokasi atau kota…"
+        emptyText="Lokasi tidak ditemukan. Pilih “Lokasi belum terdaftar” di bawah."
+        options={[
+          ...(markets ?? []).map((market) => ({ value: market.id, label: `${market.name} (${market.city})` })),
+          { value: OTHER_MARKET, label: 'Lokasi belum terdaftar (isi manual)', alwaysShow: true },
+        ]}
+      />
       {values.marketId === OTHER_MARKET && (
         <div className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4">
           <TextField label="Nama lokasi" hint="Contoh: Pasar Wage atau Jalan Raya Kraksaan" maxLength={80} {...bind('customMarketName')} />

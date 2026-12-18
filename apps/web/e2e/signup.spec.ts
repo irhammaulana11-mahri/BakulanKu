@@ -19,11 +19,18 @@ const routes: Record<string, Responder> = {
   [`GET ${R}/${ID}`]: () => ok(apiSchema.registrationStatus, waiting),
 };
 
+/** The location is a searchable list: open it, type a few letters, tap the match. */
+async function pickLocation(page: Page, typed: string, option: string) {
+  await page.getByRole('button', { name: 'Lokasi', exact: true }).click();
+  if (typed) await page.getByPlaceholder('Cari nama lokasi atau kota…').fill(typed);
+  await page.getByRole('option', { name: option }).click();
+}
+
 async function fill(page: Page) {
   await page.getByLabel('Nama Anda').fill('Sri Wahyuni');
   await page.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
   await page.getByLabel('Nama toko').fill('Sayur Bu Sri');
-  await page.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Pasar Legi (Solo)' });
+  await pickLocation(page, 'legi', 'Pasar Legi (Solo)');
   await page.getByLabel('Patokan atau nomor lapak').fill('B-12');
   await page.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
 }
@@ -44,7 +51,13 @@ test('signs a merchant up in four steps with location and stall photo, keeping n
   const calls = await mockApi(page, routes);
   await page.goto('/daftar');
   await expect(page.getByText('Langkah 1 dari 4')).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
+  await page.getByRole('button', { name: 'Lokasi', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeVisible();
+  await page.getByPlaceholder('Cari nama lokasi atau kota…').fill('solo');
+  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeVisible();
+  await page.getByPlaceholder('Cari nama lokasi atau kota…').fill('tidak-ada');
+  await expect(page.getByRole('listbox', { name: 'Lokasi' }).getByRole('option')).toHaveCount(1); // only "not listed" stays
+  await page.keyboard.press('Escape');
   await checkScreen(page);
   await page.screenshot({ path: `${SCREENSHOTS}/daftar-360.png`, fullPage: true });
 
@@ -233,8 +246,11 @@ test('lets the visitor retry when the list of markets cannot be loaded', async (
       : routes['GET /v1/markets']!(request, url)),
   });
   await page.goto('/daftar');
+  await expect(page.getByRole('button', { name: 'Lokasi', exact: true })).toContainText('Daftar lokasi belum termuat');
   await page.getByRole('button', { name: 'Coba lagi' }).click();
-  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Lokasi', exact: true })).toContainText('Pilih lokasi');
+  await page.getByRole('button', { name: 'Lokasi', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Pasar Legi (Solo)' })).toBeVisible();
 });
 
 test('lets the visitor enter a market name and city manually when not listed', async ({ page }) => {
@@ -243,7 +259,7 @@ test('lets the visitor enter a market name and city manually when not listed', a
   await page.getByLabel('Nama Anda').fill('Sri Wahyuni');
   await page.getByLabel('Nomor WhatsApp').fill('0812 3456 7890');
   await page.getByLabel('Nama toko').fill('Sayur Bu Sri');
-  await page.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Lokasi belum terdaftar (isi manual)' });
+  await pickLocation(page, '', 'Lokasi belum terdaftar (isi manual)');
   await expect(page.getByLabel('Nama lokasi')).toBeVisible();
   await expect(page.getByLabel('Kota / kabupaten')).toBeVisible();
   await page.getByLabel('Patokan atau nomor lapak').fill('Los 7 blok C');

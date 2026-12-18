@@ -9,6 +9,8 @@ export interface SearchDropdownOption {
   value: string;
   label: string;
   hint?: string;
+  /** Stays in the list whatever is typed, e.g. "not listed, type it yourself". */
+  alwaysShow?: boolean;
 }
 
 interface SearchDropdownProps {
@@ -23,6 +25,8 @@ interface SearchDropdownProps {
   error?: string;
   disabled?: boolean;
   className?: string;
+  /** Size of the label, to match the other fields of the form it sits in. */
+  labelClassName?: string;
 }
 
 /** Searchable dropdown selector with thin natural border and keyboard/click-outside dismissal. */
@@ -38,6 +42,7 @@ export function SearchDropdown({
   error,
   disabled = false,
   className,
+  labelClassName,
 }: SearchDropdownProps) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -52,7 +57,8 @@ export function SearchDropdown({
     if (!needle) return options;
     return options.filter(
       (opt) =>
-        opt.label.toLowerCase().includes(needle)
+        opt.alwaysShow
+        || opt.label.toLowerCase().includes(needle)
         || (opt.hint && opt.hint.toLowerCase().includes(needle)),
     );
   }, [options, query]);
@@ -82,8 +88,8 @@ export function SearchDropdown({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={cn('relative flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-sm font-semibold text-foreground">
+    <div ref={rootRef} className={cn('relative flex min-w-0 flex-col gap-1.5', className)}>
+      <label htmlFor={id} className={cn('text-sm font-semibold text-foreground', labelClassName)}>
         {label}
       </label>
 
@@ -103,7 +109,7 @@ export function SearchDropdown({
           open && 'border-ring ring-2 ring-ring/20',
         )}
       >
-        <span className={cn('min-w-0 flex-1 truncate', selected ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+        <span className={cn('w-0 min-w-0 flex-1 truncate', selected ? 'font-medium text-foreground' : 'text-muted-foreground')}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
@@ -160,7 +166,7 @@ export function SearchDropdown({
                         setOpen(false);
                       }}
                       className={cn(
-                        'flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-surface',
+                        'flex min-h-12 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-surface',
                         isSelected && 'bg-primary-soft/50 font-bold text-primary-strong',
                       )}
                     >
