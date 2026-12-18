@@ -71,7 +71,6 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
 
 /** Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). */
 export const IN_DEVELOPMENT: readonly string[] = [
-  'Bon dari pesanan online (bon dari Kasir sudah ada)',
   'Laporan gabungan antar lapak',
 ];
 

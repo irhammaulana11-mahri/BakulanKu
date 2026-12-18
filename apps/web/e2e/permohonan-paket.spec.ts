@@ -9,7 +9,7 @@ const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, auto
 const BANK = apiSchema.bankAccount.parse({ configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null });
 const BILLING = apiSchema.merchantBilling.parse({ plan: 'pemula', cycle: 'bulanan', periodEndsAt: null, invoices: [], payTo: null });
 const PAY_TO = { bankName: 'BCA', accountNumber: '5550123456', accountHolder: 'PT Contoh' };
-const PRICES = [{ plan: 'pedagang', cycle: 'bulanan', amount: 29000 }, { plan: 'juragan', cycle: 'bulanan', amount: 59000 }];
+const PRICES = [{ plan: 'pedagang', cycle: 'bulanan', amount: 29000 }, { plan: 'pedagang', cycle: 'tahunan', amount: 290000 }, { plan: 'juragan', cycle: 'bulanan', amount: 59000 }];
 const request = (extra: object = {}) => ({
   id: '00000000-0000-4000-8000-000000000071', plan: 'pedagang', cycle: 'bulanan', amount: 29000, status: 'menunggu_bukti',
   createdAt: '2026-12-12T03:00:00.000Z', reviewedAt: null, refusalReason: null, proofCount: 0, proofs: [], ...extra,
@@ -36,6 +36,9 @@ test.describe('pemilik', () => {
     await expect(page.getByRole('heading', { name: 'Ganti atau perpanjang paket' })).toBeVisible();
     const ask = page.getByRole('button', { name: 'Ajukan paket' });
     await expect(ask).toBeDisabled();
+    // The yearly card tells how much it saves against twelve monthly payments; the monthly ones say nothing.
+    await expect(page.locator('label', { hasText: /Pedagang\s*Tahunan/ })).toContainText(/Hemat Rp\s?58\.000 \(setara 2 bulan gratis\)/);
+    await expect(page.locator('label', { hasText: /Pedagang\s*Bulanan/ })).not.toContainText('Hemat');
     await page.getByRole('radio', { name: /Juragan\s+Bulanan/ }).check();
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     expect(await smallTargets(page, 'section[aria-labelledby="plan-request-title"]')).toEqual([]);

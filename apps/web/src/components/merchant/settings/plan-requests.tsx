@@ -12,7 +12,7 @@ import { NoticeBadge } from '@/components/ui/notice-badge';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
-import { REQUEST_STATUS_LABELS, ProofError, isOpen, proofBody, proofUrl } from '@/lib/billing/plan-request';
+import { REQUEST_STATUS_LABELS, ProofError, isOpen, proofBody, proofUrl, yearlySaving } from '@/lib/billing/plan-request';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
@@ -217,6 +217,7 @@ function Panel({ data, reload }: { data: Data; reload: () => void }) {
               {data.prices.map((price) => {
                 const value = `${price.plan}/${price.cycle}`;
                 const selected = choice === value;
+                const saving = price.cycle === 'tahunan' ? yearlySaving(data.prices, price.plan) : null;
                 return (
                   <label
                     key={value}
@@ -248,6 +249,11 @@ function Panel({ data, reload }: { data: Data; reload: () => void }) {
                       <div>
                         <p className="text-sm font-extrabold text-foreground">{PLAN_LABELS[price.plan]}</p>
                         <p className="text-xs text-muted-foreground">{CYCLE_LABELS[price.cycle]}</p>
+                        {saving && (
+                          <p className="mt-1 text-xs font-bold text-success-strong">
+                            Hemat {formatRupiah(saving.amount)}{saving.freeMonths ? ` (setara ${saving.freeMonths} bulan gratis)` : ''}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <span className="text-base font-extrabold tabular-nums text-primary-strong">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REQUEST_STATUS_LABELS, ProofError, adminProofUrl, isOpen, proofBody, proofUrl } from '../src/lib/billing/plan-request';
+import { REQUEST_STATUS_LABELS, ProofError, adminProofUrl, isOpen, proofBody, proofUrl, yearlySaving } from '../src/lib/billing/plan-request';
 
 describe('plan request words and addresses', () => {
   it('has a label for every state, and only the first two are open', () => {
@@ -23,5 +23,24 @@ describe('making a proof ready', () => {
   it('refuses what is not a photo or a PDF, and a PDF over 5 MB, with words', async () => {
     await expect(proofBody(new File(['x'], 'a.txt', { type: 'text/plain' }))).rejects.toBeInstanceOf(ProofError);
     await expect(proofBody(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'a.pdf', { type: 'application/pdf' }))).rejects.toThrow(/Maksimal 5 MB/);
+  });
+});
+
+describe('what a yearly price saves against paying monthly', () => {
+  const price = (plan: 'pedagang' | 'juragan', cycle: 'bulanan' | 'tahunan', amount: number) => ({ plan, cycle, amount });
+  it('is twelve monthly payments minus the yearly price, and names whole months when it is exact', () => {
+    const prices = [price('pedagang', 'bulanan', 50000), price('pedagang', 'tahunan', 500000)];
+    expect(yearlySaving(prices, 'pedagang')).toEqual({ amount: 100000, freeMonths: 2 });
+  });
+  it('gives no month count when the saving is not a whole number of months', () => {
+    const prices = [price('pedagang', 'bulanan', 29000), price('pedagang', 'tahunan', 290000)];
+    expect(yearlySaving(prices, 'pedagang')).toEqual({ amount: 58000, freeMonths: 2 });
+    expect(yearlySaving([price('pedagang', 'bulanan', 29000), price('pedagang', 'tahunan', 300000)], 'pedagang')).toEqual({ amount: 48000, freeMonths: null });
+  });
+  it('says nothing when there is no saving or one of the two prices is missing', () => {
+    expect(yearlySaving([price('pedagang', 'bulanan', 50000), price('pedagang', 'tahunan', 600000)], 'pedagang')).toBeNull();
+    expect(yearlySaving([price('pedagang', 'bulanan', 50000), price('pedagang', 'tahunan', 700000)], 'pedagang')).toBeNull();
+    expect(yearlySaving([price('pedagang', 'tahunan', 500000)], 'pedagang')).toBeNull();
+    expect(yearlySaving([price('pedagang', 'bulanan', 50000), price('juragan', 'tahunan', 400000)], 'pedagang')).toBeNull();
   });
 });

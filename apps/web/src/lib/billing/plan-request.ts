@@ -16,6 +16,21 @@ export const REQUEST_STATUS_LABELS: Record<Status, string> = {
   dibatalkan: 'Dibatalkan',
 };
 
+type Priced = { plan: string; cycle: 'bulanan' | 'tahunan'; amount: number };
+
+/**
+ * What the yearly price saves against twelve monthly payments of the same plan, or null when there is no saving or a price is missing.
+ * `freeMonths` is set only when the saving is a whole number of months, so the screen never rounds a claim in its own favour.
+ */
+export function yearlySaving(prices: readonly Priced[], plan: string): { amount: number; freeMonths: number | null } | null {
+  const monthly = prices.find((p) => p.plan === plan && p.cycle === 'bulanan')?.amount;
+  const yearly = prices.find((p) => p.plan === plan && p.cycle === 'tahunan')?.amount;
+  if (!monthly || !yearly) return null;
+  const amount = monthly * 12 - yearly;
+  if (amount <= 0) return null;
+  return { amount, freeMonths: amount % monthly === 0 ? amount / monthly : null };
+}
+
 export const isOpen = (status: Status) => status === 'menunggu_bukti' || status === 'menunggu_review';
 
 /** The address of a proof for the signed-in store. It goes into a link or an `<img src>`, not through the api client. */
