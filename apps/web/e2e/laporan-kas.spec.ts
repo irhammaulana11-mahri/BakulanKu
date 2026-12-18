@@ -89,3 +89,55 @@ test('a refused download shows the reason and keeps the report', async ({ page }
   await expect(page.getByRole('alert').filter({ hasText: 'terlalu banyak' })).toBeVisible();
   await expect(page.getByText('Selisih bersih')).toBeVisible();
 });
+
+test.describe('all stalls of a Juragan owner', () => {
+  const STALLS = apiSchema.stallsCashReport.parse({
+    from: '2026-12-01', to: '2026-12-10', moneyIn: 1_000_000, moneyOut: 600_000, net: 400_000,
+    stalls: [
+      { storeId: '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a10', name: 'Lapak Bu Sri', isMain: true, moneyIn: 650_000, moneyOut: 410_000, net: 240_000 },
+      { storeId: '0b9f3f1e-8f4c-4c38-9a53-1f6f0c1c2a11', name: 'Lapak Bu Sri Dua', isMain: false, moneyIn: 350_000, moneyOut: 190_000, net: 160_000 },
+    ],
+  });
+  const juragan = () => {
+    const owner = me().stores[0]!;
+    return me({ plan: 'juragan', permissions: [...owner.permissions, 'lapak.kelola'] });
+  };
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test('adds the stalls together and lists each one, in the same period, without widening the phone screen', async ({ page }) => {
+    const calls = await mockApi(page, merchantRoutes({
+      ...base, 'GET /v1/me': juragan,
+      [`GET ${storePath('/cash/report')}`]: () => REPORT,
+      [`GET ${storePath('/stalls/cash-report')}`]: () => STALLS,
+    }));
+    await page.goto('/pedagang/kas/laporan');
+    const block = page.getByRole('region', { name: 'Semua lapak Anda' });
+    await expect(block).toBeVisible();
+    await expect(block).toContainText(/Rp\s?1\.000\.000/);
+    await expect(block).toContainText('Lapak Bu Sri Dua');
+    await expect(block.getByText('Utama')).toBeVisible();
+    expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+    await checkA11y(page);
+    await page.getByRole('tab', { name: 'Bulan lalu' }).click();
+    await expect.poll(() => calls.filter((c) => c.path.includes('/stalls/cash-report')).length).toBe(2);
+  });
+
+  test('is not there for a Pedagang owner, and not for a Juragan with a single stall', async ({ page }) => {
+    const calls = await mockApi(page, merchantRoutes({ ...base, [`GET ${storePath('/cash/report')}`]: () => REPORT }));
+    await page.goto('/pedagang/kas/laporan');
+    await expect(page.getByText('Selisih bersih').first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Semua lapak Anda' })).toHaveCount(0);
+    expect(calls.filter((c) => c.path.includes('/stalls/cash-report'))).toEqual([]);
+  });
+
+  test('a Juragan with one stall sees no extra block', async ({ page }) => {
+    await mockApi(page, merchantRoutes({
+      ...base, 'GET /v1/me': juragan,
+      [`GET ${storePath('/cash/report')}`]: () => REPORT,
+      [`GET ${storePath('/stalls/cash-report')}`]: () => ({ ...STALLS, stalls: STALLS.stalls.slice(0, 1) }),
+    }));
+    await page.goto('/pedagang/kas/laporan');
+    await expect(page.getByText('Selisih bersih').first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Semua lapak Anda' })).toHaveCount(0);
+  });
+});

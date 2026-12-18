@@ -28,6 +28,7 @@ import { CASH_CHANNEL_LABELS, expenseCategoryLabel, formatCashDate, todayIsoDate
 import { downloadCashExcel } from '@/lib/merchant/cash-export';
 import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
 import { useLoad } from '@/lib/use-load';
+import { AllStallsReport } from './all-stalls-report';
 import { DailyCashFlowChart, ProportionRow } from './cash-report-charts';
 import { CashSubnav } from './cash-subnav';
 
@@ -236,6 +237,8 @@ export function CashReportScreen() {
               items={periodTabs}
             />
           </div>
+
+          <AllStallsReport from={data?.from ?? from} to={data?.to ?? to} />
 
           {report.error ? (
             <ErrorBlock error={report.error} onRetry={report.reload} retrying={report.loading} />

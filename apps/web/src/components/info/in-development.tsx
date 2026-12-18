@@ -7,6 +7,7 @@ import { Card, CardTitle } from '@/components/ui/card';
  * so it fits a wide landing page, a narrow help page and a phone alike.
  */
 export function InDevelopment({ items }: { items: readonly string[] }) {
+  if (items.length === 0) return null;
   return (
     <div className="@container">
       <Card className="border-dashed">

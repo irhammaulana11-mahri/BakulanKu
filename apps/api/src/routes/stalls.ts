@@ -2,12 +2,13 @@
  * Feature 6: one owner, up to three stalls under one Juragan subscription. A further stall is a store of its own (its data, its
  * link, its employees); only the plan is shared. Adding one is an account-level action: owner only, plan checked, audited.
  */
-import { schema as s, type Transaction } from '@bakulanku/db';
+import { schema as s, withContext, type Transaction } from '@bakulanku/db';
 import { apiSchema, isAsleepStall, limitsFor } from '@bakulanku/shared';
 import { asc, eq, or, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import type { z } from 'zod';
 import type { Handler } from './auth';
+import { periodReport } from './cash-book';
 import { fail } from './errors';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
@@ -37,6 +38,34 @@ export function stallHandlers(deps: StoreDeps): Record<string, Handler> {
       const mainId = store.parentStoreId ?? store.storeId;
       return { items: await stallsOf(tx, mainId, store, deps.now()), limit: limitsFor(store, deps.now()).stalls };
     }),
+
+    /**
+     * The owner's stalls added together. Each stall is read in its own database context (the owner is a member of every one), so the
+     * isolation between stores is the same as for one stall: nothing is joined across stores in a query. Sleeping stalls are left out.
+     */
+    [`GET ${M}/stalls/cash-report`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.cashReportQuery>;
+      const { store, userId } = context(request);
+      const listed = await inStore(deps, request, reply, async (tx, today) => ({
+        today, stalls: await stallsOf(tx, store.parentStoreId ?? store.storeId, store, deps.now()),
+      }));
+      if (reply.sent) return reply;
+      const { today, stalls } = listed as { today: string; stalls: StallItem[] };
+      const to = query.to ?? today;
+      const from = query.from ?? `${to.slice(0, 8)}01`;
+      try {
+        const rows = [];
+        for (const stall of stalls.filter((item) => !item.asleep)) {
+          const report = await withContext(deps.db, { userId, storeId: stall.storeId }, (tx) => periodReport(tx, stall.storeId, from, to));
+          rows.push({ storeId: stall.storeId, name: stall.name, isMain: stall.isMain, moneyIn: report.moneyIn, moneyOut: report.moneyOut, net: report.net });
+        }
+        const sum = (pick: (row: (typeof rows)[number]) => number) => rows.reduce((total, row) => total + pick(row), 0);
+        return { from, to, moneyIn: sum((r) => r.moneyIn), moneyOut: sum((r) => r.moneyOut), net: sum((r) => r.net), stalls: rows };
+      } catch (error) {
+        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+        throw error;
+      }
+    },
 
     [`POST ${M}/stalls`]: async (request, reply) => {
       const body = request.body as z.infer<typeof apiSchema.stallBody>;

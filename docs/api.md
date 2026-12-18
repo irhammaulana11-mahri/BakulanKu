@@ -281,6 +281,7 @@
 | Endpoint | Kegunaan | Akses |
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/stalls` | Lapak milik pemilik ini (lapak utama dan tambahan) dan batas paketnya | `toko.pengaturan` |
+| `GET /v1/merchant/stores/{storeId}/stalls/cash-report` | Laporan uang masuk dan keluar semua lapak pemilik, digabung dan per lapak (paket Juragan, hanya pemilik) | `lapak.kelola` |
 | `POST /v1/merchant/stores/{storeId}/stalls` | Tambah lapak (hanya dari lapak utama, paket Juragan, diaudit) | `lapak.kelola` |
 
 ## Bon

@@ -106,9 +106,9 @@ test('landing page footer links to the information pages', async ({ page }) => {
 
 // Product Owner decision (8 Dec 2026): unbuilt features are never presented as active.
 test.describe('feature claims', () => {
-  test('the terms list unbuilt features under "Dalam Pengembangan" and describe paying up front as QRIS or transfer to the merchant', async ({ page }) => {
+  test('the terms show no "Dalam Pengembangan" block while nothing is in it and describe paying up front as QRIS or transfer to the merchant', async ({ page }) => {
     await page.goto('/syarat-layanan');
-    await expect(page.getByRole('heading', { level: 3, name: 'Dalam Pengembangan' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Dalam Pengembangan' })).toHaveCount(0);
     await expect(page.getByText(/Bayar di muka: Anda membayar lewat QRIS atau transfer/)).toBeVisible();
     await expect(page.getByText(/bila toko (memakai|menyediakan) qris/i)).toHaveCount(0);
   });

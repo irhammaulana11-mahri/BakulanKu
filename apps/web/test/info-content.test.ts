@@ -147,10 +147,9 @@ describe('feature claims', () => {
     }
   });
 
-  it('keeps every unavailable feature in "Dalam Pengembangan", without dates', () => {
+  it('lists any unavailable feature in "Dalam Pengembangan" without dates (the list may be empty)', () => {
     const items = IN_DEVELOPMENT.join(' | ');
     expect(items).not.toMatch(/karyawan/i);
-    expect(items).toMatch(/laporan gabungan/i);
     expect(items).not.toMatch(/\b(20\d\d|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|segera|bulan depan)\b/i);
   });
 
@@ -205,7 +204,7 @@ describe('plan comparison', () => {
 
   it('claims nothing that is still in development', () => {
     const text = PLAN_COMPARISON.flatMap((g) => g.rows).map((r) => `${r.label} ${r.hint ?? ''}`).join(' ');
-    expect(text).not.toMatch(/konfirmasi otomatis|offline|laporan gabungan/i);
+    expect(text).not.toMatch(/konfirmasi otomatis|offline/i);
     expect(text).not.toMatch(/\bkamu\b/i);
   });
 });

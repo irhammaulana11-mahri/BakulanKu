@@ -179,3 +179,54 @@ describe('a further stall and the plan', () => {
     expect(removed.statusCode).toBeLessThan(300);
   });
 });
+
+describe('the combined cash report of all stalls', () => {
+  const R = (store: { storeId: string }, query = '') => `/v1/merchant/stores/${store.storeId}/stalls/cash-report${query}`;
+  async function moneyIn(store: { storeId: string; owner?: { id: string } }, amount: number, date: string, by = store.owner!.id) {
+    await db().insert(h.s.cashEntries).values({ storeId: store.storeId, direction: 'masuk', amount, source: 'kasir', channel: 'tunai', date, recordedBy: by });
+  }
+  async function spend(store: { storeId: string; owner?: { id: string } }, amount: number, date: string, by = store.owner!.id) {
+    const [expense] = await db().insert(h.s.expenses).values({ storeId: store.storeId, category: 'transport', amount, date, recordedBy: by }).returning();
+    await db().insert(h.s.cashEntries).values({ storeId: store.storeId, direction: 'keluar', amount, source: 'pengeluaran', expenseId: expense!.id, date, recordedBy: by });
+  }
+  const Q = '?from=2026-12-01&to=2026-12-06';
+
+  it('adds the stalls of the owner together and shows each one, main first, from either stall', async () => {
+    const A = await main();
+    const stall = (await add(A)).json();
+    const other = await main(); // someone else's Juragan store never mixes in
+    await moneyIn(A, 100_000, '2026-12-02'); await spend(A, 30_000, '2026-12-03');
+    await moneyIn(stall, 50_000, '2026-12-02', A.owner.id); await spend(stall, 10_000, '2026-12-04', A.owner.id);
+    await moneyIn(stall, 999, '2026-12-20', A.owner.id); // outside the period
+    await moneyIn(other, 777_000, '2026-12-02');
+    for (const from of [A, stall]) {
+      const res = await h.request('GET', R(from, Q), A.cookie);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        from: '2026-12-01', to: '2026-12-06', moneyIn: 150_000, moneyOut: 40_000, net: 110_000,
+        stalls: [
+          { storeId: A.storeId, name: expect.any(String), isMain: true, moneyIn: 100_000, moneyOut: 30_000, net: 70_000 },
+          { storeId: stall.storeId, name: stall.name, isMain: false, moneyIn: 50_000, moneyOut: 10_000, net: 40_000 },
+        ],
+      });
+    }
+  });
+
+  it('is for the owner of a Juragan plan only: not a smaller plan, not an employee', async () => {
+    const small = await main('pedagang');
+    expect((await h.request('GET', R(small, Q), small.cookie)).statusCode).toBe(403);
+    const A = await main();
+    const worker = await h.member(A.storeId, 'karyawan', {});
+    expect((await h.request('GET', R(A, Q), worker.cookie)).statusCode).toBe(403);
+  });
+
+  it('keeps the period rules of the report and is refused once the plan falls back', async () => {
+    const A = await main();
+    const stall = (await add(A)).json();
+    await moneyIn(stall, 5_000, '2026-12-02', A.owner.id);
+    expect((await h.request('GET', R(A, '?from=2026-12-06&to=2026-12-01'), A.cookie)).statusCode).toBe(400);
+    expect((await h.request('GET', R(A, '?from=2025-01-01&to=2026-12-01'), A.cookie)).statusCode).toBe(400);
+    await db().update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, A.storeId));
+    expect((await h.request('GET', R(A, Q), A.cookie)).statusCode).toBe(403);
+  });
+});

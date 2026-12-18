@@ -841,3 +841,9 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Catatan enam perbaikan 17 Des: sudah di-merge dan di-push.
 - Belum dikerjakan: tombol filter di atas peta masih setinggi 40px (lama, di bawah 48px).
 - Branch: `fix/db-urutan-migrasi-0058`, `feat/peta-filter-jarak`, `feat/wa-kalimat-pesanan`, digabung di `integrasi/18des`. Deploy menunggu persetujuan PO terpisah.
+
+## Hemat paket tahunan dan laporan kas semua lapak (19 Des 2026, disetujui PO)
+
+- Kartu paket tahunan di Ganti atau Perpanjang Paket menampilkan "Hemat Rp… (setara N bulan gratis)" bila harga tahunan lebih murah daripada 12 kali harga bulanan; N hanya ditulis bila hematnya kelipatan bulan utuh. Hanya tampilan, tanpa perubahan database.
+- Laporan kas semua lapak (Juragan, hanya pemilik, izin `lapak.kelola`): `GET /v1/merchant/stores/:storeId/stalls/cash-report`. Tiap lapak dibaca dalam konteks database-nya sendiri (pemilik adalah anggota semua lapaknya), jadi isolasi antar toko tidak berubah dan tidak ada migrasi. Lapak yang tertidur (paket turun) tidak ikut. Tampil di Laporan kas sebagai blok "Semua lapak Anda", hanya bila pemilik punya dua lapak atau lebih. Untung rugi gabungan belum ada.
+- "Dalam Pengembangan" kini kosong: "Bon dari pesanan online" ditiadakan PO, "Laporan gabungan antar lapak" sudah jadi. Blok itu tidak tampil selama daftarnya kosong (`IN_DEVELOPMENT`); aturan 16 di `CLAUDE.md` diperbarui.

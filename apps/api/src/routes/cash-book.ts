@@ -54,7 +54,7 @@ async function daySums(tx: Transaction, storeId: string, date: string) {
 
 const dayNumber = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`) / 86_400_000;
 
-async function periodReport(tx: Transaction, storeId: string, from: string, to: string) {
+export async function periodReport(tx: Transaction, storeId: string, from: string, to: string) {
   if (from > to) throw new Refused(400, 'rentang_tanggal', 'Tanggal awal tidak boleh sesudah tanggal akhir.');
   if (dayNumber(to) - dayNumber(from) + 1 > apiSchema.CASH_REPORT_MAX_DAYS) {
     throw new Refused(400, 'rentang_terlalu_panjang', `Laporan paling lama ${apiSchema.CASH_REPORT_MAX_DAYS} hari. Pilih periode yang lebih pendek.`);

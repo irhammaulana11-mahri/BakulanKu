@@ -325,6 +325,7 @@ export const endpoints = {
   exportStockReport: { method: 'GET', path: `${M}/stock/export`, params: s.params.storeId, query: s.cashReportQuery },
   exportCashReport: { method: 'GET', path: `${M}/cash/export`, params: s.params.storeId, query: s.cashReportQuery },
   listStalls: { method: 'GET', path: `${M}/stalls`, params: s.params.storeId, response: s.stallList },
+  getStallsCashReport: { method: 'GET', path: `${M}/stalls/cash-report`, params: s.params.storeId, query: s.cashReportQuery, response: s.stallsCashReport },
   addStall: { method: 'POST', path: `${M}/stalls`, params: s.params.storeId, body: s.stallBody, response: s.stallItem },
   listCustomers: { method: 'GET', path: `${M}/customers`, params: s.params.storeId, query: s.customerQuery, response: s.customerList },
   addCustomer: { method: 'POST', path: `${M}/customers`, params: s.params.storeId, body: s.customerBody, response: s.customer },

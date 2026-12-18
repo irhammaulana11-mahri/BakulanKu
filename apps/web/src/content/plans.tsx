@@ -16,7 +16,7 @@ export const PLAN_OFFERS: { plan: Plan; points: string[] }[] = [
   },
   {
     plan: 'juragan',
-    points: ['Semua fitur Pedagang', 'Sampai 3 lapak dengan satu langganan', 'Hingga 5 akun karyawan per lapak', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
+    points: ['Semua fitur Pedagang', 'Sampai 3 lapak dengan satu langganan', 'Laporan kas semua lapak dalam satu layar', 'Hingga 5 akun karyawan per lapak', 'Unduh laporan kas ke Excel', 'Bantuan prioritas'],
   },
 ];
 
@@ -58,6 +58,7 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
       { label: 'Stok opname dan peringatan stok menipis', cells: everyone(true) },
       { label: 'Bon pelanggan dengan pengingat WhatsApp', cells: everyone(true) },
       { label: 'Unduh laporan kas ke Excel', cells: { pemula: false, pedagang: false, juragan: true } },
+      { label: 'Laporan kas semua lapak dalam satu layar', cells: { pemula: false, pedagang: false, juragan: true } },
     ],
   },
   {
@@ -69,10 +70,11 @@ export const PLAN_COMPARISON: ComparisonGroup[] = [
   },
 ];
 
-/** Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). */
-export const IN_DEVELOPMENT: readonly string[] = [
-  'Laporan gabungan antar lapak',
-];
+/**
+ * Paid-plan features that are not built yet (decision of the Product Owner, 8 December 2026). Empty now: the block is not shown
+ * while nothing is in it. Put a feature here, without a date, the day it is promised and not yet built.
+ */
+export const IN_DEVELOPMENT: readonly string[] = [];
 
 export function PlanCards() {
   return (

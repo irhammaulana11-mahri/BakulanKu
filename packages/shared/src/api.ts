@@ -1056,6 +1056,14 @@ export const stallBody = z.strictObject({
 export const stallItem = z.object({ storeId: id, slug: z.string(), name: z.string(), isMain: z.boolean(), asleep: z.boolean() });
 /** `limit` is how many stalls the plan allows now, the main stall included. */
 export const stallList = z.object({ items: z.array(stallItem), limit: z.int() });
+/**
+ * The cash report of every awake stall of one owner, added together, with each stall's own figures (main stall first).
+ * Same period rules as the report of one stall. A sleeping stall (plan fell back) is left out.
+ */
+export const stallsCashReport = z.object({
+  from: date, to: date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(),
+  stalls: z.array(z.object({ storeId: id, name: z.string(), isMain: z.boolean(), moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int() })),
+});
 
 /* ---------- staff accounts (employees) ---------- */
 /**

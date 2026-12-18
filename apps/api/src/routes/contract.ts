@@ -434,6 +434,8 @@ export const contract: RouteContract[] = [
   /* further stalls (feature 6) */
   { method: 'GET', url: `${M}/stalls`, tag: 'Lapak', summary: 'Lapak milik pemilik ini (lapak utama dan tambahan) dan batas paketnya', auth: 'session',
     permission: 'toko.pengaturan', params: s.params.storeId, success: ok(s.stallList) },
+  { method: 'GET', url: `${M}/stalls/cash-report`, tag: 'Lapak', summary: 'Laporan uang masuk dan keluar semua lapak pemilik, digabung dan per lapak (paket Juragan, hanya pemilik)', auth: 'session',
+    permission: 'lapak.kelola', feature: 'multi_stall', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.stallsCashReport) },
   { method: 'POST', url: `${M}/stalls`, tag: 'Lapak', summary: 'Tambah lapak (hanya dari lapak utama, paket Juragan, diaudit)', auth: 'session',
     permission: 'lapak.kelola', feature: 'multi_stall', params: s.params.storeId, body: s.stallBody, success: created(s.stallItem) },
   /* customer credit (feature 5) */

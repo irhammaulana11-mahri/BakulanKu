@@ -32,9 +32,9 @@ test('shows the sections in the order of PRD section 6, ending with the footer',
   ]);
   await expect(page.getByRole('navigation', { name: 'Informasi' })).toBeVisible();
 
-  // Product Owner decision (8 Dec 2026): what is not built yet is shown as "Dalam Pengembangan", never as active.
+  // Product Owner decision (8 Dec 2026): what is not built yet is shown as "Dalam Pengembangan", never as active (the block is hidden while the list is empty).
   const pricing = page.locator('#harga');
-  await expect(pricing.getByRole('heading', { level: 3 })).toHaveText(['Pemula', 'Pedagang', 'Juragan', 'Dalam Pengembangan']);
+  await expect(pricing.getByRole('heading', { level: 3 })).toHaveText(['Pemula', 'Pedagang', 'Juragan']);
   await expect(pricing).toContainText('Laporan untung rugi');
   await expect(page.getByText('QRIS tercatat otomatis')).toHaveCount(0);
 
@@ -111,21 +111,6 @@ test('phone: the plans stay as cards and the table is hidden', async ({ page }) 
   await expect(page.getByRole('table', { name: /Perbandingan paket/ })).toBeHidden();
   await expect(page.locator('#harga').getByRole('heading', { level: 3, name: 'Juragan' })).toBeVisible();
   await expect(page.locator('#harga')).toContainText('QRIS milik Anda');
-});
-
-test('"Dalam Pengembangan" spans the full content width, on a wide screen and on a phone', async ({ page }) => {
-  await mockApi(page, markets);
-  for (const width of [1440, 768, 360]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
-    const block = await page.locator('#harga').getByRole('heading', { name: 'Dalam Pengembangan' }).locator('xpath=ancestor::div[contains(@class,"@container")]').boundingBox();
-    const plans = width >= 768 ? page.locator('#harga table').locator('xpath=..') : page.locator('#harga .grid').first();
-    const table = await plans.boundingBox();
-    // Same left edge as the plans above it, and as wide as the plans (the table or the cards).
-    expect(Math.abs(block!.x - table!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(block!.width - table!.width)).toBeLessThanOrEqual(1);
-    expect(await pageWidth(page)).toBeLessThanOrEqual(width);
-  }
 });
 
 test.describe('plan prices from API', () => {
