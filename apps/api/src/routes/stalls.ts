@@ -54,7 +54,7 @@ export function stallHandlers(deps: StoreDeps): Record<string, Handler> {
       const to = query.to ?? today;
       const from = query.from ?? `${to.slice(0, 8)}01`;
       try {
-        const rows = [];
+        const rows: z.infer<typeof apiSchema.stallsCashReport>['stalls'] = [];
         for (const stall of stalls.filter((item) => !item.asleep)) {
           const report = await withContext(deps.db, { userId, storeId: stall.storeId }, (tx) => periodReport(tx, stall.storeId, from, to));
           rows.push({ storeId: stall.storeId, name: stall.name, isMain: stall.isMain, moneyIn: report.moneyIn, moneyOut: report.moneyOut, net: report.net });
