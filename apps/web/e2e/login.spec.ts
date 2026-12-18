@@ -16,12 +16,16 @@ async function askForCode(page: Page) {
 
 test('signs in with a phone number and a code, then opens the admin page', async ({ page }) => {
   let tries = 0;
+  let signedIn = false;
   const calls = await mockApi(page, {
     'POST /v1/auth/otp/request': () => ok(apiSchema.otpSent, OTP_SENT),
-    'POST /v1/auth/otp/verify': () => (++tries === 1
-      ? refused(400, 'kode_salah', 'Kode salah. Masih bisa coba 4 kali lagi.')
-      : ok(apiSchema.sessionResponse, { user: admin })),
-    'GET /v1/me': () => ok(apiSchema.meResponse, { user: admin, stores: [] }),
+    'POST /v1/auth/otp/verify': () => {
+      if (++tries === 1) return refused(400, 'kode_salah', 'Kode salah. Masih bisa coba 4 kali lagi.');
+      signedIn = true;
+      return ok(apiSchema.sessionResponse, { user: admin });
+    },
+    // Before the code is accepted nobody is signed in, so the sign-in page stays (a signed-in person would be sent on).
+    'GET /v1/me': () => (signedIn ? ok(apiSchema.meResponse, { user: admin, stores: [] }) : refused(401, 'perlu_masuk', 'Silakan masuk.')),
     'GET /v1/admin/merchant-registrations': () => ok(apiSchema.adminRegistrationList, { items: [], nextCursor: null }),
   });
   await page.goto('/masuk');
@@ -55,8 +59,8 @@ test('rejects a wrong number without calling the API', async ({ page }) => {
   await page.getByLabel('Nomor WhatsApp').fill('12345');
   await page.getByRole('button', { name: 'Kirim kode' }).click();
   await expect(page.getByText('Nomor WhatsApp tidak valid')).toBeVisible();
-  // The footer may read the support number; the sign-in itself must not call the API.
-  expect(calls.filter((c) => c.key !== 'GET /v1/support-contact')).toEqual([]);
+  // The footer may read the support number and the page asks who is signed in; the sign-in itself must not call the API.
+  expect(calls.filter((c) => c.key !== 'GET /v1/support-contact' && c.key !== 'GET /v1/me')).toEqual([]);
 });
 
 test('shows the wait message of the API when a code was asked too soon', async ({ page }) => {

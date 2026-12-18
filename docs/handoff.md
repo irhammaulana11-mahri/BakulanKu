@@ -847,3 +847,11 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Kartu paket tahunan di Ganti atau Perpanjang Paket menampilkan "Hemat Rp… (setara N bulan gratis)" bila harga tahunan lebih murah daripada 12 kali harga bulanan; N hanya ditulis bila hematnya kelipatan bulan utuh. Hanya tampilan, tanpa perubahan database.
 - Laporan kas semua lapak (Juragan, hanya pemilik, izin `lapak.kelola`): `GET /v1/merchant/stores/:storeId/stalls/cash-report`. Tiap lapak dibaca dalam konteks database-nya sendiri (pemilik adalah anggota semua lapaknya), jadi isolasi antar toko tidak berubah dan tidak ada migrasi. Lapak yang tertidur (paket turun) tidak ikut. Tampil di Laporan kas sebagai blok "Semua lapak Anda", hanya bila pemilik punya dua lapak atau lebih. Untung rugi gabungan belum ada.
 - "Dalam Pengembangan" kini kosong: "Bon dari pesanan online" ditiadakan PO, "Laporan gabungan antar lapak" sudah jadi. Blok itu tidak tampil selama daftarnya kosong (`IN_DEVELOPMENT`); aturan 16 di `CLAUDE.md` diperbarui.
+
+## Pengalihan sesuai peran (19 Des 2026, disetujui PO)
+
+- Hanya tampilan web; tidak menyentuh kode login, sesi, atau database. Masa berlaku sesi tidak berubah (aturan 17).
+- `/masuk` dan `/admin/masuk`: yang sudah login langsung dikirim ke tempatnya (admin ke `/admin`, pemilik atau karyawan ke `/pedagang/pesanan`, `?next=` tetap diikuti hanya bila jalur di situs ini). Di `/admin/masuk` hanya admin yang dikirim; pemilik tetap boleh masuk sebagai admin. Pembeli (belum punya halaman rumah) tetap di form.
+- Halaman peran lain: pemilik atau karyawan yang membuka `/admin` dikirim ke lapak; admin tanpa lapak yang membuka `/pedagang` dikirim ke `/admin` (admin yang juga punya lapak tetap).
+- Landing `/` tidak dialihkan paksa. Tombol "Masuk" di header menjadi "Buka lapak" atau "Buka admin" bila perangkat pernah login. Petunjuk "pernah login" hanya `bk_masuk=1` di localStorage (tanpa data pribadi); `/v1/me` ditanya hanya bila petunjuk itu ada, jadi pengunjung baru tidak membuat permintaan tambahan. Dihapus saat keluar atau saat sesi sudah habis.
+- Tes: `apps/web/test/signed-in.test.ts`, `apps/web/e2e/arahkan-peran.spec.ts`; mock `GET /v1/me` di `login.spec.ts` dan `admin-masuk.spec.ts` kini 401 sampai kode diterima.

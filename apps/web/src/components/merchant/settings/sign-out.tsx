@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { api, errorMessage, isLoginRequired } from '@/lib/api';
+import { forgetSignedIn } from '@/lib/signed-in';
 
 const LOGIN = '/masuk?next=/pedagang/pesanan';
 
@@ -21,6 +22,7 @@ export function SignOut() {
     try {
       await api.request(how);
       try { window.localStorage.removeItem('bk_lapak'); } catch { /* nothing to clear */ }
+      forgetSignedIn();
       router.push(LOGIN);
     } catch (failure) {
       // Already signed out is what was asked for.

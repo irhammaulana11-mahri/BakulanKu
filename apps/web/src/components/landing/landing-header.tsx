@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand-logo';
+import { HeaderSession } from '@/components/landing/header-session';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -59,9 +60,7 @@ export function LandingHeader({ activePath }: { activePath?: string }) {
           </Link>
         </nav>
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost">
-            <Link href="/masuk" prefetch={false}>Masuk</Link>
-          </Button>
+          <HeaderSession />
           <Button asChild className="hidden sm:inline-flex">
             <Link href="/daftar">Daftar Gratis</Link>
           </Button>

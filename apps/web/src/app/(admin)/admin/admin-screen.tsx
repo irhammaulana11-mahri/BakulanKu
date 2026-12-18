@@ -14,6 +14,7 @@ import { AdminSummary } from '@/components/admin/summary';
 import { AdminProfilePanel } from '@/components/admin/admin-profile-panel';
 import { StoreDetail, StoreDirectory, UserDetail, UserDirectory } from '@/components/admin/directory';
 import { ADMIN_LOGIN } from '@/lib/login';
+import { forgetSignedIn, homeFor } from '@/lib/signed-in';
 import { PlanRequestQueue } from '@/components/admin/plan-request-queue';
 import { RegistrationQueue } from './registration-queue';
 import { SettingsForm } from './settings-form';
@@ -91,8 +92,14 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
 
   const check = useCallback(async () => {
     try {
-      const { user } = await api.request('getMe');
-      if (!user.isPlatformAdmin) return setGate({ state: 'not-admin' });
+      const me = await api.request('getMe');
+      const { user } = me;
+      if (!user.isPlatformAdmin) {
+        // A stall owner or employee who opened an admin address belongs at the stall.
+        const home = homeFor(me);
+        if (home) router.replace(home);
+        return setGate({ state: 'not-admin' });
+      }
       const { verified } = await api.request('getAdminTotp');
       setGate({ state: verified ? 'admin' : 'needs-code' });
     } catch (error) {
@@ -126,9 +133,10 @@ export function AdminScreen({ section, detailId, storeId }: { section: Section; 
     setLogoutError(undefined);
     try {
       await api.request('logout');
+      forgetSignedIn();
       router.push(login);
     } catch (error) {
-      if (isLoginRequired(error)) router.push(login);
+      if (isLoginRequired(error)) { forgetSignedIn(); router.push(login); }
       else setLogoutError(errorMessage(error));
     } finally {
       setLeaving(false);

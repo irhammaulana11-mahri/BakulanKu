@@ -27,9 +27,10 @@ test('the admin has a sign-in page of its own, with nothing for merchants or buy
 });
 
 test('signs in and goes to the page that was asked for under /admin', async ({ page }) => {
+  let signedIn = false;
   await mockApi(page, {
-    'POST /v1/admin/auth/login': () => ok(apiSchema.sessionResponse, { user: admin }),
-    'GET /v1/me': () => ok(apiSchema.meResponse, { user: admin, stores: [] }),
+    'POST /v1/admin/auth/login': () => { signedIn = true; return ok(apiSchema.sessionResponse, { user: admin }); },
+    'GET /v1/me': () => (signedIn ? ok(apiSchema.meResponse, { user: admin, stores: [] }) : refused(401, 'perlu_masuk', 'Silakan masuk.')),
   });
   await signIn(page, '/admin/masuk?next=/admin/audit');
   await expect(page).toHaveURL(/\/admin\/audit$/);

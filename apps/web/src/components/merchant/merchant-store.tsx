@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
@@ -47,6 +47,7 @@ function Frame({ children }: { children: ReactNode }) {
 /** Loads /me once for the merchant screens below it and picks the stall to work on. */
 export function MerchantStoreProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const sessionMissing = useContext(MerchantSessionContext);
   const me = useLoad((signal) => api.request('getMe', { signal }), sessionMissing ? null : 'me');
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
@@ -62,6 +63,10 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
     () => (store ? { store, access: merchantAccess(store), stalls, chooseStall, reloadStalls } : null),
     [store, stalls, chooseStall, reloadStalls],
   );
+
+  // An admin who opened a stall address belongs on the admin page. (An admin who also runs a stall has a stall here and stays.)
+  const adminWithoutStall = !!me.data?.user.isPlatformAdmin && !value;
+  useEffect(() => { if (adminWithoutStall) router.replace('/admin'); }, [adminWithoutStall, router]);
 
   if (sessionMissing || (me.error && isLoginRequired(me.error))) {
     return (
@@ -79,6 +84,7 @@ export function MerchantStoreProvider({ children }: { children: ReactNode }) {
     return <Frame><ErrorBlock error={me.error} onRetry={me.reload} retrying={me.loading} /></Frame>;
   }
   if (me.loading || !me.data) return <Frame><StatusBlock kind="loading" title="Memuat lapak…" /></Frame>;
+  if (adminWithoutStall) return <Frame><StatusBlock kind="loading" title="Membuka halaman admin…" /></Frame>;
   if (!value) {
     return (
       <Frame>

@@ -30,6 +30,7 @@ import { BottomNav, type NavItem } from '@/components/bottom-nav';
 import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { api, isLoginRequired, type ResponseOf } from '@/lib/api';
+import { forgetSignedIn } from '@/lib/signed-in';
 import { MerchantSessionContext } from './merchant-store';
 
 const PRIMARY_ITEMS: NavItem[] = [
@@ -141,6 +142,7 @@ export function MerchantShell({
       }
     }
     try { window.localStorage.removeItem('bk_lapak'); } catch { /* nothing to clear */ }
+    forgetSignedIn();
     setConfirmLogout(false);
     setLeaving(false);
     router.push('/masuk?next=/pedagang/pesanan');
