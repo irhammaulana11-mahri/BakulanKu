@@ -81,7 +81,8 @@ test('a merchant signs up and the admin approves the stall', async () => {
   await merchant.getByLabel('Nama Anda').fill('Sri Uji');
   await merchant.getByLabel('Nomor WhatsApp').fill(MERCHANT);
   await merchant.getByLabel('Nama toko').fill(STORE);
-  await merchant.getByLabel('Lokasi', { exact: true }).selectOption({ label: 'Pasar Uji (Purwokerto)' });
+  await merchant.getByRole('button', { name: 'Lokasi', exact: true }).click();
+  await merchant.getByRole('option', { name: 'Pasar Uji (Purwokerto)' }).click();
   await merchant.getByLabel('Jenis dagangan').selectOption({ label: 'Sayur dan buah' });
   await merchant.getByLabel('Patokan atau nomor lapak').fill('B-12');
   await merchant.getByRole('button', { name: 'Lanjut ke foto lapak' }).click();
