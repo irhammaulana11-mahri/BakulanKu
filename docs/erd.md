@@ -408,6 +408,8 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
+**Pekerja dan absensi (migrasi 0062):** `pekerja` (satu baris per orang yang bekerja di lapak, boleh tanpa akun; `user_id` opsional dan unik; `hari_kerja` hari ISO 1-7; `aktif`) dan `absensi` (satu baris per pekerja per `tanggal`, status `hadir`/`izin`/`sakit`/`alpa`/`libur`, `jam_masuk`/`jam_pulang`, `sumber` `pemilik`/`mandiri`). FK gabungan `(pekerja_id, toko_id)`. Keduanya tanpa DELETE.
+
 ## Siapa boleh melihat apa (Row-Level Security)
 
 | Tabel | Publik / pembeli | Staf toko | Pemilik | Admin platform | Koordinator |
@@ -423,6 +425,7 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 | rekening_toko | - | - | baca, ubah | akses_support | - |
 | anggota_toko | keanggotaan sendiri | baca | + kelola | baca | - |
 | langganan / tagihan | - | baca langganan | + tagihan | baca; ubah `langganan` (paket, siklus, uji coba, akhir periode) dengan tiket dan alasan, tercatat di audit_log (W-07d, migrasi 0011); `tagihan` hanya baca | - |
+| pekerja, absensi (migrasi 0062) | - | hanya miliknya sendiri: pekerja yang terhubung ke akunnya dan harinya; boleh mencatat Masuk sendiri dan mengisi Pulang sendiri (dijaga trigger `absensi_jaga`) | baca dan tulis semua pekerja dan hari tokonya (tanpa DELETE: pekerja dinonaktifkan) | - | - |
 | audit_log | - | - | baca milik tokonya | baca | - |
 | pengaturan_platform | baca | baca | baca | + ubah (tercatat di audit_log) | seperti publik |
 

@@ -48,8 +48,8 @@ export function PageHeader({ title, titleExtra, subtitle, backHref, action, icon
 }) {
   const Icon = icon ?? inferPageIcon(title);
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
-      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+    <header className="mb-4 flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
+      <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
         {backHref && (
           <Link
             href={backHref}
@@ -67,7 +67,7 @@ export function PageHeader({ title, titleExtra, subtitle, backHref, action, icon
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h1 className="min-w-0 break-words text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
+            <h1 className="min-w-0 break-words text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
               {title}
             </h1>
             {titleExtra}

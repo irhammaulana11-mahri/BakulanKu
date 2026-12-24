@@ -4,7 +4,7 @@
  * migrations (`0001_security.sql` onwards). A new table with `toko_id` needs a policy.
  */
 import {
-  CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES,
+  ATTENDANCE_SOURCES, ATTENDANCE_STATUSES, CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
   PAYMENT_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
   SESSION_POLICIES, STORE_STATUSES, SUBSTITUTE_ANSWERS,
@@ -1040,4 +1040,49 @@ export const stockTakeLines = pgTable('baris_opname', {
   foreignKey({ name: 'baris_opname_opname_fk', columns: [t.stockTakeId, t.storeId], foreignColumns: [stockTakes.id, stockTakes.storeId] }),
   foreignKey({ name: 'baris_opname_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
   check('baris_opname_tidak_negatif', sql`${t.counted} IS NULL OR ${t.counted} >= 0`),
+]);
+
+/** Migration 0062: the people who work in a stall, with or without an account of their own. Never deleted: a worker is made inactive. */
+export const workers = pgTable('pekerja', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  name: text('nama').notNull(),
+  /** Free text chosen by the owner: kasir, helper, penimbang… In stage 1 only a label. */
+  task: text('tugas').notNull().default('helper'),
+  /** ISO weekdays the worker is expected: 1 Monday to 7 Sunday. */
+  workDays: smallint('hari_kerja').array().notNull(),
+  /** The employee account that records this worker's own attendance, if there is one. */
+  userId: uuid('user_id').references(() => users.id),
+  active: boolean('aktif').notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('pekerja_id_toko').on(t.id, t.storeId),
+  uniqueIndex('pekerja_user_unik').on(t.userId).where(sql`${t.userId} IS NOT NULL`),
+  index('pekerja_toko_idx').on(t.storeId),
+  check('pekerja_nama', sql`char_length(btrim(${t.name})) BETWEEN 2 AND 80`),
+  check('pekerja_tugas', sql`char_length(btrim(${t.task})) BETWEEN 1 AND 40`),
+  check('pekerja_hari', sql`cardinality(${t.workDays}) BETWEEN 1 AND 7 AND ${t.workDays} <@ ARRAY[1,2,3,4,5,6,7]::smallint[]`),
+]);
+
+/** Migration 0062: one row per worker per day. A correction changes the row; the audit log keeps old and new. */
+export const attendance = pgTable('absensi', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  workerId: uuid('pekerja_id').notNull(),
+  date: date('tanggal').notNull(),
+  status: text('status', { enum: ATTENDANCE_STATUSES }).notNull(),
+  clockIn: at('jam_masuk'),
+  clockOut: at('jam_pulang'),
+  note: text('catatan'),
+  recordedBy: uuid('dicatat_oleh').notNull().references(() => users.id),
+  source: text('sumber', { enum: ATTENDANCE_SOURCES }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: at('diubah_pada').notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'absensi_pekerja_fk', columns: [t.workerId, t.storeId], foreignColumns: [workers.id, workers.storeId] }),
+  unique('absensi_satu_hari').on(t.workerId, t.date),
+  index('absensi_tanggal_idx').on(t.storeId, t.date),
+  check('absensi_status', sql`${t.status} IN ('hadir', 'izin', 'sakit', 'alpa', 'libur')`),
+  check('absensi_sumber', sql`${t.source} IN ('pemilik', 'mandiri')`),
+  check('absensi_jam', sql`${t.clockIn} IS NULL OR ${t.clockOut} IS NULL OR ${t.clockOut} >= ${t.clockIn}`),
 ]);

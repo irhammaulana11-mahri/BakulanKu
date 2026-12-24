@@ -435,6 +435,13 @@
       "when": 1799159810972,
       "tag": "0061_jenis_dagangan_luas",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1799159811972,
+      "tag": "0062_pekerja_absensi",
+      "breakpoints": true
     }
   ]
 }

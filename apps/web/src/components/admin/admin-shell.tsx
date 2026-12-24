@@ -539,7 +539,7 @@ export function AdminShell({
             {!showPageHeader && <h1 className="sr-only">{headingTitle}</h1>}
             {/* Unified Card Page Header */}
             {showPageHeader && (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
+              <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
                   {breadcrumbDetail && currentSection && (
                     <Link
@@ -554,7 +554,7 @@ export function AdminShell({
                     <PageIcon aria-hidden className="size-5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h1 className="text-xl font-extrabold tracking-tight break-words sm:text-2xl">{headingTitle}</h1>
+                    <h1 className="text-xl font-bold tracking-tight break-words sm:text-2xl">{headingTitle}</h1>
                     {headingDescription && (
                       <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">{headingDescription}</p>
                     )}
@@ -564,7 +564,7 @@ export function AdminShell({
                   </div>
                 </div>
                 {refreshSlot && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
                     <Button
                       type="button"
                       variant="outline"
