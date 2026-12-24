@@ -1,6 +1,7 @@
 'use client';
 
 import { LogIn, LogOut } from 'lucide-react';
+import { formatRupiah } from '@bakulanku/shared';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
@@ -8,6 +9,7 @@ import { PageHeader } from '@/components/merchant/page-header';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { Button } from '@/components/ui/button';
 import { api, ApiError, errorMessage, type ResponseOf } from '@/lib/api';
+import { periodLabel } from '@/lib/payroll';
 import { formatClock, STATUS_LABEL } from '@/lib/team';
 import { useLoad } from '@/lib/use-load';
 
@@ -17,6 +19,8 @@ type Day = ResponseOf<'clockIn'>;
 export function MyAttendance() {
   const { store } = useMerchantStore();
   const load = useLoad((signal) => api.request('getMyAttendance', { params: { storeId: store.storeId }, signal }), store.storeId);
+  // Slips are not shown when the account is not a worker yet: that answer already stands in place of the screen.
+  const slips = useLoad((signal) => api.request('getMyPayslips', { params: { storeId: store.storeId }, signal }), store.storeId);
   const [record, setRecord] = useState<Day | null | undefined>(undefined);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,6 +74,19 @@ export function MyAttendance() {
                   <span className="tabular-nums">{day.date.slice(8)}/{day.date.slice(5, 7)}</span>
                   <span className="font-semibold">{STATUS_LABEL[day.status]}</span>
                   <span className="tabular-nums text-muted-foreground">{formatClock(day.clockIn, data.timeZone)} – {formatClock(day.clockOut, data.timeZone)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {slips.data && slips.data.items.length > 0 ? (
+          <section aria-labelledby="slip-saya" className="rounded-2xl border bg-card p-4 shadow-card">
+            <h2 id="slip-saya" className="mb-2 text-base font-extrabold">Slip saya</h2>
+            <ul className="divide-y text-sm">
+              {slips.data.items.map((slip) => (
+                <li key={slip.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span>{periodLabel(slip.kind, { from: slip.from, to: slip.to })}</span>
+                  <span className="font-semibold tabular-nums">{formatRupiah(slip.total)}</span>
                 </li>
               ))}
             </ul>

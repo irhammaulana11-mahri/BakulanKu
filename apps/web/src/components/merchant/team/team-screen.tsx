@@ -10,9 +10,10 @@ import { storePlan } from '@/lib/merchant/access';
 import { cn } from '@/lib/utils';
 import { AttendanceBoard } from './attendance-board';
 import { MonthSummary } from './month-summary';
+import { PayTab } from './pay-tab';
 import { WorkerList } from './worker-list';
 
-const TABS = [{ id: 'hari-ini', label: 'Hari ini' }, { id: 'rekap', label: 'Rekap bulan' }, { id: 'pekerja', label: 'Pekerja' }] as const;
+const TABS = [{ id: 'hari-ini', label: 'Hari ini' }, { id: 'rekap', label: 'Rekap bulan' }, { id: 'pekerja', label: 'Pekerja' }, { id: 'gaji', label: 'Gaji' }] as const;
 
 /** The team of a stall for its owner: who is in today, the month, and who works here. */
 export function TeamScreen() {
@@ -29,7 +30,7 @@ export function TeamScreen() {
       ) : (
         <div className="flex flex-col gap-4">
           {!writable ? <UpgradeHint feature="workforce" title="Tim dan absensi">Catat pekerja dan absensi mereka.</UpgradeHint> : null}
-          <div role="tablist" aria-label="Bagian tim" className="grid grid-cols-3 gap-1 rounded-2xl border bg-surface/60 p-1">
+          <div role="tablist" aria-label="Bagian tim" className="grid grid-cols-4 gap-1 rounded-2xl border bg-surface/60 p-1">
             {TABS.map(({ id, label }) => (
               <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} onClick={() => setTab(id)}
                 className={cn('min-h-12 cursor-pointer rounded-xl px-1 text-sm font-bold focus-visible:outline-2 focus-visible:outline-ring',
@@ -42,6 +43,7 @@ export function TeamScreen() {
             {tab === 'hari-ini' ? <AttendanceBoard writable={writable} /> : null}
             {tab === 'rekap' ? <MonthSummary /> : null}
             {tab === 'pekerja' ? <WorkerList writable={writable} /> : null}
+            {tab === 'gaji' ? <PayTab writable={writable} /> : null}
           </div>
         </div>
       )}
