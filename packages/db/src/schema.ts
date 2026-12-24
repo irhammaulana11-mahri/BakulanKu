@@ -142,6 +142,10 @@ export const stores = pgTable('toko', {
   deactivatedBy: text('dinonaktifkan_oleh'),
   deactivationReason: text('alasan_nonaktif'),
   deactivatedAt: at('dinonaktifkan_pada'),
+  /** Migration 0066: the owner wants a daily WhatsApp note about goods that are empty or low. Off until turned on. */
+  lowStockDigest: boolean('ringkasan_stok_wa').notNull().default(false),
+  /** The last stall day that note was tried for. Written only by the worker's function. */
+  lowStockDigestSentOn: date('ringkasan_stok_terkirim', { mode: 'string' }),
 }, (t) => [
   index('toko_pasar_idx').on(t.marketId),
   // No two stalls share a name, whatever the case or spaces (migration 0044).

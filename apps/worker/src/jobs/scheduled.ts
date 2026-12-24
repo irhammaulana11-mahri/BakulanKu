@@ -1,6 +1,6 @@
 import { loggableError, type Database } from '@bakulanku/db';
 import {
-  formatRupiah, orderLapsedMessage, storeDeactivatedMessage, STORE_INACTIVE_DAYS, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS,
+  formatRupiah, lowStockDigestMessage, orderLapsedMessage, storeDeactivatedMessage, STORE_INACTIVE_DAYS, UNCONFIRMED_ORDER_MINUTES, UNPAID_ORDER_HOURS,
 } from '@bakulanku/shared';
 import type { WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
@@ -45,6 +45,11 @@ export function bonReminderText(row: Pick<DueBon, 'urutan' | 'nama_pelanggan' | 
     : `Halo ${row.nama_pelanggan}, bon Anda di ${row.nama_toko} masih ${owed}.`;
   const closing = row.urutan === 3 ? 'Ini pengingat terakhir dari kami. Mohon dilunasi saat ke lapak ya.' : 'Mohon dilunasi saat ke lapak ya.';
   return `${opening} ${closing}\n\nAbaikan pesan ini kalau Anda sudah membayar. Terima kasih.`;
+}
+
+interface DueStockNote {
+  toko_id: string; nama_toko: string; no_wa_pemilik: string; hari: string; jumlah_habis: number; jumlah_menipis: number;
+  barang: { nama: string; satuan: string; level: 'habis' | 'menipis'; stok: string; minimum: string | null }[];
 }
 
 export interface ScheduledDeps {
@@ -137,6 +142,45 @@ export const scheduledTasks = (db: Database, deps: ScheduledDeps, log: (line: st
       }
       const extra = (unrecorded ? `, ${unrecorded} belum tercatat` : '') + (causes.size ? ` (${[...causes].join(', ')})` : '');
       log(`Pengingat bon: ${sent} terkirim, ${failed} gagal${extra}`);
+    },
+  },
+  ringkasan_stok_menipis: {
+    pattern: '0 * * * *',
+    // Every hour, so each stall gets its note in its own morning: the database decides who is due (the owner turned it on, the stall's
+    // local time is 08:00 or later, not yet tried that day, something is empty or low). A failure uses up the day, like a bon reminder,
+    // so a broken number is not tried every hour. Only counts are logged: the rows hold a number and the goods.
+    run: async () => {
+      const now = (deps.now ?? (() => new Date()))();
+      const due = (await db.execute(sql`select toko_id, nama_toko, no_wa_pemilik, hari::text as hari, jumlah_habis, jumlah_menipis, barang
+        from stok_menipis_perlu_dikabari(${now.toISOString()}::timestamptz)`)).rows as unknown as DueStockNote[];
+      const link = `${deps.webUrl.replace(/\/+$/, '')}/pedagang/produk?stok=perhatian`;
+      let sent = 0;
+      let failed = 0;
+      let unrecorded = 0;
+      const causes = new Set<string>();
+      for (const row of due) {
+        try {
+          const text = lowStockDigestMessage({
+            storeName: row.nama_toko, emptyCount: row.jumlah_habis, lowCount: row.jumlah_menipis, link,
+            items: row.barang.map((b) => ({ name: b.nama, unit: b.satuan, level: b.level, onHand: b.stok, minimum: b.minimum })),
+          });
+          await handleNotification({ to: row.no_wa_pemilik, text, storeId: row.toko_id }, deps.sender, `stok-${row.toko_id}-${row.hari}`, deps.stores);
+          sent += 1;
+          note();
+        } catch (error) {
+          failed += 1;
+          note(error, row.toko_id, 'stok');
+          causes.add(error instanceof Error ? error.name : 'Error');
+        }
+        try {
+          await db.execute(sql`select tandai_ringkasan_stok(${row.toko_id}::uuid, ${row.hari}::date)`);
+        } catch (error) {
+          // A sent note that was not recorded goes again next hour; the fixed key lets the provider drop the repeat.
+          unrecorded += 1;
+          causes.add(error instanceof Error ? error.name : 'Error');
+        }
+      }
+      if (due.length) log(`Ringkasan stok menipis: ${sent} terkirim, ${failed} gagal${unrecorded ? `, ${unrecorded} belum tercatat` : ''}${causes.size ? ` (${[...causes].join(', ')})` : ''}`);
     },
   },
   nonaktifkan_toko_pasif: {

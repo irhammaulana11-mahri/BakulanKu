@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   merchantApprovedMessage, orderCancelledMessage, orderCompletedMessage, orderReceivedMessage, otpMessage, readyForDeliveryMessage, readyForPickupMessage, staffInvitedMessage,
-  registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
+  lowStockDigestMessage, registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
 } from '../src/messages';
 import { TRIAL_DAYS } from '../src/plans';
 
@@ -191,5 +191,32 @@ describe('the message to a new employee', () => {
     expect(text).toContain('karyawan');
     expect(text).toContain('https://bakulanku.test/masuk');
     expect(text.split('\n').filter((line) => line.startsWith('Kode masuk'))).toEqual([]);
+  });
+});
+
+describe('lowStockDigestMessage', () => {
+  const base = { storeName: 'Lapak Bu Sri', link: 'https://bakulanku.example/pedagang/produk?stok=perhatian' };
+  it('says how many are empty or low, lists them with what is left, and never says kamu', () => {
+    const text = lowStockDigestMessage({
+      ...base, emptyCount: 1, lowCount: 1,
+      items: [
+        { name: 'Gula pasir', unit: 'kg', level: 'habis', onHand: '0', minimum: '5' },
+        { name: 'Tepung', unit: 'kg', level: 'menipis', onHand: '1.5', minimum: '5' },
+      ],
+    });
+    expect(text).toContain('Lapak Bu Sri');
+    expect(text).toContain('1 barang habis, 1 barang hampir habis');
+    expect(text).toContain('• Gula pasir: habis');
+    expect(text).toContain('• Tepung: sisa 1,5 kg (batas 5 kg)');
+    expect(text).toContain(base.link);
+    expect(text).not.toContain('dan 0 barang');
+    expect(text).not.toMatch(/kamu/i);
+  });
+  it('says how many more there are when the list is cut', () => {
+    const items = Array.from({ length: 10 }, (_, i) => ({ name: `Barang ${i}`, unit: 'pcs', level: 'menipis' as const, onHand: '1', minimum: null }));
+    const text = lowStockDigestMessage({ ...base, emptyCount: 0, lowCount: 14, items });
+    expect(text).toContain('14 barang hampir habis');
+    expect(text).toContain('…dan 4 barang lain.');
+    expect(text).toContain('• Barang 9: sisa 1 pcs');
   });
 });

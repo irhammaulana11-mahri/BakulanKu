@@ -188,3 +188,24 @@ export const substituteAnsweredMessage = ({ orderNumber, buyerName, total }: {
 }) =>
   `${inline(buyerName)} sudah menjawab barang pengganti pesanan ${inline(orderNumber)}.\n\n` +
   (total === null ? 'Tidak ada barang yang tersisa, jadi pesanannya batal.' : `Total jadi ${formatRupiah(total)}. Silakan disiapkan.`);
+
+export const LOW_STOCK_DIGEST_MAX = 10;
+export interface LowStockDigestItem { name: string; unit: string; level: 'habis' | 'menipis'; onHand: string; minimum: string | null }
+
+/**
+ * The once-a-day note to the owner who turned it on: what is empty or running low, the first few by name, and a link to the rest.
+ * `emptyCount` and `lowCount` cover every such product; `items` only the listed ones.
+ */
+export const lowStockDigestMessage = ({ storeName, emptyCount, lowCount, items, link }: {
+  storeName: string; emptyCount: number; lowCount: number; items: readonly LowStockDigestItem[]; link: string;
+}) => {
+  const amount = (value: string, unit: string) => `${value.replace('.', ',')} ${unit}`;
+  const headline = [emptyCount > 0 && `${emptyCount} barang habis`, lowCount > 0 && `${lowCount} barang hampir habis`].filter(Boolean).join(', ');
+  const lines = items.slice(0, LOW_STOCK_DIGEST_MAX).map((item) => item.level === 'habis'
+    ? `• ${inline(item.name, 60)}: habis`
+    : `• ${inline(item.name, 60)}: sisa ${amount(item.onHand, item.unit)}${item.minimum === null ? '' : ` (batas ${amount(item.minimum, item.unit)})`}`);
+  const rest = emptyCount + lowCount - lines.length;
+  return `Stok di ${inline(storeName)} perlu diisi: ${headline}.\n\n${lines.join('\n')}` +
+    `${rest > 0 ? `\n…dan ${rest} barang lain.` : ''}\n\nLihat semuanya: ${link}\n\n` +
+    'Ringkasan ini dikirim sekali sehari. Matikan kapan saja di Pengaturan Lapak.';
+};
