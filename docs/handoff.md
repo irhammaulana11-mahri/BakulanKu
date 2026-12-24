@@ -883,3 +883,16 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Tugas pekerja ("kasir", "helper", dll.) baru label. Belum membuka atau mencabut izin Kasir. Libur pasar bersama belum ada.
 - Belum dikerjakan (perlu persetujuan PO, skema baru): Tahap 1b (tugas "kasir" benar-benar mengatur izin `kasir.transaksi`, berubah di `hasPermission`, wajib tinjauan keamanan, branch sendiri); Tahap 2 (aturan gaji harian, mingguan, bulanan, bagi hasil, potongan tidak masuk, bonus, kasbon, slip, pembayaran menjadi pengeluaran dan kas dalam satu transaksi; dasar bagi hasil omzet atau laba belum diputuskan); Tahap 3 (kategori pengeluaran operasional dan rekap tim). Gaji tetap "Dalam Pengembangan".
 - Tes: `packages/db/test/tim.test.ts`, `apps/api/test/{team-contract,workers,attendance}.test.ts`, `apps/web/test/team.test.ts`, `apps/web/e2e/tim.spec.ts`.
+
+
+## Penggajian, Tahap 2 (24 Des 2026, disetujui PO)
+
+Branch `feat/tim-gaji`, migrasi `0063_penggajian.sql` (4 tabel, enum `gaji` pada kategori pengeluaran). Rancangan: `docs/superpowers/specs/2026-12-24-penggajian-tahap-2-design.md`.
+
+- **Aturan gaji** per pekerja (`aturan_gaji`, berlaku sejak tanggal): harian, mingguan, bulanan, bagi hasil. Bagi hasil dihitung dari **omzet kotor** (keputusan PO). Izin dan sakit bisa dibayar atau tidak.
+- **Hitungan** (`packages/shared/src/payroll.ts`): harian = tarif x hari dibayar; mingguan/bulanan = pokok dikurangi `floor(pokok / hari kerja)` x hari tidak dibayar; bagi hasil tanpa potongan otomatis. Hari yang belum dicatat **tidak dipotong** dan muncul sebagai peringatan "N hari belum dicatat" (keputusan perancang). Total tidak pernah di bawah 0.
+- **Slip**: angka dibekukan saat dibayar; satu pengeluaran `gaji` dan satu kas keluar. Slip mingguan/bulanan harus satu minggu/bulan penuh yang sudah lewat; periode maksimal 31 hari. Pembatalan butuh izin `kas.koreksi`: kas pembalik, pengeluaran dibatalkan, kasbon pulih. Pengeluaran milik slip atau kasbon tidak bisa dibatalkan dari menu pengeluaran (409 `pengeluaran_gaji`).
+- **Kasbon**: tercatat sebagai pengeluaran saat diberikan; cicilan dipotong dari slip, kasbon tertua dulu. Belum ada pembatalan kasbon.
+- **Kode error**: `periode_tidak_sesuai`, `rentang_terlalu_panjang`, `rentang_tanggal`, `periode_belum_selesai`, `aturan_belum_ada`, `aturan_sudah_ada`, `kasbon_melebihi_sisa`, `sudah_dibayar`, `periode_beririsan`, `kunci_dipakai`, `pekerja_nonaktif`, `slip_tidak_ada`, `sudah_dibatalkan`, `kas_sudah_dikoreksi`, `bukan_pekerja`, `pekerja_tidak_ada`.
+- **Web**: tab "Gaji" di Tim; pekerja melihat "Slip saya" di Absen. Semua aksi tulis lewat `canUse('workforce')`.
+- Server: setelah gabung, jalankan `git pull --ff-only` lalu `update.sh` (migrasi 0063).
