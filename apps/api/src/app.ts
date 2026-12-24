@@ -17,6 +17,7 @@ import { adminAuditHandlers } from './routes/admin-audit';
 import { adminStoresHandlers } from './routes/admin-stores';
 import { staffHandlers } from './routes/staff';
 import { purchaseHandlers } from './routes/purchases';
+import { bestSellerHandlers } from './routes/best-sellers';
 import { profitHandlers } from './routes/profit';
 import { customerHandlers } from './routes/customers';
 import { stallHandlers } from './routes/stalls';
@@ -222,6 +223,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...stallHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...customerHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...profitHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...bestSellerHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...purchaseHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...staffHandlers({ db: services.db, now: services.now ?? (() => new Date()), notify: services.notify, webUrl: services.webUrl }),
     ...blockedNumberHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

@@ -1328,6 +1328,33 @@ export const profitReport = z.object({
   /** Best first; only lines with a known cost. At most 20. */
   products: z.array(z.object({ productName: z.string(), sales: rupiahSchema, costOfGoods: rupiahSchema, profit: z.int() })),
 });
+/**
+ * Best sellers of a period: per product what sold, what it brought in and what it earned. `source` narrows to the Kasir or to online
+ * orders. A product whose cost is not known on every line has no cost and no profit, never a guess.
+ */
+export const BEST_SELLER_SORTS = ['quantity', 'sales', 'profit'] as const;
+export const BEST_SELLER_SOURCES = ['all', 'kasir', 'online'] as const;
+export const BEST_SELLER_MAX = 25;
+export const bestSellersQuery = z.object({
+  from: date.optional(), to: date.optional(),
+  source: z.enum(BEST_SELLER_SOURCES).default('all'),
+  sort: z.enum(BEST_SELLER_SORTS).default('quantity'),
+  limit: z.coerce.number().int().min(1).max(BEST_SELLER_MAX).default(10),
+});
+export const bestSellers = z.object({
+  from: date, to: date,
+  source: z.enum(BEST_SELLER_SOURCES), sort: z.enum(BEST_SELLER_SORTS),
+  /** Sales of every product of the period (with this source), so a share can be worked out for the listed ones. */
+  totalSales: rupiahSchema,
+  items: z.array(z.object({
+    productId: id.nullable(), name: z.string(), unit: z.string(),
+    /** In the base unit of the product: a dus of 12 counts as 12 pcs. */
+    quantity: stockQuantitySchema,
+    sales: rupiahSchema,
+    cost: rupiahSchema.nullable(),
+    profit: z.int().nullable(),
+  })),
+});
 export const cashSummary = z.object({
   date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(), unpaidOrders: rupiahSchema,
 });

@@ -368,6 +368,7 @@ export const endpoints = {
   countStockTake: { method: 'PATCH', path: `${M}/stock-takes/:stockTakeId/counts`, params: s.params.storeStockTake, body: s.stockTakeCountBody, response: s.stockTake },
   finishStockTake: { method: 'POST', path: `${M}/stock-takes/:stockTakeId/finish`, params: s.params.storeStockTake, response: s.stockTake },
   getProfitReport: { method: 'GET', path: `${M}/profit/report`, params: s.params.storeId, query: s.cashReportQuery, response: s.profitReport },
+  getBestSellers: { method: 'GET', path: `${M}/reports/best-sellers`, params: s.params.storeId, query: s.bestSellersQuery, response: s.bestSellers },
   getCashReport: {
     method: 'GET', path: `${M}/cash/report`, params: s.params.storeId, query: s.cashReportQuery, response: s.cashReport,
   },
