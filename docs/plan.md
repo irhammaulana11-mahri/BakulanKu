@@ -203,3 +203,15 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 | TIM-1b | Tugas "kasir" mengatur izin Kasir (tinjauan keamanan) | Belum, perlu persetujuan PO |
 | TIM-2 | Penggajian fleksibel (harian, mingguan, bulanan, bagi hasil, potongan) | Belum, perlu persetujuan PO |
 | TIM-3 | Kategori pengeluaran operasional dan rekap tim | Belum, perlu persetujuan PO |
+
+## J. Produk komposit dan resep untuk F&B (24 Des 2026, rancangan Antigravity, menunggu persetujuan PO)
+
+Rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (draf; perlu review builder dan persetujuan PO sebelum migrasi).
+
+| ID | Tugas | Status |
+|---|---|---|
+| RSP-1 | Bahan baku dan resep 1 tingkat; penjualan memotong stok bahan dan menghitung HPP menu dalam satu transaksi; void mengembalikan stok. Migrasi: kolom `produk.bahan_baku`, tabel `resep_item`, ubah indeks `mutasi_sekali_per_item` | Belum, rancangan draf, perlu persetujuan PO |
+| RSP-2 | Transfer dan ringkasan stok antar cabang | Belum, belum dirancang |
+| RSP-3 | Menu terlaris, tutup shift kasir, notifikasi stok menipis | Belum, belum dirancang |
+
+Urutan usulan: TIM-1 digabung dulu, lalu RSP-1 dan TIM-2 (keduanya sentuh pengeluaran dan HPP, jangan paralel pada berkas yang sama), kemudian TIM-3 dan RSP-2/3.
