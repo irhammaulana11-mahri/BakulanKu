@@ -21,7 +21,7 @@ describe('permissions', () => {
   });
   it.each([
     'kas.lihat_laporan', 'kas.koreksi', 'pesanan.batalkan', 'karyawan.kelola',
-    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola', 'stok.opname', 'wa.ubah', 'toko.blokir_nomor',
+    'rekening.ubah', 'langganan.kelola', 'toko.pengaturan', 'bon.kelola', 'stok.opname', 'wa.ubah', 'toko.blokir_nomor', 'tim.kelola',
   ] as const)('ignores a forged grant of owner-only %s', (p) => {
     expect(hasPermission(staff({ [p]: true }), p)).toBe(false);
   });
@@ -30,6 +30,19 @@ describe('permissions', () => {
       expect(hasPermission({ role: 'pembeli', grants: { [p]: true } }, p)).toBe(false);
       expect(hasPermission(null, p)).toBe(false);
     }
+  });
+});
+
+describe('team permissions', () => {
+  it('lets only the owner manage the team, and lets staff record their own attendance', () => {
+    expect(hasPermission(owner, 'tim.kelola')).toBe(true);
+    expect(hasPermission(staff(), 'tim.kelola')).toBe(false);
+    expect(hasPermission(staff(), 'absensi.mandiri')).toBe(true);
+    expect(hasPermission({ role: 'pembeli', grants: {} }, 'absensi.mandiri')).toBe(false);
+  });
+  it('does not make team management sensitive (no fresh code for the daily attendance), and never grantable', () => {
+    expect(Object.keys(SENSITIVE_PERMISSIONS)).not.toContain('tim.kelola');
+    expect(GRANTABLE_PERMISSIONS as readonly string[]).not.toContain('tim.kelola');
   });
 });
 

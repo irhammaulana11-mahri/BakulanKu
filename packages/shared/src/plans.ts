@@ -4,7 +4,7 @@ export type Plan = (typeof PLANS)[number];
 export const FEATURES = [
   'online_orders', 'price_confirmation', 'cashbook', 'pay_at_pickup', 'pos',
   'qris', 'customer_credit', 'profit_report', 'excel_export',
-  'employees', 'multi_stall', 'priority_support',
+  'employees', 'workforce', 'multi_stall', 'priority_support',
   'master_catalog', 'basic_stock', 'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
   'stock_report',
 ] as const;
@@ -20,7 +20,8 @@ const PEMULA: readonly Feature[] = [
   'multi_unit', 'wholesale_price', 'purchasing', 'low_stock_alert', 'stock_opname',
 ];
 /** The stock in and out report is a paid one (PO decision, 13 Des 2026): from Pedagang up, not on Pemula. */
-const PEDAGANG: readonly Feature[] = [...PEMULA, 'stock_report'];
+/** Workers, their tasks and attendance start at Pedagang (PO decision, 24 Des 2026). */
+const PEDAGANG: readonly Feature[] = [...PEMULA, 'stock_report', 'workforce'];
 
 const PLAN_FEATURES: Record<Plan, readonly Feature[]> = {
   pemula: PEMULA,
@@ -36,12 +37,14 @@ export interface PlanLimits {
   activeProducts: number | null;
   /** Stalls under one subscription: the main stall and the further ones. */
   stalls: number;
+  /** Active worker records (with or without an account) in one stall. */
+  workers: number;
 }
 
 const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  pemula: { ordersPerMonth: 100, employees: 1, activeProducts: 100, stalls: 1 },
-  pedagang: { ordersPerMonth: null, employees: 1, activeProducts: null, stalls: 1 },
-  juragan: { ordersPerMonth: null, employees: 5, activeProducts: null, stalls: 3 },
+  pemula: { ordersPerMonth: 100, employees: 1, activeProducts: 100, stalls: 1, workers: 0 },
+  pedagang: { ordersPerMonth: null, employees: 1, activeProducts: null, stalls: 1, workers: 5 },
+  juragan: { ordersPerMonth: null, employees: 5, activeProducts: null, stalls: 3, workers: 15 },
 };
 
 /** Monthly transaction limit per plan (online orders and Kasir sales), for the database check (null means unlimited). */

@@ -22,6 +22,10 @@ export const GOODS_CATEGORIES = [
   'sayur_buah', 'daging_ikan', 'sembako', 'bumbu_rempah', 'makanan_minuman', 'jajanan_kue', 'kelontong', 'pakaian_kain',
   'elektronik_aksesori', 'perabot_rumah', 'tanaman_bunga', 'lainnya',
 ] as const;
+/** What a worker's day can be, and who wrote it down. */
+export const ATTENDANCE_STATUSES = ['hadir', 'izin', 'sakit', 'alpa', 'libur'] as const;
+export const ATTENDANCE_SOURCES = ['pemilik', 'mandiri'] as const;
+export const WORKER_TASK_MAX = 40;
 export const BILLING_CYCLES = ['bulanan', 'tahunan'] as const;
 /** Banks a store can name for its bank account (W-07d, stage 3a). A fixed list, so the name is never free text. */
 export const BANK_NAMES = [

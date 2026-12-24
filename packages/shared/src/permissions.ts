@@ -12,6 +12,10 @@ export const PERMISSIONS = [
   'bon.lihat', 'bon.kelola',
   'karyawan.kelola', 'lapak.kelola', 'rekening.ubah', 'toko.pengaturan', 'langganan.kelola', 'wa.ubah',
   'toko.blokir_nomor',
+  // The team of a stall (workers, their tasks and attendance): the owner only, never granted. Not sensitive: recording attendance is daily work.
+  'tim.kelola',
+  // A worker with an account records their own attendance.
+  'absensi.mandiri',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -44,7 +48,7 @@ export const isSensitive = (permission: Permission): permission is keyof typeof 
   permission in SENSITIVE_PERMISSIONS;
 
 const STAFF_DEFAULTS: readonly Permission[] = [
-  'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat', 'stok.lihat',
+  'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat', 'stok.lihat', 'absensi.mandiri',
 ];
 
 export interface Membership {
