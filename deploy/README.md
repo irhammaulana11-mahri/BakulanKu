@@ -99,6 +99,35 @@ sudo git -C /var/www/bakulanku/src pull --ff-only
 sudo /var/www/bakulanku/src/deploy/update.sh      # backup dulu, baru migrasi
 ```
 
+### Daftar periksa rilis
+
+Sebelum:
+
+1. Pastikan kode sudah di `origin/main` dan gerbang lokal lulus untuk commit itu. Pilih jam sepi: api, web, dan worker restart beberapa detik.
+2. Pastikan salinan di server bersih dan lihat isi rilis:
+   ```bash
+   cd /var/www/bakulanku/src
+   sudo git status -sb                      # harus bersih, tanpa perubahan lokal
+   sudo git fetch
+   sudo git log --oneline HEAD..origin/main
+   ```
+3. Cek migrasi baru. Kosong berarti tidak ada migrasi:
+   ```bash
+   sudo git diff --stat HEAD origin/main -- packages/db/migrations
+   ```
+4. Cek ruang disk untuk build dan cadangan: `df -h /var/www /srv/data`.
+5. Cek `/etc/bakulanku/app.env`: `WA_WAZAP_TOKEN` dan `WA_WAZAP_SESSION_ID` wajib terisi (`update.sh` berhenti bila kosong). `NEXT_PUBLIC_MAPTILER_KEY` dibakukan saat build; bila kosong, peta menampilkan "peta tidak tersedia".
+
+Memasang: jalankan dua perintah di atas. Keberhasilan ditandai baris terakhir `Rilis <commit> berjalan.` Urutan `update.sh`: build rilis baru di folder terpisah (rilis lama tetap melayani), cadangan `sebelum_migrasi`, migrasi, alihkan penunjuk `app`, restart api, web, worker, `check.sh`, lalu simpan tiga rilis terbaru.
+
+Sesudah:
+
+1. `systemctl status 'bakulanku-*'` dan `curl -fsS https://bakulanku.bolinggo.org/api/health/ready`.
+2. Baca log: `journalctl -u bakulanku-api -u bakulanku-web -u bakulanku-worker -n 100`. Tidak boleh ada error berulang.
+3. Buka aplikasi di HP (tutup lalu buka lagi PWA, atau muat ulang keras) dan coba fitur yang berubah di rilis itu.
+
+Larangan: jangan `git pull --rebase`, `git reset --hard`, atau force di server.
+
 ## Kalau ada masalah
 
 ```bash
@@ -109,7 +138,8 @@ journalctl -u bakulanku-api -u bakulanku-web -u bakulanku-worker -n 100
 Kalau `update.sh` gagal saat build atau migrasi, rilis lama tetap berjalan.
 
 Kembali ke rilis sebelumnya: `sudo git -C /var/www/bakulanku/src checkout <commit>`, lalu `update.sh`. Migrasi database
-tidak ikut mundur.
+tidak ikut mundur. Setelah itu salinan di server berada dalam detached HEAD: sebelum rilis berikutnya jalankan
+`sudo git -C /var/www/bakulanku/src checkout main`.
 
 Memulihkan database dari backup (**menimpa data sekarang**; data setelah waktu backup hilang):
 
