@@ -6,6 +6,7 @@ import {
   Calculator,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   CreditCard,
   Crown,
   HelpCircle,
@@ -91,6 +92,12 @@ export function MoreScreen() {
       : []),
     ...(store.permissions.includes('stok.lihat') && canUse('stock_report', storePlan(store))
       ? [{ href: '/pedagang/laporan-stok', label: 'Laporan stok', description: 'Lihat keluar masuk barang per periode.', icon: PackageSearch }]
+      : []),
+    ...(store.permissions.includes('tim.kelola')
+      ? [{ href: '/pedagang/tim', label: 'Tim dan absensi', description: 'Catat pekerja dan siapa yang masuk hari ini.', icon: Users }]
+      : []),
+    ...(!store.permissions.includes('tim.kelola') && store.permissions.includes('absensi.mandiri') && canUse('workforce', storePlan(store))
+      ? [{ href: '/pedagang/absen', label: 'Absen', description: 'Catat jam masuk dan pulang Anda.', icon: Clock }]
       : []),
     ...STATIC_LINKS,
   ];

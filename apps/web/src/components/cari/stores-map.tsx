@@ -59,8 +59,8 @@ function storeMarkerIcon(item: StoreItem, selected: boolean): L.DivIcon {
 function userDotIcon(): L.DivIcon {
   return L.divIcon({
     className: 'bakulanku-user-dot',
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
     html: '<div class="bk-user-dot"><div class="bk-user-dot__core"></div></div>',
   });
 }
@@ -137,7 +137,7 @@ export function StoresMap({ items, selectedSlug, onSelect, userCoords, locating,
     if (!userLayer) return;
     userLayer.clearLayers();
     if (userCoords) {
-      L.marker(userCoords, { icon: userDotIcon(), title: 'Lokasi Anda' }).addTo(userLayer);
+      L.marker(userCoords, { icon: userDotIcon(), title: 'Lokasi Anda', zIndexOffset: 400 }).addTo(userLayer);
     }
   }, [userCoords]);
 

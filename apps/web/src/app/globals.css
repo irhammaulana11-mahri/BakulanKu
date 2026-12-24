@@ -157,12 +157,13 @@
 }
 .bk-pin--selected .bk-pin__label { background: var(--terracotta); color: var(--white); border-color: var(--terracotta-dark); }
 .bk-user-dot {
-  display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 9999px;
-  background: color-mix(in srgb, var(--earth) 18%, transparent);
+  display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px;
+  background: color-mix(in srgb, #2563eb 22%, transparent);
+  border: 1.5px solid color-mix(in srgb, #2563eb 45%, transparent);
 }
 .bk-user-dot__core {
-  width: 12px; height: 12px; border-radius: 9999px; background: var(--earth);
-  border: 2.5px solid var(--white); box-shadow: 0 1px 4px color-mix(in srgb, var(--earth) 30%, transparent);
+  width: 14px; height: 14px; border-radius: 9999px; background: #2563eb;
+  border: 2.5px solid #ffffff; box-shadow: 0 2px 6px color-mix(in srgb, #1e3a8a 40%, transparent);
 }
 .bk-picker-pin { filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--earth) 30%, transparent)); }
 .bk-picker-pin__body { fill: var(--terracotta); stroke: var(--white); }
