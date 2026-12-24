@@ -104,8 +104,9 @@ describe('what the owner may do, and what nobody may', () => {
 });
 
 describe('the rules of the data', () => {
-  it('links one account to one worker only', async () => {
+  it('links one account to one worker per stall, but the same employee may work in two stalls', async () => {
     await rejects(worker(A.storeId, { name: 'Dobel Akun', userId: staffUserId }), /pekerja_user_unik/);
+    await expect(worker(B.storeId, { name: 'Sri di Lapak B', userId: staffUserId })).resolves.toMatchObject({ storeId: B.storeId });
   });
   it('wants a name of 2 to 80 characters, a task of 1 to 40, and working days from 1 to 7', async () => {
     await rejects(worker(A.storeId, { name: 'X' }), /pekerja_nama/);

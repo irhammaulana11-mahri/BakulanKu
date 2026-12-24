@@ -17,7 +17,7 @@ CREATE TABLE "pekerja" (
 --> statement-breakpoint
 ALTER TABLE "pekerja" ADD CONSTRAINT "pekerja_toko_id_toko_id_fk" FOREIGN KEY ("toko_id") REFERENCES "public"."toko"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pekerja" ADD CONSTRAINT "pekerja_user_id_pengguna_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."pengguna"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "pekerja_user_unik" ON "pekerja" USING btree ("user_id") WHERE "user_id" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "pekerja_user_unik" ON "pekerja" USING btree ("toko_id", "user_id") WHERE "user_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "pekerja_toko_idx" ON "pekerja" USING btree ("toko_id");--> statement-breakpoint
 CREATE TABLE "absensi" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

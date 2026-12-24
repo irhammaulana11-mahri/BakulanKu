@@ -408,7 +408,7 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 
 `webhook_event` berdiri sendiri (kunci idempotensi webhook). `audit_log.objek_id` sengaja tanpa FK.
 
-**Pekerja dan absensi (migrasi 0062):** `pekerja` (satu baris per orang yang bekerja di lapak, boleh tanpa akun; `user_id` opsional dan unik; `hari_kerja` hari ISO 1-7; `aktif`) dan `absensi` (satu baris per pekerja per `tanggal`, status `hadir`/`izin`/`sakit`/`alpa`/`libur`, `jam_masuk`/`jam_pulang`, `sumber` `pemilik`/`mandiri`). FK gabungan `(pekerja_id, toko_id)`. Keduanya tanpa DELETE.
+**Pekerja dan absensi (migrasi 0062):** `pekerja` (satu baris per orang yang bekerja di lapak, boleh tanpa akun; `user_id` opsional dan unik per lapak; `hari_kerja` hari ISO 1-7; `aktif`) dan `absensi` (satu baris per pekerja per `tanggal`, status `hadir`/`izin`/`sakit`/`alpa`/`libur`, `jam_masuk`/`jam_pulang`, `sumber` `pemilik`/`mandiri`). FK gabungan `(pekerja_id, toko_id)`. Keduanya tanpa DELETE.
 
 ## Siapa boleh melihat apa (Row-Level Security)
 

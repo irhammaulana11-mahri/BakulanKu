@@ -1057,7 +1057,7 @@ export const workers = pgTable('pekerja', {
   createdAt: createdAt(),
 }, (t) => [
   unique('pekerja_id_toko').on(t.id, t.storeId),
-  uniqueIndex('pekerja_user_unik').on(t.userId).where(sql`${t.userId} IS NOT NULL`),
+  uniqueIndex('pekerja_user_unik').on(t.storeId, t.userId).where(sql`${t.userId} IS NOT NULL`),
   index('pekerja_toko_idx').on(t.storeId),
   check('pekerja_nama', sql`char_length(btrim(${t.name})) BETWEEN 2 AND 80`),
   check('pekerja_tugas', sql`char_length(btrim(${t.task})) BETWEEN 1 AND 40`),
