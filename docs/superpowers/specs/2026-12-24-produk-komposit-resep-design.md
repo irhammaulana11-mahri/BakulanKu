@@ -1,7 +1,7 @@
 # Desain Tahap 1 — Produk Komposit & Resep (F&B / Warung Makan)
 
 Tanggal: 24 Desember 2026  
-Status: Draf (menunggu review builder & persetujuan Product Owner)  
+Status: Keputusan PO 24 Des 2026 sudah masuk (lihat bagian 7); rencana kerja di `docs/superpowers/plans/2026-12-24-resep-bahan-baku-rsp-1.md`. Migrasi baru dijalankan setelah PO menyetujui rencana.  
 Cakupan roadmap: Tahap 1 dari 3 (Tahap 2: Transfer & Ringkasan Stok Antar Cabang; Tahap 3: Menu Terlaris, Tutup Shift, Notifikasi Stok Menipis).
 
 ---
@@ -47,7 +47,7 @@ Mengikuti aturan tetap BakulanKu (`AGENTS.md`):
 - **Append-only & Atomisitas:** `stok_mutasi` dan `kas` tetap *append-only*. Pengurangan stok semua bahan baku, pencatatan kas, dan perubahan status pesanan berjalan dalam **satu transaksi database**.
 - **RLS & Keamanan:** Tabel baru yang memiliki `toko_id` wajib mengaktifkan RLS, policy `toko_id`, FK gabungan `(id, toko_id)`, serta tes isolasi lintas toko.
 - **Rokok/Tembakau:** Produk tembakau tidak boleh ditandai sebagai bahan baku maupun memiliki resep.
-- **Paket (`canUse()`):** Mengikuti keputusan PO 12–13 Des 2026 (Pemula memiliki semua fitur Pedagang kecuali `stock_report`), fitur resep aktif untuk semua paket dengan batas kuota produk aktif Pemula (100 produk aktif) tetap berlaku. *(Usulan default: produk bahan baku aktif ikut dihitung dalam kuota produk aktif Pemula agar aturan kuota tetap sederhana dan konsisten; PO dapat menyesuaikan bila ingin mengecualikan bahan baku.)*
+- **Paket (`canUse()`):** Mengikuti keputusan PO 12–13 Des 2026 (Pemula memiliki semua fitur Pedagang kecuali `stock_report`), fitur resep aktif untuk semua paket dengan batas kuota produk aktif Pemula (100 produk aktif) tetap berlaku. *(Keputusan PO 24 Des 2026: bahan baku **tidak** dihitung dalam kuota 100 produk aktif Pemula; hanya produk yang dijual.)*
 - **Kontrak OpenAPI & Persetujuan PO:** Perubahan skema DB wajib mendapat persetujuan PO sebelum migrasi dijalankan; kontrak OpenAPI dibekukan dalam 1 PR sebelum implementasi frontend paralel.
 
 ---
@@ -136,3 +136,19 @@ Mengikuti aturan tetap BakulanKu (`AGENTS.md`):
 - Detail endpoint API di `packages/shared/src/api.ts` dan `apps/api/src/routes/catalog.ts` (mis. `GET/PUT /merchant/products/:productId/recipe` atau field opsional pada endpoint produk yang sudah ada).
 - Helper kalkulasi presisi `DECIMAL(12,3)` dan pembulatan `BIGINT` di `packages/shared`.
 - Rangkaian tes otomatis: unit test kalkulasi takaran & HPP resep, tes integrasi transaksi jual + stok minus + void, serta tes isolasi RLS untuk `resep_item`.
+
+---
+
+## 7. Keputusan PO dan hasil pembacaan kode (24 Des 2026)
+
+Keputusan PO:
+1. **Tanpa gerbang jenis dagangan.** Resep dan bahan baku tersedia di semua lapak dan semua paket. Bagian "Resep & Bahan Baku" terlipat secara default. Untuk lapak berjenis `makanan_minuman` atau `jajanan_kue`, panduan mulai dan daftar produk menampilkan ajakan "Atur bahan dan resep menu Anda" serta filter Bahan Baku langsung terlihat; untuk jenis lain filter itu muncul setelah ada satu bahan baku. `tanaman_bunga` tidak mendapat ajakan.
+2. **Bahan baku tidak dihitung dalam kuota produk aktif Pemula.**
+3. Stok bahan boleh minus, dan HPP menu disimpan kosong bila ada bahan yang belum pernah dikulak (sesuai rancangan).
+
+Penyesuaian dari pembacaan kode (pemeriksaan builder, dikerjakan sendiri karena tanpa subagen):
+- Semua jalur stok keluar lewat `takeFromStock` (`apps/api/src/routes/pickups.ts`), dipakai Kasir, open bill, dan pengambilan pesanan online. Pengembalian stok: `returnLineToStock` (`pos-bills.ts`, hanya membaca satu mutasi per item, harus mengulang untuk semua bahan) dan void Kasir di `pos-sales.ts` (sudah mengulang semua mutasi item itu).
+- Menu ber-resep **tidak boleh melacak stok sendiri** (`lacak_stok = false`), dan produk yang sudah punya resep tidak boleh diubah menjadi melacak stok. Ini mencegah pemotongan ganda.
+- Bahan baku harus ditolak sebagai barang jual di tiga jalur: katalog publik (`public-store.ts`), pesanan pembeli (`buyer-orders.ts`), dan harga Kasir (`priceLines`).
+- Takaran hasil kali `DECIMAL(12,3)` dibulatkan ke 3 desimal; baris yang membulat ke nol dilewati (kolom `jumlah` tidak boleh 0).
+- Daftar produk mendapat parameter `type` (`sale`, `ingredient`, `all`; bawaan `all`). Kasir dan daftar produk memakai `sale`; Kulakan, Opname, dan Laporan Stok memakai `all`.
