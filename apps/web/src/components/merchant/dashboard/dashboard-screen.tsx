@@ -26,6 +26,7 @@ import { api, type ResponseOf } from '@/lib/api';
 import { todayIsoDate } from '@/lib/merchant/cash';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { TopProductsCard } from './top-products-card';
 
 type OrderItem = ResponseOf<'listMerchantOrders'>['items'][number];
 type CashSummary = ResponseOf<'getCashSummary'>;
@@ -337,6 +338,8 @@ export function MerchantDashboard() {
               </section>
             </div>
           </div>
+
+          {canSeeCash && <TopProductsCard />}
 
           {/* Recent Orders */}
           <section aria-labelledby="recent-orders-heading" className="overflow-hidden rounded-2xl border bg-card shadow-card">

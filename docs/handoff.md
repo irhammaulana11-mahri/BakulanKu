@@ -927,3 +927,13 @@ Branch `feat/resep-bahan-baku`, migrasi `0065_resep_bahan_baku.sql`. Rencana: `d
 - **Web**: sakelar "Tandai sebagai bahan baku" di editor barang; bagian resep hanya di halaman ubah barang (barang baru disimpan dulu); takaran boleh "200 g" atau "150 ml" (diubah ke kg/liter); filter jenis di daftar produk.
 - Server: setelah gabung, `git pull --ff-only` lalu `update.sh` (migrasi 0065, cadangan otomatis).
 - Belum: panduan mulai tidak punya langkah resep; data demo belum berisi bahan baku. RSP-2 (transfer stok antar cabang) dan RSP-3 (menu terlaris, tutup shift, notifikasi stok menipis) belum dirancang.
+
+## Barang terlaris, RSP-3A (24 Des 2026, disetujui PO)
+
+Branch `feat/menu-terlaris`, **tanpa migrasi**. Rancangan: `docs/superpowers/specs/2026-12-24-analitik-shift-stok-menipis-design.md`.
+
+- **API**: `GET /v1/merchant/stores/:storeId/reports/best-sellers?from&to&source=all|kasir|online&sort=quantity|sales|profit&limit=1..25` (izin `kas.lihat_laporan`, semua paket, rentang maksimal 366 hari). Memakai baris yang sama dengan laporan untung rugi: pesanan `selesai`, item `tersedia`, subtotal > 0, hari menurut zona waktu toko. Pesanan batal tidak dihitung.
+- **Hitungan**: jumlah dalam satuan dasar produk (satu dus isi 12 dihitung 12 pcs); satu produk satu baris. Bila ada satu baris tanpa modal, modal dan untung produk itu kosong (`null`) dan tampil "Untung belum lengkap", tidak ditebak; urut menurut untung menaruhnya paling bawah. `totalSales` memuat semua penjualan periode untuk persentase kontribusi.
+- **Web**: halaman `/pedagang/kas/terlaris` (tab "Terlaris" di menu kas; periode, urutan, asal penjualan) dan kartu "5 barang terlaris bulan ini" di dashboard, hanya untuk yang berizin laporan kas.
+- **Belum dikerjakan dari rancangan** (keputusan perancang, perlu persetujuan PO bila diinginkan): tampilan gabungan semua cabang Juragan dan lembar tambahan di ekspor Excel; rentang tanggal kustom (baru bulan ini, 7 hari, bulan lalu seperti laporan kas lain).
+- **Temuan saat memeriksa rancangan RSP-2 dan RSP-3**: lihat catatan peninjauan di percakapan 24 Des 2026. Ringkas: RSP-2 butuh keputusan cara transaksi lintas lapak (RLS membatasi satu lapak per transaksi); RSP-3B hanya perlu banner dan ringkasan WA karena `stok_minimum` sudah ada di `produk_stok`; RSP-3C perlu keputusan kanal pengeluaran (tunai atau bukan) dan memakai izin `kasir.transaksi`.

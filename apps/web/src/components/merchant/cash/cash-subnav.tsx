@@ -1,15 +1,16 @@
 'use client';
 
-import { BarChart3, BookOpen, TrendingUp } from 'lucide-react';
+import { BarChart3, BookOpen, Medal, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-export type CashSection = 'harian' | 'laporan' | 'untung_rugi';
+export type CashSection = 'harian' | 'laporan' | 'untung_rugi' | 'terlaris';
 
 const ITEMS: { id: CashSection; label: string; href: string; icon: typeof BookOpen }[] = [
   { id: 'harian', label: 'Kas Harian', href: '/pedagang/kas', icon: BookOpen },
   { id: 'laporan', label: 'Laporan Bulanan', href: '/pedagang/kas/laporan', icon: BarChart3 },
   { id: 'untung_rugi', label: 'Untung Rugi', href: '/pedagang/kas/untung-rugi', icon: TrendingUp },
+  { id: 'terlaris', label: 'Terlaris', href: '/pedagang/kas/terlaris', icon: Medal },
 ];
 
 /**
