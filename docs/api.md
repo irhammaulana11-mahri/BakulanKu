@@ -243,6 +243,19 @@
 | `PATCH /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Ubah izin karyawan (hanya izin yang boleh diberikan). Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
 | `DELETE /v1/merchant/stores/{storeId}/staff/{staffUserId}` | Cabut karyawan: keanggotaan di toko ini dihapus, jadi aksesnya hilang saat itu juga; riwayat pesanan, kas, dan audit tetap. Aksi sensitif: wajib kode WhatsApp dan diaudit | `karyawan.kelola` |
 
+## Tim
+
+| Endpoint | Kegunaan | Akses |
+|---|---|---|
+| `GET /v1/merchant/stores/{storeId}/workers` | Daftar pekerja lapak dan batas paketnya (tetap bisa dibaca setelah paket turun) | `tim.kelola` |
+| `POST /v1/merchant/stores/{storeId}/workers` | Tambah pekerja, dengan atau tanpa akun karyawan. 409 batas_pekerja bila melebihi paket; diaudit | `tim.kelola` |
+| `PATCH /v1/merchant/stores/{storeId}/workers/{workerId}` | Ubah nama, tugas, hari kerja, akun terhubung, atau nonaktifkan pekerja; diaudit | `tim.kelola` |
+| `GET /v1/merchant/stores/{storeId}/attendance` | Absensi semua pekerja dalam satu bulan, dengan jumlah per status | `tim.kelola` |
+| `PUT /v1/merchant/stores/{storeId}/workers/{workerId}/attendance/{date}` | Catat atau koreksi absensi satu pekerja pada satu hari (pemilik); koreksi mencatat nilai lama dan baru di audit | `tim.kelola` |
+| `GET /v1/merchant/stores/{storeId}/attendance/me` | Absensi saya bulan ini (pekerja dengan akun). 404 bukan_pekerja bila akun belum dihubungkan ke pekerja | `absensi.mandiri` |
+| `POST /v1/merchant/stores/{storeId}/attendance/me/clock-in` | Absen Masuk hari ini (zona waktu lapak). 409 sudah_tercatat bila hari ini sudah ada catatan | `absensi.mandiri` |
+| `POST /v1/merchant/stores/{storeId}/attendance/me/clock-out` | Absen Pulang hari ini. 409 belum_masuk bila belum Masuk | `absensi.mandiri` |
+
 ## Harga harian
 
 | Endpoint | Kegunaan | Akses |

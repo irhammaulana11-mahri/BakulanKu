@@ -4,11 +4,11 @@
  */
 import { z } from 'zod';
 import {
-  CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
+  ATTENDANCE_SOURCES, ATTENDANCE_STATUSES, CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
   WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES, PROOF_MAX_BYTES, PROOF_MAX_FILES, PROOF_TYPES,
-  WA_SESSION_STATUSES,
+  WA_SESSION_STATUSES, WORKER_TASK_MAX,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -62,6 +62,8 @@ export const params = {
   storePlanRequest: z.object({ storeId: id, requestId: id }),
   storeOrderProof: z.object({ storeId: id, orderId: id, proofId: id }),
   storeBlocked: z.object({ storeId: id, blockedId: id }),
+  storeWorker: z.object({ storeId: id, workerId: id }),
+  storeWorkerDate: z.object({ storeId: id, workerId: id, date }),
   orderProof: z.object({ orderId: id, proofId: id }),
   adminPlanRequest: z.object({ requestId: id }),
   storePlanProof: z.object({ storeId: id, requestId: id, proofId: id }),
@@ -1299,4 +1301,47 @@ export const profitReport = z.object({
 });
 export const cashSummary = z.object({
   date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(), unpaidOrders: rupiahSchema,
+});
+
+
+/* ---------- team: workers and attendance (stage 1, PO 24 Des 2026) ---------- */
+const workDays = z.array(z.int().min(1).max(7)).min(1, 'Pilih hari kerja.').max(7)
+  .refine((days) => new Set(days).size === days.length, 'Hari kerja tidak boleh dobel.');
+const workerTask = z.string().trim().min(1).max(WORKER_TASK_MAX);
+const attendanceStatus = z.enum(ATTENDANCE_STATUSES);
+/** A person who works in a stall. `userId` is the employee account that records their own attendance, if they have one. */
+export const worker = z.object({
+  id, name: z.string(), task: z.string(), workDays: z.array(z.int()), userId: id.nullable(), active: z.boolean(),
+  /** The name of the linked account as the owner typed it, so the list can say whose account it is. */
+  linkedName: z.string().nullable(),
+});
+export const workerList = z.object({ limit: z.int(), activeCount: z.int(), items: z.array(worker) });
+export const workerBody = z.strictObject({
+  name: z.string().trim().min(2, 'Isi nama pekerja, paling sedikit 2 huruf.').max(80),
+  task: workerTask.default('helper'),
+  workDays: workDays.default([1, 2, 3, 4, 5, 6]),
+  userId: id.optional(),
+});
+export const workerPatchBody = z.strictObject({
+  name: z.string().trim().min(2, 'Isi nama pekerja, paling sedikit 2 huruf.').max(80).optional(),
+  task: workerTask.optional(),
+  workDays: workDays.optional(),
+  /** `null` releases the account. */
+  userId: id.nullable().optional(),
+  active: z.boolean().optional(),
+}).refine((body) => Object.keys(body).length > 0, 'Tidak ada yang diubah.');
+export const attendanceQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan harus berbentuk TTTT-BB, contoh 2026-12.') });
+export const attendanceDay = z.object({
+  date, status: attendanceStatus, clockIn: dateTime.nullable(), clockOut: dateTime.nullable(), note: z.string().nullable(), source: z.enum(ATTENDANCE_SOURCES),
+});
+export const attendanceCounts = z.object({ hadir: z.int(), izin: z.int(), sakit: z.int(), alpa: z.int(), libur: z.int() });
+export const attendanceMonth = z.object({
+  month: z.string(), today: date, timeZone: z.string(),
+  workers: z.array(z.object({ workerId: id, name: z.string(), task: z.string(), active: z.boolean(), counts: attendanceCounts, days: z.array(attendanceDay) })),
+});
+export const attendanceBody = z.strictObject({
+  status: attendanceStatus, clockIn: dateTime.optional(), clockOut: dateTime.optional(), note: z.string().trim().max(200).optional(),
+});
+export const myAttendance = z.object({
+  workerId: id, name: z.string(), task: z.string(), today: date, timeZone: z.string(), todayRecord: attendanceDay.nullable(), days: z.array(attendanceDay),
 });
