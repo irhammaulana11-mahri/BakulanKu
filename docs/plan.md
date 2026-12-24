@@ -194,3 +194,12 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 
 
 **Open bill Kasir (16 Des 2026):** backend dan UI selesai, review akhir seluruh branch lulus (migrasi 0054 dijalankan di DB dev; server menyusul lewat pull setelah push). Sudah di `main`; perbaikan statistik admin lewat migrasi 0055. Rincian di `handoff.md`.
+
+## I. Tim dan absensi (24 Des 2026, disetujui PO)
+
+| ID | Tugas | Status |
+|---|---|---|
+| TIM-1 | Pekerja dan absensi (pemilik atau absen mandiri), paket Pedagang ke atas, batas 5 dan 15 pekerja | Selesai di branch `feat/tim-absensi`, menunggu persetujuan gabung (rancangan dan rencana di `docs/superpowers/`) |
+| TIM-1b | Tugas "kasir" mengatur izin Kasir (tinjauan keamanan) | Belum, perlu persetujuan PO |
+| TIM-2 | Penggajian fleksibel (harian, mingguan, bulanan, bagi hasil, potongan) | Belum, perlu persetujuan PO |
+| TIM-3 | Kategori pengeluaran operasional dan rekap tim | Belum, perlu persetujuan PO |
