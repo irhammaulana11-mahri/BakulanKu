@@ -1355,6 +1355,17 @@ export const bestSellers = z.object({
     profit: z.int().nullable(),
   })),
 });
+export const LOW_STOCK_MAX = 10;
+export const lowStockQuery = z.object({ limit: z.coerce.number().int().min(1).max(LOW_STOCK_MAX).default(5) });
+/** Tracked, active goods that are empty (`habis`) or at or under their own minimum (`menipis`). The counts cover all of them; `items` the first few. */
+export const lowStock = z.object({
+  emptyCount: z.int().min(0), lowCount: z.int().min(0),
+  items: z.array(z.object({
+    productId: id, name: z.string(), unit: z.string(),
+    onHand: stockBalanceSchema, minimum: stockQuantitySchema.nullable(),
+    level: z.enum(['habis', 'menipis']),
+  })),
+});
 export const cashSummary = z.object({
   date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(), unpaidOrders: rupiahSchema,
 });

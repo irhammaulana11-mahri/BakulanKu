@@ -331,6 +331,8 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: `${M}/products/:productId/stock-movements`, tag: 'Stok', summary: 'Riwayat keluar masuk stok',
     auth: 'session', permission: 'stok.lihat', feature: 'basic_stock', params: s.params.storeProduct,
     query: s.stockMovementQuery, success: ok(s.stockMovementList) },
+  { method: 'GET', url: `${M}/stock/low`, tag: 'Stok', summary: 'Barang yang stoknya habis atau menipis: jumlah semuanya dan beberapa yang paling perlu diisi',
+    auth: 'session', permission: 'stok.lihat', feature: 'low_stock_alert', params: s.params.storeId, query: s.lowStockQuery, success: ok(s.lowStock) },
   { method: 'GET', url: `${M}/stock/report`, tag: 'Stok', summary: 'Laporan keluar masuk barang satu periode (maksimal 366 hari): stok awal, masuk, keluar, rusak, penyesuaian, stok akhir per produk',
     auth: 'session', permission: 'stok.lihat', feature: 'stock_report', params: s.params.storeId, query: s.cashReportQuery, success: ok(s.stockReport) },
   { method: 'GET', url: `${M}/stock/export`, tag: 'Stok', summary: 'Unduh laporan keluar masuk barang satu periode sebagai berkas Excel (.xlsx)',
