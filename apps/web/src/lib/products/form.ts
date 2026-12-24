@@ -39,6 +39,8 @@ export interface ProductForm {
   wholesale: WholesaleDraft | null;
   /** Always on for packaged goods. */
   tracksStock: boolean;
+  /** A raw material of recipes: never sold, so no price; its stock is always kept. */
+  isIngredient: boolean;
   initialStock: string;
   minStock: string;
   units: UnitDraft[];
@@ -102,7 +104,7 @@ export function newUnit(): UnitDraft {
 export function emptyForm(kind: ProductKind | null): ProductForm {
   return {
     kind, name: '', barcode: '', categoryId: '', unit: kind ? BASE_UNITS[kind][0]! : '', price: null, wholesale: null,
-    tracksStock: kind === 'kemasan', initialStock: '', minStock: '', units: [], isActive: true, inStock: true,
+    tracksStock: kind === 'kemasan', isIngredient: false, initialStock: '', minStock: '', units: [], isActive: true, inStock: true,
   };
 }
 
@@ -113,7 +115,7 @@ export function formFromProduct(product: Product): ProductForm {
   return {
     kind: product.kind, name: product.name, barcode: product.barcode ?? '', categoryId: product.categoryId ?? '', unit: product.unit, price: product.price,
     wholesale: base?.wholesale ? { price: base.wholesale.price, minQuantity: toAmountText(base.wholesale.minQuantity) } : null,
-    tracksStock: product.tracksStock, initialStock: '', minStock: toAmountText(product.minStock),
+    tracksStock: product.tracksStock, isIngredient: product.isIngredient, initialStock: '', minStock: toAmountText(product.minStock),
     // Switched-off units stay hidden; adding one with the same name switches it back on.
     units: product.units.filter((u) => !u.isBase && u.isActive).map((u) => ({
       key: u.id, id: u.id, name: u.name, content: toAmountText(u.content), price: u.price,
@@ -132,7 +134,7 @@ export function suggestUnitPrice(basePrice: number | null, content: string): num
 }
 
 const normalUnitName = (name: string) => name.trim().toLocaleLowerCase('id');
-const isTracked = (form: ProductForm) => form.kind === 'kemasan' || form.tracksStock;
+const isTracked = (form: ProductForm) => form.kind === 'kemasan' || form.tracksStock || form.isIngredient;
 const allowsFractions = (form: ProductForm) => form.kind === 'timbang';
 
 function amount(text: string, fractions: boolean) {
@@ -161,7 +163,7 @@ export function validateProductForm(form: ProductForm, { access, tobacco }: Form
   const unit = normalUnitName(form.unit);
   if (!unit) errors.unit = MESSAGES.unit;
   else if (tobacco && !tobaccoUnits.includes(unit)) errors.unit = MESSAGES.tobaccoUnit;
-  if (form.price === null || form.price < 1) errors.price = MESSAGES.price;
+  if (!form.isIngredient && (form.price === null || form.price < 1)) errors.price = MESSAGES.price;
 
   if (isTracked(form)) {
     for (const field of ['initialStock', 'minStock'] as const) {
@@ -170,10 +172,10 @@ export function validateProductForm(form: ProductForm, { access, tobacco }: Form
       if (!parsed.ok) errors[field] = parsed.error;
     }
   }
-  if (access.wholesale && form.wholesale) {
+  if (access.wholesale && form.wholesale && !form.isIngredient) {
     validateWholesale(errors, 'wholesale', form.wholesale, form.price, allowsFractions(form));
   }
-  if (access.multiUnit) {
+  if (access.multiUnit && !form.isIngredient) {
     const seen = new Set([unit]);
     form.units.forEach((u, i) => {
       const name = normalUnitName(u.name);
@@ -211,11 +213,12 @@ export function toCreateBody(form: ProductForm, { access }: FormContext): Produc
   const kind = form.kind!;
   const fractions = allowsFractions(form);
   const body: ProductBody = {
-    name: form.name.trim(), kind, unit: normalUnitName(form.unit), price: form.price ?? 0,
+    name: form.name.trim(), kind, unit: normalUnitName(form.unit),
+    ...(form.isIngredient ? { isIngredient: true, tracksStock: true } : { price: form.price ?? 0 }),
     ...(form.categoryId && { categoryId: form.categoryId }),
     ...(form.barcode.trim() && { barcode: form.barcode.trim() }),
   };
-  const wholesale = access.wholesale ? wholesaleBody(form.wholesale, fractions) : null;
+  const wholesale = access.wholesale && !form.isIngredient ? wholesaleBody(form.wholesale, fractions) : null;
   if (wholesale) body.wholesale = wholesale;
   if (kind !== 'kemasan' && form.tracksStock) body.tracksStock = true;
   if (isTracked(form)) {
@@ -224,7 +227,7 @@ export function toCreateBody(form: ProductForm, { access }: FormContext): Produc
     const minStock = access.lowStockAlert ? amount(form.minStock, fractions) : null;
     if (minStock !== null) body.minStock = minStock;
   }
-  if (access.multiUnit && form.units.length > 0) {
+  if (access.multiUnit && !form.isIngredient && form.units.length > 0) {
     body.units = form.units.map((u) => unitFields(u, fractions, access.wholesale));
   }
   return body;
@@ -248,13 +251,14 @@ export function toPatchBody(form: ProductForm, product: Product, { access }: For
   if ((form.barcode.trim() || null) !== (product.barcode ?? null)) patch.barcode = form.barcode.trim() || null;
   if ((form.categoryId || null) !== product.categoryId) patch.categoryId = form.categoryId || null;
   if (kind !== product.kind) patch.kind = kind;
-  if (form.price !== null && (form.price !== product.price || patch.kind)) patch.price = form.price;
+  if (form.isIngredient !== product.isIngredient) patch.isIngredient = form.isIngredient;
+  if (!form.isIngredient && form.price !== null && (form.price !== product.price || patch.kind)) patch.price = form.price;
   if (form.isActive !== product.isActive) patch.isActive = form.isActive;
   if (form.inStock !== product.inStock) patch.inStock = form.inStock;
-  if (kind !== 'kemasan' && form.tracksStock !== product.tracksStock) patch.tracksStock = form.tracksStock;
+  if (kind !== 'kemasan' && !form.isIngredient && form.tracksStock !== product.tracksStock) patch.tracksStock = form.tracksStock;
 
   const base = product.units.find((u) => u.isBase);
-  if (access.wholesale) {
+  if (access.wholesale && !form.isIngredient) {
     const wholesale = wholesaleBody(form.wholesale, fractions);
     if (!sameWholesale(wholesale, base?.wholesale ?? null)) patch.wholesale = wholesale;
   }
@@ -262,7 +266,7 @@ export function toPatchBody(form: ProductForm, product: Product, { access }: For
     const minStock = amount(form.minStock, fractions);
     if (!sameAmount(minStock, product.minStock)) patch.minStock = minStock;
   }
-  if (access.multiUnit) {
+  if (access.multiUnit && !form.isIngredient) {
     const units = unitChanges(form, product, fractions, access.wholesale);
     if (units.length > 0) patch.units = units;
   }

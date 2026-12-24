@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { noPhotoChange, PhotoField, type PhotoDraft } from './photo-field';
 import { QrScanDrawer } from './qr-scan-drawer';
+import { RecipeSection } from './recipe-section';
 import { useMerchantStore } from '../merchant-store';
 import { UpgradeHint } from '../upgrade-hint';
 
@@ -285,7 +286,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
     setFormState(update);
   };
   const editing = product !== null;
-  const tracked = form.kind === 'kemasan' || form.tracksStock;
+  const tracked = form.kind === 'kemasan' || form.tracksStock || form.isIngredient;
   const fractions = form.kind === 'timbang';
   const [confirmSave, setConfirmSave] = useState(false);
   const [scanningQr, setScanningQr] = useState(false);
@@ -445,15 +446,24 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
           {form.kind && (
             <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-card">
               <h2 className="text-base font-extrabold sm:text-lg">Harga &amp; Stok</h2>
-              <RupiahField
+              <SwitchField
+                label="Tandai sebagai bahan baku (tidak dijual)"
+                description={product && product.recipeCount > 0
+                  ? 'Barang ini punya resep sendiri, jadi belum bisa dijadikan bahan.'
+                  : 'Bahan untuk resep menu, misalnya tepung atau susu. Tidak tampil di katalog dan Kasir; stoknya selalu dicatat.'}
+                checked={form.isIngredient}
+                disabled={Boolean(product && product.recipeCount > 0) || tobacco}
+                onChange={(isIngredient) => setForm((f) => ({ ...f, isIngredient }))}
+              />
+              {!form.isIngredient && <RupiahField
                 label={form.kind === 'kemasan' ? `Harga jual per ${form.unit || 'satuan'}` : `Harga hari ini per ${form.unit || 'satuan'}`}
                 hint={form.kind === 'kemasan' ? undefined : 'Besok bisa diubah cepat di layar Harga hari ini.'}
                 value={form.price}
                 onChange={(price) => setForm((f) => ({ ...f, price }))}
                 error={errors.price}
-              />
+              />}
 
-              {form.kind !== 'kemasan' && (
+              {form.kind !== 'kemasan' && !form.isIngredient && (
                 <SwitchField
                   label="Catat stok barang ini"
                   description="Boleh perkiraan. Stok berkurang sendiri saat pesanan selesai."
@@ -491,7 +501,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                 </div>
               )}
 
-              {access.wholesale && (
+              {access.wholesale && !form.isIngredient && (
                 <WholesaleFields
                   prefix="wholesale"
                   value={form.wholesale}
@@ -501,7 +511,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                   errors={errors}
                 />
               )}
-              {access.multiUnit ? (
+              {form.isIngredient ? null : access.multiUnit ? (
                 <ExtraUnits form={form} ctx={ctx} errors={errors} setForm={setForm} />
               ) : (
                 <UpgradeHint feature="multi_unit" title="Jual per renceng atau dus, dan harga grosir">
@@ -510,6 +520,8 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               )}
             </section>
           )}
+
+          {form.kind && editing && product && !form.isIngredient && <RecipeSection product={product} />}
         </div>
 
         {/* Right Column: Initial Guide or Category, Live Preview & Actions */}

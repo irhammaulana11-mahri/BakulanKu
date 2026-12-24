@@ -89,7 +89,7 @@ function LiveStoreClock({ storeName }: { storeName: string }) {
 /** Kasir: the buyer is standing at the stall. Tap goods, take the money, done. Needs a connection: there is no offline sale. */
 export function PosScreen() {
   const { store } = useMerchantStore();
-  const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal), store.storeId);
+  const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal, 'sale'), store.storeId);
   const [tab, setTab] = useState<PosTab>('kasir');
   // Light count for the history tab badge: today's completed sales (refreshed when switching tabs).
   const todaySales = useLoad(

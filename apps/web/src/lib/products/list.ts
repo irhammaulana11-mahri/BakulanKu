@@ -9,9 +9,20 @@ export const KIND_LABELS: Record<ProductKind, string> = { timbang: 'Timbang', sa
 /** Category filter: a category id, every product, or products without a category. */
 export type CategoryFilter = string | 'semua' | 'tanpa';
 
-export function filterProducts(products: readonly Product[], { q, categoryId }: { q: string; categoryId: CategoryFilter }) {
+/** What the list shows: everything, what is sold, or the raw materials of recipes. */
+export type TypeFilter = 'semua' | 'dijual' | 'bahan';
+
+/** Kinds of stall that mostly cook or bake, where a menu is made of ingredients: the recipe is offered to them up front. */
+export const RECIPE_GOODS: readonly string[] = ['makanan_minuman', 'jajanan_kue'];
+
+export function filterProducts(
+  products: readonly Product[],
+  { q, categoryId, type = 'semua' }: { q: string; categoryId: CategoryFilter; type?: TypeFilter },
+) {
   const needle = q.trim().toLocaleLowerCase('id');
   return products.filter((p) => {
+    if (type === 'dijual' && p.isIngredient) return false;
+    if (type === 'bahan' && !p.isIngredient) return false;
     if (categoryId === 'tanpa' && p.categoryId !== null) return false;
     if (categoryId !== 'semua' && categoryId !== 'tanpa' && p.categoryId !== categoryId) return false;
     return !needle || p.name.toLocaleLowerCase('id').includes(needle);
@@ -52,6 +63,7 @@ export function formatStockAmount(stock: string, unit: string): string {
   return `${stock.replace('.', ',')} ${unit}`;
 }
 
-export function priceLabel(product: Pick<Product, 'price' | 'unit'>): string {
+export function priceLabel(product: Pick<Product, 'price' | 'unit'> & { isIngredient?: boolean }): string {
+  if (product.isIngredient) return 'Tidak dijual';
   return product.price === null ? 'Belum ada harga' : `${formatRupiah(product.price)} / ${product.unit}`;
 }

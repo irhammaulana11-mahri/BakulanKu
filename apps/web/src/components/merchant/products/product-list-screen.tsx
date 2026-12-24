@@ -34,7 +34,7 @@ import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { photoUrl } from '@/lib/products/photo';
 import {
-  KIND_LABELS, filterProducts, formatStockAmount, priceLabel, stockLevel, type Category, type CategoryFilter, type Product,
+  KIND_LABELS, RECIPE_GOODS, filterProducts, formatStockAmount, priceLabel, stockLevel, type Category, type CategoryFilter, type Product, type TypeFilter,
 } from '@/lib/products/list';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
@@ -74,6 +74,8 @@ function ProductCard({ product, categoryName, lowStockAlert, storeId, onPreview 
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <Badge tone="outline">{KIND_LABELS[product.kind]}</Badge>
+            {product.isIngredient && <Badge tone="success">Bahan baku</Badge>}
+            {product.recipeCount > 0 && <Badge tone="success">Resep · {product.recipeCount} bahan</Badge>}
             {!product.isActive && <Badge>Nonaktif</Badge>}
             {!product.inStock && !product.tracksStock && <Badge tone="warning">Kosong</Badge>}
             {level && level !== 'aman' && <Badge tone={STOCK_BADGES[level].tone}>{STOCK_BADGES[level].label}</Badge>}
@@ -110,7 +112,9 @@ export function ProductListScreen() {
   const categoryMap = useMemo(() => new Map<string, Category>(categories.map((c) => [c.id, c])), [categories]);
   const previewProduct = useMemo(() => products.find((p) => p.id === previewId) ?? null, [products, previewId]);
 
-  const activeCount = products.filter((p) => p.isActive).length;
+  // Raw materials are not sold, so they stay out of the active-product quota.
+  const activeCount = products.filter((p) => p.isActive && !p.isIngredient).length;
+  const ingredientCount = products.filter((p) => p.isIngredient).length;
   const lowOrEmptyCount = products.filter((p) => {
     const level = stockLevel(p, { lowStockAlert: access.lowStockAlert });
     return (level && level !== 'aman') || (!p.inStock && !p.tracksStock);
@@ -118,12 +122,16 @@ export function ProductListScreen() {
 
   const atLimit = access.productLimit !== null && activeCount >= access.productLimit;
   const canAdd = access.canEditProducts && !atLimit;
-  const hasDailyPrices = products.some((p) => p.isActive && p.kind !== 'kemasan');
+  const hasDailyPrices = products.some((p) => p.isActive && !p.isIngredient && p.kind !== 'kemasan');
 
   const [stockFilter, setStockFilter] = useState<'semua' | 'aktif' | 'perhatian'>('semua');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('semua');
+  const profile = useLoad((signal) => api.request('getStoreProfile', { params: { storeId: store.storeId }, signal }), access.canEditProducts ? store.storeId : null);
+  const recipeStore = profile.data != null && RECIPE_GOODS.includes(profile.data.goodsCategory ?? '');
+  const showTypeFilter = ingredientCount > 0 || recipeStore;
 
   const filtered = useMemo(() => {
-    const base = filterProducts(products, { q, categoryId });
+    const base = filterProducts(products, { q, categoryId, type: typeFilter });
     if (stockFilter === 'aktif') return base.filter((p) => p.isActive);
     if (stockFilter === 'perhatian') {
       return base.filter((p) => {
@@ -132,7 +140,7 @@ export function ProductListScreen() {
       });
     }
     return base;
-  }, [products, q, categoryId, stockFilter, access.lowStockAlert]);
+  }, [products, q, categoryId, typeFilter, stockFilter, access.lowStockAlert]);
   const paged = useClientPagination(filtered, 10);
 
   const usedCategories = categories.filter((c) => products.some((p) => p.categoryId === c.id));
@@ -225,6 +233,16 @@ export function ProductListScreen() {
 
       <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
+      {recipeStore && ingredientCount === 0 && access.canEditProducts && (
+        <section className="rounded-2xl border border-primary/20 bg-primary-soft p-4 text-primary-strong">
+          <h2 className="font-extrabold">Atur bahan dan resep menu Anda</h2>
+          <p className="mt-1 text-sm">Catat bahan baku seperti tepung atau susu, lalu isi resep tiap menu. Stok bahan berkurang otomatis saat menu terjual dan perkiraan modal per porsi terhitung sendiri.</p>
+          <Button asChild variant="ghost" className="mt-3 border border-primary/30 bg-card text-primary-strong">
+            <Link href="/pedagang/produk/baru"><Plus aria-hidden className="size-4" />Tambah bahan baku</Link>
+          </Button>
+        </section>
+      )}
+
       {catalog.error ? (
         <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />
       ) : !catalog.data ? (
@@ -286,6 +304,26 @@ export function ProductListScreen() {
                 {hasUncategorized && <option value="tanpa">Tanpa kategori</option>}
               </select>
             </div>
+
+            {showTypeFilter && (
+              <div className="w-full sm:w-auto sm:min-w-44">
+                <label htmlFor="product-type-filter" className="sr-only">Filter jenis barang</label>
+                <select
+                  id="product-type-filter"
+                  title="Tampilkan barang dijual atau bahan baku"
+                  value={typeFilter}
+                  onChange={(event) => {
+                    setTypeFilter(event.target.value as TypeFilter);
+                    paged.setPage(1);
+                  }}
+                  className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                >
+                  <option value="semua">Semua jenis</option>
+                  <option value="dijual">Produk dijual</option>
+                  <option value="bahan">Bahan baku</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {filtered.length === 0 ? (
@@ -333,6 +371,8 @@ export function ProductListScreen() {
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex flex-wrap gap-1.5">
                             {product.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
+                            {product.isIngredient && <Badge tone="outline">Bahan baku</Badge>}
+                            {product.recipeCount > 0 && <Badge tone="outline">Resep · {product.recipeCount} bahan</Badge>}
                             {!product.inStock && !product.tracksStock && <Badge tone="warning">Kosong</Badge>}
                             {level && level !== 'aman' && <Badge tone={STOCK_BADGES[level].tone}>{STOCK_BADGES[level].label}</Badge>}
                           </div>
@@ -455,6 +495,8 @@ export function ProductListScreen() {
               {previewProduct.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
               {!previewProduct.inStock && !previewProduct.tracksStock && <Badge tone="warning">Kosong</Badge>}
               {previewProduct.isTobacco && <Badge tone="warning">Hanya kasir</Badge>}
+              {previewProduct.isIngredient && <Badge tone="outline">Bahan baku</Badge>}
+              {previewProduct.recipeCount > 0 && <Badge tone="outline">Resep · {previewProduct.recipeCount} bahan</Badge>}
             </div>
 
             <section className="rounded-2xl border bg-surface p-4">
