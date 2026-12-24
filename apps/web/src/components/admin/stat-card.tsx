@@ -42,8 +42,8 @@ export function AdminStatCard({
   const topContent = (
     <div className="flex items-start justify-between gap-2 sm:gap-3">
       <div className="min-w-0 flex-1">
-        <p className="break-words text-xs font-semibold leading-snug text-muted-foreground">{label}</p>
-        <p className="mt-1 text-xl font-bold tabular-nums tracking-tight sm:mt-1.5 sm:text-2xl xl:text-3xl">{formatted}</p>
+        <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-wide text-muted-foreground sm:text-xs">{label}</p>
+        <p className="mt-1 text-xl font-extrabold tabular-nums tracking-tight sm:mt-1.5 sm:text-2xl xl:text-3xl">{formatted}</p>
       </div>
       <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-11 ${ICON_TONE[tone]}`}>
         <Icon aria-hidden className="size-4 sm:size-5" />
@@ -73,12 +73,12 @@ export function AdminStatCard({
       )}
 
       {(hint || (href && actionLabel)) && (
-        <div className="mt-3 flex flex-col items-start gap-1.5 border-t pt-2.5 sm:mt-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <span className="min-w-0 break-words text-xs leading-snug text-muted-foreground">{hint ?? ''}</span>
+        <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5 sm:mt-3.5">
+          <span className="min-w-0 break-words text-[11px] text-muted-foreground sm:text-xs">{hint ?? ''}</span>
           {href && actionLabel && (
             <Link
               href={href}
-              className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary-strong underline-offset-4 hover:underline sm:-my-3 sm:shrink-0"
+              className="-my-4 inline-flex min-h-12 shrink-0 items-center gap-1 text-xs font-bold text-primary-strong underline-offset-4 hover:underline"
             >
               {actionLabel}
               <ArrowRight aria-hidden className="size-3.5" />

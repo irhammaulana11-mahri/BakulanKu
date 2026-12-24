@@ -53,10 +53,10 @@ export function ThemeToggle() {
         <div
           role="menu"
           aria-label="Pilih mode tampilan"
-          className="absolute top-full right-0 z-40 mt-2 w-56 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-md"
+          className="absolute top-full right-0 z-40 mt-2 w-56 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
         >
-          <p className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">
-            Mode tampilan
+          <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Mode Tampilan
           </p>
           {OPTIONS.map(({ id, label, hint, icon: Icon }) => {
             const active = mode === id;
