@@ -8,7 +8,7 @@ import {
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
   WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES, PROOF_MAX_BYTES, PROOF_MAX_FILES, PROOF_TYPES,
-  WA_SESSION_STATUSES, WORKER_TASK_MAX,
+  WA_SESSION_STATUSES, WORKER_TASK_MAX, MANUAL_EXPENSE_CATEGORIES, PAY_KINDS, PAYSLIP_LINE_KINDS, PAYSLIP_STATUSES,
 } from './constants';
 import { ACCEPT_BLOCKERS } from './direct-accept';
 import { rupiahSchema } from './money';
@@ -70,6 +70,7 @@ export const params = {
   adminPlanProof: z.object({ requestId: id, proofId: id }),
   publicProductPhoto: z.object({ slug: slugSchema, productId: id, photoId: id }),
   storeExpense: z.object({ storeId: id, expenseId: id }),
+  storePayslip: z.object({ storeId: id, payslipId: id }),
   storeCashEntry: z.object({ storeId: id, entryId: id }),
   storeCategory: z.object({ storeId: id, categoryId: id }),
   storeSupplier: z.object({ storeId: id, supplierId: id }),
@@ -1247,7 +1248,8 @@ export const dailyPriceBody = z.strictObject({
 export const dateRangeQuery = z.object({ from: date.optional(), to: date.optional(), ...page });
 export const dateQuery = z.object({ date: date.optional() });
 export const expenseBody = z.strictObject({
-  category: z.enum(EXPENSE_CATEGORIES), amount: price, note: note.optional(), date: date.optional(),
+  /** `gaji` is left out: only payslips and advances write it. */
+  category: z.enum(MANUAL_EXPENSE_CATEGORIES), amount: price, note: note.optional(), date: date.optional(),
 });
 export const expense = z.object({
   id, category: z.enum(EXPENSE_CATEGORIES), amount: price, note: z.string().nullable(), date,
@@ -1345,3 +1347,53 @@ export const attendanceBody = z.strictObject({
 export const myAttendance = z.object({
   workerId: id, name: z.string(), task: z.string(), today: date, timeZone: z.string(), todayRecord: attendanceDay.nullable(), days: z.array(attendanceDay),
 });
+
+
+/* ---------- team: payroll (stage 2, PO 24 Des 2026) ---------- */
+const payKind = z.enum(PAY_KINDS);
+/** One pay rule. `amount` is rupiah for daily, weekly and monthly pay; `percentBp` is basis points (1% = 100) for profit share. */
+export const payRule = z.object({
+  kind: payKind, amount: rupiahSchema.nullable(), percentBp: z.int().nullable(), paidLeave: z.boolean(), paidSick: z.boolean(), effectiveFrom: date,
+});
+export const payRuleState = z.object({ current: payRule.nullable(), history: z.array(payRule) });
+export const payRuleBody = z.strictObject({
+  kind: payKind,
+  amount: price.optional(),
+  percentBp: z.int().min(1).max(10_000).optional(),
+  /** Leave and sick days paid like a present day. Bawaan: izin tidak, sakit ya. */
+  paidLeave: z.boolean().default(false),
+  paidSick: z.boolean().default(true),
+  /** From which day it applies; today when left out. */
+  effectiveFrom: date.optional(),
+}).superRefine((body, ctx) => {
+  if (body.kind === 'bagi_hasil') {
+    if (body.percentBp === undefined) ctx.addIssue({ code: 'custom', path: ['percentBp'], message: 'Isi persen bagi hasil.' });
+    if (body.amount !== undefined) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Bagi hasil memakai persen, bukan nominal.' });
+  } else {
+    if (body.amount === undefined) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Isi nominal gaji.' });
+    if (body.percentBp !== undefined) ctx.addIssue({ code: 'custom', path: ['percentBp'], message: 'Persen hanya untuk bagi hasil.' });
+  }
+});
+export const payLine = z.strictObject({ kind: z.enum(['bonus', 'lembur', 'potongan']), label: z.string().trim().min(1, 'Isi keterangan.').max(60), amount: price });
+export const payslipPreviewBody = z.strictObject({
+  workerId: id, from: date, to: date, lines: z.array(payLine).max(20).default([]),
+  /** The instalment of the worker's advances to take from this slip, oldest advance first. */
+  advanceDeduction: rupiahSchema.default(0),
+});
+export const payslipPayBody = payslipPreviewBody;
+export const payslipQuery = z.object({ workerId: id.optional(), from: date.optional(), to: date.optional() });
+export const payslipCounts = z.object({ hadir: z.int(), izin: z.int(), sakit: z.int(), alpa: z.int(), unrecorded: z.int(), scheduled: z.int() });
+/** A payslip. A preview has `id`, `status` and `paidAt` empty; a paid one has them and its numbers never change. */
+export const payslip = z.object({
+  id: id.nullable(), workerId: id, name: z.string(), from: date, to: date, kind: payKind,
+  base: rupiahSchema, absenceDeduction: rupiahSchema, additions: rupiahSchema, manualDeductions: rupiahSchema, advanceDeduction: rupiahSchema, total: rupiahSchema,
+  counts: payslipCounts, unpaidDays: z.int(), warnings: z.array(z.string()),
+  lines: z.array(z.object({ kind: z.enum(['gaji_pokok', 'potongan_absen', ...PAYSLIP_LINE_KINDS, 'kasbon']), label: z.string(), amount: rupiahSchema })),
+  /** What is left of the worker's advances, before this slip. */
+  advanceBalance: rupiahSchema,
+  status: z.enum(PAYSLIP_STATUSES).nullable(), paidAt: dateTime.nullable(),
+});
+export const payslipList = z.object({ items: z.array(payslip) });
+export const advanceBody = z.strictObject({ amount: price, note: z.string().trim().max(200).optional(), date: date.optional() });
+export const advance = z.object({ id, amount: rupiahSchema, balance: rupiahSchema, date, note: z.string().nullable() });
+export const advanceList = z.object({ items: z.array(advance), totalBalance: rupiahSchema });

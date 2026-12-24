@@ -1,7 +1,10 @@
-import { DEFAULT_TIMEZONE, type CASH_DIRECTIONS, type CASH_SOURCES, type EXPENSE_CATEGORIES, type PAYMENT_CHANNELS } from '@bakulanku/shared';
+import { DEFAULT_TIMEZONE, type CASH_DIRECTIONS, type CASH_SOURCES, type EXPENSE_CATEGORIES, type MANUAL_EXPENSE_CATEGORIES, type PAYMENT_CHANNELS } from '@bakulanku/shared';
 import type { RequestInput, ResponseOf } from '@/lib/api';
 
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+/** What an owner may pick when writing an expense; `gaji` is written only by payslips and advances. */
+export type ExpenseCategory = (typeof MANUAL_EXPENSE_CATEGORIES)[number];
+/** Any category a recorded expense can have, for showing it. */
+export type AnyExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type CashSource = (typeof CASH_SOURCES)[number];
 export type CashDirection = (typeof CASH_DIRECTIONS)[number];
 export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
@@ -33,7 +36,8 @@ export const CASH_CHANNEL_LABELS: Record<PaymentChannel, string> = {
   transfer: 'Transfer',
 };
 
-export function expenseCategoryLabel(category: ExpenseCategory): string {
+export function expenseCategoryLabel(category: AnyExpenseCategory): string {
+  if (category === 'gaji') return 'Gaji';
   return EXPENSE_CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category;
 }
 

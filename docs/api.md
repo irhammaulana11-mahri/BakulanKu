@@ -255,6 +255,15 @@
 | `GET /v1/merchant/stores/{storeId}/attendance/me` | Absensi saya bulan ini (pekerja dengan akun). 404 bukan_pekerja bila akun belum dihubungkan ke pekerja | `absensi.mandiri` |
 | `POST /v1/merchant/stores/{storeId}/attendance/me/clock-in` | Absen Masuk hari ini (zona waktu lapak). 409 sudah_tercatat bila hari ini sudah ada catatan | `absensi.mandiri` |
 | `POST /v1/merchant/stores/{storeId}/attendance/me/clock-out` | Absen Pulang hari ini. 409 belum_masuk bila belum Masuk | `absensi.mandiri` |
+| `GET /v1/merchant/stores/{storeId}/workers/{workerId}/pay-rule` | Aturan gaji yang berlaku dan riwayatnya (tetap bisa dibaca setelah paket turun) | `tim.kelola` |
+| `PUT /v1/merchant/stores/{storeId}/workers/{workerId}/pay-rule` | Tetapkan aturan gaji yang berlaku dari satu tanggal (riwayat tidak ditimpa; diaudit) | `tim.kelola` |
+| `POST /v1/merchant/stores/{storeId}/payslips/preview` | Hitung slip gaji satu periode tanpa menyimpan. 409 aturan_belum_ada, 400 periode_belum_selesai | `tim.kelola` |
+| `POST /v1/merchant/stores/{storeId}/payslips` | Bayar slip: angka dibekukan, satu pengeluaran gaji dan satu kas keluar dalam satu transaksi. 409 sudah_dibayar, periode_beririsan, kasbon_melebihi_sisa | `tim.kelola` |
+| `GET /v1/merchant/stores/{storeId}/payslips` | Slip gaji yang sudah dibayar atau dibatalkan, terbaru dulu (tetap bisa dibaca setelah paket turun) | `tim.kelola` |
+| `POST /v1/merchant/stores/{storeId}/payslips/{payslipId}/cancel` | Batalkan slip dibayar: kas pembalik, sisa kasbon kembali (pemilik, diaudit) | `kas.koreksi` |
+| `GET /v1/merchant/stores/{storeId}/workers/{workerId}/advances` | Kasbon seorang pekerja dan sisanya | `tim.kelola` |
+| `POST /v1/merchant/stores/{storeId}/workers/{workerId}/advances` | Beri kasbon: tercatat sebagai pengeluaran gaji dan kas keluar; sisanya dipotong lewat slip | `tim.kelola` |
+| `GET /v1/merchant/stores/{storeId}/payslips/me` | Slip gaji saya yang sudah dibayar (pekerja dengan akun). 404 bukan_pekerja bila akun belum dihubungkan | `absensi.mandiri` |
 
 ## Harga harian
 
