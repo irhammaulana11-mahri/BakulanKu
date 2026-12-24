@@ -3,7 +3,7 @@
  * stock, cost of goods and status are written in one database transaction.
  */
 import { schema as s, type Transaction } from '@bakulanku/db';
-import { canTransition, costOfStock, formatStock, orderCompletedMessage, parseStock, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
+import { canTransition, costOfStock, formatStock, orderCompletedMessage, parseStock, recipeCost, recipeQuantity, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler, Services } from './auth';
@@ -20,31 +20,62 @@ export interface PickupDeps extends StoreDeps {
 type PickupBody = z.infer<typeof apiSchema.pickupBody>;
 type Order = typeof s.orders.$inferSelect;
 
-/** Takes the sold goods out of stock and records what each line cost, by weighted average. With `itemIds`, only those lines are taken. */
+/**
+ * Takes the sold goods out of stock and records what each line cost, by weighted average. With `itemIds`, only those lines are taken.
+ * A menu with a recipe takes its ingredients instead of itself: one outgoing movement per ingredient, and the line's cost is what they
+ * cost together, or unknown (null) when any of them has no stock or no value to average. Stock may go below zero: nothing here refuses a sale.
+ */
 export async function takeFromStock(tx: Transaction, order: Order, userId: string, itemIds?: string[]) {
   const lines = await tx.select({ item: s.orderItems, tracksStock: s.products.tracksStock }).from(s.orderItems)
     .innerJoin(s.products, eq(s.products.id, s.orderItems.productId))
     .where(and(eq(s.orderItems.orderId, order.id), eq(s.orderItems.status, 'tersedia'),
       ...(itemIds ? [inArray(s.orderItems.id, itemIds)] : [])));
-  const sold = lines.filter((l) => l.tracksStock && Number(l.item.finalQuantity) > 0);
+  const taken = lines.filter((l) => Number(l.item.finalQuantity) > 0);
+  const recipes = taken.length === 0 ? [] : await tx.select().from(s.recipeItems)
+    .where(inArray(s.recipeItems.productId, taken.map((l) => l.item.productId!)));
+  const sold = taken.filter((l) => l.tracksStock || recipes.some((r) => r.productId === l.item.productId));
   if (sold.length === 0) return;
   // Everyone who changes stock for an order locks these rows in product order.
+  const toLock = new Set<string>();
+  for (const { item } of sold) {
+    const parts = recipes.filter((r) => r.productId === item.productId);
+    if (parts.length === 0) toLock.add(item.productId!);
+    for (const part of parts) toLock.add(part.ingredientId);
+  }
   await tx.select({ id: s.productStock.productId }).from(s.productStock)
-    .where(inArray(s.productStock.productId, sold.map((l) => l.item.productId!)))
+    .where(inArray(s.productStock.productId, [...toLock]))
     .orderBy(asc(s.productStock.productId)).for('update');
 
   for (const { item } of sold) {
     const productId = item.productId!;
-    const [balance] = await tx.select().from(s.productStock).where(eq(s.productStock.productId, productId));
     const quantity = toBaseQuantity(trimDecimal(item.finalQuantity!), trimDecimal(item.unitContent));
-    // Unknown (null), not zero, when the books hold no stock or no value to average.
-    const known = balance!.value > 0 && parseStock(balance!.onHand) > 0n;
-    const cost = known ? costOfStock(balance!.value, balance!.onHand, quantity) : null;
-    await tx.insert(s.stockMovements).values({
-      storeId: order.storeId, productId, kind: 'keluar', quantity: formatStock(-parseStock(quantity)),
-      value: -(cost ?? 0), orderItemId: item.id, recordedBy: userId,
-    });
-    await tx.insert(s.orderItemCosts).values({ orderItemId: item.id, storeId: order.storeId, cost });
+    const parts = recipes.filter((r) => r.productId === productId);
+    if (parts.length === 0) {
+      const [balance] = await tx.select().from(s.productStock).where(eq(s.productStock.productId, productId));
+      // Unknown (null), not zero, when the books hold no stock or no value to average.
+      const known = balance!.value > 0 && parseStock(balance!.onHand) > 0n;
+      const cost = known ? costOfStock(balance!.value, balance!.onHand, quantity) : null;
+      await tx.insert(s.stockMovements).values({
+        storeId: order.storeId, productId, kind: 'keluar', quantity: formatStock(-parseStock(quantity)),
+        value: -(cost ?? 0), orderItemId: item.id, recordedBy: userId,
+      });
+      await tx.insert(s.orderItemCosts).values({ orderItemId: item.id, storeId: order.storeId, cost });
+      continue;
+    }
+    const costs: Array<{ quantity: string; onHand: string; value: number }> = [];
+    for (const part of parts) {
+      const used = recipeQuantity(quantity, trimDecimal(part.quantity));
+      if (used === null) continue;
+      const [balance] = await tx.select().from(s.productStock).where(eq(s.productStock.productId, part.ingredientId));
+      const onHand = trimDecimal(balance!.onHand);
+      costs.push({ quantity: used, onHand, value: balance!.value });
+      const cost = balance!.value > 0 && parseStock(onHand) > 0n ? costOfStock(balance!.value, onHand, used) : 0;
+      await tx.insert(s.stockMovements).values({
+        storeId: order.storeId, productId: part.ingredientId, kind: 'keluar', quantity: formatStock(-parseStock(used)),
+        value: -cost, orderItemId: item.id, recordedBy: userId,
+      });
+    }
+    await tx.insert(s.orderItemCosts).values({ orderItemId: item.id, storeId: order.storeId, cost: recipeCost(costs) });
   }
 }
 

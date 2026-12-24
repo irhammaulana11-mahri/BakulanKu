@@ -52,15 +52,20 @@ export async function recomputeBillTotal(tx: Transaction, orderId: string) {
  * product that keeps no stock has no movement to reverse and is only marked.
  */
 export async function returnLineToStock(tx: Transaction, storeId: string, itemId: string, userId: string, reason: string) {
-  const [out] = await tx.select({ movement: s.stockMovements }).from(s.stockMovements)
-    .where(and(eq(s.stockMovements.orderItemId, itemId), eq(s.stockMovements.kind, 'keluar')));
-  if (out) {
+  // A menu line took several ingredients; each of them comes back, in product order like every stock change.
+  const out = await tx.select({ movement: s.stockMovements }).from(s.stockMovements)
+    .where(and(eq(s.stockMovements.orderItemId, itemId), eq(s.stockMovements.kind, 'keluar')))
+    .orderBy(asc(s.stockMovements.productId));
+  if (out.length > 0) {
     // Stock rows are locked by whoever changes them; a second lock on a row this request already holds costs nothing.
-    await tx.select({ id: s.productStock.productId }).from(s.productStock).where(eq(s.productStock.productId, out.movement.productId)).for('update');
-    await tx.insert(s.stockMovements).values({
-      storeId, productId: out.movement.productId, kind: 'penyesuaian', quantity: trimDecimal(out.movement.quantity).replace('-', ''),
-      value: -out.movement.value, reason, recordedBy: userId,
-    });
+    await tx.select({ id: s.productStock.productId }).from(s.productStock)
+      .where(inArray(s.productStock.productId, out.map((o) => o.movement.productId))).orderBy(asc(s.productStock.productId)).for('update');
+    for (const { movement } of out) {
+      await tx.insert(s.stockMovements).values({
+        storeId, productId: movement.productId, kind: 'penyesuaian', quantity: trimDecimal(movement.quantity).replace('-', ''),
+        value: -movement.value, reason, recordedBy: userId,
+      });
+    }
   }
   await tx.update(s.orderItems).set({ status: 'dibatalkan', finalQuantity: '0', finalSubtotal: 0 }).where(eq(s.orderItems.id, itemId));
 }
