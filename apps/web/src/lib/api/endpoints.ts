@@ -253,6 +253,8 @@ export const endpoints = {
   updateProduct: {
     method: 'PATCH', path: `${M}/products/:productId`, params: s.params.storeProduct, body: s.productPatchBody, response: s.product,
   },
+  getRecipe: { method: 'GET', path: `${M}/products/:productId/recipe`, params: s.params.storeProduct, response: s.recipe },
+  setRecipe: { method: 'PUT', path: `${M}/products/:productId/recipe`, params: s.params.storeProduct, body: s.recipeBody, response: s.recipe },
   putProductPhoto: {
     method: 'PUT', path: `${M}/products/:productId/photo`, params: s.params.storeProduct, body: s.productPhotoBody, response: s.productPhotoSaved,
   },

@@ -712,6 +712,8 @@ export const productBody = z.strictObject({
   barcode: barcode.optional(),
   /** Always on for packaged goods. */
   tracksStock: z.boolean().optional(),
+  /** Raw material of a recipe: kept in stock, never sold, not counted in the plan's product limit. Forces stock tracking on. */
+  isIngredient: z.boolean().optional(),
   initialStock: stockQuantitySchema.optional(),
   minStock: stockQuantitySchema.optional(),
   /** Bigger units such as renceng, dus or sak. */
@@ -733,6 +735,7 @@ export const productPatchBody = z.strictObject({
   isActive: z.boolean(),
   inStock: z.boolean(),
   tracksStock: z.boolean(),
+  isIngredient: z.boolean(),
   minStock: stockQuantitySchema.nullable(),
   /** With `id` changes that unit, without adds one. Units are switched off, never deleted. */
   units: z.array(unitBody.extend({ id: id.optional(), isActive: z.boolean().optional() })).max(10),
@@ -741,13 +744,19 @@ export const productPatchBody = z.strictObject({
   .refine((p) => unitNamesDiffer(p.units), DUPLICATE_UNIT)
   .refine((p) => p.kind === undefined || p.price !== undefined, 'Isi harga saat mengganti jenis barang');
 
+/** What the list holds: goods that are sold, raw materials of recipes, or both (stock, purchases and stock-takes want both). */
+export const PRODUCT_LIST_TYPES = ['sale', 'ingredient', 'all'] as const;
 export const productQuery = z.object({
-  categoryId: id.optional(), q: z.string().trim().max(60).optional(), barcode: barcode.optional(), ...page,
+  categoryId: id.optional(), q: z.string().trim().max(60).optional(), barcode: barcode.optional(),
+  type: z.enum(PRODUCT_LIST_TYPES).default('all'), ...page,
 });
 export const product = z.object({
   id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), unit: z.string(),
   barcode: z.string().nullable(), isActive: z.boolean(), inStock: z.boolean(), isTobacco: z.boolean(),
   tracksStock: z.boolean(),
+  isIngredient: z.boolean(),
+  /** How many ingredients the recipe of this menu has; 0 for a product without one. */
+  recipeCount: z.int().min(0),
   /** The photo's id: part of its address, so a new photo is a new address. Null without a photo. */
   photoId: id.nullable(),
   /** In base units; may be negative. Null if untracked or without `stok.lihat`. */
@@ -757,6 +766,22 @@ export const product = z.object({
   units: z.array(z.object({ ...productUnitFields, price: price.nullable(), isActive: z.boolean() })),
 });
 export const productList = list(product);
+
+/** The recipe of a menu: what one base unit of it uses of each ingredient, in the ingredient's base unit. */
+const recipeAmount = stockQuantitySchema.refine((value) => Number(value) > 0, 'Takaran harus lebih dari nol.');
+export const recipeBody = z.strictObject({
+  items: z.array(z.strictObject({ ingredientId: id, quantity: recipeAmount })).max(30)
+    .refine((items) => new Set(items.map((item) => item.ingredientId)).size === items.length, 'Satu bahan hanya boleh sekali dalam resep.'),
+});
+export const recipe = z.object({
+  items: z.array(z.object({
+    ingredientId: id, ingredientName: z.string(), unit: z.string(), quantity: stockQuantitySchema,
+    /** What this amount costs now at the weighted average of the ingredient; null while the ingredient was never bought. */
+    cost: rupiahSchema.nullable(),
+  })),
+  /** The cost of one base unit of the menu; null if any ingredient has no cost yet. */
+  estimatedCost: rupiahSchema.nullable(),
+});
 
 /** The photo travels as base64 in JSON (about a third larger than the file); the server decodes it and checks the bytes. */
 export const productPhotoBody = z.strictObject({

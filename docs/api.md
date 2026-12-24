@@ -216,6 +216,8 @@
 | `GET /v1/merchant/stores/{storeId}/products` | Daftar produk, bisa dicari atau lewat barcode | `produk.lihat` |
 | `POST /v1/merchant/stores/{storeId}/products` | Tambah produk (paket Pemula maksimal 100) | `produk.ubah` |
 | `PATCH /v1/merchant/stores/{storeId}/products/{productId}` | Ubah produk dan satuannya | `produk.ubah` |
+| `GET /v1/merchant/stores/{storeId}/products/{productId}/recipe` | Resep menu: bahan, takaran per satuan dasar, dan perkiraan HPP | `produk.lihat` |
+| `PUT /v1/merchant/stores/{storeId}/products/{productId}/recipe` | Ganti seluruh resep menu (daftar kosong menghapusnya). Hanya bahan baku; menu tidak boleh melacak stok sendiri | `produk.ubah` |
 | `PUT /v1/merchant/stores/{storeId}/products/{productId}/photo` | Pasang atau ganti foto produk (JPEG atau WebP, maksimal 400 KB, boleh tidak ada) | `produk.ubah` |
 | `DELETE /v1/merchant/stores/{storeId}/products/{productId}/photo` | Hapus foto produk | `produk.ubah` |
 | `GET /v1/merchant/stores/{storeId}/products/{productId}/photo/{photoId}` | Foto produk (alamatnya berubah bila fotonya diganti) | `produk.lihat` |
