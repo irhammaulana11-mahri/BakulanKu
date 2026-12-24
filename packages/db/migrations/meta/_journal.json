@@ -456,6 +456,13 @@
       "when": 1799159813972,
       "tag": "0064_kategori_operasional",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1799159814972,
+      "tag": "0065_resep_bahan_baku",
+      "breakpoints": true
     }
   ]
 }

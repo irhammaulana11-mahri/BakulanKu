@@ -276,6 +276,8 @@ export const products = pgTable('produk', {
   barcode: text('barcode'),
   tobacco: boolean('tembakau').notNull().default(false),
   tracksStock: boolean('lacak_stok').notNull().default(false),
+  /** Migration 0065: raw material of a recipe. Bought and counted like any product, never sold, and not part of the plan's product limit. */
+  isIngredient: boolean('bahan_baku').notNull().default(false),
   isActive: boolean('aktif').notNull().default(true),
   inStock: boolean('stok_tersedia').notNull().default(true),
   sortOrder: integer('urutan').notNull().default(0),
@@ -287,6 +289,27 @@ export const products = pgTable('produk', {
   index('produk_toko_idx').on(t.storeId),
   check('produk_satuan_rapi', sql`${t.unit} = lower(trim(${t.unit})) AND length(${t.unit}) BETWEEN 1 AND 20`),
   check('kemasan_lacak_stok', sql`${t.kind} <> 'kemasan' OR ${t.tracksStock}`),
+  check('bahan_baku_lacak_stok', sql`NOT ${t.isIngredient} OR ${t.tracksStock}`),
+  check('bahan_baku_tembakau', sql`NOT (${t.isIngredient} AND ${t.tobacco})`),
+]);
+
+/** Migration 0065: what one base unit of a menu uses of an ingredient, in the ingredient's base unit. Working data: rewritten when the recipe changes. */
+export const recipeItems = pgTable('resep_item', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  productId: uuid('produk_id').notNull(),
+  ingredientId: uuid('bahan_id').notNull(),
+  quantity: stockQuantity('jumlah').notNull(),
+  createdAt: createdAt(),
+  updatedAt: timestamp('diperbarui_pada', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'resep_produk_fk', columns: [t.productId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  foreignKey({ name: 'resep_bahan_fk', columns: [t.ingredientId, t.storeId], foreignColumns: [products.id, products.storeId] }),
+  unique('resep_satu_bahan').on(t.storeId, t.productId, t.ingredientId),
+  index('resep_produk_idx').on(t.storeId, t.productId),
+  index('resep_bahan_idx').on(t.storeId, t.ingredientId),
+  check('resep_beda_produk', sql`${t.productId} <> ${t.ingredientId}`),
+  check('resep_jumlah', sql`${t.quantity} > 0`),
 ]);
 
 /**
@@ -502,7 +525,7 @@ export const stockMovements = pgTable('stok_mutasi', {
   foreignKey({ name: 'mutasi_opname_fk', columns: [t.stockTakeId, t.storeId], foreignColumns: [stockTakes.id, stockTakes.storeId] }),
   unique('mutasi_id_toko').on(t.id, t.storeId),
   unique('mutasi_idempotensi').on(t.storeId, t.idempotencyKey),
-  uniqueIndex('mutasi_sekali_per_item').on(t.orderItemId).where(sql`jenis = 'keluar'`),
+  uniqueIndex('mutasi_sekali_per_item').on(t.orderItemId, t.productId).where(sql`jenis = 'keluar'`),
   index('mutasi_produk_idx').on(t.storeId, t.productId, t.createdAt),
   check('mutasi_arah', sql`${t.quantity} <> 0
     AND (${t.kind} <> 'masuk' OR ${t.quantity} > 0)
