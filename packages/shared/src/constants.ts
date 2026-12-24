@@ -6,7 +6,12 @@ export const ORDER_SOURCES = ['web', 'whatsapp', 'aplikasi', 'kasir'] as const;
 export const ORDER_ITEM_STATUSES = ['tersedia', 'habis', 'diganti', 'dibatalkan'] as const;
 /** The buyer's answer on a substitute line. */
 export const SUBSTITUTE_ANSWERS = ['menunggu', 'disetujui', 'ditolak'] as const;
-export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
+export const EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya', 'gaji'] as const;
+/** What an owner may pick when writing an expense by hand: `gaji` is written only by payslips and advances. */
+export const MANUAL_EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', 'sewa_lapak', 'lainnya'] as const;
+export const PAY_KINDS = ['harian', 'mingguan', 'bulanan', 'bagi_hasil'] as const;
+export const PAYSLIP_STATUSES = ['dibayar', 'dibatalkan'] as const;
+export const PAYSLIP_LINE_KINDS = ['bonus', 'lembur', 'potongan'] as const;
 export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
 export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;
 /** What a product photo may be: the app shrinks it on the phone, the server refuses anything else (bytes, not only the name). */

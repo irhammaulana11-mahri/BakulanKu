@@ -4,6 +4,7 @@ export * from './messages';
 export * from './money';
 export * from './order-status';
 export * from './permissions';
+export * from './payroll';
 export * from './phone';
 export * from './plans';
 export * from './pricing';
