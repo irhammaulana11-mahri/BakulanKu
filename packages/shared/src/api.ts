@@ -1044,15 +1044,19 @@ export const waGatewayBody = z.strictObject({
 });
 
 /* ---------- further stalls (feature 6) ---------- */
-export const stallBody = z.strictObject({
-  name, marketId: id, goodsCategory: z.enum(GOODS_CATEGORIES),
+const stallFields = {
+  name, goodsCategory: z.enum(GOODS_CATEGORIES),
   /** Stall number in the market. */
   stall: z.string().trim().min(1).max(40).optional(),
   /** Defaults to the main stall's number. */
   phone: phoneSchema.optional(),
   /** Link of the stall; made from the name when left out. */
   slug: slugSchema.optional(),
-});
+};
+/** A listed location (`marketId`), or one the owner types because it is not listed (`customMarketName` and `customMarketCity`): never both, never neither. */
+export const stallByMarketId = z.strictObject({ ...stallFields, marketId: id });
+export const stallByCustomMarket = z.strictObject({ ...stallFields, customMarketName: typedMarketText, customMarketCity: typedMarketText });
+export const stallBody = z.union([stallByMarketId, stallByCustomMarket]);
 export const stallItem = z.object({ storeId: id, slug: z.string(), name: z.string(), isMain: z.boolean(), asleep: z.boolean() });
 /** `limit` is how many stalls the plan allows now, the main stall included. */
 export const stallList = z.object({ items: z.array(stallItem), limit: z.int() });

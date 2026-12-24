@@ -857,3 +857,11 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Tes: `apps/web/test/signed-in.test.ts`, `apps/web/e2e/arahkan-peran.spec.ts`; mock `GET /v1/me` di `login.spec.ts` dan `admin-masuk.spec.ts` kini 401 sampai kode diterima.
 
 - **2026-12-24 (BK-FE / Unslop Polish)**: Merapikan detail UI lintas area (`apps/web/src`): menghapus label `uppercase tracking-wider`/`tracking-widest` dan menurunkan bobot berlebih (`font-extrabold` -> `font-semibold`/`font-bold`) di shell admin/pedagang, tabel, backup, error/404, dan POS; mengganti `transition-all` dan `shadow-lg` berlebih menjadi transisi spesifik (`transition-colors`/`transition-[width]`) serta `shadow-md`; menghapus `animate-pulse` placeholder peta di `/cari` dan `cart-sheet`; serta menenangkan eyebrow hero dan kartu fitur statis di `apps/web/src/app/page.tsx`.
+
+## Lokasi manual saat tambah lapak (24 Des 2026, disetujui PO)
+
+- Pemilik Juragan yang menambah lapak boleh memilih "Lokasi belum terdaftar (isi manual)" dan mengetik nama dan kota. Tidak menunggu admin.
+- Migrasi 0060: fungsi `cari_atau_buat_lokasi_pemilik(p_induk, p_nama, p_kota)`. Memakai lokasi yang sudah ada dengan nama dan kota yang sama (huruf besar kecil dan spasi berlebih diabaikan), atau membuatnya dan mencatat `pasar.dibuat` di audit_log. Hanya pemilik lapak utama yang aktif. Batas 5 lokasi baru per pemilik; lewat itu fungsi mengembalikan NULL dan API menjawab 409 `batas_lokasi`.
+- Kontrak: `POST /v1/merchant/stores/{storeId}/stalls` menerima `marketId` atau `customMarketName` dengan `customMarketCity`, tidak keduanya (sama seperti pendaftaran).
+- Tes: `packages/db/test/lokasi-pemilik.test.ts`, `apps/api/test/stalls.test.ts`, `apps/web/e2e/lapak.spec.ts`.
+- Berikutnya di cabang terpisah: jenis dagangan lebih luas (perluasan enum `jenis_dagangan`).

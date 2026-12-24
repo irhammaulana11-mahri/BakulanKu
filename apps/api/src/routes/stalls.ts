@@ -87,11 +87,21 @@ export function stallHandlers(deps: StoreDeps): Record<string, Handler> {
         if (1 + existing.length >= limitsFor(store, deps.now()).stalls) {
           return refuse(409, 'batas_lapak', 'Paket Anda sampai 3 lapak, dan semuanya sudah terpakai.');
         }
-        const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
-        if (!market) return refuse(404, 'pasar_tidak_ada', 'Lokasi tidak ditemukan.');
+        // A listed location, or one the owner typed: the database reuses the same name and city or makes it, in this transaction.
+        let marketId: string;
+        if ('marketId' in body) {
+          const [market] = await tx.select({ id: s.markets.id }).from(s.markets).where(eq(s.markets.id, body.marketId));
+          if (!market) return refuse(404, 'pasar_tidak_ada', 'Lokasi tidak ditemukan.');
+          marketId = market.id;
+        } else {
+          const made = await tx.execute(sql`select cari_atau_buat_lokasi_pemilik(${store.storeId}::uuid, ${body.customMarketName}, ${body.customMarketCity}) as id`);
+          const madeId = (made.rows[0] as { id: string | null }).id;
+          if (!madeId) return refuse(409, 'batas_lokasi', 'Anda sudah menambah 5 lokasi baru. Pilih lokasi dari daftar, atau hubungi admin untuk menambah lokasi lain.');
+          marketId = madeId;
+        }
 
         const slug = body.slug ?? slugFromName(body.name);
-        const result = await tx.execute(sql`select buat_lapak_tambahan(${store.storeId}::uuid, ${slug}, ${body.name}, ${body.marketId}::uuid,
+        const result = await tx.execute(sql`select buat_lapak_tambahan(${store.storeId}::uuid, ${slug}, ${body.name}, ${marketId}::uuid,
           ${body.stall ?? null}, ${body.goodsCategory}, ${body.phone ?? main!.phone}) as id`);
         const newId = (result.rows[0] as { id: string }).id;
         const [created] = await tx.select({ slug: s.stores.slug, name: s.stores.name }).from(s.stores).where(eq(s.stores.id, newId));

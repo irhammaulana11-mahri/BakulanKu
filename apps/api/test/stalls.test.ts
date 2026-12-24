@@ -111,6 +111,66 @@ describe('adding a stall', () => {
   });
 });
 
+describe('adding a stall at a location that is not listed', () => {
+  const typed = async (store: Store, name: string, city: string, extra: object = {}) => {
+    const { marketId: _unused, ...rest } = await body(extra);
+    return h.request('POST', U(store, '/stalls'), store.cookie, { ...rest, customMarketName: name, customMarketCity: city });
+  };
+  const marketsNamed = async (name: string) => (await db().select().from(h.s.markets)).filter((m) => m.name === name);
+
+  it('makes the location and the stall together, and the owner finds the location in the list afterwards', async () => {
+    const A = await main();
+    const res = await typed(A, 'Ruko Melati Baru', 'Kraksaan');
+    expect(res.statusCode).toBe(201);
+    const [market] = await marketsNamed('Ruko Melati Baru');
+    expect(market).toMatchObject({ city: 'Kraksaan' });
+    const [row] = await db().select().from(h.s.stores).where(eq(h.s.stores.id, res.json().storeId));
+    expect(row!.marketId).toBe(market!.id);
+    const listed = (await h.request('GET', '/v1/markets', A.cookie)).json().items as { name: string }[];
+    expect(listed.map((m) => m.name)).toContain('Ruko Melati Baru');
+  });
+
+  it('uses the location that exists for the same name and city, however it is typed', async () => {
+    const A = await main();
+    expect((await typed(A, 'Pasar Ketik Dua', 'Kota Ketik')).statusCode).toBe(201);
+    expect((await typed(A, '  PASAR ketik   dua ', 'kota ketik')).statusCode).toBe(201);
+    expect(await marketsNamed('Pasar Ketik Dua')).toHaveLength(1);
+  });
+
+  it('refuses a name or city that is too short, and both a listed market and a typed one together', async () => {
+    const A = await main();
+    expect((await typed(A, 'X', 'Kota')).statusCode).toBe(400);
+    expect((await typed(A, 'Lokasi Pendek', 'K')).statusCode).toBe(400);
+    const both = await h.request('POST', U(A, '/stalls'), A.cookie, { ...(await body()), customMarketName: 'Lokasi Dobel', customMarketCity: 'Kota' });
+    expect(both.statusCode).toBe(400);
+    expect(await marketsNamed('Lokasi Dobel')).toHaveLength(0);
+  });
+
+  it('makes no location when the stall is refused, and an employee or a smaller plan cannot make one', async () => {
+    const A = await main();
+    expect((await add(A)).statusCode).toBe(201);
+    expect((await add(A)).statusCode).toBe(201);
+    expect((await typed(A, 'Lokasi Penuh', 'Kota')).statusCode).toBe(409);
+    expect(await marketsNamed('Lokasi Penuh')).toHaveLength(0);
+    const small = await main('pedagang');
+    expect((await typed(small, 'Lokasi Kecil', 'Kota')).statusCode).toBe(403);
+    expect(await marketsNamed('Lokasi Kecil')).toHaveLength(0);
+  });
+
+  it('stops after five new locations from one owner with a clear message, the refusal audited', async () => {
+    const A = await main();
+    // Five locations are made straight in the database for this owner, as five earlier additions would have.
+    for (const name of [1, 2, 3, 4, 5].map((i) => `Lokasi Batas ${n}-${i}`)) {
+      await db().insert(h.s.markets).values({ name, city: 'Kota' });
+      await db().insert(h.s.auditLogs).values({ actorUserId: A.owner.id, actorRole: 'pemilik', action: 'pasar.dibuat', category: 'pengaturan', storeId: A.storeId, objectType: 'pasar', objectId: name, result: 'berhasil' });
+    }
+    const res = await typed(A, 'Lokasi Keenam', 'Kota');
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'batas_lokasi']);
+    expect(await marketsNamed('Lokasi Keenam')).toHaveLength(0);
+    expect(await audits(A, 'ditolak')).toHaveLength(1);
+  });
+});
+
 describe('a further stall and the plan', () => {
   it('gives its employee the main stall\'s plan, without access to the main stall', async () => {
     const A = await main();

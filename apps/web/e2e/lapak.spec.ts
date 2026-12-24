@@ -54,6 +54,27 @@ test('adding a stall checks the form, then sends it', async ({ page }) => {
   await expect.poll(() => sent).toEqual({ name: 'Lapak Dua', marketId: id(300), goodsCategory: 'sembako', stall: 'B-12' });
 });
 
+test('a location that is not listed is typed by name and city and sent instead of a market id', async ({ page }) => {
+  let sent: unknown;
+  await mockApi(page, routes([stall(MAIN, 'Lapak Satu', null)], {
+    [`POST ${storePath('/stalls')}`]: (request: Request) => { sent = request.postDataJSON(); return { status: 201, body: { storeId: SECOND, slug: 'lapak-dua', name: 'Lapak Dua', isMain: false, asleep: false } }; },
+  }));
+  await page.goto('/pedagang/lainnya');
+  await page.getByRole('button', { name: 'Tambah lapak' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Tambah lapak' });
+  await sheet.getByLabel('Nama lapak').fill('Lapak Dua');
+  await sheet.getByRole('button', { name: 'Lokasi', exact: true }).click();
+  await sheet.getByRole('option', { name: 'Lokasi belum terdaftar (isi manual)' }).click();
+  await sheet.getByLabel('Jenis dagangan').selectOption({ label: 'Sembako' });
+  await sheet.getByRole('button', { name: 'Simpan lapak' }).click();
+  await expect(sheet.getByText('Isi nama lokasi, paling sedikit 2 huruf.')).toBeVisible();
+  await expect(sheet.getByText('Isi kota atau kabupaten, paling sedikit 2 huruf.')).toBeVisible();
+  await sheet.getByLabel('Nama lokasi').fill('Ruko Melati');
+  await sheet.getByLabel('Kota / kabupaten').fill('Kraksaan');
+  await sheet.getByRole('button', { name: 'Simpan lapak' }).click();
+  await expect.poll(() => sent).toEqual({ name: 'Lapak Dua', goodsCategory: 'sembako', customMarketName: 'Ruko Melati', customMarketCity: 'Kraksaan' });
+});
+
 test('a full plan says so, a non-Juragan owner sees the plan hint, and an employee sees no stall controls', async ({ page }) => {
   await mockApi(page, routes([stall(MAIN, 'Lapak Satu', null)], {
     [`GET ${storePath('/stalls')}`]: () => ({ items: [1, 2, 3].map((n) => ({ storeId: n === 1 ? MAIN : id(n), slug: `l-${n}`, name: `L ${n}`, isMain: n === 1, asleep: false })), limit: 3 }),

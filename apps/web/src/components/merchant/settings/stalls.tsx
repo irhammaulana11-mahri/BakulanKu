@@ -17,11 +17,12 @@ import { storePlan } from '@/lib/merchant/access';
 import { GOODS_LABELS } from '@/lib/goods';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
+import { OTHER_MARKET } from '@/lib/registration-form';
 import { UpgradeHint } from '../upgrade-hint';
 import { useMerchantStore } from '../merchant-store';
 
-interface Form { name: string; stall: string; marketId: string; goodsCategory: string; phone: string }
-const blank = (): Form => ({ name: '', stall: '', marketId: '', goodsCategory: '', phone: '' });
+interface Form { name: string; stall: string; marketId: string; customMarketName: string; customMarketCity: string; goodsCategory: string; phone: string }
+const blank = (): Form => ({ name: '', stall: '', marketId: '', customMarketName: '', customMarketCity: '', goodsCategory: '', phone: '' });
 
 function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; storeId: string; onSaved: (newStoreId: string) => void }) {
   const formId = useId();
@@ -39,7 +40,10 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
     event.preventDefault();
     const found: Partial<Record<keyof Form, string>> = {};
     if (form.name.trim().length < 2) found.name = 'Isi nama lapak, paling sedikit 2 huruf.';
+    const typed = form.marketId === OTHER_MARKET;
     if (!form.marketId) found.marketId = 'Pilih lokasi.';
+    if (typed && form.customMarketName.trim().length < 2) found.customMarketName = 'Isi nama lokasi, paling sedikit 2 huruf.';
+    if (typed && form.customMarketCity.trim().length < 2) found.customMarketCity = 'Isi kota atau kabupaten, paling sedikit 2 huruf.';
     if (!form.goodsCategory) found.goodsCategory = 'Pilih jenis dagangan.';
     if (form.phone.trim() && !phoneSchema.safeParse(form.phone).success) found.phone = 'Nomor WhatsApp tidak valid. Contoh: 081234567890.';
     setErrors(found);
@@ -49,7 +53,10 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
     setSubmitError(null);
     try {
       const created = await api.request('addStall', { params: { storeId }, body: {
-        name: form.name.trim(), marketId: form.marketId, goodsCategory: form.goodsCategory as (typeof GOODS_CATEGORIES)[number],
+        name: form.name.trim(), goodsCategory: form.goodsCategory as (typeof GOODS_CATEGORIES)[number],
+        ...(typed
+          ? { customMarketName: form.customMarketName.trim(), customMarketCity: form.customMarketCity.trim() }
+          : { marketId: form.marketId }),
         ...(form.stall.trim() ? { stall: form.stall.trim() } : {}),
         ...(form.phone.trim() ? { phone: normalizePhone(form.phone.trim()) } : {}),
       } });
@@ -91,7 +98,19 @@ function AddStall({ open, onOpenChange, storeId, onSaved }: { open: boolean; onO
         {markets.error ? <ErrorBlock error={markets.error} onRetry={markets.reload} retrying={markets.loading} /> : null}
         <SearchDropdown label="Lokasi" labelClassName="text-base" value={form.marketId} onChange={set('marketId')} error={errors.marketId}
           placeholder={markets.data ? 'Pilih lokasi…' : 'Memuat lokasi…'} searchPlaceholder="Cari nama lokasi atau kota…"
-          options={(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))} />
+          emptyText="Lokasi tidak ditemukan. Pilih “Lokasi belum terdaftar” di bawah."
+          options={[
+            ...(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` })),
+            { value: OTHER_MARKET, label: 'Lokasi belum terdaftar (isi manual)', alwaysShow: true },
+          ]} />
+        {form.marketId === OTHER_MARKET ? (
+          <div className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4">
+            <TextField subtle label="Nama lokasi" placeholder="Contoh: Pasar Wage atau Jalan Raya Kraksaan" value={form.customMarketName} error={errors.customMarketName}
+              maxLength={80} onChange={(e) => set('customMarketName')(e.target.value)} />
+            <TextField subtle label="Kota / kabupaten" placeholder="Contoh: Banyumas" value={form.customMarketCity} error={errors.customMarketCity}
+              maxLength={80} onChange={(e) => set('customMarketCity')(e.target.value)} />
+          </div>
+        ) : null}
         <SelectField label="Jenis dagangan" value={form.goodsCategory} onChange={set('goodsCategory')} error={errors.goodsCategory}
           options={[{ value: '', label: 'Pilih jenis dagangan' }, ...GOODS_CATEGORIES.map((c) => ({ value: c, label: GOODS_LABELS[c] }))]} />
         <TextField subtle label="Patokan atau nomor lapak" optional placeholder="Contoh: B-12 atau depan Alfamart" value={form.stall} maxLength={40} onChange={(e) => set('stall')(e.target.value)} />

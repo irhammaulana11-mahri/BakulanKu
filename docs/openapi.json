@@ -74343,50 +74343,106 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 80
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "goodsCategory": {
+                        "type": "string",
+                        "enum": [
+                          "sayur_buah",
+                          "daging_ikan",
+                          "sembako",
+                          "bumbu_rempah",
+                          "lainnya"
+                        ]
+                      },
+                      "stall": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 60,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "marketId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "goodsCategory",
+                      "marketId"
+                    ],
+                    "additionalProperties": false
                   },
-                  "marketId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "goodsCategory": {
-                    "type": "string",
-                    "enum": [
-                      "sayur_buah",
-                      "daging_ikan",
-                      "sembako",
-                      "bumbu_rempah",
-                      "lainnya"
-                    ]
-                  },
-                  "stall": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "phone": {
-                    "type": "string",
-                    "maxLength": 30
-                  },
-                  "slug": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 60,
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "goodsCategory": {
+                        "type": "string",
+                        "enum": [
+                          "sayur_buah",
+                          "daging_ikan",
+                          "sembako",
+                          "bumbu_rempah",
+                          "lainnya"
+                        ]
+                      },
+                      "stall": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 60,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "customMarketName": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      "customMarketCity": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "goodsCategory",
+                      "customMarketName",
+                      "customMarketCity"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "name",
-                  "marketId",
-                  "goodsCategory"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
