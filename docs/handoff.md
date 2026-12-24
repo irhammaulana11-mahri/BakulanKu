@@ -874,3 +874,5 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Belum ada kolom teks bebas untuk "Lainnya" (tidak termasuk persetujuan PO).
 
 - **2026-12-24 (BK-FE / Mobile Header & StatCard Fix)**: Memperbaiki tata letak mobile pada `AdminShell` (`apps/web/src/components/admin/admin-shell.tsx`), `PageHeader` (`apps/web/src/components/merchant/page-header.tsx`), dan `AdminStatCard` (`apps/web/src/components/admin/stat-card.tsx`) dengan menumpuk tombol aksi header (`flex-col sm:flex-row`, `w-full sm:w-auto`) serta footer `hint` + tautan kartu statistik secara vertikal di layar sempit (`< sm`) agar judul, deskripsi, dan keterangan tidak terpotong per huruf; sekaligus menghilangkan `uppercase tracking-wide` pada label kartu statistik.
+
+- **2026-12-24 (BK-FE / Landing Theme Toggle)**: Menambahkan `ThemeToggle` (dropdown Terang / Gelap / Otomatis) ke `apps/web/src/components/landing/landing-header.tsx` agar konsisten dengan header Admin dan Pedagang, serta merapikan judul menu `Mode tampilan` dan bayangan popover di `apps/web/src/components/theme-toggle.tsx`.
