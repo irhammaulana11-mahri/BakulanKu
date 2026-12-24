@@ -251,6 +251,7 @@
 | `POST /v1/merchant/stores/{storeId}/workers` | Tambah pekerja, dengan atau tanpa akun karyawan. 409 batas_pekerja bila melebihi paket; diaudit | `tim.kelola` |
 | `PATCH /v1/merchant/stores/{storeId}/workers/{workerId}` | Ubah nama, tugas, hari kerja, akun terhubung, atau nonaktifkan pekerja; diaudit | `tim.kelola` |
 | `GET /v1/merchant/stores/{storeId}/attendance` | Absensi semua pekerja dalam satu bulan, dengan jumlah per status | `tim.kelola` |
+| `GET /v1/merchant/stores/{storeId}/team/recap` | Rekap bulanan tim: hari per status, gaji dibayar, kasbon diberikan dan sisa kasbon per pekerja (pemilik) | `tim.kelola` |
 | `PUT /v1/merchant/stores/{storeId}/workers/{workerId}/attendance/{date}` | Catat atau koreksi absensi satu pekerja pada satu hari (pemilik); koreksi mencatat nilai lama dan baru di audit | `tim.kelola` |
 | `GET /v1/merchant/stores/{storeId}/attendance/me` | Absensi saya bulan ini (pekerja dengan akun). 404 bukan_pekerja bila akun belum dihubungkan ke pekerja | `absensi.mandiri` |
 | `POST /v1/merchant/stores/{storeId}/attendance/me/clock-in` | Absen Masuk hari ini (zona waktu lapak). 409 sudah_tercatat bila hari ini sudah ada catatan | `absensi.mandiri` |

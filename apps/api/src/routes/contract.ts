@@ -389,6 +389,8 @@ export const contract: RouteContract[] = [
     permission: 'tim.kelola', feature: 'workforce', params: s.params.storeWorker, body: s.workerPatchBody, success: ok(s.worker) },
   { method: 'GET', url: `${M}/attendance`, tag: 'Tim', summary: 'Absensi semua pekerja dalam satu bulan, dengan jumlah per status', auth: 'session',
     permission: 'tim.kelola', params: s.params.storeId, query: s.attendanceQuery, success: ok(s.attendanceMonth) },
+  { method: 'GET', url: `${M}/team/recap`, tag: 'Tim', summary: 'Rekap bulanan tim: hari per status, gaji dibayar, kasbon diberikan dan sisa kasbon per pekerja (pemilik)', auth: 'session',
+    permission: 'tim.kelola', params: s.params.storeId, query: s.attendanceQuery, success: ok(s.teamRecap) },
   { method: 'PUT', url: `${M}/workers/:workerId/attendance/:date`, tag: 'Tim', summary: 'Catat atau koreksi absensi satu pekerja pada satu hari (pemilik); koreksi mencatat nilai lama dan baru di audit', auth: 'session',
     permission: 'tim.kelola', feature: 'workforce', params: s.params.storeWorkerDate, body: s.attendanceBody, success: ok(s.attendanceDay) },
   { method: 'GET', url: `${M}/attendance/me`, tag: 'Tim', summary: 'Absensi saya bulan ini (pekerja dengan akun). 404 bukan_pekerja bila akun belum dihubungkan ke pekerja', auth: 'session',

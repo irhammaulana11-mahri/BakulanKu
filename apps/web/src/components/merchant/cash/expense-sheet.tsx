@@ -1,6 +1,6 @@
 'use client';
 
-import { MoreHorizontal, Receipt, ShoppingBag, Store, Truck, type LucideIcon } from 'lucide-react';
+import { Droplets, MoreHorizontal, Package, Receipt, ShoppingBag, Smartphone, Store, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,10 @@ const CATEGORY_ICONS: Record<ExpenseCategory, LucideIcon> = {
   transport: Truck,
   retribusi: Receipt,
   sewa_lapak: Store,
+  listrik_air: Droplets,
+  kemasan: Package,
+  perawatan: Wrench,
+  pulsa_internet: Smartphone,
   lainnya: MoreHorizontal,
 };
 

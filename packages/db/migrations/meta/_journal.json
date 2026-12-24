@@ -449,6 +449,13 @@
       "when": 1799159812972,
       "tag": "0063_penggajian",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1799159813972,
+      "tag": "0064_kategori_operasional",
+      "breakpoints": true
     }
   ]
 }

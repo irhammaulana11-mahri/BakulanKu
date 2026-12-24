@@ -1,6 +1,6 @@
 'use client';
 
-import { ATTENDANCE_STATUSES } from '@bakulanku/shared';
+import { ATTENDANCE_STATUSES, formatRupiah } from '@bakulanku/shared';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
@@ -16,7 +16,7 @@ const deviceMonth = () => new Date().toISOString().slice(0, 7);
 export function MonthSummary() {
   const { store } = useMerchantStore();
   const [month, setMonth] = useState(deviceMonth);
-  const load = useLoad((signal) => api.request('getAttendanceMonth', { params: { storeId: store.storeId }, query: { month }, signal }), `${store.storeId}:${month}`);
+  const load = useLoad((signal) => api.request('getTeamRecap', { params: { storeId: store.storeId }, query: { month }, signal }), `${store.storeId}:${month}`);
   const step = 'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-surface/60 hover:bg-card focus-visible:outline-2 focus-visible:outline-ring';
 
   return (
@@ -40,8 +40,20 @@ export function MonthSummary() {
               <li key={status} className="tabular-nums">{STATUS_LABEL[status]} {worker.counts[status]}</li>
             ))}
           </ul>
+          <ul className="flex flex-col gap-0.5 border-t pt-2 text-sm tabular-nums">
+            <li>Gaji dibayar {formatRupiah(worker.paid)}</li>
+            <li>Kasbon diberikan {formatRupiah(worker.advancesGiven)}</li>
+            <li>Sisa kasbon {formatRupiah(worker.advanceBalance)}</li>
+          </ul>
         </section>
       ))}
+      {load.data && load.data.workers.length > 0 ? (
+        <section aria-label="Jumlah tim" className="flex flex-col gap-0.5 rounded-2xl border bg-surface/60 p-4 text-sm font-semibold tabular-nums">
+          <p>Gaji dibayar {formatRupiah(load.data.totals.paid)}</p>
+          <p>Kasbon diberikan {formatRupiah(load.data.totals.advancesGiven)}</p>
+          <p>Sisa kasbon {formatRupiah(load.data.totals.advanceBalance)}</p>
+        </section>
+      ) : null}
     </div>
   );
 }

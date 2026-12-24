@@ -896,3 +896,11 @@ Branch `feat/tim-gaji`, migrasi `0063_penggajian.sql` (4 tabel, enum `gaji` pada
 - **Kode error**: `periode_tidak_sesuai`, `rentang_terlalu_panjang`, `rentang_tanggal`, `periode_belum_selesai`, `aturan_belum_ada`, `aturan_sudah_ada`, `kasbon_melebihi_sisa`, `sudah_dibayar`, `periode_beririsan`, `kunci_dipakai`, `pekerja_nonaktif`, `slip_tidak_ada`, `sudah_dibatalkan`, `kas_sudah_dikoreksi`, `bukan_pekerja`, `pekerja_tidak_ada`.
 - **Web**: tab "Gaji" di Tim; pekerja melihat "Slip saya" di Absen. Semua aksi tulis lewat `canUse('workforce')`.
 - Server: setelah gabung, jalankan `git pull --ff-only` lalu `update.sh` (migrasi 0063).
+
+## Pengeluaran operasional dan rekap tim, Tahap 3 (24 Des 2026, disetujui PO)
+
+Branch `feat/tim-rekap`, migrasi `0064_kategori_operasional.sql` (hanya menambah nilai enum).
+
+- **Kategori baru** (pilihan perancang, bisa diubah PO): `listrik_air` (Listrik dan air), `kemasan`, `perawatan`, `pulsa_internet` (Pulsa dan internet). Muncul di form pengeluaran, laporan kas, dan laba rugi tanpa perubahan lain. `gaji` tetap hanya dari slip dan kasbon.
+- **Rekap tim**: `GET /v1/merchant/stores/:storeId/team/recap?month=TTTT-BB` (izin `tim.kelola`, pemilik saja, keputusan perancang). Per pekerja: hari per status, gaji dibayar (slip dibayar yang periodenya mulai di bulan itu; slip batal tidak dihitung), kasbon diberikan di bulan itu, sisa kasbon saat ini; plus jumlah seluruh tim. Tampil di tab "Rekap bulan".
+- Server: setelah gabung, `git pull --ff-only` lalu `update.sh` (migrasi 0064).

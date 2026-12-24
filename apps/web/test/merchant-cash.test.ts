@@ -32,9 +32,14 @@ describe('expense categories and labels', () => {
       'transport',
       'retribusi',
       'sewa_lapak',
+      'listrik_air',
+      'kemasan',
+      'perawatan',
+      'pulsa_internet',
       'lainnya',
     ]);
     expect(expenseCategoryLabel('sewa_lapak')).toBe('Sewa lapak');
+    expect(expenseCategoryLabel('listrik_air')).toBe('Listrik dan air');
     expect(CASH_SOURCE_LABELS.pesanan).toBe('Pesanan');
     expect(CASH_CHANNEL_LABELS.tunai).toBe('Tunai');
   });

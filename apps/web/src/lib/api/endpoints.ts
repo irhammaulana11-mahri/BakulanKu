@@ -328,6 +328,7 @@ export const endpoints = {
   addWorker: { method: 'POST', path: `${M}/workers`, params: s.params.storeId, body: s.workerBody, response: s.worker },
   updateWorker: { method: 'PATCH', path: `${M}/workers/:workerId`, params: s.params.storeWorker, body: s.workerPatchBody, response: s.worker },
   getAttendanceMonth: { method: 'GET', path: `${M}/attendance`, params: s.params.storeId, query: s.attendanceQuery, response: s.attendanceMonth },
+  getTeamRecap: { method: 'GET', path: `${M}/team/recap`, params: s.params.storeId, query: s.attendanceQuery, response: s.teamRecap },
   setAttendance: { method: 'PUT', path: `${M}/workers/:workerId/attendance/:date`, params: s.params.storeWorkerDate, body: s.attendanceBody, response: s.attendanceDay },
   getMyAttendance: { method: 'GET', path: `${M}/attendance/me`, params: s.params.storeId, response: s.myAttendance },
   clockIn: { method: 'POST', path: `${M}/attendance/me/clock-in`, params: s.params.storeId, response: s.attendanceDay },

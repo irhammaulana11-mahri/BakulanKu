@@ -17,7 +17,16 @@ const MONTH = apiSchema.attendanceMonth.parse({
     { workerId: EKO, name: 'Eko', task: 'helper', active: true, counts: { hadir: 0, izin: 0, sakit: 0, alpa: 0, libur: 0 }, days: [] },
   ],
 });
+const RECAP = apiSchema.teamRecap.parse({
+  month: '2026-12',
+  workers: [
+    { workerId: DINA, name: 'Dina', task: 'kasir', active: true, counts: { hadir: 2, izin: 1, sakit: 0, alpa: 0, libur: 0 }, paid: 2_640_000, advancesGiven: 150_000, advanceBalance: 100_000 },
+    { workerId: EKO, name: 'Eko', task: 'helper', active: true, counts: { hadir: 0, izin: 0, sakit: 0, alpa: 0, libur: 0 }, paid: 0, advancesGiven: 0, advanceBalance: 0 },
+  ],
+  totals: { paid: 2_640_000, advancesGiven: 150_000, advanceBalance: 100_000 },
+});
 const routes = (overrides: Routes = {}) => merchantRoutes({
+  [`GET ${storePath('/team/recap')}`]: () => RECAP,
   [`GET ${storePath('/workers')}`]: () => WORKERS,
   [`GET ${storePath('/attendance')}`]: () => MONTH,
   [`GET ${storePath('/staff')}`]: () => ({ limit: 1, items: [{ userId: id(801), name: 'Sri Karyawan', phone: '0812****7890', grants: { 'pesanan.konfirmasi_harga': false, 'produk.ubah': false, 'pengeluaran.catat': false, 'kulakan.catat': false }, createdAt: '2026-12-01T00:00:00Z' }] }),
@@ -65,7 +74,7 @@ test('a failed save says so, keeps the old status, and can be tried again', asyn
 
 test('the month shows the count of every status per worker and moves between months', async ({ page }) => {
   const months: string[] = [];
-  await mockApi(page, routes({ [`GET ${storePath('/attendance')}`]: (request: Request) => { months.push(new URL(request.url()).searchParams.get('month') ?? ''); return MONTH; } }));
+  await mockApi(page, routes({ [`GET ${storePath('/team/recap')}`]: (request: Request) => { months.push(new URL(request.url()).searchParams.get('month') ?? ''); return RECAP; } }));
   await page.goto('/pedagang/tim');
   await page.getByRole('tab', { name: 'Rekap bulan' }).click();
   await expect(page.getByText('Desember 2026')).toBeVisible();
@@ -73,6 +82,10 @@ test('the month shows the count of every status per worker and moves between mon
   await expect(dina).toContainText('Hadir 2');
   await expect(dina).toContainText('Izin 1');
   await expect(dina).toContainText('Alpa 0');
+  await expect(dina).toContainText('Gaji dibayar Rp2.640.000');
+  await expect(dina).toContainText('Kasbon diberikan Rp150.000');
+  await expect(dina).toContainText('Sisa kasbon Rp100.000');
+  await expect(page.getByRole('region', { name: 'Jumlah tim' })).toContainText('Rp2.640.000');
   expect(await smallTargets(page)).toEqual([]);
   await page.getByRole('button', { name: 'Bulan sebelumnya' }).click();
   await expect.poll(() => months).toContain('2026-11');

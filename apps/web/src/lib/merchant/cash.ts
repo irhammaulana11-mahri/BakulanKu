@@ -18,6 +18,10 @@ export const EXPENSE_CATEGORY_OPTIONS: readonly { value: ExpenseCategory; label:
   { value: 'transport', label: 'Transport' },
   { value: 'retribusi', label: 'Retribusi' },
   { value: 'sewa_lapak', label: 'Sewa lapak' },
+  { value: 'listrik_air', label: 'Listrik dan air' },
+  { value: 'kemasan', label: 'Kemasan' },
+  { value: 'perawatan', label: 'Perawatan' },
+  { value: 'pulsa_internet', label: 'Pulsa dan internet' },
   { value: 'lainnya', label: 'Lainnya' },
 ];
 

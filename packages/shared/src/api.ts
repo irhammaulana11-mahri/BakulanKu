@@ -1341,6 +1341,14 @@ export const attendanceMonth = z.object({
   month: z.string(), today: date, timeZone: z.string(),
   workers: z.array(z.object({ workerId: id, name: z.string(), task: z.string(), active: z.boolean(), counts: attendanceCounts, days: z.array(attendanceDay) })),
 });
+export const teamRecap = z.object({
+  month: z.string(),
+  workers: z.array(z.object({
+    workerId: id, name: z.string(), task: z.string(), active: z.boolean(), counts: attendanceCounts,
+    paid: rupiahSchema, advancesGiven: rupiahSchema, advanceBalance: rupiahSchema,
+  })),
+  totals: z.object({ paid: rupiahSchema, advancesGiven: rupiahSchema, advanceBalance: rupiahSchema }),
+});
 export const attendanceBody = z.strictObject({
   status: attendanceStatus, clockIn: dateTime.optional(), clockOut: dateTime.optional(), note: z.string().trim().max(200).optional(),
 });
