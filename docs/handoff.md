@@ -914,3 +914,16 @@ Branch `feat/tim-kasir`, tanpa migrasi. **Temuan:** `kasir.transaksi` sudah ada 
 - Berlaku langsung tiap permintaan: mengganti tugas, menonaktifkan, atau melepas akun memengaruhi karyawan itu seketika. Perubahannya sudah tercatat di audit `pekerja.ubah` (tugas, aktif, ada tidaknya akun).
 - Kode: `withheldFromWorker` di `packages/shared/src/permissions.ts` (`Membership.withheld`), `apps/api/src/withheld.ts`, dipakai `guard.ts` dan `routes/auth.ts`. Tidak ada migrasi: kebijakan baca `pekerja` sudah membiarkan karyawan melihat catatannya sendiri.
 - Menu Kasir di web tidak disembunyikan (menu memang tidak difilter izin); karyawan yang dibatasi melihat pesan "Anda belum diberi izin untuk ini".
+
+## Resep dan bahan baku, RSP-1 (24 Des 2026, disetujui PO)
+
+Branch `feat/resep-bahan-baku`, migrasi `0065_resep_bahan_baku.sql`. Rencana: `docs/superpowers/plans/2026-12-24-resep-bahan-baku-rsp-1.md`; rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (bagian 7 memuat keputusan PO).
+
+- **Keputusan PO**: tidak dibatasi jenis dagangan atau paket; bagian "Resep & bahan baku" tertutup secara bawaan. Lapak `makanan_minuman` dan `jajanan_kue` mendapat ajakan "Atur bahan dan resep menu Anda" di daftar produk. Bahan baku **tidak dihitung** ke batas 100 produk aktif Pemula. Stok bahan boleh minus; HPP menu disimpan kosong bila ada bahan yang belum pernah dikulak.
+- **Data**: `produk.bahan_baku` (wajib `lacak_stok`, tidak boleh tembakau) dan tabel `resep_item` (menu, bahan, jumlah per satu satuan dasar menu; FK gabungan, RLS, satu bahan sekali per menu, resep satu tingkat). Indeks `mutasi_sekali_per_item` diganti per (item pesanan, produk) agar satu item menu bisa memotong beberapa bahan.
+- **API**: `GET/PUT /v1/merchant/stores/:storeId/products/:productId/recipe` (`produk.lihat` / `produk.ubah`); `GET products?type=sale|ingredient|all`; `isIngredient` dan `recipeCount` di produk. Bahan baku tidak muncul di katalog publik, pesanan online, dan Kasir.
+- **Penjualan**: ambil pesanan dan Kasir memotong stok tiap bahan (`recipeQuantity`, pembulatan setengah ke atas tiga desimal, bagian yang jadi nol dilewati) dalam transaksi yang sama; HPP item = `recipeCost`. Void dan pembatalan item bon mengembalikan semua bahan.
+- **Kode error**: `bahan_bertembakau`, `bahan_punya_resep`, `bahan_dipakai_resep`, `menu_punya_resep`, `menu_bahan_baku`, `menu_tembakau`, `menu_lacak_stok`, `bahan_tidak_ada`, `bukan_bahan`, `produk_tidak_ada`.
+- **Web**: sakelar "Tandai sebagai bahan baku" di editor barang; bagian resep hanya di halaman ubah barang (barang baru disimpan dulu); takaran boleh "200 g" atau "150 ml" (diubah ke kg/liter); filter jenis di daftar produk.
+- Server: setelah gabung, `git pull --ff-only` lalu `update.sh` (migrasi 0065, cadangan otomatis).
+- Belum: panduan mulai tidak punya langkah resep; data demo belum berisi bahan baku. RSP-2 (transfer stok antar cabang) dan RSP-3 (menu terlaris, tutup shift, notifikasi stok menipis) belum dirancang.

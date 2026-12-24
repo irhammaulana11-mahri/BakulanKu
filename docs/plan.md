@@ -210,7 +210,7 @@ Rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (
 
 | ID | Tugas | Status |
 |---|---|---|
-| RSP-1 | Bahan baku dan resep 1 tingkat; penjualan memotong stok bahan dan menghitung HPP menu dalam satu transaksi; void mengembalikan stok. Migrasi: kolom `produk.bahan_baku`, tabel `resep_item`, ubah indeks `mutasi_sekali_per_item` | Belum, rancangan draf, perlu persetujuan PO |
+| RSP-1 | Bahan baku dan resep 1 tingkat; penjualan memotong stok bahan dan menghitung HPP menu dalam satu transaksi; void mengembalikan stok. Migrasi: kolom `produk.bahan_baku`, tabel `resep_item`, ubah indeks `mutasi_sekali_per_item` | Selesai di branch `feat/resep-bahan-baku` (24 Des 2026, migrasi 0065), menunggu gabung |
 | RSP-2 | Transfer dan ringkasan stok antar cabang | Belum, belum dirancang |
 | RSP-3 | Menu terlaris, tutup shift kasir, notifikasi stok menipis | Belum, belum dirancang |
 
