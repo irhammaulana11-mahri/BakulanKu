@@ -113,8 +113,9 @@ describe('adding a stall', () => {
 
 describe('adding a stall at a location that is not listed', () => {
   const typed = async (store: Store, name: string, city: string, extra: object = {}) => {
-    const { marketId: _unused, ...rest } = await body(extra);
-    return h.request('POST', U(store, '/stalls'), store.cookie, { ...rest, customMarketName: name, customMarketCity: city });
+    const full: Record<string, unknown> = await body(extra);
+    delete full.marketId;
+    return h.request('POST', U(store, '/stalls'), store.cookie, { ...full, customMarketName: name, customMarketCity: city });
   };
   const marketsNamed = async (name: string) => (await db().select().from(h.s.markets)).filter((m) => m.name === name);
 
