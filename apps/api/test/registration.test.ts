@@ -1,7 +1,7 @@
 /** T07: merchant registration — markets, sign up, resend code, verify the number, status. */
 import { rm } from 'node:fs/promises';
 import { Writable } from 'node:stream';
-import { OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR } from '@bakulanku/shared';
+import { GOODS_CATEGORIES, OTP_MAX_ATTEMPTS, OTP_MAX_REQUESTS_PER_HOUR } from '@bakulanku/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../../../packages/db/src/schema';
@@ -141,6 +141,12 @@ describe('signing up', () => {
     const { response, id } = await register(form({ marketId: pasarBaru.id, goodsCategory: 'sayur_buah' }));
     expect(response.statusCode).toBe(201);
     expect(await row(id)).toMatchObject({ referralCode: null, marketId: pasarBaru.id, goodsCategory: 'sayur_buah' });
+  });
+
+  it.each(GOODS_CATEGORIES)('accepts the kind of goods "%s"', async (goodsCategory) => {
+    const { response, id } = await register(form({ goodsCategory }));
+    expect(response.statusCode).toBe(201);
+    expect(await row(id)).toMatchObject({ goodsCategory });
   });
 
   it.each([

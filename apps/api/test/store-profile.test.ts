@@ -40,6 +40,14 @@ describe('the profile of a stall', () => {
     expect((await read(B.cookie, B.storeId)).json()).toMatchObject({ stall: expect.not.stringContaining('C-9'), latitude: null });
   });
 
+  it('lets the owner change the kind of goods to a newer kind, and audits old and new', async () => {
+    const res = await change({ goodsCategory: 'pakaian_kain' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ goodsCategory: 'pakaian_kain' });
+    const entry = (await audits(A.storeId)).at(-1);
+    expect((entry!.detail as { changes: Record<string, unknown> }).changes.goodsCategory).toEqual({ from: expect.any(String), to: 'pakaian_kain' });
+  });
+
   it('writes nothing when nothing changed, and an empty change answers with the profile', async () => {
     const before = (await audits(A.storeId)).length;
     expect((await change({ stall: 'C-9' })).statusCode).toBe(200);

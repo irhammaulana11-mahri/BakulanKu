@@ -865,3 +865,10 @@ Rencana lengkap: `docs/ORDER-SAFETY-PLAN.md`. PR 2 (pesanan tambahan, migrasi 00
 - Kontrak: `POST /v1/merchant/stores/{storeId}/stalls` menerima `marketId` atau `customMarketName` dengan `customMarketCity`, tidak keduanya (sama seperti pendaftaran).
 - Tes: `packages/db/test/lokasi-pemilik.test.ts`, `apps/api/test/stalls.test.ts`, `apps/web/e2e/lapak.spec.ts`.
 - Berikutnya di cabang terpisah: jenis dagangan lebih luas (perluasan enum `jenis_dagangan`).
+
+## Jenis dagangan lebih luas (24 Des 2026, disetujui PO)
+
+- `jenis_dagangan` bertambah dari 5 jadi 12 nilai: makanan dan minuman jadi, jajanan dan kue, warung kelontong, pakaian dan kain, elektronik dan aksesori, perabot dan peralatan rumah, tanaman dan bunga. 'Lainnya' tetap terakhir.
+- Migrasi 0061 hanya menambah nilai enum (ditulis tangan; hasil `drizzle-kit generate` tidak dipakai karena snapshot lama tertinggal dan menyertakan perubahan tabel lain). Nilai lama tidak berubah, toko dan pendaftaran yang ada aman.
+- `GOODS_CATEGORIES` di `packages/shared` menjadi sumber urutan di formulir daftar, tambah lapak, profil toko, dan saringan admin. Tes: `packages/db/test/jenis-dagangan.test.ts` membandingkannya dengan enum database.
+- Belum ada kolom teks bebas untuk "Lainnya" (tidak termasuk persetujuan PO).
