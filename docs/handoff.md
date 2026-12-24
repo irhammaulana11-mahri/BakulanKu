@@ -904,3 +904,13 @@ Branch `feat/tim-rekap`, migrasi `0064_kategori_operasional.sql` (hanya menambah
 - **Kategori baru** (pilihan perancang, bisa diubah PO): `listrik_air` (Listrik dan air), `kemasan`, `perawatan`, `pulsa_internet` (Pulsa dan internet). Muncul di form pengeluaran, laporan kas, dan laba rugi tanpa perubahan lain. `gaji` tetap hanya dari slip dan kasbon.
 - **Rekap tim**: `GET /v1/merchant/stores/:storeId/team/recap?month=TTTT-BB` (izin `tim.kelola`, pemilik saja, keputusan perancang). Per pekerja: hari per status, gaji dibayar (slip dibayar yang periodenya mulai di bulan itu; slip batal tidak dihitung), kasbon diberikan di bulan itu, sisa kasbon saat ini; plus jumlah seluruh tim. Tampil di tab "Rekap bulan".
 - Server: setelah gabung, `git pull --ff-only` lalu `update.sh` (migrasi 0064).
+
+## Tugas "kasir" mengatur izin Kasir, TIM-1b (24 Des 2026, disetujui PO)
+
+Branch `feat/tim-kasir`, tanpa migrasi. **Temuan:** `kasir.transaksi` sudah ada di izin dasar semua karyawan, jadi "tugas kasir memberi izin Kasir" tidak ada artinya. Yang dikerjakan adalah kebalikannya: membatasi.
+
+- Karyawan yang akunnya **dihubungkan ke pekerja** lapak itu hanya boleh memakai Kasir bila pekerjanya aktif **dan** tugasnya `kasir` (tanpa membedakan huruf besar kecil dan spasi). Tugas lain atau pekerja nonaktif: Kasir ditolak (403) dan `kasir.transaksi` tidak ada di daftar izin `GET /v1/me`.
+- Karyawan yang **tidak dihubungkan** ke pekerja manapun: tidak berubah (tetap boleh), supaya akun yang sudah ada tidak tiba-tiba kehilangan Kasir. Pemilik tidak pernah dibatasi.
+- Berlaku langsung tiap permintaan: mengganti tugas, menonaktifkan, atau melepas akun memengaruhi karyawan itu seketika. Perubahannya sudah tercatat di audit `pekerja.ubah` (tugas, aktif, ada tidaknya akun).
+- Kode: `withheldFromWorker` di `packages/shared/src/permissions.ts` (`Membership.withheld`), `apps/api/src/withheld.ts`, dipakai `guard.ts` dan `routes/auth.ts`. Tidak ada migrasi: kebijakan baca `pekerja` sudah membiarkan karyawan melihat catatannya sendiri.
+- Menu Kasir di web tidak disembunyikan (menu memang tidak difilter izin); karyawan yang dibatasi melihat pesan "Anda belum diberi izin untuk ini".

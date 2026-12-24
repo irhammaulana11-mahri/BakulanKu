@@ -11,6 +11,7 @@ import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
 import { createSession, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { recordAudit } from '../audit';
 import { planOfStore } from '../store-plan';
+import { withheldOf } from '../withheld';
 import { fail } from './errors';
 import type { WaTestService } from '../notifications';
 import { codeNotSentYet, codeRefused } from './otp-replies';
@@ -62,10 +63,13 @@ async function storesOf(db: Database, userId: string, now: () => Date) {
     .orderBy(s.stores.name));
   // The plan of a stall is its main stall's, read through `paket_toko` from inside each stall.
   return Promise.all(rows.map(async ({ grants, ...store }) => {
-    const plan = await withContext(db, { userId, storeId: store.storeId }, (tx) => planOfStore(tx, store.storeId));
+    const { plan, withheld } = await withContext(db, { userId, storeId: store.storeId }, async (tx) => ({
+      plan: await planOfStore(tx, store.storeId),
+      withheld: store.role === 'karyawan' ? await withheldOf(tx, store.storeId, userId) : [],
+    }));
     return {
       ...store,
-      permissions: PERMISSIONS.filter((p: Permission) => hasPermission({ role: store.role, grants }, p)),
+      permissions: PERMISSIONS.filter((p: Permission) => hasPermission({ role: store.role, grants, withheld }, p)),
       plan: plan.plan,
       trialEndsAt: plan.trialEndsAt?.toISOString() ?? null,
       periodEndsAt: plan.periodEndsAt?.toISOString() ?? null,

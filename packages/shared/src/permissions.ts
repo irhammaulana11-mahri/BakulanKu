@@ -51,10 +51,22 @@ const STAFF_DEFAULTS: readonly Permission[] = [
   'pesanan.lihat', 'pesanan.proses', 'kasir.transaksi', 'produk.lihat', 'bon.lihat', 'stok.lihat', 'absensi.mandiri',
 ];
 
+/**
+ * TIM-1b: an employee who is linked to a worker of the stall uses the Kasir only while that worker is active and the task is kasir.
+ * An employee who is linked to no worker keeps the everyday set as before.
+ */
+export const KASIR_TASK = 'kasir';
+export const isKasirTask = (task: string): boolean => task.trim().toLowerCase() === KASIR_TASK;
+export function withheldFromWorker(worker: { task: string; active: boolean } | null): readonly Permission[] {
+  return worker && !(worker.active && isKasirTask(worker.task)) ? ['kasir.transaksi'] : [];
+}
+
 export interface Membership {
   role: StoreRole;
   /** The `anggota_toko.izin` JSON column. */
   grants: Partial<Record<Permission, boolean>>;
+  /** Taken away from an employee whatever the defaults and grants say (see `withheldFromWorker`). Never applies to the owner. */
+  withheld?: readonly Permission[];
 }
 
 /**
@@ -67,6 +79,7 @@ export function hasPermission(membership: Membership | null, permission: Permiss
     case 'pemilik':
       return true;
     case 'karyawan':
+      if (membership.withheld?.includes(permission)) return false;
       return (
         STAFF_DEFAULTS.includes(permission) ||
         ((GRANTABLE_PERMISSIONS as readonly Permission[]).includes(permission) &&

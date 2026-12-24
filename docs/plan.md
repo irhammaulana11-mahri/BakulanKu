@@ -200,9 +200,9 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 | ID | Tugas | Status |
 |---|---|---|
 | TIM-1 | Pekerja dan absensi (pemilik atau absen mandiri), paket Pedagang ke atas, batas 5 dan 15 pekerja | Selesai, digabung ke main (24 Des 2026) |
-| TIM-1b | Tugas "kasir" mengatur izin Kasir (tinjauan keamanan) | Belum, perlu persetujuan PO |
+| TIM-1b | Tugas "kasir" mengatur izin Kasir (tinjauan keamanan) | Selesai di branch `feat/tim-kasir` (tanpa migrasi), menunggu persetujuan gabung |
 | TIM-2 | Penggajian fleksibel (harian, mingguan, bulanan, bagi hasil dari omzet kotor, potongan, kasbon) | Selesai, digabung ke main (24 Des 2026, migrasi 0063) |
-| TIM-3 | Kategori pengeluaran operasional dan rekap tim | Selesai di branch `feat/tim-rekap` (migrasi 0064), menunggu persetujuan gabung |
+| TIM-3 | Kategori pengeluaran operasional dan rekap tim | Selesai, digabung ke main (24 Des 2026, migrasi 0064) |
 
 ## J. Produk komposit dan resep untuk F&B (24 Des 2026, rancangan Antigravity, menunggu persetujuan PO)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRANTABLE_PERMISSIONS, PERMISSIONS, SENSITIVE_PERMISSIONS, hasPermission, type Membership } from '../src/permissions';
+import { GRANTABLE_PERMISSIONS, PERMISSIONS, SENSITIVE_PERMISSIONS, hasPermission, withheldFromWorker, type Membership, type Permission } from '../src/permissions';
 
 const owner: Membership = { role: 'pemilik', grants: {} };
 const staff = (grants: Membership['grants'] = {}): Membership => ({ role: 'karyawan', grants });
@@ -56,5 +56,22 @@ describe('sensitive permissions', () => {
       expect(GRANTABLE_PERMISSIONS as readonly string[]).not.toContain(p);
       expect(hasPermission({ role: 'karyawan', grants: { [p]: true } }, p as never)).toBe(false);
     }
+  });
+});
+
+describe('withheldFromWorker (TIM-1b)', () => {
+  const withhold = (withheld: readonly Permission[]) => ({ role: 'karyawan' as const, grants: {}, withheld });
+  it('keeps the Kasir for an unlinked employee and for an active kasir worker, in any case and spacing', () => {
+    expect(withheldFromWorker(null)).toEqual([]);
+    expect(withheldFromWorker({ task: ' Kasir ', active: true })).toEqual([]);
+    expect(hasPermission(withhold(withheldFromWorker(null)), 'kasir.transaksi')).toBe(true);
+  });
+  it('takes the Kasir from any other task and from a stopped worker', () => {
+    expect(hasPermission(withhold(withheldFromWorker({ task: 'helper', active: true })), 'kasir.transaksi')).toBe(false);
+    expect(hasPermission(withhold(withheldFromWorker({ task: 'kasir', active: false })), 'kasir.transaksi')).toBe(false);
+    expect(hasPermission(withhold(withheldFromWorker({ task: 'helper', active: true })), 'pesanan.lihat')).toBe(true);
+  });
+  it('never limits the owner', () => {
+    expect(hasPermission({ role: 'pemilik', grants: {}, withheld: ['kasir.transaksi'] }, 'kasir.transaksi')).toBe(true);
   });
 });

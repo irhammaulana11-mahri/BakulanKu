@@ -15,6 +15,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { recordAudit } from './audit';
 import { planOfStore } from './store-plan';
+import { withheldOf } from './withheld';
 import { SESSION_COOKIE, readCookie, reauthIsFresh } from './session';
 import type { RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
@@ -47,7 +48,8 @@ async function loadStoreAccess(db: Database, userId: string, storeId: string): P
       eq(s.memberships.storeId, storeId), eq(s.memberships.userId, userId),
       inArray(s.memberships.role, ['pemilik', 'karyawan'])));
     if (!membership) return null;
-    return { storeId, role: membership.role, grants: membership.grants, ...(await planOfStore(tx, storeId)) };
+    const withheld = membership.role === 'karyawan' ? await withheldOf(tx, storeId, userId) : [];
+    return { storeId, role: membership.role, grants: membership.grants, withheld, ...(await planOfStore(tx, storeId)) };
   });
 }
 

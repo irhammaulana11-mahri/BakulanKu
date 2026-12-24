@@ -101,6 +101,7 @@ test('the owner adds a worker: checks the name, picks days and an account, then 
   await expect(page.getByText('Sen sampai Sab').first()).toBeVisible();
   await page.getByRole('button', { name: 'Tambah pekerja' }).click();
   const sheet = page.getByRole('dialog', { name: 'Tambah pekerja' });
+  await expect(sheet).toContainText("hanya bisa memakai Kasir bila tugasnya 'kasir'");
   await sheet.getByRole('button', { name: 'Simpan pekerja' }).click();
   await expect(sheet.getByText('Isi nama pekerja, paling sedikit 2 huruf.')).toBeVisible();
   await sheet.getByLabel('Nama pekerja').fill('Sri Berakun');

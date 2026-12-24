@@ -19,7 +19,7 @@ interface Form { name: string; task: string; workDays: number[]; userId: string;
 const blank = (): Form => ({ name: '', task: 'helper', workDays: [1, 2, 3, 4, 5, 6], userId: '', active: true });
 const from = (worker: Worker): Form => ({ name: worker.name, task: worker.task, workDays: worker.workDays, userId: worker.userId ?? '', active: worker.active });
 
-/** Adds a worker, or changes one. Tugas is a label the owner picks or types; in this stage it limits nothing. */
+/** Adds a worker, or changes one. Tugas is a label the owner picks or types; only "kasir" matters: it lets the linked account use the Kasir. */
 export function WorkerForm({ open, onOpenChange, storeId, worker, staff, linkedUserIds, canActivate, onSaved }: {
   open: boolean; onOpenChange: (open: boolean) => void; storeId: string; worker: Worker | null; staff: Staff[];
   /** Accounts already linked to a worker (the worker's own is not counted). */
@@ -75,7 +75,7 @@ export function WorkerForm({ open, onOpenChange, storeId, worker, staff, linkedU
       <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField subtle label="Nama pekerja" placeholder="Contoh: Sri Wahyuni" value={form.name} error={nameError} maxLength={80} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
         <div className="flex flex-col gap-2">
-          <TextField subtle label="Tugas" placeholder="Contoh: kasir, helper, penimbang" value={form.task} maxLength={40} onChange={(e) => setForm((prev) => ({ ...prev, task: e.target.value }))} />
+          <TextField subtle label="Tugas" hint="Akun yang dihubungkan ke pekerja hanya bisa memakai Kasir bila tugasnya 'kasir'." placeholder="Contoh: kasir, helper, penimbang" value={form.task} maxLength={40} onChange={(e) => setForm((prev) => ({ ...prev, task: e.target.value }))} />
           <div className="flex flex-wrap gap-2">
             {TASKS.map((task) => (
               <button key={task} type="button" onClick={() => setForm((prev) => ({ ...prev, task: task.toLowerCase() }))}
