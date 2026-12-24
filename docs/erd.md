@@ -432,3 +432,5 @@ Barang pengganti adalah baris `item_pesanan` baru; pembeli menjawabnya lewat fun
 "Staf toko" dan "Pemilik" selalu berarti: baris itu milik toko pada request **dan** pengguna terdaftar di toko tersebut. Izin yang lebih halus (mis. `kas.lihat_laporan`) ditegakkan di API lewat `hasPermission`.
 
 Koordinator pasar belum punya akses khusus; layar "Pedagang saya" (fase 4) akan memakai fungsi yang hanya mengembalikan status dan aktivitas.
+
+**Penggajian (migrasi 0063):** `aturan_gaji` (riwayat gaji per pekerja: `jenis` harian, mingguan, bulanan, bagi_hasil; `nominal` rupiah atau `persen_bp` basis poin; `izin_dibayar`, `sakit_dibayar`; berlaku dari `berlaku_dari`), `kasbon` (`jumlah`, `sisa` yang hanya berubah lewat slip), `slip_gaji` (angka beku saat dibayar; status `dibayar` atau `dibatalkan`; satu `dibayar` per pekerja per `periode_awal`; `pengeluaran_id` bila total > 0) dan `slip_gaji_baris` (rincian). Kategori pengeluaran `gaji`. RLS: pemilik penuh; pekerja berakun hanya membaca slip dibayar miliknya. Tanpa DELETE; trigger menjaga slip dan kasbon.
