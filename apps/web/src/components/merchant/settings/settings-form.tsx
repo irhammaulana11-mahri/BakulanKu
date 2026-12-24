@@ -40,6 +40,7 @@ function Fields({ settings, storeProfile }: { settings: Settings; storeProfile: 
     form.acceptsOnlineOrders !== initialForm.acceptsOnlineOrders
     || form.autoAccept !== initialForm.autoAccept
     || form.searchable !== initialForm.searchable
+    || form.lowStockDigest !== initialForm.lowStockDigest
     || form.showHours !== initialForm.showHours
     || form.open !== initialForm.open
     || form.close !== initialForm.close
@@ -183,6 +184,12 @@ function Fields({ settings, storeProfile }: { settings: Settings; storeProfile: 
           description="Pembeli bisa menemukan toko Anda lewat menu Cari lapak. Bila dimatikan, toko tetap bisa dibuka lewat link."
           checked={form.searchable}
           onChange={(searchable) => change({ searchable })}
+        />
+        <SwitchField
+          label="Ringkasan stok lewat WhatsApp"
+          description="Sekali sehari, mulai pukul 08.00, kami kabari Anda barang yang habis atau hampir habis. Tidak dikirim bila semua stok aman."
+          checked={form.lowStockDigest}
+          onChange={(lowStockDigest) => change({ lowStockDigest })}
         />
       </div>
 

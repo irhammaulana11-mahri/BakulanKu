@@ -10,7 +10,7 @@ const RINA = apiSchema.staffMember.parse({
 const URL = (suffix = '') => storePath(`/staff${suffix}`);
 const section = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Karyawan' });
 const routes = (overrides: Routes = {}) => merchantRoutes({
-  [`GET ${storePath('/settings')}`]: () => apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null }),
+  [`GET ${storePath('/settings')}`]: () => apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: null }),
   [`GET ${storePath('/bank-account')}`]: () => apiSchema.bankAccount.parse({ configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null }),
   ...overrides,
 });

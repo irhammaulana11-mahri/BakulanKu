@@ -23,17 +23,27 @@ describe('store settings', () => {
   it('starts open for orders, without auto-accept or hours', async () => {
     const response = await read();
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
+    expect(response.json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: null });
   });
 
   it('changes only what is sent, and the public page follows', async () => {
-    expect((await save({ openingHours: HOURS })).json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: HOURS });
+    expect((await save({ openingHours: HOURS })).json()).toEqual({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: HOURS });
     expect((await save({ acceptsOnlineOrders: false, autoAccept: true })).json())
-      .toEqual({ acceptsOnlineOrders: false, autoAccept: true, searchable: true, openingHours: HOURS });
+      .toEqual({ acceptsOnlineOrders: false, autoAccept: true, searchable: true, lowStockDigest: false, openingHours: HOURS });
     const page = (await h.app.inject({ method: 'GET', url: '/v1/stores/lapak-atur' })).json();
     expect(page).toMatchObject({ isAcceptingOrders: false, openingHours: HOURS });
     expect((await save({ openingHours: null })).json().openingHours).toBeNull();
     expect(await row(B.storeId)).toMatchObject({ acceptsOnlineOrders: true, autoAccept: false, openingHours: null });
+  });
+
+  it('keeps the low-stock note off until the owner turns it on, and leaves the day it was sent for alone', async () => {
+    expect((await save({ lowStockDigest: true })).json().lowStockDigest).toBe(true);
+    expect((await save({ autoAccept: true })).json().lowStockDigest).toBe(true);
+    expect(await row(A.storeId)).toMatchObject({ lowStockDigest: true, lowStockDigestSentOn: null });
+    expect(await row(B.storeId)).toMatchObject({ lowStockDigest: false });
+    expect((await save({ lowStockDigest: false })).json().lowStockDigest).toBe(false);
+    expect((await save({ lowStockDigest: 'ya' })).statusCode).toBe(400);
+    expect((await save({ lowStockDigestSentOn: '2028-01-01' })).statusCode).toBe(400);
   });
 
   it('an empty change answers with the settings as they are', async () => {

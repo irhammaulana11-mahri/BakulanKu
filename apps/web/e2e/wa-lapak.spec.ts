@@ -9,7 +9,7 @@ const NONE = apiSchema.waSettings.parse({ configured: false, provider: null, ses
 const UNTESTED = apiSchema.waSettings.parse({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'belum_diuji', testedAt: null });
 const CONNECTED = apiSchema.waSettings.parse({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'terhubung', testedAt: '2026-12-10T05:00:00.000Z' });
 const FAILED = apiSchema.waSettings.parse({ configured: true, provider: 'wazap', sessionId: 'lapak_bu-sri', baseUrl: null, timeoutMs: null, status: 'gagal', testedAt: '2026-12-10T05:00:00.000Z' });
-const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
+const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: null });
 const NEEDS_CODE = () => fail(403, 'reauth_required', 'Konfirmasi dulu dengan kode WhatsApp yang kami kirim ke nomor Anda.');
 const OTP = { resendAfterSeconds: 45, expiresInSeconds: 300 };
 // The answers have a `status` field, so they go in `body`: the mock would take them for an HTTP status.

@@ -60079,6 +60079,9 @@
                     "searchable": {
                       "type": "boolean"
                     },
+                    "lowStockDigest": {
+                      "type": "boolean"
+                    },
                     "openingHours": {
                       "anyOf": [
                         {
@@ -60116,6 +60119,7 @@
                     "acceptsOnlineOrders",
                     "autoAccept",
                     "searchable",
+                    "lowStockDigest",
                     "openingHours"
                   ],
                   "additionalProperties": false
@@ -60403,6 +60407,9 @@
                   "searchable": {
                     "type": "boolean"
                   },
+                  "lowStockDigest": {
+                    "type": "boolean"
+                  },
                   "openingHours": {
                     "anyOf": [
                       {
@@ -60478,6 +60485,9 @@
                     "searchable": {
                       "type": "boolean"
                     },
+                    "lowStockDigest": {
+                      "type": "boolean"
+                    },
                     "openingHours": {
                       "anyOf": [
                         {
@@ -60515,6 +60525,7 @@
                     "acceptsOnlineOrders",
                     "autoAccept",
                     "searchable",
+                    "lowStockDigest",
                     "openingHours"
                   ],
                   "additionalProperties": false

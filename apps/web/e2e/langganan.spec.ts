@@ -5,7 +5,7 @@ import {
   checkA11y, fail, merchantRoutes, mockApi, SCREENSHOTS, scrollWidth, smallTargets, staff, storePath, type Routes,
 } from './support/merchant';
 
-const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
+const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: null });
 const BANK = apiSchema.bankAccount.parse({ configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null });
 const invoice = (n: number, status: string, extra: object = {}) => ({
   id: `00000000-0000-4000-8000-0000000000${60 + n}`, plan: 'pedagang', cycle: 'bulanan', amount: 29000, status,

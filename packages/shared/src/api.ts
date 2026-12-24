@@ -935,11 +935,13 @@ export const openingHoursInput = z.strictObject({
 
 export const storeSettings = z.object({
   acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), searchable: z.boolean(),
+  /** A daily WhatsApp note to the owner about goods that are empty or low (migration 0066). */
+  lowStockDigest: z.boolean(),
   openingHours: z.object({ open: z.string(), close: z.string(), days: z.array(z.int()) }).nullable(),
 });
 /** Only what is sent changes; `openingHours: null` removes them. */
 export const storeSettingsBody = z.strictObject({
-  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), searchable: z.boolean(), openingHours: openingHoursInput.nullable(),
+  acceptsOnlineOrders: z.boolean(), autoAccept: z.boolean(), searchable: z.boolean(), lowStockDigest: z.boolean(), openingHours: openingHoursInput.nullable(),
 }).partial();
 
 export const storeProfile = z.object({

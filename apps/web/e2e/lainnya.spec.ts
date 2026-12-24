@@ -5,7 +5,7 @@ import {
   checkA11y, fail, merchantRoutes, mockApi, products, SCREENSHOTS, scrollWidth, smallTargets, staff, STORE_ID, storePath, type Routes,
 } from './support/merchant';
 
-const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null });
+const SETTINGS = apiSchema.storeSettings.parse({ acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: null });
 
 const PROFILE = apiSchema.storeProfile.parse({
   id: STORE_ID, slug: 'sayur-bu-sri', name: 'Lapak Bu Sri', marketId: null, marketName: null, marketCity: null, stall: null,
@@ -44,7 +44,21 @@ test('shares the stall link and saves the order settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Pengaturan.*disimpan/ })).toBeVisible();
   expect(patches(calls).map((c) => c.body)).toEqual([{
-    acceptsOnlineOrders: true, autoAccept: true, searchable: true, openingHours: { open: '06:00', close: '12:00', days: [1, 2, 3, 4, 5, 6, 7] },
+    acceptsOnlineOrders: true, autoAccept: true, searchable: true, lowStockDigest: false, openingHours: { open: '06:00', close: '12:00', days: [1, 2, 3, 4, 5, 6, 7] },
+  }]);
+});
+
+test('the low-stock note on WhatsApp is off by default and is sent with the rest when switched on', async ({ page }) => {
+  const calls = await mockApi(page, routes());
+  await page.goto('/pedagang/lainnya');
+  const note = page.getByRole('switch', { name: /Ringkasan stok lewat WhatsApp/ });
+  await expect(note).not.toBeChecked();
+  await expect(page.getByText(/mulai pukul 08\.00/)).toBeVisible();
+  await note.check();
+  await page.getByRole('button', { name: 'Simpan pengaturan' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Pengaturan.*disimpan/ })).toBeVisible();
+  expect(patches(calls).map((c) => c.body)).toEqual([{
+    acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: true, openingHours: null,
   }]);
 });
 

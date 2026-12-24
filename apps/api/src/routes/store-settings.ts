@@ -14,7 +14,7 @@ type ProfileBody = z.infer<typeof apiSchema.storeProfileBody>;
 
 async function settingsOf(tx: Transaction, storeId: string) {
   const [settings] = await tx.select({
-    acceptsOnlineOrders: s.stores.acceptsOnlineOrders, autoAccept: s.stores.autoAccept, searchable: s.stores.searchable, openingHours: s.stores.openingHours,
+    acceptsOnlineOrders: s.stores.acceptsOnlineOrders, autoAccept: s.stores.autoAccept, searchable: s.stores.searchable, lowStockDigest: s.stores.lowStockDigest, openingHours: s.stores.openingHours,
   }).from(s.stores).where(eq(s.stores.id, storeId));
   return settings!;
 }

@@ -2,17 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { settingsBody, settingsForm } from '@/lib/store/settings';
 import { shareHref, storeUrl } from '@/lib/store/share';
 
-const SETTINGS = { acceptsOnlineOrders: true, autoAccept: false, searchable: true, openingHours: null };
+const SETTINGS = { acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, openingHours: null };
 
 describe('settings form', () => {
   it('offers Monday to Saturday mornings when no hours are set, switched off', () => {
     expect(settingsForm(SETTINGS)).toEqual({
-      acceptsOnlineOrders: true, autoAccept: false, searchable: true, showHours: false, open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6],
+      acceptsOnlineOrders: true, autoAccept: false, searchable: true, lowStockDigest: false, showHours: false, open: '06:00', close: '13:00', days: [1, 2, 3, 4, 5, 6],
     });
   });
 
   it('sends no hours while they are switched off', () => {
     expect(settingsBody(settingsForm(SETTINGS))).toEqual({ body: SETTINGS });
+  });
+
+  it('sends the low-stock note switch with the rest', () => {
+    expect(settingsBody({ ...settingsForm(SETTINGS), lowStockDigest: true })).toEqual({ body: { ...SETTINGS, lowStockDigest: true } });
   });
 
   it('sends the hours with the days in week order', () => {
