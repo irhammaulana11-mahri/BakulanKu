@@ -706,8 +706,8 @@ export const productBody = z.strictObject({
   kind: z.enum(PRODUCT_KINDS),
   /** Base unit: the smallest one sold, which stock is counted in. */
   unit: unitNameSchema,
-  /** Price of the base unit. For weighed and counted goods it becomes today's price. */
-  price,
+  /** Price of the base unit. For weighed and counted goods it becomes today's price. An ingredient is never sold, so it has none. */
+  price: price.optional(),
   wholesale: wholesaleBody.optional(),
   barcode: barcode.optional(),
   /** Always on for packaged goods. */
@@ -720,6 +720,7 @@ export const productBody = z.strictObject({
   units: z.array(unitBody).max(10).optional(),
 })
   .refine((p) => unitNamesDiffer(p.units, p.unit), DUPLICATE_UNIT)
+  .refine((p) => p.isIngredient === true || p.price !== undefined, 'Isi harga barang.')
   .refine((p) => p.kind !== 'kemasan' || p.tracksStock !== false, 'Barang kemasan wajib dilacak stoknya')
   .refine((p) => p.initialStock === undefined || p.kind === 'kemasan' || p.tracksStock === true,
     'Aktifkan lacak stok sebelum mengisi stok awal');
@@ -735,6 +736,7 @@ export const productPatchBody = z.strictObject({
   isActive: z.boolean(),
   inStock: z.boolean(),
   tracksStock: z.boolean(),
+  /** Off only while no recipe uses the product; on only while it has no recipe of its own. */
   isIngredient: z.boolean(),
   minStock: stockQuantitySchema.nullable(),
   /** With `id` changes that unit, without adds one. Units are switched off, never deleted. */

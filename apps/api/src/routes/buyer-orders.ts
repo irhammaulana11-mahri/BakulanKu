@@ -103,7 +103,7 @@ async function priceItems(tx: Transaction, storeId: string, today: string, items
   const rows = await tx.select({ unit: s.productUnits, product: s.products }).from(s.productUnits)
     .innerJoin(s.products, eq(s.products.id, s.productUnits.productId))
     .where(and(inArray(s.productUnits.id, unitIds), eq(s.products.storeId, storeId),
-      eq(s.products.isActive, true), eq(s.products.tobacco, false), eq(s.productUnits.isActive, true)));
+      eq(s.products.isActive, true), eq(s.products.tobacco, false), eq(s.products.isIngredient, false), eq(s.productUnits.isActive, true)));
   const productIds = items.map((i) => i.productId);
   const daily = await tx.selectDistinctOn([s.dailyPrices.productId], { productId: s.dailyPrices.productId, price: s.dailyPrices.price })
     .from(s.dailyPrices).where(and(inArray(s.dailyPrices.productId, productIds), lte(s.dailyPrices.date, today)))

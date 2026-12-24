@@ -29,7 +29,7 @@ export async function priceLines(tx: Transaction, storeId: string, today: string
   const rows = await tx.select({ unit: s.productUnits, product: s.products }).from(s.productUnits)
     .innerJoin(s.products, eq(s.products.id, s.productUnits.productId))
     .where(and(inArray(s.productUnits.id, items.map((i) => i.unitId)), eq(s.products.storeId, storeId),
-      eq(s.products.isActive, true), eq(s.productUnits.isActive, true)));
+      eq(s.products.isActive, true), eq(s.products.isIngredient, false), eq(s.productUnits.isActive, true)));
   const daily = await tx.selectDistinctOn([s.dailyPrices.productId], { productId: s.dailyPrices.productId, price: s.dailyPrices.price })
     .from(s.dailyPrices).where(and(inArray(s.dailyPrices.productId, items.map((i) => i.productId)), lte(s.dailyPrices.date, today)))
     .orderBy(s.dailyPrices.productId, desc(s.dailyPrices.date));

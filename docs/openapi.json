@@ -55195,8 +55195,7 @@
                 "required": [
                   "name",
                   "kind",
-                  "unit",
-                  "price"
+                  "unit"
                 ],
                 "additionalProperties": false
               }

@@ -42,7 +42,7 @@ const dailyPriced = (unitIsBase: SQL | typeof s.productUnits.isBase) =>
 /** Listed: active, not tobacco, and at least one active unit with a price today. */
 function listed(storeId: string, today: string) {
   return and(
-    eq(s.products.storeId, storeId), eq(s.products.isActive, true), eq(s.products.tobacco, false),
+    eq(s.products.storeId, storeId), eq(s.products.isActive, true), eq(s.products.tobacco, false), eq(s.products.isIngredient, false),
     sql`exists (select 1 from ${s.productUnits} u where u.produk_id = ${s.products.id} and u.aktif and (
       (${dailyPriced(sql`u.dasar`)} and exists (
         select 1 from ${s.dailyPrices} d where d.produk_id = ${s.products.id} and d.tanggal <= ${today}))
