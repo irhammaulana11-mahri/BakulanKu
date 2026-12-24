@@ -53,6 +53,7 @@ CREATE TABLE "slip_gaji" (
 	"hari_sakit" integer NOT NULL,
 	"hari_alpa" integer NOT NULL,
 	"hari_terjadwal" integer NOT NULL,
+	"hari_tidak_dibayar" integer NOT NULL,
 	"status" text NOT NULL,
 	"pengeluaran_id" uuid,
 	"idempotency_key" text NOT NULL,
@@ -125,11 +126,11 @@ CREATE FUNCTION slip_gaji_jaga() RETURNS trigger LANGUAGE plpgsql SET search_pat
 BEGIN
   IF OLD.status <> 'dibayar' OR NEW.status <> 'dibatalkan'
      OR (NEW.id, NEW.toko_id, NEW.pekerja_id, NEW.periode_awal, NEW.periode_akhir, NEW.jenis, NEW.gaji_pokok, NEW.potongan_absen, NEW.tambahan,
-         NEW.potongan_manual, NEW.potongan_kasbon, NEW.total, NEW.hari_hadir, NEW.hari_izin, NEW.hari_sakit, NEW.hari_alpa, NEW.hari_terjadwal,
+         NEW.potongan_manual, NEW.potongan_kasbon, NEW.total, NEW.hari_hadir, NEW.hari_izin, NEW.hari_sakit, NEW.hari_alpa, NEW.hari_terjadwal, NEW.hari_tidak_dibayar,
          NEW.pengeluaran_id, NEW.idempotency_key, NEW.dibayar_oleh, NEW.dibayar_pada)
         IS DISTINCT FROM
         (OLD.id, OLD.toko_id, OLD.pekerja_id, OLD.periode_awal, OLD.periode_akhir, OLD.jenis, OLD.gaji_pokok, OLD.potongan_absen, OLD.tambahan,
-         OLD.potongan_manual, OLD.potongan_kasbon, OLD.total, OLD.hari_hadir, OLD.hari_izin, OLD.hari_sakit, OLD.hari_alpa, OLD.hari_terjadwal,
+         OLD.potongan_manual, OLD.potongan_kasbon, OLD.total, OLD.hari_hadir, OLD.hari_izin, OLD.hari_sakit, OLD.hari_alpa, OLD.hari_terjadwal, OLD.hari_tidak_dibayar,
          OLD.pengeluaran_id, OLD.idempotency_key, OLD.dibayar_oleh, OLD.dibayar_pada) THEN
     RAISE EXCEPTION 'payslip cannot be changed this way' USING ERRCODE = 'check_violation';
   END IF;

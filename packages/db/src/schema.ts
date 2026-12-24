@@ -1149,6 +1149,7 @@ export const payslips = pgTable('slip_gaji', {
   daysSick: integer('hari_sakit').notNull(),
   daysAbsent: integer('hari_alpa').notNull(),
   daysScheduled: integer('hari_terjadwal').notNull(),
+  daysUnpaid: integer('hari_tidak_dibayar').notNull(),
   status: text('status', { enum: PAYSLIP_STATUSES }).notNull(),
   expenseId: uuid('pengeluaran_id'),
   idempotencyKey: text('idempotency_key').notNull(),

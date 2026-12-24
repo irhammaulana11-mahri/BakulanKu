@@ -65,6 +65,15 @@ async function voidExpense(tx: Transaction, request: FastifyRequest, now: Date):
     .where(and(eq(s.purchases.storeId, store.storeId), eq(s.purchases.expenseId, expense.id)));
   if (purchase) return refuse(409, 'pengeluaran_kulakan', 'Pengeluaran ini berasal dari kulakan. Batalkan kulakannya, uang keluarnya ikut dikembalikan.');
 
+  // A payslip's or an advance's expense goes only with its slip: the slip's lines and the advance balance would otherwise stay behind.
+  const [payroll] = await tx.select({ id: s.payslips.id }).from(s.payslips)
+    .where(and(eq(s.payslips.storeId, store.storeId), eq(s.payslips.expenseId, expense.id)));
+  const [advanceGiven] = await tx.select({ id: s.advances.id }).from(s.advances)
+    .where(and(eq(s.advances.storeId, store.storeId), eq(s.advances.expenseId, expense.id)));
+  if (payroll || advanceGiven) {
+    return refuse(409, 'pengeluaran_gaji', 'Pengeluaran ini berasal dari gaji atau kasbon. Batalkan lewat menu Tim, uang keluarnya ikut dikembalikan.');
+  }
+
   const [original] = await tx.select().from(s.cashEntries).where(and(
     eq(s.cashEntries.storeId, store.storeId), eq(s.cashEntries.expenseId, expense.id), isNull(s.cashEntries.reversesId)));
   if (!original) throw new Error(`expense ${expense.id} has no cash entry`);

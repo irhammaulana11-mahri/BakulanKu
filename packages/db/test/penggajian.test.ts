@@ -26,7 +26,7 @@ const worker = (storeId: string, values: Partial<typeof s.workers.$inferInsert> 
   t.owner.db.insert(s.workers).values({ storeId, name: 'Pekerja Uji', task: 'helper', workDays: [1, 2, 3, 4, 5, 6], ...values }).returning().then((r) => r[0]!);
 const slipValues = (storeId: string, workerId: string, ownerId: string, values: Partial<typeof s.payslips.$inferInsert> = {}): typeof s.payslips.$inferInsert => ({
   storeId, workerId, periodStart: '2026-12-01', periodEnd: '2026-12-31', kind: 'bulanan', base: 3_000_000, absenceDeduction: 0, additions: 0, manualDeductions: 0,
-  advanceDeduction: 0, total: 3_000_000, daysPresent: 26, daysLeave: 0, daysSick: 0, daysAbsent: 0, daysScheduled: 26, status: 'dibayar', idempotencyKey: `k-${Math.random()}`,
+  advanceDeduction: 0, total: 3_000_000, daysPresent: 26, daysLeave: 0, daysSick: 0, daysAbsent: 0, daysScheduled: 26, daysUnpaid: 0, status: 'dibayar', idempotencyKey: `k-${Math.random()}`,
   paidBy: ownerId, paidAt: new Date(), ...values,
 });
 const slip = (storeId: string, workerId: string, ownerId: string, values: Partial<typeof s.payslips.$inferInsert> = {}) =>
