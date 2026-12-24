@@ -213,6 +213,7 @@ Rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (
 | RSP-1 | Bahan baku dan resep 1 tingkat; penjualan memotong stok bahan dan menghitung HPP menu dalam satu transaksi; void mengembalikan stok. Migrasi: kolom `produk.bahan_baku`, tabel `resep_item`, ubah indeks `mutasi_sekali_per_item` | Selesai di branch `feat/resep-bahan-baku` (24 Des 2026, migrasi 0065), menunggu gabung |
 | RSP-2 | Transfer dan ringkasan stok antar cabang | Belum, belum dirancang |
 | RSP-3A | Barang terlaris (laporan per periode, widget dashboard) | Selesai di branch `feat/menu-terlaris` (24 Des 2026, tanpa migrasi), menunggu gabung |
+| RSP-3B | Stok menipis: banner dashboard, lalu ringkasan WA harian | Banner selesai di branch `feat/stok-menipis-banner` (25 Des 2026, tanpa migrasi). Ringkasan WA **menunggu persetujuan PO**: butuh migrasi (lihat handoff) |
 | RSP-3B/3C | Banner dan ringkasan WA stok menipis; tutup shift kasir | Dirancang, belum dikerjakan; perlu keputusan PO (lihat handoff) |
 
 Urutan usulan: TIM-1 digabung dulu, lalu RSP-1 dan TIM-2 (keduanya sentuh pengeluaran dan HPP, jangan paralel pada berkas yang sama), kemudian TIM-3 dan RSP-2/3.

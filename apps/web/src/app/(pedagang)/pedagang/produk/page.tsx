@@ -3,6 +3,7 @@ import { ProductListScreen } from '@/components/merchant/products/product-list-s
 
 export const metadata: Metadata = { title: 'Produk' };
 
-export default function Page() {
-  return <ProductListScreen />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ stok?: string }> }) {
+  const { stok } = await searchParams;
+  return <ProductListScreen initialStockFilter={stok === 'perhatian' ? 'perhatian' : 'semua'} />;
 }

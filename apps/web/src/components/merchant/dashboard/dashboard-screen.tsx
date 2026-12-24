@@ -26,6 +26,7 @@ import { api, type ResponseOf } from '@/lib/api';
 import { todayIsoDate } from '@/lib/merchant/cash';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
+import { LowStockCard } from './low-stock-card';
 import { TopProductsCard } from './top-products-card';
 
 type OrderItem = ResponseOf<'listMerchantOrders'>['items'][number];
@@ -140,6 +141,7 @@ function OrderStatusChart({ orders }: { orders: OrderItem[] }) {
 export function MerchantDashboard() {
   const { store, stalls, chooseStall } = useMerchantStore();
   const canSeeCash = store.permissions.includes('kas.lihat_laporan');
+  const canSeeStock = store.permissions.includes('stok.lihat');
   const [data, setData] = useState<DashboardData>();
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
@@ -208,6 +210,7 @@ export function MerchantDashboard() {
 
       {data && (
         <div className="space-y-6">
+          {canSeeStock && <LowStockCard />}
           {/* KPI Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <AdminStatCard

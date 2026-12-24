@@ -87,7 +87,7 @@ function ProductCard({ product, categoryName, lowStockAlert, storeId, onPreview 
   );
 }
 
-export function ProductListScreen() {
+export function ProductListScreen({ initialStockFilter = 'semua' }: { initialStockFilter?: 'semua' | 'perhatian' }) {
   const { store, access } = useMerchantStore();
   const wide = useWide();
   const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal), store.storeId);
@@ -124,7 +124,7 @@ export function ProductListScreen() {
   const canAdd = access.canEditProducts && !atLimit;
   const hasDailyPrices = products.some((p) => p.isActive && !p.isIngredient && p.kind !== 'kemasan');
 
-  const [stockFilter, setStockFilter] = useState<'semua' | 'aktif' | 'perhatian'>('semua');
+  const [stockFilter, setStockFilter] = useState<'semua' | 'aktif' | 'perhatian'>(initialStockFilter);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('semua');
   const profile = useLoad((signal) => api.request('getStoreProfile', { params: { storeId: store.storeId }, signal }), access.canEditProducts ? store.storeId : null);
   const recipeStore = profile.data != null && RECIPE_GOODS.includes(profile.data.goodsCategory ?? '');
