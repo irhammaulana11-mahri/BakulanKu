@@ -54,7 +54,8 @@ export function AdminStatCard({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col justify-between rounded-2xl border bg-card p-3.5 shadow-card transition-all duration-150 hover:shadow-sm sm:p-5',
+        'flex min-w-0 flex-col justify-between rounded-2xl border bg-card p-3.5 shadow-card transition-[border-color,box-shadow] duration-150 sm:p-5',
+        onClick && 'hover:shadow-sm',
         active && 'border-primary/50 ring-1 ring-primary/25',
       )}
     >

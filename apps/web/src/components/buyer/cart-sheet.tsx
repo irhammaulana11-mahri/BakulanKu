@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils';
 
 const LocationPickerMap = dynamic(
   () => import('@/components/profile/location-picker-map').then((m) => m.LocationPickerMap),
-  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-xl border bg-surface sm:h-72" /> },
+  { ssr: false, loading: () => <div className="h-64 w-full rounded-xl border bg-surface sm:h-72" /> },
 );
 
 type SheetStep = 'cart' | 'checkout' | 'done';

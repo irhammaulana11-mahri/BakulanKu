@@ -33,7 +33,7 @@ const StoresMap = dynamic(
   () => import('@/components/cari/stores-map').then((m) => m.StoresMap),
   {
     ssr: false,
-    loading: () => <div className="h-full w-full animate-pulse bg-surface" />,
+    loading: () => <div className="h-full w-full bg-surface" />,
   },
 );
 
@@ -275,7 +275,7 @@ export function SearchStores() {
             onSubmit={submit}
             role="search"
             aria-label="Cari lapak di peta"
-            className="pointer-events-auto flex h-12 w-full items-center gap-1.5 rounded-full border border-border bg-card/95 pr-1.5 pl-4 shadow-lg backdrop-blur-md lg:w-[390px] lg:shrink-0"
+            className="pointer-events-auto flex h-12 w-full items-center gap-1.5 rounded-full border border-border bg-card/95 pr-1.5 pl-4 shadow-md backdrop-blur-md lg:w-[390px] lg:shrink-0"
           >
             <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <input
@@ -404,7 +404,7 @@ export function SearchStores() {
         {listOpen && !selectedItem && (
           <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-[415] flex max-h-[52vh] flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-xl backdrop-blur-md sm:top-20 sm:left-4 sm:right-auto sm:bottom-auto sm:max-h-[calc(100dvh-11rem)] sm:w-[390px]">
             <div className="flex items-center justify-between border-b px-4 py-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-semibold text-muted-foreground">
                 {found.loading ? 'Mencari lapak…' : `${items.length} lapak ditemukan`}
               </p>
               <button
@@ -514,7 +514,7 @@ function StorePreviewPanel({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-extrabold text-foreground">{item.name}</h2>
+              <h2 className="truncate text-base font-bold text-foreground">{item.name}</h2>
               {item.isOpen !== null && (
                 <Badge tone={item.isOpen ? 'success' : 'neutral'} className="shrink-0">
                   {item.isOpen ? 'Buka' : 'Tutup'}
@@ -584,7 +584,7 @@ function StoreListCard({ item }: { item: Item }) {
   return (
     <Link
       href={`/${item.slug}`}
-      className="group flex h-full flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card transition-all hover:border-primary/40 hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="group flex h-full flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-card transition-colors hover:border-primary/40 hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
@@ -593,7 +593,7 @@ function StoreListCard({ item }: { item: Item }) {
               <Store className="size-5" />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-base font-extrabold text-foreground">{item.name}</h2>
+              <h2 className="truncate text-base font-bold text-foreground">{item.name}</h2>
               {locationText && (
                 <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                   <MapPin aria-hidden className="size-3.5 shrink-0" />

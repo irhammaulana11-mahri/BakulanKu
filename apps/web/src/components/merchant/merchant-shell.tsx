@@ -164,7 +164,7 @@ export function MerchantShell({
       </div>
 
       <div className="space-y-1">
-        <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55">
+        <p className="px-3 pb-1 text-xs font-semibold text-sidebar-foreground/60">
           Menu Utama
         </p>
         <nav aria-label="Menu pedagang" className="flex flex-col gap-1">
@@ -191,7 +191,7 @@ export function MerchantShell({
       </div>
 
       <div className="space-y-1 border-t border-sidebar-foreground/15 pt-4">
-        <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55">
+        <p className="px-3 pb-1 text-xs font-semibold text-sidebar-foreground/60">
           Submenu &amp; Pintasan
         </p>
         <nav aria-label="Submenu pedagang" className="flex flex-col gap-1">
@@ -268,7 +268,7 @@ export function MerchantShell({
                     <Menu aria-hidden className="size-5" />
                   </button>
                   <div className="flex min-w-0 flex-1 items-center gap-2 text-xs sm:text-sm">
-                    <span className="hidden shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong sm:inline-flex">
+                    <span className="hidden shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary-strong sm:inline-flex">
                       {roleLabel}
                     </span>
                     <span aria-hidden className="hidden shrink-0 text-muted-foreground sm:inline">/</span>
@@ -308,7 +308,7 @@ export function MerchantShell({
                   <div
                     role="region"
                     aria-label="Notifikasi pedagang"
-                    className="absolute right-0 z-30 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border bg-popover p-4 text-popover-foreground shadow-lg"
+                    className="absolute right-0 z-30 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border bg-popover p-4 text-popover-foreground shadow-md"
                   >
                     <div className="mb-2 flex items-center justify-between border-b pb-2">
                       <p className="text-sm font-extrabold">Notifikasi</p>
@@ -367,14 +367,14 @@ export function MerchantShell({
                   <div
                     role="menu"
                     aria-label="Menu akun pedagang"
-                    className="absolute top-full right-0 z-30 mt-2 w-64 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg"
+                    className="absolute top-full right-0 z-30 mt-2 w-64 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-md"
                   >
                     <div className="mb-1 border-b px-3 py-2.5">
                       <p className="truncate text-sm font-extrabold">{userName}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {me?.user.phone ?? activeStore?.name ?? 'Kelola lapak BakulanKu'}
                       </p>
-                      <span className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-primary-strong">
+                      <span className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary-strong">
                         {roleLabel}
                       </span>
                     </div>

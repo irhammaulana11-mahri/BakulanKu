@@ -4,7 +4,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { BrandIcon } from '@/components/brand-logo';
 import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
 import { InstalledAppEntry } from '@/components/landing/installed-app-entry';
@@ -90,11 +89,10 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
-                <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-sm font-bold text-primary-strong shadow-xs">
-                  <BrandIcon size={18} />
+                <p className="text-sm font-semibold text-primary-strong">
                   Untuk lapak dan toko kecil di Indonesia
                 </p>
-                <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
+                <h1 className="mt-3 text-balance text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
                   Terima pesanan online,{' '}
                   <span className="text-primary-strong">uang lapak tercatat rapi</span>
                 </h1>
@@ -229,7 +227,7 @@ export default function LandingPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
             {FEATURES.map(([Icon, title, text], index) => (
               <li key={title}>
-                <Card className="flex h-full flex-col gap-3 rounded-2xl bg-surface p-5 transition-all duration-150 hover:border-primary/40 hover:shadow-sm">
+                <Card className="flex h-full flex-col gap-3 rounded-2xl bg-surface p-5">
                   <span
                     className={`flex size-11 items-center justify-center rounded-xl ${
                       index % 2 === 0

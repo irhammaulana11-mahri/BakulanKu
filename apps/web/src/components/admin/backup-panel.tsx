@@ -293,8 +293,8 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
       <section aria-label="Ringkasan pencadangan" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Ukuran Tersimpan</p>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
+            <p className="text-xs font-semibold text-muted-foreground">Ukuran tersimpan</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
               {summary.storedBytes > 0 ? formatBackupSize(summary.storedBytes) : '0 B'}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
@@ -308,8 +308,8 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-success/30 bg-success-soft/45 p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Backup Terakhir</p>
-            <p className="mt-1 truncate text-xl font-extrabold tabular-nums text-success-strong">
+            <p className="text-xs font-semibold text-muted-foreground">Backup terakhir</p>
+            <p className="mt-1 truncate text-xl font-bold tabular-nums text-success-strong">
               {lastSuccessParts ? lastSuccessParts.date : 'Belum ada'}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
@@ -324,8 +324,8 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Jadwal Berikutnya</p>
-            <p className="mt-1 truncate text-xl font-extrabold tabular-nums text-primary-strong">
+            <p className="text-xs font-semibold text-muted-foreground">Jadwal berikutnya</p>
+            <p className="mt-1 truncate text-xl font-bold tabular-nums text-primary-strong">
               {scheduleEnabled && nextRunParts
                 ? nextRunParts.time
                 : scheduleEnabled
@@ -345,8 +345,8 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Disk Bebas &amp; Database</p>
-            <p className="mt-1 text-xl font-extrabold tabular-nums text-foreground">
+            <p className="text-xs font-semibold text-muted-foreground">Disk bebas &amp; database</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-foreground">
               {summary.diskFreeBytes !== null ? formatBackupSize(summary.diskFreeBytes) : 'Belum tercatat'}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
@@ -517,7 +517,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
               <thead className="border-b bg-surface">
                 <tr>
                   {['Waktu', 'Jenis', 'Berkas', 'Ukuran', 'Status', 'Verifikasi', 'Keterangan', 'Aksi'].map((name) => (
-                    <th key={name} scope="col" className="px-4 py-3 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                    <th key={name} scope="col" className="px-4 py-3 text-xs font-semibold text-muted-foreground">
                       {name}
                     </th>
                   ))}

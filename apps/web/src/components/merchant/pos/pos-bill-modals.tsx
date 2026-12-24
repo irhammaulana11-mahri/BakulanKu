@@ -140,7 +140,7 @@ export function PosSaveToBillSheet({
     >
       <form id="save-to-bill-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="space-y-2">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Tujuan penyimpanan
           </p>
 

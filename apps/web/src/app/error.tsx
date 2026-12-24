@@ -16,8 +16,8 @@ export default function ErrorPage({
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
           <AlertTriangle aria-hidden className="size-6" />
         </div>
-        <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">Gangguan 500</p>
-        <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight">Terjadi gangguan sementara</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Gangguan 500</p>
+        <h1 className="mt-1.5 text-2xl font-bold tracking-tight">Terjadi gangguan sementara</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Halaman ini gagal dimuat karena ada gangguan sistem. Silakan coba muat ulang sebentar lagi.
         </p>

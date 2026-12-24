@@ -125,7 +125,7 @@ function OrderProgressStepper({ order }: { order: Order }) {
       <div className="relative">
         <div aria-hidden className="absolute top-[17px] right-10 left-10 hidden h-0.5 bg-border sm:block">
           <div
-            className="h-full bg-success transition-all duration-300"
+            className="h-full bg-success transition-[width] duration-300"
             style={{ width: `${(stageIndex / 3) * 100}%` }}
           />
         </div>
@@ -841,7 +841,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         onCancel={(reason, noShow) => send(() => api.request('cancelMerchantOrder', { params, body: { reason, noShow } }),
           () => 'Pesanan dibatalkan. Pembeli sudah dikabari.')} />
       {!confirming && (action?.kind === 'serahkan' || step) && (
-        <div className="fixed inset-x-0 bottom-16 z-20 flex items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 shadow-lg backdrop-blur-xs lg:hidden">
+        <div className="fixed inset-x-0 bottom-16 z-20 flex items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 shadow-md backdrop-blur-xs lg:hidden">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-muted-foreground">
               {order.status === 'dibatalkan' ? 'Total pesanan (dibatalkan)' : order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}

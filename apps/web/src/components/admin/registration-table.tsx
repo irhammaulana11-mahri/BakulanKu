@@ -33,7 +33,7 @@ function initials(name: string): string {
 
 /** Full-width Volt-style registration queue table with integrated footer slot. */
 export function RegistrationTable({ items, statusLabels, formatTime, onSelect, header, footer }: Props) {
-  const head = 'px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground';
+  const head = 'px-4 py-3 text-xs font-semibold text-muted-foreground';
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
       {header}

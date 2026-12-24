@@ -360,8 +360,8 @@ export function PosBillDetail({
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-between rounded-2xl border border-border bg-surface/70 px-4 py-3.5">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total Tagihan</p>
-                <p className="text-2xl font-extrabold tabular-nums text-foreground">{formatRupiah(total)}</p>
+                <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{formatRupiah(total)}</p>
               </div>
               <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground">
                 {activeBill.buyerName}
@@ -374,8 +374,8 @@ export function PosBillDetail({
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between rounded-2xl border border-border bg-surface/70 px-4 py-3.5">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total sementara</p>
-                <p className="text-2xl font-extrabold tabular-nums text-foreground">{formatRupiah(total)}</p>
+                <p className="text-xs font-semibold text-muted-foreground">Total sementara</p>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{formatRupiah(total)}</p>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-1.5">
                 {yesterday && <Badge tone="warning">Dari kemarin</Badge>}

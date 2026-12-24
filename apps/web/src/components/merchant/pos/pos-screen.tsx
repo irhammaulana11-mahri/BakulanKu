@@ -479,7 +479,7 @@ export function PosScreen() {
                   <li
                     key={product.id}
                     className={cn(
-                      'flex h-full flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card transition-all',
+                      'flex h-full flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card transition-colors',
                       inCartLines.length > 0 && 'border-primary/50 ring-1 ring-primary/15',
                       reason !== null && 'bg-muted/60',
                     )}
@@ -1072,7 +1072,7 @@ export function PosScreen() {
                   loading={savingBillDraft}
                   disabled={savingBillDraft}
                   onClick={() => void saveBillDraftAdditions()}
-                  className="flex-1 justify-between shadow-lg"
+                  className="flex-1 justify-between shadow-md"
                 >
                   <span>Simpan tambahan ke {activeBill.buyerName}</span>
                   <span className="tabular-nums">{count} item</span>
@@ -1081,7 +1081,7 @@ export function PosScreen() {
                 <Button
                   size="lg"
                   onClick={() => setSelectedBillId(activeBill.id)}
-                  className="flex-1 justify-between shadow-lg"
+                  className="flex-1 justify-between shadow-md"
                 >
                   <span className="inline-flex items-center gap-2"><ReceiptText aria-hidden className="size-4" />{activeBill.buyerName}</span>
                   <span className="tabular-nums">Bayar · {formatRupiah(billDisplayTotal(activeBill))}</span>

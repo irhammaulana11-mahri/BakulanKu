@@ -141,7 +141,7 @@ export function PlanRequestQueue({ onAccessLost }: { onAccessLost: (error: unkno
   ];
 
   const activeProof = preview ? preview.item.proofs[preview.proofIndex] : undefined;
-  const headClass = 'px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground';
+  const headClass = 'px-4 py-3 text-xs font-semibold text-muted-foreground';
 
   const queueHeader = (
     <div className="flex flex-col gap-3 border-b bg-card p-4 lg:flex-row lg:items-center lg:justify-between">

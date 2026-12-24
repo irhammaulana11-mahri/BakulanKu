@@ -9,8 +9,8 @@ export default function NotFound() {
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
           <SearchX aria-hidden className="size-6" />
         </div>
-        <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">Halaman 404</p>
-        <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight">Halaman tidak ditemukan</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Halaman 404</p>
+        <h1 className="mt-1.5 text-2xl font-bold tracking-tight">Halaman tidak ditemukan</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Alamat yang Anda buka tidak tersedia atau sudah dipindahkan. Periksa kembali tautan yang Anda tuju.
         </p>

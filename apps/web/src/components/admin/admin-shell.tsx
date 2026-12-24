@@ -230,13 +230,13 @@ export function AdminShell({
                   type="button"
                   aria-expanded={open}
                   onClick={() => setSystemOpen((now) => !now)}
-                  className="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl px-3 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl px-3 text-xs font-semibold text-sidebar-foreground/60 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {group.label}
                   <ChevronRight aria-hidden className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
                 </button>
               ) : (
-                <p className="px-3 pt-1 pb-1 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55">{group.label}</p>
+                <p className="px-3 pt-1 pb-1 text-xs font-semibold text-sidebar-foreground/60">{group.label}</p>
               ))}
               {open && keys.map((key) => renderNavLink(key, onNavigate))}
             </div>
@@ -263,7 +263,7 @@ export function AdminShell({
       </div>
 
       <div className="space-y-1">
-        <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-sidebar-foreground/55">
+        <p className="px-3 pb-1 text-xs font-semibold text-sidebar-foreground/60">
           Navigasi Utama
         </p>
         <nav aria-label="Menu admin" className="flex flex-col">
@@ -334,7 +334,7 @@ export function AdminShell({
               )}
               {showMenu && (
                 <div className="flex min-w-0 flex-1 items-center gap-2 text-xs sm:text-sm">
-                  <span className="hidden shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary-strong sm:inline-flex">
+                  <span className="hidden shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary-strong sm:inline-flex">
                     Admin
                   </span>
                   <span aria-hidden className="hidden text-muted-foreground sm:inline">/</span>
@@ -382,7 +382,7 @@ export function AdminShell({
                     <div
                       role="region"
                       aria-label="Daftar notifikasi admin"
-                      className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border bg-card p-4 shadow-lg"
+                      className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border bg-card p-4 shadow-md"
                     >
                       <div className="mb-2 flex items-center justify-between border-b pb-2">
                         <p className="text-sm font-extrabold">Pusat Notifikasi</p>
@@ -467,12 +467,12 @@ export function AdminShell({
                     <div
                       role="menu"
                       aria-label="Menu akun admin"
-                      className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg"
+                      className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-md"
                     >
                       <div className="mb-1 border-b px-3 py-2.5">
                         <p className="text-sm font-extrabold">Admin Platform</p>
                         <p className="text-xs text-muted-foreground">BakulanKu Management</p>
-                        <span className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-primary-strong">
+                        <span className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary-strong">
                           Admin
                         </span>
                       </div>

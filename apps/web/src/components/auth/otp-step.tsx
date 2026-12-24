@@ -53,7 +53,7 @@ function OtpPinInput({
               <div
                 key={index}
                 className={cn(
-                  'flex h-13 items-center justify-center rounded-xl border bg-card text-xl font-extrabold tabular-nums transition-all sm:h-14 sm:text-2xl',
+                  'flex h-13 items-center justify-center rounded-xl border bg-card text-xl font-bold tabular-nums transition-colors sm:h-14 sm:text-2xl',
                   hasError
                     ? 'border-destructive text-destructive'
                     : isCurrent
