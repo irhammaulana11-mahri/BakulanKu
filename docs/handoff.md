@@ -1116,3 +1116,10 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
   - **API (`apps/api/src/routes/`)**: memperbarui `catalog.ts`, `public-store.ts`, `buyer-orders.ts`, `merchant-orders.ts`, `pos-sales.ts`, dan `pos-bills.ts` (`apps/api typecheck` lulus).
   - **Web (`apps/web`)**: label `jasa_laundry: 'Jasa laundry'`, input opsional **Durasi layanan** (preset Express/Kilat/Reguler + jam manual) di `product-editor.tsx`, badge estimasi di daftar produk & katalog pembeli, input opsional **Jumlah potong** di `pos-checkout.tsx`, `pos-bill-modals.tsx`, dan `confirm-form.tsx`, serta **Cetak Tag Keranjang** (ESC/POS Bluetooth 58mm/80mm & browser iframe) di `printer.ts`, `thermal-receipt.tsx`, `pos-receipt.tsx`, dan unit test `test/laundry-tag.test.ts`.
   - **Verifikasi Task 6 (`feat/umkm-laundry`)**: `pnpm db:migrate` (`0070_umkm_laundry.sql` + `GRANT UPDATE (estimasi_jam)` / `GRANT UPDATE (jumlah_potong)` untuk `bakulanku_app`), `pnpm openapi` (`docs/openapi.json` & `docs/api.md`), dan `apps/api/test/laundry.test.ts` (3/3 tes integrasi) **lulus**.
+
+## Perbaikan DA-BE-001: laporan barang terlaris semua lapak menggantung saat error (26 Des 2026, branch `fix/best-sellers-error`)
+
+- Temuan audit lanjutan (`docs/audit/follow-up-2026-12-26-claude/FINDINGS.md`): di `combined` (`apps/api/src/routes/best-sellers.ts`), `catch` mengembalikan `null` untuk semua error, sehingga `throw error` tidak pernah tercapai. Pemanggil mengubah `null` menjadi `reply` yang belum dikirim, jadi request menggantung tanpa 5xx. Efeknya terbukti oleh tes merah (`hung`), bukan respons 200 kosong.
+- Perbaikan: hanya `Refused` yang dijawab di sana (lalu `return null`); error lain dilempar ke error handler Fastify. Tanpa perubahan skema, kontrak, atau auth.
+- Tes baru `apps/api/test/stalls-best-sellers-error.test.ts`: gagal pada satu lapak memberi 500 untuk laporan dan ekspornya, periode terbalik tetap 400, dan sesudahnya laporan normal 200.
+- DA-BE-002 (estimasi selesai laundry) belum dikerjakan; menunggu keputusan PO soal penanda waktu manual atau otomatis.

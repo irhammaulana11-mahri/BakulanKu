@@ -128,9 +128,10 @@ export function bestSellerHandlers(deps: StoreDeps): Record<string, Handler> {
           })),
         };
       } catch (error) {
-        if (error instanceof Refused) fail(reply, error.status, error.code, error.answer);
+        // Only a refusal is answered here; anything else goes to the error handler, so it becomes a 5xx instead of a request left waiting.
+        if (!(error instanceof Refused)) throw error;
+        fail(reply, error.status, error.code, error.answer);
         return null;
-        throw error;
       }
     
   }
