@@ -107,8 +107,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
   async function request<K extends EndpointName>(name: K, ...args: Args<K>): Promise<ResponseOf<K>> {
     if (endpoints[name].method !== 'GET') {
       // Signing in or out, or saving something, can change what a read says: never hand out an answer asked for before.
+      // Cleared again when it is over: a read that began while it was running may have seen the old session.
       sharedReads.clear();
-      return requestOnce(name, ...args);
+      try {
+        return await requestOnce(name, ...args);
+      } finally {
+        sharedReads.clear();
+      }
     }
     if (!SHARED_READS.has(name)) return requestOnce(name, ...args);
 
@@ -119,6 +124,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const started: Promise<unknown> = requestOnce(name, ...([] as unknown as Args<K>)).finally(() => {
         if (sharedReads.get(name) === started) sharedReads.delete(name);
       });
+      // Whoever joins handles the outcome; if the only caller already left, nobody does, and that is fine.
+      started.catch(() => {});
       sharedReads.set(name, started);
       running = started;
     }

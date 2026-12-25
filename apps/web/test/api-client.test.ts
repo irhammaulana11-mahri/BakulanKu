@@ -330,6 +330,41 @@ describe('api client: who is signed in is read once at a time', () => {
     await expect(after).rejects.toBeInstanceOf(ApiError);
   });
 
+  it('does not hand a read that began while a sign-in was on its way to a caller who asks after it finished', async () => {
+    const { fn, pending } = manualFetch();
+    const api = createApiClient({ fetch: fn });
+    const signingIn = api.request('logout');
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    const during = api.request('getMe'); // asked while the sign-out is still running
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    pending[0]!.release(new Response(null, { status: 204 }));
+    await signingIn;
+    const after = api.request('getMe'); // asked once it is over: must be a fresh request
+    await vi.waitFor(() => expect(pending).toHaveLength(3));
+    pending[1]!.release(json(200, who));
+    pending[2]!.release(json(401, { error: { code: 'perlu_masuk', message: 'Silakan masuk.' } }));
+    await expect(during).resolves.toEqual(who);
+    await expect(after).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('leaves no unhandled rejection when the only caller had already given up', async () => {
+    const { fn, pending } = manualFetch();
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const api = createApiClient({ fetch: fn });
+      const gone = new AbortController();
+      gone.abort(new DOMException('gone', 'AbortError'));
+      await expect(api.request('getMe', { signal: gone.signal })).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.waitFor(() => expect(pending.length).toBeLessThanOrEqual(1));
+      pending[0]?.release(json(401, { error: { code: 'perlu_masuk', message: 'Silakan masuk.' } }));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('shares a failure with everyone waiting, and asks again afterwards', async () => {
     const { fn, pending } = manualFetch();
     const api = createApiClient({ fetch: fn });

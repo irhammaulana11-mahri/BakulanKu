@@ -1035,4 +1035,7 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
   - Setiap permintaan non-GET (masuk, keluar, ubah profil, simpan apa pun) membuang entri bersama, jadi jawaban yang diminta sebelum masuk/keluar tidak pernah diberikan sesudahnya.
   - Penanganan 401, `onSessionEnded`, dan autentikasi ulang tidak berubah. Cookie, header, dan isi permintaan sama. Tidak ada perubahan di API, token, atau kebijakan session (aturan 17).
 - **Tes:** `apps/web/test/api-client.test.ts` (4 tes baru: satu permintaan, batal sendiri-sendiri, tidak memakai ulang jawaban lama setelah non-GET, galat dibagi tetapi tidak diingat; penjaga non-GET terbukti merah bila dicabut) dan `apps/web/e2e/me-sekali.spec.ts` (5 tes browser, semuanya gagal di klien lama).
-- **Review keamanan:** lihat bagian review di PR ini.
+- **Review keamanan** (agen auditor terpisah, hanya membaca, 25 Des 2026): tidak ada temuan Kritis/Tinggi. Dua temuan valid, keduanya diperbaiki dengan tes merah-dulu:
+  - *Sedang:* entri bersama hanya dibuang saat permintaan non-GET dimulai. Bacaan `getMe` yang dimulai selagi masuk/keluar masih berjalan bisa dipakai bersama oleh pemanggil yang bertanya setelah selesai, sehingga menerima identitas lama. Sekarang entri dibuang lagi saat non-GET selesai.
+  - *Rendah:* bila satu-satunya pemanggil sudah membatalkan dirinya dan permintaan bersama kemudian gagal (401 untuk pengunjung anonim), terjadi unhandled rejection. Sekarang ditangani.
+  - Dicatat auditor, bukan temuan baru: pemanggil yang sudah bertanya sebelum keluar tetap menerima identitas lama (balapan yang sama tanpa perubahan ini; layar harus mengabaikan hasil basi). Reauth, timeout 20 detik, penanganan 401, dan cookie/header dinyatakan tidak berubah.
