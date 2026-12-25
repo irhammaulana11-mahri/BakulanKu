@@ -121,7 +121,8 @@ export function authHandlers({ db, otp, now, deviceSecret, notify, webUrl }: Ser
       const userId = found.rows[0]!.id as string;
       const stamp = (now ?? (() => new Date()))();
       // Asked before the session is made, or the new session would make the device known.
-      const unseen = notify ? await isNewDevice(db, userId, device.hash) : false;
+      // A failed lookup loses the notice, never the sign-in.
+      const unseen = notify ? await isNewDevice(db, userId, device.hash).catch(() => false) : false;
       const { token, user, policy, maxAgeSeconds } = await createSession(db, userId, stamp, {}, device);
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
       if (device.setCookie) reply.header('set-cookie', device.setCookie);
