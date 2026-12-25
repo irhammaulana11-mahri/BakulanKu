@@ -210,10 +210,10 @@ Rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (
 
 | ID | Tugas | Status |
 |---|---|---|
-| RSP-1 | Bahan baku dan resep 1 tingkat; penjualan memotong stok bahan dan menghitung HPP menu dalam satu transaksi; void mengembalikan stok. Migrasi: kolom `produk.bahan_baku`, tabel `resep_item`, ubah indeks `mutasi_sekali_per_item` | Selesai di branch `feat/resep-bahan-baku` (24 Des 2026, migrasi 0065), menunggu gabung |
-| RSP-2 | Transfer dan ringkasan stok antar cabang | Selesai di branch `feat/transfer-stok-cabang` (25 Des 2026, migrasi 0068, fungsi SECURITY DEFINER), menunggu gerbang lokal dan gabung |
-| RSP-3A | Barang terlaris (laporan per periode, widget dashboard) | Selesai di branch `feat/menu-terlaris` (24 Des 2026, tanpa migrasi), menunggu gabung |
-| RSP-3B | Stok menipis: banner dashboard dan ringkasan WA harian | Banner sudah di `main`. Ringkasan WA (migrasi 0066) selesai di branch `feat/ringkasan-stok-wa` (25 Des 2026), menunggu gabung |
-| RSP-3C | Tutup shift kasir dan kanal pengeluaran | Selesai di branch `feat/tutup-shift-kasir` (25 Des 2026, migrasi 0067), menunggu gabung |
+| RSP-1 | Bahan baku dan resep 1 tingkat; penjualan memotong stok bahan dan menghitung HPP menu dalam satu transaksi; void mengembalikan stok. Migrasi: kolom `produk.bahan_baku`, tabel `resep_item`, ubah indeks `mutasi_sekali_per_item` | Selesai dan sudah di `main` (24 Des 2026, migrasi 0065) |
+| RSP-2 | Transfer dan ringkasan stok antar cabang | Selesai dan sudah di `main` (25 Des 2026, migrasi 0068, fungsi SECURITY DEFINER) |
+| RSP-3A | Barang terlaris (laporan per periode, widget dashboard) | Selesai dan sudah di `main` (24 Des 2026, tanpa migrasi) |
+| RSP-3B | Stok menipis: banner dashboard dan ringkasan WA harian | Selesai dan sudah di `main`: banner dashboard, ringkasan WA harian (25 Des 2026, migrasi 0066) |
+| RSP-3C | Tutup shift kasir dan kanal pengeluaran | Selesai dan sudah di `main` (25 Des 2026, migrasi 0067) |
 
 Urutan usulan: TIM-1 digabung dulu, lalu RSP-1 dan TIM-2 (keduanya sentuh pengeluaran dan HPP, jangan paralel pada berkas yang sama), kemudian TIM-3 dan RSP-2/3.
