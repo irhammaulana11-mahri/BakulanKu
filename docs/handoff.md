@@ -1002,6 +1002,6 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Kartu statistik: teks petunjuk dan tautan aksi ("Serahkan") bertumpuk di bawah 420px, tidak lagi berebut baris (kartu "Siap diambil" tadinya memecah "Menunggu pembeli" jadi satu kata per baris). `AdminStatCard` menerima `className`.
 - Menu bawah: label rapat di 360px (11px), jarak antar label minimal 3px.
 - Produk: tiga kartu statistik jadi 2 kolom (yang ketiga selebar penuh) supaya daftar barang naik ke layar pertama; "Segarkan" tinggal ikon di bawah 420px; placeholder cari tidak terpotong.
-- `AdminTabs` (dipakai di Kas, Terlaris, dan lainnya) membungkus ke baris berikutnya, bukan menggulir ke samping dengan tab terpotong.
+- `AdminTabs` punya opsi `wrap` (dipakai Kas, dua tab) supaya tab turun ke baris berikutnya, bukan terpotong. Layar dengan banyak tab (Pengaturan, 8 tab) tetap satu baris yang bisa digulir: versi yang membungkus membuat uji ukuran target aksesibilitas gagal di e2e.
 - Kasir: pilihan "Tampilkan 12/24/48/Semua" tidak lagi keluar dari kartu; placeholder cari dipendekkan.
 - Tes penjaga: `apps/web/e2e/uir-merchant-360.spec.ts`. Catatan jujur: tes kartu "Siap diambil" dan Produk terbukti gagal tanpa perbaikan; tes jarak menu bawah tidak diuji merah-dulu.

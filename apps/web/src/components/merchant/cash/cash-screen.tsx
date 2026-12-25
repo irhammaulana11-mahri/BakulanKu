@@ -257,6 +257,7 @@ export function CashScreen() {
 
             {tabItems.length > 1 && (
               <AdminTabs
+                wrap
                 ariaLabel="Tampilan buku kas"
                 value={activeTab}
                 onChange={setPreferredTab}

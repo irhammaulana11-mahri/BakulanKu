@@ -17,17 +17,22 @@ export function AdminTabs<T extends string>({
   value,
   onChange,
   ariaLabel,
+  wrap = false,
 }: {
   items: AdminTabItem<T>[];
   value: T;
   onChange: (next: T) => void;
   ariaLabel: string;
+  /** Few tabs: wrap onto a second row instead of scrolling sideways. */
+  wrap?: boolean;
 }) {
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="flex w-full max-w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1 sm:inline-flex sm:w-auto"
+      className={`flex w-full max-w-full items-center gap-1 rounded-xl border border-border bg-card p-1 sm:inline-flex sm:w-auto sm:flex-wrap ${
+        wrap ? 'flex-wrap' : 'flex-nowrap overflow-x-auto'
+      }`}
     >
       {items.map(({ id, label, icon: Icon, badge }) => {
         const active = id === value;
@@ -38,7 +43,7 @@ export function AdminTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(id)}
-            className={`inline-flex min-h-12 grow cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:grow-0 sm:text-sm ${
+            className={`inline-flex min-h-12 ${wrap ? 'grow sm:grow-0' : 'shrink-0'} cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
               active
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:bg-surface hover:text-foreground'
