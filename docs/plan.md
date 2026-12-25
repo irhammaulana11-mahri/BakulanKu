@@ -137,8 +137,8 @@ Bagian ini ditambahkan setelah review dokumen snapshot 8 Desember 2026. Semua ta
 | ID | Task | Agen utama | Dependensi | Kriteria selesai | Status |
 |---|---|---|---|---|---|
 | UIR-00 | Audit read-only seluruh UI yang ada, screenshot before, mockup comparison, temuan per route dan viewport | Claude Code + Antigravity | Repo aktual tersedia; akses mockup atau export | `docs/audit/UI-UX-BASELINE.md` berisi severity, reproduksi, screenshot 360/390/768/1024/1365px dan daftar prioritas | **Laporan selesai 8 Des 2026** (`docs/audit/UI-UX-BASELINE.md`, metrik `docs/audit/ui/UIR-00/metrics.json`; screenshot diarsipkan di luar Git); temuan diterima PO |
-| UIR-01 | Review design tokens, layout primitives, navigasi, typography, component inventory | Antigravity | UIR-00 | Rekomendasi tertulis dan design-system acceptance oleh product owner; belum ada redesign massal | Menunggu UIR-00 |
-| UIR-02 | Penyempurnaan landing page, pendaftaran, OTP, dan onboarding pedagang | Antigravity | UIR-01; API contract tetap | Visual QA, E2E, accessibility, screenshot before/after, tanpa API change tersembunyi | Menunggu UIR-01 |
+| UIR-01 | Review design tokens, layout primitives, navigasi, typography, component inventory | Antigravity | UIR-00 | Rekomendasi tertulis dan design-system acceptance oleh product owner; belum ada redesign massal | **Selesai** (PR #16, `docs/audit/UIR-01.md`); integrasi `ui-styling-polish` tahap 1–4 sudah di `main` (Card dengan token `surface` dan `shadow-card`) |
+| UIR-02 | Penyempurnaan landing page, pendaftaran, OTP, dan onboarding pedagang | Antigravity | UIR-01; API contract tetap | Visual QA, E2E, accessibility, screenshot before/after, tanpa API change tersembunyi | Belum dimulai sebagai tugas tersendiri (UIR-01 selesai; perlu persetujuan PO untuk mulai) |
 | UIR-03 | Penyempurnaan buyer storefront, cart, checkout, order status, substitution | Antigravity | UIR-01; OpenAPI dibekukan | Skenario buyer lulus; semua status dan error state benar; screenshot before/after | Menunggu UIR-01 |
 | UIR-04 | Penyempurnaan merchant pesanan, produk/stok, harga harian, kas | Antigravity | UIR-01; OpenAPI dibekukan | Alur harian singkat, 360px dan desktop lulus, regression test lulus | Menunggu UIR-01 |
 | UIR-05 | Penyempurnaan admin platform dan koordinator | Antigravity | UIR-01 | Tabel/filter/form responsif, izin dan data keuangan tidak bocor, QA lulus | Menunggu UIR-01 |
@@ -200,7 +200,7 @@ Dasar: `docs/PRODUCT OWNER DECISION — BAKULANKU.md`. Rincian lengkap (berkas y
 | ID | Tugas | Status |
 |---|---|---|
 | TIM-1 | Pekerja dan absensi (pemilik atau absen mandiri), paket Pedagang ke atas, batas 5 dan 15 pekerja | Selesai, digabung ke main (24 Des 2026) |
-| TIM-1b | Tugas "kasir" mengatur izin Kasir (tinjauan keamanan) | Selesai di branch `feat/tim-kasir` (tanpa migrasi), menunggu persetujuan gabung |
+| TIM-1b | Tugas "kasir" mengatur izin Kasir (tinjauan keamanan) | Selesai dan sudah di `main` (24 Des 2026, tanpa migrasi, commit `d658ee7`) |
 | TIM-2 | Penggajian fleksibel (harian, mingguan, bulanan, bagi hasil dari omzet kotor, potongan, kasbon) | Selesai, digabung ke main (24 Des 2026, migrasi 0063) |
 | TIM-3 | Kategori pengeluaran operasional dan rekap tim | Selesai, digabung ke main (24 Des 2026, migrasi 0064) |
 
