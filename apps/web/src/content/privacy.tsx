@@ -170,10 +170,6 @@ export const privacyPage: InfoPageContent = {
               Untuk membantu masalah keuangan, admin harus menulis alasan dan nomor tiket; aksesnya berbatas waktu dan
               tercatat.
             </Item>
-            <Item>
-              <strong>Koordinator lokasi</strong> hanya melihat status dan aktivitas pedagang, tidak melihat uang masuk
-              atau laporan.
-            </Item>
           </List>
           <Sub>Penyedia layanan di luar BakulanKu</Sub>
           <List>

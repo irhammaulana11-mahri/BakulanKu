@@ -52,7 +52,6 @@ for (const [path, title, back] of [
   ['/beranda', 'Beranda', 'Kembali ke halaman awal'],
   ['/pesanan', 'Pesanan saya', 'Kembali ke halaman awal'],
   ['/bon', 'Bon saya', 'Kembali ke halaman awal'],
-  ['/koordinator', 'Pedagang saya', 'Kembali ke halaman awal'],
 ] as const) {
   test(`${path} still opens, says it is not available, and links back`, async ({ page }) => {
     await mockApi(page, merchant());
@@ -94,4 +93,12 @@ test('the working merchant pages keep their menu', async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('navigation', { name: 'Menu utama' })).toBeVisible();
   }
+});
+
+test('/koordinator is gone: it is no longer a page, and the name stays reserved so no store can take it', async ({ page }) => {
+  await mockApi(page, merchant());
+  await page.goto('/koordinator');
+  await expect(page.getByText('Pedagang saya')).toHaveCount(0);
+  await expect(page.getByText('Halaman koordinator belum tersedia.')).toHaveCount(0);
+  await expect(page.getByText(/tidak ditemukan/i).first()).toBeVisible();
 });

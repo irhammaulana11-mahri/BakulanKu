@@ -148,7 +148,7 @@ export const helpPage: InfoPageContent = {
               'Siapa yang bisa melihat uang toko saya?',
               <P key="a">
                 Anda sebagai pemilik. Admin BakulanKu hanya bisa membukanya untuk
-                membantu, dengan alasan dan nomor tiket, dan itu tercatat. Koordinator lokasi tidak bisa melihat uang toko.
+                membantu, dengan alasan dan nomor tiket, dan itu tercatat.
               </P>,
             ],
             [

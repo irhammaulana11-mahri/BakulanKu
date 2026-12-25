@@ -132,7 +132,7 @@ Fakta terverifikasi pada `286bf46`:
 - `main` = `origin/main`. Catatan "`main` belum di-push" di §3 dan §6 sudah usang.
 - Lulus: lint, build web, typecheck web (dijalankan terpisah), tes api 417, db 219, shared 379, web 213, worker 14, wa 20, payments 9, e2e 130, e2e-full 6, `pnpm audit --prod`.
 - **`pnpm check` utuh gagal** pada run paralel (typecheck web berbalapan dengan build; satu tes CLI admin timeout). Lihat BL-01, BL-02.
-- Placeholder "sedang disiapkan": pembeli (beranda, pesanan, bon, akun), kasir, koordinator.
+- Placeholder "sedang disiapkan": pembeli (beranda, pesanan, bon, akun), kasir. (Koordinator dihapus 25 Des 2026.)
 - Kartu harga menyebut QRIS, laporan untung rugi, bon, kulakan, opname, ekspor Excel yang belum ada, tanpa label "segera".
 - Celah CR-01 (baris pesanan tanpa `produk_id`) sudah ditutup di migrasi `0005`.
 - 53 layar × 5 viewport: 0 overflow, 0 target < 48 px, 0 pelanggaran axe @360.
@@ -1039,3 +1039,8 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
   - *Sedang:* entri bersama hanya dibuang saat permintaan non-GET dimulai. Bacaan `getMe` yang dimulai selagi masuk/keluar masih berjalan bisa dipakai bersama oleh pemanggil yang bertanya setelah selesai, sehingga menerima identitas lama. Sekarang entri dibuang lagi saat non-GET selesai.
   - *Rendah:* bila satu-satunya pemanggil sudah membatalkan dirinya dan permintaan bersama kemudian gagal (401 untuk pengunjung anonim), terjadi unhandled rejection. Sekarang ditangani.
   - Dicatat auditor, bukan temuan baru: pemanggil yang sudah bertanya sebelum keluar tetap menerima identitas lama (balapan yang sama tanpa perubahan ini; layar harus mengabaikan hasil basi). Reauth, timeout 20 detik, penanganan 401, dan cookie/header dinyatakan tidak berubah.
+
+## Fitur koordinator dihapus (25 Des 2026, keputusan PO)
+
+- Dihapus: halaman placeholder `/koordinator` (route group `(koordinator)`), tesnya di `navigasi.spec.ts` (diganti tes bahwa `/koordinator` bukan halaman lagi), dua kalimat tentang "koordinator lokasi" di Kebijakan Privasi dan Bantuan, dan baris route di CLAUDE.md/AGENTS.md.
+- **Sengaja dibiarkan:** `koordinator` tetap di `RESERVED_SLUGS` (supaya tidak ada toko yang memakai alamat itu), peran `koordinator_pasar` di database dan kolom `toko.koordinator_user_id`, serta label peran di catatan audit. Menghapusnya butuh migrasi skema, yang perlu persetujuan PO terpisah. Aturan 3 di CLAUDE.md (koordinator tidak boleh melihat keuangan toko) tetap sebagai pengaman bila peran itu kelak dipakai lagi.
