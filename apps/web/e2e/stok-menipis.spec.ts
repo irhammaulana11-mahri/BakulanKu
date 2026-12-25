@@ -37,6 +37,8 @@ test('nothing is shown when no goods run low, and an employee who may not see st
   await expect(page.getByText(/barang habis|hampir habis/)).toHaveCount(0);
   // The first dashboard may still have a request in flight; it must not be counted as the employee's.
   await page.waitForLoadState('networkidle');
+  // Let every handler of the first page finish, so none of its late requests lands in the second page's record.
+  await page.unrouteAll({ behavior: 'wait' });
 
   const calls = await mockApi(page, merchantRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat']), [`GET ${URL}`]: () => LOW, ...dashboard }));
   await page.goto('/pedagang/dashboard');
