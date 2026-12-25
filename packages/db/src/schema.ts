@@ -519,6 +519,8 @@ export const stockMovements = pgTable('stok_mutasi', {
   orderItemId: uuid('item_pesanan_id'),
   /** Groups the rows of one stock-take (phase 3). */
   stockTakeId: uuid('opname_id'),
+  /** Migration 0068: the transfer between two stalls this row belongs to. */
+  transferId: uuid('transfer_id'),
   reason: text('alasan'),
   recordedBy: uuid('dicatat_oleh').references(() => users.id),
   idempotencyKey: text('idempotency_key'),
@@ -536,6 +538,46 @@ export const stockMovements = pgTable('stok_mutasi', {
     AND (${t.kind} NOT IN ('keluar', 'rusak') OR ${t.quantity} < 0)
     AND (CASE WHEN ${t.quantity} > 0 THEN ${t.value} >= 0 ELSE ${t.value} <= 0 END)`),
   check('mutasi_beralasan', sql`${t.kind} NOT IN ('penyesuaian', 'rusak') OR length(trim(coalesce(${t.reason}, ''))) > 0`),
+]);
+
+/**
+ * Migration 0068: stock moved between two stalls of one owner. Written only by `buat_transfer_stok` and `batalkan_transfer_stok` (SECURITY
+ * DEFINER); the app role may only read, and only as the owner of the group. `groupStoreId` is the main stall of the group.
+ */
+export const stockTransfers = pgTable('transfer_stok', {
+  id: id(),
+  groupStoreId: uuid('induk_toko_id').notNull().references(() => stores.id),
+  fromStoreId: uuid('dari_toko_id').notNull().references(() => stores.id),
+  toStoreId: uuid('ke_toko_id').notNull().references(() => stores.id),
+  number: integer('nomor').notNull(),
+  note: text('catatan'),
+  status: text('status').$type<'selesai' | 'dibatalkan'>().notNull().default('selesai'),
+  createdBy: uuid('dibuat_oleh').notNull().references(() => users.id),
+  cancelledAt: at('dibatalkan_pada'),
+  cancelledBy: uuid('dibatalkan_oleh').references(() => users.id),
+  cancelReason: text('alasan_batal'),
+  idempotencyKey: text('idempotency_key'),
+  createdAt: createdAt(),
+}, (t) => [
+  unique('transfer_stok_nomor').on(t.groupStoreId, t.number),
+  unique('transfer_stok_idempotensi').on(t.fromStoreId, t.idempotencyKey),
+  index('transfer_stok_riwayat_idx').on(t.groupStoreId, t.createdAt.desc()),
+]);
+
+export const stockTransferItems = pgTable('transfer_stok_item', {
+  id: id(),
+  transferId: uuid('transfer_id').notNull().references(() => stockTransfers.id),
+  fromStoreId: uuid('dari_toko_id').notNull().references(() => stores.id),
+  toStoreId: uuid('ke_toko_id').notNull().references(() => stores.id),
+  fromProductId: uuid('dari_produk_id').notNull(),
+  toProductId: uuid('ke_produk_id').notNull(),
+  quantity: stockQuantity('jumlah').notNull(),
+  /** The cost that moved with the stock, saved when it happened. */
+  costValue: money('nilai_hpp').notNull().default(0),
+}, (t) => [
+  foreignKey({ name: 'transfer_item_dari_fk', columns: [t.fromProductId, t.fromStoreId], foreignColumns: [products.id, products.storeId] }),
+  foreignKey({ name: 'transfer_item_ke_fk', columns: [t.toProductId, t.toStoreId], foreignColumns: [products.id, products.storeId] }),
+  index('transfer_stok_item_idx').on(t.transferId),
 ]);
 
 /**

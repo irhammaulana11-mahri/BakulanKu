@@ -23,6 +23,7 @@ import { lowStockHandlers } from './routes/low-stock';
 import { profitHandlers } from './routes/profit';
 import { customerHandlers } from './routes/customers';
 import { stallHandlers } from './routes/stalls';
+import { stockTransferHandlers } from './routes/stock-transfers';
 import { stockTakeHandlers } from './routes/stock-takes';
 import { adminBillingHandlers } from './routes/admin-billing';
 import { adminSubscriptionHandlers } from './routes/admin-subscription';
@@ -223,6 +224,7 @@ export async function buildApp(options: AppOptions = {}) {
     ...cashBookHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stockTakeHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...stallHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
+    ...stockTransferHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...customerHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...profitHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),
     ...bestSellerHandlers({ db: services.db, now: services.now ?? (() => new Date()) }),

@@ -313,6 +313,11 @@
 |---|---|---|
 | `GET /v1/merchant/stores/{storeId}/stalls` | Lapak milik pemilik ini (lapak utama dan tambahan) dan batas paketnya | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/stalls/cash-report` | Laporan uang masuk dan keluar semua lapak pemilik, digabung dan per lapak (paket Juragan, hanya pemilik) | `lapak.kelola` |
+| `GET /v1/merchant/stores/{storeId}/stalls/stock` | Stok semua lapak pemilik, per lapak (paket Juragan, hanya pemilik) | `lapak.kelola` |
+| `GET /v1/merchant/stores/{storeId}/stalls/transfers` | Riwayat transfer stok antar lapak pemilik (paket Juragan, hanya pemilik) | `lapak.kelola` |
+| `POST /v1/merchant/stores/{storeId}/stalls/transfers` | Pindahkan stok dari satu lapak ke lapak lain milik pemilik, dalam satu transaksi (diaudit; buku kas tidak berubah) | `lapak.kelola` |
+| `POST /v1/merchant/stores/{storeId}/stalls/transfers/{transferId}/void` | Batalkan transfer stok: barang kembali bila stok di lapak tujuan masih cukup (diaudit) | `lapak.kelola` |
+| `POST /v1/merchant/stores/{storeId}/stalls/product-copy` | Salin barang ke lapak lain milik pemilik (stok mulai dari nol) | `lapak.kelola` |
 | `POST /v1/merchant/stores/{storeId}/stalls` | Tambah lapak (hanya dari lapak utama, paket Juragan, diaudit) | `lapak.kelola` |
 
 ## Bon

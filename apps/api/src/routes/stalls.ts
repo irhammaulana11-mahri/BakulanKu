@@ -22,7 +22,7 @@ export function slugFromName(name: string): string {
 
 const ACTION = 'lapak.tambah';
 
-async function stallsOf(tx: Transaction, mainId: string, plan: Parameters<typeof isAsleepStall>[1], now: Date): Promise<StallItem[]> {
+export async function stallsOf(tx: Transaction, mainId: string, plan: Parameters<typeof isAsleepStall>[1], now: Date): Promise<StallItem[]> {
   const rows = await tx.select({ id: s.stores.id, slug: s.stores.slug, name: s.stores.name, parentId: s.stores.parentId }).from(s.stores)
     .where(or(eq(s.stores.id, mainId), eq(s.stores.parentId, mainId)))
     .orderBy(asc(s.stores.createdAt), asc(s.stores.id));

@@ -49,6 +49,32 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
   kemasan_lacak_stok: { status: 400, code: 'kemasan_lacak_stok', message: 'Stok barang kemasan wajib dicatat.' },
 };
 
+/** The refusals of `buat_transfer_stok` and `batalkan_transfer_stok`, which raise 'transfer_stok:<code>[:<product name>]'. */
+function transferRefusal(code: string, detail: string | undefined): Refusal {
+  const of = detail ? ` (${detail})` : '';
+  const table: Record<string, Refusal> = {
+    tidak_diizinkan: { status: 403, code: 'bukan_pemilik', message: 'Hanya pemilik kedua lapak yang bisa memindahkan stok di antaranya.' },
+    tidak_ada: { status: 404, code: 'transfer_tidak_ada', message: 'Transfer tidak ditemukan.' },
+    lapak_sama: { status: 400, code: 'lapak_sama', message: 'Lapak asal dan tujuan harus berbeda.' },
+    beda_grup: { status: 400, code: 'beda_grup', message: 'Stok hanya bisa dipindah antar lapak dalam satu langganan.' },
+    lapak_nonaktif: { status: 409, code: 'lapak_nonaktif', message: 'Salah satu lapak sedang tidak aktif.' },
+    item_kosong: { status: 400, code: 'barang_kosong', message: 'Pilih paling sedikit satu barang, paling banyak 50.' },
+    kunci_dipakai: { status: 409, code: 'kunci_dipakai', message: 'Permintaan ini sudah dipakai untuk transfer lain. Muat ulang lalu coba lagi.' },
+    jumlah_tidak_valid: { status: 400, code: 'jumlah_tidak_valid', message: 'Jumlah harus lebih dari nol, paling banyak tiga angka desimal.' },
+    produk_dobel: { status: 400, code: 'barang_dobel', message: 'Satu barang hanya boleh muncul sekali dalam satu transfer.' },
+    produk_tidak_ada: { status: 404, code: 'produk_tidak_ada', message: 'Barang tidak ditemukan di lapak itu.' },
+    produk_tak_dilacak: { status: 409, code: 'produk_tak_dilacak', message: `Stok barang${of} belum dicatat di salah satu lapak. Aktifkan catat stoknya dulu.` },
+    satuan_beda: { status: 409, code: 'satuan_beda', message: `Satuan dasar barang${of} berbeda antar lapak, jadi tidak bisa dipindah.` },
+    tembakau_beda: { status: 409, code: 'tembakau_beda', message: `Barang${of} rokok di satu lapak tapi bukan di lapak lain. Samakan kategorinya dulu.` },
+    jumlah_bulat: { status: 400, code: 'jumlah_bulat', message: `Barang${of} dihitung per buah, jadi jumlahnya harus bulat.` },
+    stok_kurang: { status: 409, code: 'stok_kurang', message: `Stok${of} di lapak asal tidak cukup.` },
+    stok_tujuan_kurang: { status: 409, code: 'stok_tujuan_kurang', message: `Barang${of} sudah terpakai di lapak tujuan, jadi transfer ini tidak bisa dibatalkan.` },
+    sudah_dibatalkan: { status: 409, code: 'sudah_dibatalkan', message: 'Transfer ini sudah dibatalkan.' },
+    alasan_wajib: { status: 400, code: 'alasan_wajib', message: 'Tulis alasan pembatalan.' },
+  };
+  return table[code] ?? { status: 400, code: 'transfer_ditolak', message: 'Transfer stok ditolak.' };
+}
+
 /** The name of the constraint a database error broke, when it is one. */
 export const constraintOf = (error: unknown): string | undefined => pgErrorOf(error)?.constraint;
 
@@ -59,6 +85,8 @@ export function refusalFor(error: unknown): Refusal | null {
   if (pg.message?.includes('not a tobacco unit')) {
     return { status: 400, code: 'satuan_tembakau', message: 'Rokok hanya boleh dijual per bungkus, slop, atau dus.' };
   }
+  const transfer = /^transfer_stok:([a-z_]+)(?::(.*))?$/.exec(pg.message ?? '');
+  if (transfer) return transferRefusal(transfer[1]!, transfer[2]);
   if (pg.message === 'store not found') return { status: 404, code: 'toko_tidak_terdaftar', message: 'Toko tidak ditemukan.' };
   if (pg.message?.includes("only the store's owner can reactivate it")) {
     return { status: 403, code: 'bukan_pemilik', message: 'Hanya pemilik toko yang bisa mengaktifkan kembali toko ini.' };
