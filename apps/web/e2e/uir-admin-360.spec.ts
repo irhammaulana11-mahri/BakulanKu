@@ -22,9 +22,11 @@ for (const [path, title] of [
     const h1 = page.getByRole('heading', { level: 1, name: title });
     await expect(h1).toBeVisible();
     await page.waitForLoadState('networkidle');
-    const lineHeight = (await h1.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))) * 1.5;
-    const height = (await h1.boundingBox())!.height;
-    expect(height, 'title is stacked in a narrow column').toBeLessThanOrEqual(lineHeight * 2 + 2);
+    // Measure font size and height in one step and retry: under load the page can re-render between two separate reads.
+    await expect.poll(async () => h1.evaluate((el) => {
+      const lineHeight = parseFloat(getComputedStyle(el).fontSize) * 1.5;
+      return el.getBoundingClientRect().height <= lineHeight * 2 + 2;
+    }), { message: 'title is stacked in a narrow column' }).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });
 }
