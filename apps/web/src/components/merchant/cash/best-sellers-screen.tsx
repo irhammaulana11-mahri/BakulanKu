@@ -14,7 +14,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { todayIsoDate } from '@/lib/merchant/cash';
-import { downloadBestSellersExcel } from '@/lib/merchant/cash-export';
+import { downloadBestSellersExcel, downloadStallsBestSellersExcel } from '@/lib/merchant/cash-export';
 import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
 import { profitLabel, quantityLabel, shareLabel } from '@/lib/merchant/best-sellers';
 import { useLoad } from '@/lib/use-load';
@@ -110,7 +110,8 @@ export function BestSellersScreen() {
   async function handleExport() {
     setExportBusy(true);
     setExportError(undefined);
-    setExportError(await downloadBestSellersExcel(store.storeId, { from, to, sort, source }));
+    const query = { from, to, sort, source };
+    setExportError(await (all ? downloadStallsBestSellersExcel(store.storeId, query) : downloadBestSellersExcel(store.storeId, query)));
     setExportBusy(false);
   }
   const data = report.data ?? null;
@@ -120,7 +121,7 @@ export function BestSellersScreen() {
       <PageHeader
         title="Barang terlaris"
         subtitle={`Barang yang paling laku di ${store.name}${rangeProblem ? '' : ` · ${formatReportRange(data?.from ?? from, data?.to ?? to)}`}.`}
-        action={allowed && canExport && !all ? (
+        action={allowed && canExport ? (
           <Button
             type="button"
             variant="outline"
@@ -130,7 +131,7 @@ export function BestSellersScreen() {
             className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
           >
             {!exportBusy && <Download aria-hidden className="size-4 text-primary-strong" />}
-            Unduh Excel
+            {all ? 'Unduh Excel semua lapak' : 'Unduh Excel'}
           </Button>
         ) : undefined}
       />

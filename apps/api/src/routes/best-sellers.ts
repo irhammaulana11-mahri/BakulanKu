@@ -5,6 +5,7 @@
 import { schema as s, withContext, type Transaction } from '@bakulanku/db';
 import { apiSchema } from '@bakulanku/shared';
 import { and, eq, sql } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Handler } from './auth';
 import { buildWorkbook } from '../xlsx';
@@ -15,6 +16,9 @@ import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
 
 const dayNumber = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`) / 86_400_000;
 const money = (value: ReturnType<typeof sql>) => sql<number>`coalesce(sum(${value}), 0)`.mapWith(Number);
+
+const SORT_NAME = { quantity: 'Paling banyak terjual', sales: 'Penjualan terbesar', profit: 'Untung terbesar' } as const;
+const SOURCE_NAME = { all: 'Semua penjualan', kasir: 'Kasir saja', online: 'Pesanan online saja' } as const;
 
 /** Per stall and product, how many a stall keeps in its own list before the merge. */
 const PER_STALL = 500;
@@ -79,66 +83,13 @@ function checkPeriod(from: string, to: string) {
 }
 
 export function bestSellerHandlers(deps: StoreDeps): Record<string, Handler> {
-  return {
-    [`GET ${M}/reports/best-sellers`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
-      const query = request.query as z.infer<typeof apiSchema.bestSellersQuery>;
-      const { store } = context(request);
-      const to = query.to ?? today;
-      const from = query.from ?? `${to.slice(0, 8)}01`;
-      checkPeriod(from, to);
-      const { totalSales, rows } = await rankProducts(tx, store.storeId, query, from, to);
-      return {
-        from, to, source: query.source, sort: query.sort, totalSales,
-        items: rows.map((item) => ({ ...item, profit: item.cost === null ? null : item.sales - item.cost })),
-      };
-    }),
-
-    [`GET ${M}/reports/best-sellers/export`]: async (request, reply) => {
-      const query = request.query as z.infer<typeof apiSchema.bestSellersExportQuery>;
-      const { store } = context(request);
-      const built = await inStore(deps, request, reply, async (tx, today) => {
-        const to = query.to ?? today;
-        const from = query.from ?? `${to.slice(0, 8)}01`;
-        checkPeriod(from, to);
-        const { totalSales, rows } = await rankProducts(tx, store.storeId, { ...query, limit: apiSchema.BEST_SELLER_EXPORT_MAX }, from, to);
-        return { from, to, totalSales, rows };
-      });
-      if (reply.sent) return reply;
-      const { from, to, totalSales, rows } = built as { from: string; to: string; totalSales: number; rows: Awaited<ReturnType<typeof rankProducts>>['rows'] };
-      const sortName = { quantity: 'Paling banyak terjual', sales: 'Penjualan terbesar', profit: 'Untung terbesar' }[query.sort];
-      const sourceName = { all: 'Semua penjualan', kasir: 'Kasir saja', online: 'Pesanan online saja' }[query.source];
-      const sheets = [
-        { name: 'Ringkasan', widths: [30, 22], rows: [
-          ['Barang terlaris', ''], ['Dari tanggal', from], ['Sampai tanggal', to], ['Asal penjualan', sourceName], ['Diurutkan menurut', sortName],
-          ['Total penjualan periode (rupiah)', totalSales], ['Jumlah barang di daftar', rows.length],
-        ] },
-        { name: 'Barang terlaris', widths: [6, 36, 10, 16, 18, 12, 18, 18], rows: [
-          ['No', 'Barang', 'Satuan', 'Jumlah terjual', 'Penjualan (rupiah)', 'Bagian (%)', 'Modal (rupiah)', 'Untung (rupiah)'],
-          ...rows.map((item, index) => [
-            index + 1, item.name, item.unit, { quantity: item.quantity }, item.sales,
-            totalSales > 0 ? Math.round((item.sales / totalSales) * 100) : 0,
-            item.cost, item.cost === null ? null : item.sales - item.cost,
-          ]),
-        ] },
-      ];
-      return reply
-        .header('content-type', XLSX_TYPE)
-        .header('content-disposition', `attachment; filename="terlaris-${from}-${to}.xlsx"`)
-        .header('cache-control', 'no-store')
-        .send(buildWorkbook(sheets));
-    },
-
-    /**
-     * The same ranking over every awake stall of the owner (Juragan, owner only). Each stall is ranked in its own database context and
-     * the lists are merged here by name and base unit, so nothing is joined across stores. A cost is known only when every stall knows it.
-     */
-    [`GET ${M}/stalls/best-sellers`]: async (request, reply) => {
-      const query = request.query as z.infer<typeof apiSchema.bestSellersQuery>;
+  /** The ranking over every awake stall of the owner, merged by name and base unit. Returns null once an answer (a refusal) has been sent. */
+  async function combined(request: FastifyRequest, reply: FastifyReply, query: Pick<z.infer<typeof apiSchema.bestSellersQuery>, 'from' | 'to' | 'source' | 'sort'>, limit: number) {
       const { store, userId } = context(request);
       const listed = await inStore(deps, request, reply, async (tx, today) => ({
         today, stalls: (await stallsOf(tx, store.parentStoreId ?? store.storeId, store, deps.now())).filter((stall) => !stall.asleep),
       }));
-      if (reply.sent) return reply;
+      if (reply.sent) return null;
       const { today, stalls } = listed as { today: string; stalls: { storeId: string; name: string }[] };
       const to = query.to ?? today;
       const from = query.from ?? `${to.slice(0, 8)}01`;
@@ -169,7 +120,7 @@ export function bestSellerHandlers(deps: StoreDeps): Record<string, Handler> {
             : query.sort === 'profit' ? (profitOf(b) ?? Number.NEGATIVE_INFINITY) - (profitOf(a) ?? Number.NEGATIVE_INFINITY)
               : b.thousandths - a.thousandths;
           return by || a.name.localeCompare(b.name, 'id');
-        }).slice(0, query.limit);
+        }).slice(0, limit);
         return {
           from, to, source: query.source, sort: query.sort, totalSales, stallCount: stalls.length,
           items: ranked.map((item) => ({
@@ -177,9 +128,93 @@ export function bestSellerHandlers(deps: StoreDeps): Record<string, Handler> {
           })),
         };
       } catch (error) {
-        if (error instanceof Refused) return fail(reply, error.status, error.code, error.answer);
+        if (error instanceof Refused) fail(reply, error.status, error.code, error.answer);
+        return null;
         throw error;
       }
+    
+  }
+
+  return {
+    [`GET ${M}/reports/best-sellers`]: (request, reply) => inStore(deps, request, reply, async (tx, today) => {
+      const query = request.query as z.infer<typeof apiSchema.bestSellersQuery>;
+      const { store } = context(request);
+      const to = query.to ?? today;
+      const from = query.from ?? `${to.slice(0, 8)}01`;
+      checkPeriod(from, to);
+      const { totalSales, rows } = await rankProducts(tx, store.storeId, query, from, to);
+      return {
+        from, to, source: query.source, sort: query.sort, totalSales,
+        items: rows.map((item) => ({ ...item, profit: item.cost === null ? null : item.sales - item.cost })),
+      };
+    }),
+
+    [`GET ${M}/reports/best-sellers/export`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.bestSellersExportQuery>;
+      const { store } = context(request);
+      const built = await inStore(deps, request, reply, async (tx, today) => {
+        const to = query.to ?? today;
+        const from = query.from ?? `${to.slice(0, 8)}01`;
+        checkPeriod(from, to);
+        const { totalSales, rows } = await rankProducts(tx, store.storeId, { ...query, limit: apiSchema.BEST_SELLER_EXPORT_MAX }, from, to);
+        return { from, to, totalSales, rows };
+      });
+      if (reply.sent) return reply;
+      const { from, to, totalSales, rows } = built as { from: string; to: string; totalSales: number; rows: Awaited<ReturnType<typeof rankProducts>>['rows'] };
+            const sheets = [
+        { name: 'Ringkasan', widths: [30, 22], rows: [
+          ['Barang terlaris', ''], ['Dari tanggal', from], ['Sampai tanggal', to], ['Asal penjualan', SOURCE_NAME[query.source]], ['Diurutkan menurut', SORT_NAME[query.sort]],
+          ['Total penjualan periode (rupiah)', totalSales], ['Jumlah barang di daftar', rows.length],
+        ] },
+        { name: 'Barang terlaris', widths: [6, 36, 10, 16, 18, 12, 18, 18], rows: [
+          ['No', 'Barang', 'Satuan', 'Jumlah terjual', 'Penjualan (rupiah)', 'Bagian (%)', 'Modal (rupiah)', 'Untung (rupiah)'],
+          ...rows.map((item, index) => [
+            index + 1, item.name, item.unit, { quantity: item.quantity }, item.sales,
+            totalSales > 0 ? Math.round((item.sales / totalSales) * 100) : 0,
+            item.cost, item.cost === null ? null : item.sales - item.cost,
+          ]),
+        ] },
+      ];
+      return reply
+        .header('content-type', XLSX_TYPE)
+        .header('content-disposition', `attachment; filename="terlaris-${from}-${to}.xlsx"`)
+        .header('cache-control', 'no-store')
+        .send(buildWorkbook(sheets));
+    },
+
+    /**
+     * The same ranking over every awake stall of the owner (Juragan, owner only). Each stall is ranked in its own database context and
+     * the lists are merged here by name and base unit, so nothing is joined across stores. A cost is known only when every stall knows it.
+     */
+    [`GET ${M}/stalls/best-sellers`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.bestSellersQuery>;
+      return (await combined(request, reply, query, query.limit)) ?? reply;
+    },
+
+    [`GET ${M}/stalls/best-sellers/export`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.bestSellersExportQuery>;
+      const report = await combined(request, reply, query, apiSchema.BEST_SELLER_EXPORT_MAX);
+      if (!report) return reply;
+      const sheets = [
+        { name: 'Ringkasan', widths: [30, 22], rows: [
+          ['Barang terlaris semua lapak', ''], ['Dari tanggal', report.from], ['Sampai tanggal', report.to], ['Jumlah lapak', report.stallCount],
+          ['Asal penjualan', SOURCE_NAME[query.source]], ['Diurutkan menurut', SORT_NAME[query.sort]],
+          ['Total penjualan periode (rupiah)', report.totalSales], ['Jumlah barang di daftar', report.items.length],
+        ] },
+        { name: 'Barang terlaris', widths: [6, 36, 10, 16, 18, 12, 18, 18, 48], rows: [
+          ['No', 'Barang', 'Satuan', 'Jumlah terjual', 'Penjualan (rupiah)', 'Bagian (%)', 'Modal (rupiah)', 'Untung (rupiah)', 'Per lapak'],
+          ...report.items.map((item, index) => [
+            index + 1, item.name, item.unit, { quantity: item.quantity }, item.sales,
+            report.totalSales > 0 ? Math.round((item.sales / report.totalSales) * 100) : 0,
+            item.cost, item.profit, item.byStall.map((stall) => `${stall.name}: ${stall.quantity}`).join(' · '),
+          ]),
+        ] },
+      ];
+      return reply
+        .header('content-type', XLSX_TYPE)
+        .header('content-disposition', `attachment; filename="terlaris-semua-lapak-${report.from}-${report.to}.xlsx"`)
+        .header('cache-control', 'no-store')
+        .send(buildWorkbook(sheets));
     },
   };
 }

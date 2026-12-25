@@ -378,6 +378,7 @@ export const endpoints = {
   openShift: { method: 'POST', path: `${M}/shifts`, params: s.params.storeId, body: s.shiftOpenBody, idempotent: true, response: s.shift },
   closeShift: { method: 'POST', path: `${M}/shifts/:shiftId/close`, params: s.params.storeShift, body: s.shiftCloseBody, response: s.shift },
   getLowStock: { method: 'GET', path: `${M}/stock/low`, params: s.params.storeId, query: s.lowStockQuery, response: s.lowStock },
+  exportStallsBestSellers: { method: 'GET', path: `${M}/stalls/best-sellers/export`, params: s.params.storeId, query: s.bestSellersExportQuery },
   getStallsBestSellers: { method: 'GET', path: `${M}/stalls/best-sellers`, params: s.params.storeId, query: s.bestSellersQuery, response: s.stallsBestSellers },
   exportBestSellers: { method: 'GET', path: `${M}/reports/best-sellers/export`, params: s.params.storeId, query: s.bestSellersExportQuery },
   getBestSellers: { method: 'GET', path: `${M}/reports/best-sellers`, params: s.params.storeId, query: s.bestSellersQuery, response: s.bestSellers },

@@ -991,3 +991,7 @@ Branch `feat/terlaris-ekspor-rentang`.
 - **Tanggal bebas:** tab "Pilih tanggal" dengan dua isian tanggal. Tanggal terbalik ditolak di layar sebelum meminta ke server; batas 366 hari tetap ditegakkan API.
 - **Keputusan saya:** ekspor hanya satu lapak (belum gabungan semua lapak); bagian dibulatkan ke persen utuh karena penulis xlsx hanya menerima bilangan bulat.
 - **Tes:** tambahan di `apps/api/test/best-sellers.test.ts` dan `apps/web/e2e/terlaris.spec.ts`.
+
+## Excel barang terlaris semua lapak (25 Des 2026, tanpa migrasi)
+
+Branch `feat/terlaris-ekspor-semua-lapak`, atas permintaan PO setelah ekspor satu lapak. `GET /stalls/best-sellers/export` (izin `lapak.kelola`, fitur `multi_stall`, 10 unduhan per 10 menit): sama dengan tampilan gabungan, sampai 200 barang, lembar Ringkasan (ditambah jumlah lapak) dan Barang terlaris dengan kolom "Per lapak". Penggabungan dipakai bersama tampilan layar lewat satu fungsi. Tombol di halaman Terlaris berubah menjadi "Unduh Excel semua lapak" saat memilih "Semua lapak Anda". Bagian penjualan tetap persen bulat (disetujui PO).

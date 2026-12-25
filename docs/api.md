@@ -320,6 +320,7 @@
 | `POST /v1/merchant/stores/{storeId}/stalls/transfers/{transferId}/void` | Batalkan transfer stok: barang kembali bila stok di lapak tujuan masih cukup (diaudit) | `lapak.kelola` |
 | `POST /v1/merchant/stores/{storeId}/stalls/product-copy` | Salin barang ke lapak lain milik pemilik (stok mulai dari nol) | `lapak.kelola` |
 | `POST /v1/merchant/stores/{storeId}/stalls` | Tambah lapak (hanya dari lapak utama, paket Juragan, diaudit) | `lapak.kelola` |
+| `GET /v1/merchant/stores/{storeId}/stalls/best-sellers/export` | Unduh barang terlaris semua lapak pemilik (digabung, dengan rincian per lapak) sebagai berkas Excel (.xlsx), paling banyak 200 barang | `lapak.kelola` |
 | `GET /v1/merchant/stores/{storeId}/stalls/best-sellers` | Barang terlaris semua lapak pemilik digabung per barang dan satuan (paket Juragan, hanya pemilik) | `lapak.kelola` |
 
 ## Bon

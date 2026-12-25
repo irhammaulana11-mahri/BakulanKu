@@ -90,3 +90,24 @@ describe('best sellers of all stalls', () => {
     expect((await get(main, main.cookie)).status).toBe(403);
   });
 });
+
+describe('best sellers of all stalls as Excel', () => {
+  const X = (store: { storeId: string }, query = '') => `/v1/merchant/stores/${store.storeId}/stalls/best-sellers/export${query}`;
+  it('is a file for the owner of a Juragan group, refuses the rest, and rejects a backwards period', async () => {
+    const { main, branch } = await group();
+    await sold(main.storeId, 'Beras', 'kg', '5', 70_000, 50_000);
+    await sold(branch.storeId, 'Beras', 'kg', '3', 42_000, 30_000);
+    const res = await h.request('GET', X(main, `?${RANGE}`), main.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml');
+    expect(res.headers['content-disposition']).toContain(`terlaris-semua-lapak-2026-12-01-2026-12-31.xlsx`);
+    expect(res.rawPayload.subarray(0, 2).toString()).toBe('PK');
+    expect((await h.request('GET', X(branch, `?${RANGE}`), main.cookie)).statusCode).toBe(200);
+    expect((await h.request('GET', X(main, '?from=2026-12-31&to=2026-12-01'), main.cookie)).statusCode).toBe(400);
+    const helper = await h.member(main.storeId, 'karyawan', { 'kas.lihat_laporan': true } as never);
+    expect((await h.request('GET', X(main, `?${RANGE}`), helper.cookie)).statusCode).toBe(403);
+    expect((await h.request('GET', X(main), (await h.store(`tl-x-${++n}`)).cookie)).statusCode).toBe(404);
+    await db().update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, main.storeId));
+    expect((await h.request('GET', X(main, `?${RANGE}`), main.cookie)).statusCode).toBe(403);
+  });
+});

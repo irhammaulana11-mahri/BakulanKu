@@ -83,3 +83,17 @@ export function downloadBestSellersExcel(
     doFetch,
   );
 }
+
+/** Downloads the best sellers of all stalls as an Excel file (`terlaris-semua-lapak-<from>-<to>.xlsx`). */
+export function downloadStallsBestSellersExcel(
+  storeId: string,
+  query: { from: string; to: string; sort: string; source: string },
+  doFetch?: typeof fetch,
+): Promise<string | undefined> {
+  return downloadExcel(
+    endpoints.exportStallsBestSellers.path.replace(':storeId', encodeURIComponent(storeId)),
+    `terlaris-semua-lapak-${query.from}-${query.to}.xlsx`,
+    query,
+    doFetch,
+  );
+}

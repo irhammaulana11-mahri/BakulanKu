@@ -116,3 +116,17 @@ test('Pedagang has no Excel button here', async ({ page }) => {
   await page.goto('/pedagang/kas/terlaris');
   await expect(page.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
 });
+
+test('in the all-stalls view the Excel button downloads the combined file', async ({ page }) => {
+  const owner = me({ plan: 'juragan', permissions: [...me().stores[0]!.permissions, 'lapak.kelola'] });
+  const combined = apiSchema.stallsBestSellers.parse({ from: '2026-12-01', to: '2026-12-10', source: 'all', sort: 'quantity', totalSales: 0, stallCount: 2, items: [] });
+  await mockApi(page, merchantRoutes({
+    'GET /v1/me': () => owner, [`GET ${URL}`]: () => REPORT, [`GET ${storePath('/stalls/best-sellers')}`]: () => combined,
+    [`GET ${storePath('/stalls/best-sellers/export')}`]: () => ({ ok: true }),
+  }));
+  await page.goto('/pedagang/kas/terlaris');
+  await page.getByLabel('Lapak', { exact: true }).selectOption('semua');
+  const download = page.waitForRequest((r) => r.url().includes('/stalls/best-sellers/export') && r.url().includes('sort=quantity'));
+  await page.getByRole('button', { name: 'Unduh Excel semua lapak' }).click();
+  await download;
+});
