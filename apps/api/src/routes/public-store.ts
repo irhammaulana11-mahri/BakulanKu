@@ -164,6 +164,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
         if (query.q) filters.push(ilike(s.products.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
         const products = await tx.select({
           id: s.products.id, name: s.products.name, categoryId: s.products.categoryId, kind: s.products.kind,
+          serviceDurationHours: s.products.serviceDurationHours,
         }).from(s.products).where(and(...filters))
           .orderBy(asc(s.products.sortOrder), asc(s.products.name), asc(s.products.id))
           .limit(query.limit).offset(offset);
@@ -204,6 +205,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
           });
           return {
             id: p.id, name: p.name, categoryId: p.categoryId, kind: p.kind, photoId: photos.find((f) => f.productId === p.id)?.id ?? null,
+            serviceDurationHours: p.serviceDurationHours ?? null,
             priceDate: usesDaily && daily ? daily.date : null, units: priced,
           };
         });

@@ -87,10 +87,16 @@ export function priceSale(lines: readonly SaleLine[], products: readonly Product
 
 export const hasTobacco = (priced: readonly PricedLine[]) => priced.some((l) => l.product.isTobacco);
 
-export const buildSaleBody = (lines: readonly SaleLine[], paymentChannel: PaymentChannel, customerId?: string) => ({
+export const buildSaleBody = (
+  lines: readonly SaleLine[],
+  paymentChannel: PaymentChannel,
+  customerId?: string,
+  itemPieceCount?: number | null,
+) => ({
   items: lines.map(({ productId, unitId, quantity }) => ({ productId, unitId, quantity })),
   paymentChannel,
   ...(paymentChannel === 'bon' && customerId ? { customerId } : {}),
+  ...(itemPieceCount != null ? { itemPieceCount } : {}),
 });
 
 /** Change to give back; null while the money given is less than the total. */

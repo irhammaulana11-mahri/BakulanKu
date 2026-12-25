@@ -1,6 +1,6 @@
 /** Add/edit product form: quick picks, validation in plain words, and mapping to the API request. */
 import {
-  TOBACCO_UNITS, apiSchema, parseStock, type ProductKind,
+  LAUNDRY_DURATION_MAX_HOURS, LAUNDRY_DURATION_MIN_HOURS, TOBACCO_UNITS, apiSchema, parseStock, type ProductKind,
 } from '@bakulanku/shared';
 import type { z } from 'zod';
 import { parseAmountInput } from '@/lib/quantity-input';
@@ -41,6 +41,8 @@ export interface ProductForm {
   tracksStock: boolean;
   /** A raw material of recipes: never sold, so no price; its stock is always kept. */
   isIngredient: boolean;
+  /** Optional service duration in hours (1-720) for laundry services. */
+  serviceDurationHours: string;
   initialStock: string;
   minStock: string;
   units: UnitDraft[];
@@ -72,6 +74,7 @@ export const MESSAGES = {
   wholesaleCheaper: 'Harga grosir harus lebih murah dari harga biasa',
   wholesaleMin: 'Isi jumlah minimal',
   wholesaleMinZero: 'Jumlah minimal harus lebih dari 0',
+  serviceDurationHours: `Isi durasi antara ${LAUNDRY_DURATION_MIN_HOURS} sampai ${LAUNDRY_DURATION_MAX_HOURS} jam`,
 } as const;
 
 const BASE_UNITS: Record<ProductKind, string[]> = {
@@ -104,7 +107,7 @@ export function newUnit(): UnitDraft {
 export function emptyForm(kind: ProductKind | null): ProductForm {
   return {
     kind, name: '', barcode: '', categoryId: '', unit: kind ? BASE_UNITS[kind][0]! : '', price: null, wholesale: null,
-    tracksStock: kind === 'kemasan', isIngredient: false, initialStock: '', minStock: '', units: [], isActive: true, inStock: true,
+    tracksStock: kind === 'kemasan', isIngredient: false, serviceDurationHours: '', initialStock: '', minStock: '', units: [], isActive: true, inStock: true,
   };
 }
 
@@ -115,7 +118,9 @@ export function formFromProduct(product: Product): ProductForm {
   return {
     kind: product.kind, name: product.name, barcode: product.barcode ?? '', categoryId: product.categoryId ?? '', unit: product.unit, price: product.price,
     wholesale: base?.wholesale ? { price: base.wholesale.price, minQuantity: toAmountText(base.wholesale.minQuantity) } : null,
-    tracksStock: product.tracksStock, isIngredient: product.isIngredient, initialStock: '', minStock: toAmountText(product.minStock),
+    tracksStock: product.tracksStock, isIngredient: product.isIngredient,
+    serviceDurationHours: product.serviceDurationHours ? String(product.serviceDurationHours) : '',
+    initialStock: '', minStock: toAmountText(product.minStock),
     // Switched-off units stay hidden; adding one with the same name switches it back on.
     units: product.units.filter((u) => !u.isBase && u.isActive).map((u) => ({
       key: u.id, id: u.id, name: u.name, content: toAmountText(u.content), price: u.price,
@@ -164,6 +169,13 @@ export function validateProductForm(form: ProductForm, { access, tobacco }: Form
   if (!unit) errors.unit = MESSAGES.unit;
   else if (tobacco && !tobaccoUnits.includes(unit)) errors.unit = MESSAGES.tobaccoUnit;
   if (!form.isIngredient && (form.price === null || form.price < 1)) errors.price = MESSAGES.price;
+  if (!form.isIngredient && form.serviceDurationHours.trim() !== '') {
+    const raw = form.serviceDurationHours.trim();
+    const num = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isSafeInteger(num) || num < LAUNDRY_DURATION_MIN_HOURS || num > LAUNDRY_DURATION_MAX_HOURS) {
+      errors.serviceDurationHours = MESSAGES.serviceDurationHours;
+    }
+  }
 
   if (isTracked(form)) {
     for (const field of ['initialStock', 'minStock'] as const) {
@@ -217,6 +229,9 @@ export function toCreateBody(form: ProductForm, { access }: FormContext): Produc
     ...(form.isIngredient ? { isIngredient: true, tracksStock: true } : { price: form.price ?? 0 }),
     ...(form.categoryId && { categoryId: form.categoryId }),
     ...(form.barcode.trim() && { barcode: form.barcode.trim() }),
+    ...(!form.isIngredient && form.serviceDurationHours.trim() !== ''
+      ? { serviceDurationHours: Number(form.serviceDurationHours.trim()) }
+      : {}),
   };
   const wholesale = access.wholesale && !form.isIngredient ? wholesaleBody(form.wholesale, fractions) : null;
   if (wholesale) body.wholesale = wholesale;
@@ -256,6 +271,12 @@ export function toPatchBody(form: ProductForm, product: Product, { access }: For
   if (form.isActive !== product.isActive) patch.isActive = form.isActive;
   if (form.inStock !== product.inStock) patch.inStock = form.inStock;
   if (kind !== 'kemasan' && !form.isIngredient && form.tracksStock !== product.tracksStock) patch.tracksStock = form.tracksStock;
+  const nextDuration = form.isIngredient || form.serviceDurationHours.trim() === ''
+    ? null
+    : Number(form.serviceDurationHours.trim());
+  if (nextDuration !== (product.serviceDurationHours ?? null)) {
+    patch.serviceDurationHours = nextDuration;
+  }
 
   const base = product.units.find((u) => u.isBase);
   if (access.wholesale && !form.isIngredient) {

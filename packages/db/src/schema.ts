@@ -287,6 +287,8 @@ export const products = pgTable('produk', {
   tracksStock: boolean('lacak_stok').notNull().default(false),
   /** Migration 0065: raw material of a recipe. Bought and counted like any product, never sold, and not part of the plan's product limit. */
   isIngredient: boolean('bahan_baku').notNull().default(false),
+  /** Migration 0070: optional service duration in hours (1-720) used to estimate ready time for laundry services. */
+  serviceDurationHours: integer('estimasi_jam'),
   isActive: boolean('aktif').notNull().default(true),
   inStock: boolean('stok_tersedia').notNull().default(true),
   sortOrder: integer('urutan').notNull().default(0),
@@ -300,6 +302,8 @@ export const products = pgTable('produk', {
   check('kemasan_lacak_stok', sql`${t.kind} <> 'kemasan' OR ${t.tracksStock}`),
   check('bahan_baku_lacak_stok', sql`NOT ${t.isIngredient} OR ${t.tracksStock}`),
   check('bahan_baku_tembakau', sql`NOT (${t.isIngredient} AND ${t.tobacco})`),
+  check('produk_estimasi_jam_range', sql`${t.serviceDurationHours} IS NULL OR ${t.serviceDurationHours} BETWEEN 1 AND 720`),
+  check('bahan_baku_tanpa_estimasi', sql`NOT ${t.isIngredient} OR ${t.serviceDurationHours} IS NULL`),
 ]);
 
 /** Migration 0065: what one base unit of a menu uses of an ingredient, in the ingredient's base unit. Working data: rewritten when the recipe changes. */
@@ -400,6 +404,8 @@ export const orders = pgTable('pesanan', {
   status: orderStatus('status').notNull().default('baru'),
   paymentMethod: paymentMethod('metode_bayar').notNull().default('bayar_saat_ambil'),
   pickupAt: at('waktu_ambil'),
+  /** Migration 0070: optional piece count (e.g. clothing items in a laundry order). */
+  itemPieceCount: integer('jumlah_potong'),
   note: text('catatan'),
   estimatedTotal: money('total_perkiraan').notNull(),
   finalTotal: money('total_final'),
@@ -442,6 +448,7 @@ export const orders = pgTable('pesanan', {
   check('kode_ambil_4_angka', sql`${t.pickupCode} ~ '^[0-9]{4}$'`),
   check('total_tidak_negatif', sql`${t.estimatedTotal} >= 0 AND (${t.finalTotal} IS NULL OR ${t.finalTotal} >= 0)`),
   check('total_final_wajib', sql`${t.status} IN ('baru', 'dibatalkan') OR ${t.finalTotal} IS NOT NULL`),
+  check('pesanan_jumlah_potong_range', sql`${t.itemPieceCount} IS NULL OR ${t.itemPieceCount} BETWEEN 1 AND 9999`),
 ]);
 
 export const orderItems = pgTable('item_pesanan', {

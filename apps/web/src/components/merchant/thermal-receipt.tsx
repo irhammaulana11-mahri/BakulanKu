@@ -1,13 +1,14 @@
 'use client';
 
 import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { Bluetooth, CheckCircle2, Printer, Settings2 } from 'lucide-react';
+import { Bluetooth, CheckCircle2, Printer, Settings2, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   isBluetoothSupported,
   loadPrinterSettings,
+  printLaundryTag,
   printReceiptBluetooth,
   printReceiptBrowser,
   type ReceiptStoreMeta,
@@ -90,6 +91,18 @@ export function ThermalReceiptCard({
           <dt className="text-muted-foreground">Pembayaran</dt>
           <dd className="text-foreground">{order.paymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}</dd>
         </div>
+        {order.itemPieceCount != null && (
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Jumlah potong</dt>
+            <dd className="font-bold tabular-nums text-foreground">{order.itemPieceCount} potong</dd>
+          </div>
+        )}
+        {order.pickupAt && (
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Estimasi selesai</dt>
+            <dd className="tabular-nums text-foreground">{receiptDateTime.format(new Date(order.pickupAt))} WIB</dd>
+          </div>
+        )}
         {extraMeta?.map((row) => (
           <div key={row.label} className="flex justify-between gap-2">
             <dt className="text-muted-foreground">{row.label}</dt>
@@ -153,6 +166,7 @@ export function ReceiptPrintActions({
   onError?: (message: string) => void;
 }) {
   const [printingBt, setPrintingBt] = useState(false);
+  const [printingTag, setPrintingTag] = useState(false);
 
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -188,6 +202,26 @@ export function ReceiptPrintActions({
       >
         {!printingBt && <Bluetooth aria-hidden className="size-4" />}
         Cetak Bluetooth
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        loading={printingTag}
+        onClick={async () => {
+          setPrintingTag(true);
+          onError?.('');
+          try {
+            await printLaundryTag(order, storeName, loadPrinterSettings(storeId));
+          } catch (err) {
+            onError?.(err instanceof Error ? err.message : 'Gagal mencetak tag keranjang.');
+          } finally {
+            setPrintingTag(false);
+          }
+        }}
+        className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface sm:col-span-2"
+      >
+        {!printingTag && <Tag aria-hidden className="size-4 text-primary-strong" />}
+        Cetak Tag Keranjang
       </Button>
     </div>
   );

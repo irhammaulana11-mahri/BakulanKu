@@ -277,6 +277,7 @@ export function PosBillCatalogSheet({
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [selectedUnits, setSelectedUnits] = useState<Record<string, string>>({});
   const [buyerName, setBuyerName] = useState('');
+  const [pieceCountText, setPieceCountText] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -313,6 +314,7 @@ export function PosBillCatalogSheet({
     if (saving) return;
     setLines([]);
     setBuyerName('');
+    setPieceCountText('');
     setNameError(null);
     setSubmitError(null);
     setSearch('');
@@ -337,7 +339,12 @@ export function PosBillCatalogSheet({
       }
       setNameError(null);
       const trimmed = buyerName.trim();
-      const signature = JSON.stringify(['open', trimmed, items]);
+      const rawPieces = pieceCountText.trim();
+      const parsedPieces = /^\d+$/.test(rawPieces) ? Number(rawPieces) : NaN;
+      const itemPieceCount = Number.isSafeInteger(parsedPieces) && parsedPieces >= 1 && parsedPieces <= 9999
+        ? parsedPieces
+        : undefined;
+      const signature = JSON.stringify(['open', trimmed, itemPieceCount ?? null, items]);
       if (idempKey.current?.for !== signature) {
         idempKey.current = { for: signature, value: newIdempotencyKey() };
       }
@@ -345,11 +352,12 @@ export function PosBillCatalogSheet({
       try {
         const created = await api.request('openPosBill', {
           params: { storeId },
-          body: { buyerName: trimmed, items },
+          body: { buyerName: trimmed, items, ...(itemPieceCount !== undefined ? { itemPieceCount } : {}) },
           idempotencyKey: idempKey.current.value,
         });
         setLines([]);
         setBuyerName('');
+        setPieceCountText('');
         setSearch('');
         idempKey.current = null;
         onSaved(`Bill ${created.buyerName} (#${created.number}) dibuka.`);
@@ -422,18 +430,37 @@ export function PosBillCatalogSheet({
     >
       <div className="space-y-4">
         {mode?.kind === 'new-bill' && (
-          <TextField
-            label="Nama pemesan / meja"
-            value={buyerName}
-            maxLength={40}
-            onChange={(e) => {
-              setBuyerName(e.target.value);
-              if (nameError) setNameError(validateBillBuyerName(e.target.value));
-            }}
-            placeholder="Contoh: Meja 2 atau Pak Budi"
-            hint="2–40 huruf"
-            error={nameError ?? undefined}
-          />
+          <div className="space-y-3">
+            <TextField
+              label="Nama pemesan / meja"
+              value={buyerName}
+              maxLength={40}
+              onChange={(e) => {
+                setBuyerName(e.target.value);
+                if (nameError) setNameError(validateBillBuyerName(e.target.value));
+              }}
+              placeholder="Contoh: Meja 2 atau Pak Budi"
+              hint="2–40 huruf"
+              error={nameError ?? undefined}
+            />
+            <div className="space-y-1.5">
+              <label htmlFor="bill-piece-count" className="block text-xs font-semibold text-foreground">
+                Jumlah potong (opsional)
+              </label>
+              <input
+                id="bill-piece-count"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={9999}
+                step={1}
+                value={pieceCountText}
+                onChange={(e) => setPieceCountText(e.target.value)}
+                placeholder="Contoh: 14 (untuk laundry)"
+                className="min-h-12 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              />
+            </div>
+          </div>
         )}
 
         <div className="relative">

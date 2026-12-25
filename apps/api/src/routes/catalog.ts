@@ -124,7 +124,8 @@ async function loadProducts(tx: Transaction, store: StoreAccess, today: string, 
     return {
       id: p.id, name: p.name, categoryId: p.categoryId, kind: p.kind, unit: p.unit, barcode: p.barcode,
       isActive: p.isActive, inStock: p.inStock, isTobacco: p.tobacco, tracksStock: p.tracksStock,
-      isIngredient: p.isIngredient, recipeCount: recipeCounts.find((r) => r.productId === p.id)?.n ?? 0,
+      isIngredient: p.isIngredient, serviceDurationHours: p.serviceDurationHours ?? null,
+      recipeCount: recipeCounts.find((r) => r.productId === p.id)?.n ?? 0,
       photoId: photos.find((f) => f.productId === p.id)?.id ?? null,
       stock: showStock && p.tracksStock && balance ? trimDecimal(balance.onHand) : null,
       minStock: balance?.minimum ? trimDecimal(balance.minimum) : null,
@@ -188,6 +189,7 @@ export function catalogHandlers(deps: CatalogDeps): Record<string, Handler> {
         const [product] = await tx.insert(s.products).values({
           storeId: store.storeId, name: body.name, categoryId: body.categoryId, kind: body.kind, unit: body.unit,
           barcode: body.barcode, tracksStock: isIngredient || body.kind === 'kemasan' || body.tracksStock === true, isIngredient,
+          serviceDurationHours: isIngredient ? null : (body.serviceDurationHours ?? null),
         }).returning();
         const productId = product!.id;
         // An ingredient is never sold, so it has no price.
@@ -250,9 +252,17 @@ export function catalogHandlers(deps: CatalogDeps): Record<string, Handler> {
         if (tracksStock && !current.tracksStock && await recipeCountOf(tx, productId) > 0) {
           throw new Refused(409, 'menu_punya_resep', 'Menu yang punya resep tidak melacak stoknya sendiri: stok bahannya yang berkurang.');
         }
+        if (isIngredient && body.serviceDurationHours != null) {
+          throw new Refused(400, 'bahan_baku_tanpa_estimasi', 'Bahan baku tidak memiliki durasi layanan.');
+        }
+        const serviceDurationHours = isIngredient
+          ? null
+          : body.serviceDurationHours !== undefined
+            ? body.serviceDurationHours
+            : current.serviceDurationHours;
         await tx.update(s.products).set({
           name: body.name, categoryId: body.categoryId, kind, barcode: body.barcode, isActive: body.isActive,
-          inStock: body.inStock, tracksStock, isIngredient,
+          inStock: body.inStock, tracksStock, isIngredient, serviceDurationHours,
         }).where(eq(s.products.id, productId));
 
         const baseUnit = and(eq(s.productUnits.productId, productId), eq(s.productUnits.isBase, true));

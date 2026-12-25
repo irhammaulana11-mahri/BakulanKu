@@ -1,6 +1,6 @@
 'use client';
 
-import { formatRupiah } from '@bakulanku/shared';
+import { formatDurationHours, formatRupiah } from '@bakulanku/shared';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -76,6 +76,9 @@ function ProductCard({ product, categoryName, lowStockAlert, storeId, onPreview 
             <Badge tone="outline">{KIND_LABELS[product.kind]}</Badge>
             {product.isIngredient && <Badge tone="success">Bahan baku</Badge>}
             {product.recipeCount > 0 && <Badge tone="success">Resep · {product.recipeCount} bahan</Badge>}
+            {product.serviceDurationHours !== null && (
+              <Badge tone="outline">Estimasi {formatDurationHours(product.serviceDurationHours)}</Badge>
+            )}
             {!product.isActive && <Badge>Nonaktif</Badge>}
             {!product.inStock && !product.tracksStock && <Badge tone="warning">Kosong</Badge>}
             {level && level !== 'aman' && <Badge tone={STOCK_BADGES[level].tone}>{STOCK_BADGES[level].label}</Badge>}

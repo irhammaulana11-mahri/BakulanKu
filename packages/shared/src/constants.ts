@@ -28,7 +28,7 @@ export const REGISTRATION_STATUSES = ['menunggu_otp', 'menunggu_verifikasi', 'di
 /** The kind of goods a store sells, in the order the forms list them ("lainnya" last). Same values as the `jenis_dagangan` enum in the database. */
 export const GOODS_CATEGORIES = [
   'sayur_buah', 'daging_ikan', 'sembako', 'bumbu_rempah', 'makanan_minuman', 'jajanan_kue', 'kelontong', 'pakaian_kain',
-  'elektronik_aksesori', 'perabot_rumah', 'tanaman_bunga', 'lainnya',
+  'elektronik_aksesori', 'perabot_rumah', 'tanaman_bunga', 'jasa_laundry', 'lainnya',
 ] as const;
 /** What a worker's day can be, and who wrote it down. */
 export const ATTENDANCE_STATUSES = ['hadir', 'izin', 'sakit', 'alpa', 'libur'] as const;

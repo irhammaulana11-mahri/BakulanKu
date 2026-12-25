@@ -505,6 +505,8 @@ export const publicProductList = z.object({
   categories: z.array(z.object({ id, name: z.string() })),
   items: z.array(z.object({
     id, name: z.string(), categoryId: id.nullable(), kind: z.enum(PRODUCT_KINDS), photoId: id.nullable(),
+    /** Optional service duration in hours (e.g. laundry Express/Reguler). */
+    serviceDurationHours: z.int().min(1).max(720).nullable(),
     /** Date of the daily price used; null when no unit is priced daily. */
     priceDate: date.nullable(),
     units: z.array(z.object({ ...productUnitFields, price, available: z.boolean() })).min(1),
@@ -586,7 +588,7 @@ export const order = z.object({
   /** The buyer may still add goods: confirmed, not an add-on itself, not ready yet, fewer than 3 add-ons. */
   canAddOn: z.boolean(),
   source: z.enum(ORDER_SOURCES), paymentMethod: z.enum(PAYMENT_METHODS),
-  pickupAt: dateTime.nullable(), note: z.string().nullable(),
+  pickupAt: dateTime.nullable(), itemPieceCount: z.int().min(1).max(9999).nullable(), note: z.string().nullable(),
   estimatedTotal: rupiahSchema, finalTotal: rupiahSchema.nullable(),
   /** Only set while the order is waiting to be picked up. */
   pickupCode: z.string().nullable(),
@@ -643,6 +645,7 @@ export const confirmPriceBody = z.strictObject({
       itemId: id, status: z.literal('diganti'), productId: id, unitId: id, finalQuantity: positiveQuantity,
     }),
   ])).min(1).max(50).refine((items) => distinct(items.map((i) => i.itemId)), 'Barang yang sama tercantum dua kali'),
+  itemPieceCount: z.int().min(1).max(9999).nullable().optional(),
 });
 export const substitutionBody = z.strictObject({
   answers: z.array(z.strictObject({ itemId: id, approve: z.boolean() })).min(1).max(50)
@@ -671,9 +674,17 @@ const posPaymentFields = {
 const bonNamesCustomer = (sale: { paymentChannel: string; customerId?: string | undefined }) =>
   (sale.paymentChannel === 'bon') === (sale.customerId !== undefined);
 const BON_MESSAGE = 'Bon harus menyebut pelanggannya, dan hanya bon';
-export const posSaleBody = z.strictObject({ items: posLines, ...posPaymentFields }).refine(bonNamesCustomer, BON_MESSAGE);
+export const posSaleBody = z.strictObject({
+  items: posLines,
+  itemPieceCount: z.int().min(1).max(9999).nullable().optional(),
+  ...posPaymentFields,
+}).refine(bonNamesCustomer, BON_MESSAGE);
 /** An open bill (bill terbuka): a tab kept for a buyer who is still shopping, paid later in one step. */
-export const posBillOpenBody = z.strictObject({ buyerName: z.string().trim().min(2).max(40), items: posLines });
+export const posBillOpenBody = z.strictObject({
+  buyerName: z.string().trim().min(2).max(40),
+  items: posLines,
+  itemPieceCount: z.int().min(1).max(9999).nullable().optional(),
+});
 export const posBillItemsBody = z.strictObject({ items: posLines });
 export const posBillPayBody = z.strictObject(posPaymentFields).refine(bonNamesCustomer, BON_MESSAGE);
 export const posSalesQuery = z.object({ date: date.optional() });
@@ -720,6 +731,8 @@ export const productBody = z.strictObject({
   tracksStock: z.boolean().optional(),
   /** Raw material of a recipe: kept in stock, never sold, not counted in the plan's product limit. Forces stock tracking on. */
   isIngredient: z.boolean().optional(),
+  /** Optional service duration in hours (1-720) for laundry services. */
+  serviceDurationHours: z.int().min(1).max(720).nullable().optional(),
   initialStock: stockQuantitySchema.optional(),
   minStock: stockQuantitySchema.optional(),
   /** Bigger units such as renceng, dus or sak. */
@@ -727,6 +740,7 @@ export const productBody = z.strictObject({
 })
   .refine((p) => unitNamesDiffer(p.units, p.unit), DUPLICATE_UNIT)
   .refine((p) => p.isIngredient === true || p.price !== undefined, 'Isi harga barang.')
+  .refine((p) => p.isIngredient !== true || p.serviceDurationHours == null, 'Bahan baku tidak memiliki durasi layanan.')
   .refine((p) => p.kind !== 'kemasan' || p.tracksStock !== false, 'Barang kemasan wajib dilacak stoknya')
   .refine((p) => p.initialStock === undefined || p.kind === 'kemasan' || p.tracksStock === true,
     'Aktifkan lacak stok sebelum mengisi stok awal');
@@ -744,6 +758,7 @@ export const productPatchBody = z.strictObject({
   tracksStock: z.boolean(),
   /** Off only while no recipe uses the product; on only while it has no recipe of its own. */
   isIngredient: z.boolean(),
+  serviceDurationHours: z.int().min(1).max(720).nullable(),
   minStock: stockQuantitySchema.nullable(),
   /** With `id` changes that unit, without adds one. Units are switched off, never deleted. */
   units: z.array(unitBody.extend({ id: id.optional(), isActive: z.boolean().optional() })).max(10),
@@ -763,6 +778,7 @@ export const product = z.object({
   barcode: z.string().nullable(), isActive: z.boolean(), inStock: z.boolean(), isTobacco: z.boolean(),
   tracksStock: z.boolean(),
   isIngredient: z.boolean(),
+  serviceDurationHours: z.int().min(1).max(720).nullable(),
   /** How many ingredients the recipe of this menu has; 0 for a product without one. */
   recipeCount: z.int().min(0),
   /** The photo's id: part of its address, so a new photo is a new address. Null without a photo. */

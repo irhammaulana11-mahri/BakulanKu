@@ -3,7 +3,7 @@
  * Everything runs in the buyer's database context; prices are always read here, never accepted.
  */
 import { storeCanTakeOrder, withContext, schema as s, type Database, type DbContext, type Transaction } from '@bakulanku/db';
-import { apiSchema, CONFIRMATION_RESEND_WAIT_SECONDS, distanceKm, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
+import { apiSchema, CONFIRMATION_RESEND_WAIT_SECONDS, distanceKm, estimateReadyAt, type OrderStatus, MAX_OPEN_ORDERS_PER_PHONE, NO_SHOW_LIMIT, NO_SHOW_WINDOW_DAYS, orderReceivedMessage, parseQuantity, priceLine, substituteAnsweredMessage, sumRupiah } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
@@ -72,7 +72,7 @@ async function viewOrder(tx: Transaction, orderId: string) {
     addOns,
     canAddOn: canAddTo(order, addOns.length),
     buyerName: order.buyerName, source: order.source, paymentMethod: order.paymentMethod,
-    pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
+    pickupAt: order.pickupAt?.toISOString() ?? null, itemPieceCount: order.itemPieceCount ?? null, note: order.note,
     estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
     pickupCode: order.status === 'siap_diambil' ? order.pickupCode : null,
     qris: qris ? { payload: qris.payload, merchantName: qris.nama_merchant } : null,
@@ -133,7 +133,7 @@ async function priceItems(tx: Transaction, storeId: string, today: string, items
     return {
       storeId, productId: product.id, unitId: unit.id, productName: product.name, unit: unit.name,
       requestedQuantity: item.quantity, unitPrice: line.unitPrice, estimatedSubtotal: line.total,
-      allowSubstitute: item.allowSubstitute,
+      allowSubstitute: item.allowSubstitute, serviceDurationHours: product.serviceDurationHours ?? null,
     };
   });
 }
@@ -189,8 +189,8 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
           if (!store.acceptsOnlineOrders) {
             throw new Refused(409, 'toko_tidak_menerima', 'Toko ini sedang tidak menerima pesanan online. Hubungi pedagang lewat WhatsApp.');
           }
-          const pickupAt = body.pickupAt ? new Date(body.pickupAt) : null;
-          if (pickupAt && pickupAt.getTime() < now().getTime() - PICKUP_GRACE_MS) {
+          const explicitPickupAt = body.pickupAt ? new Date(body.pickupAt) : null;
+          if (explicitPickupAt && explicitPickupAt.getTime() < now().getTime() - PICKUP_GRACE_MS) {
             throw new Refused(400, 'waktu_ambil_lewat', 'Waktu ambil sudah lewat. Pilih waktu lain.');
           }
           // Asked of every number first, so the answers below do not tell a stranger the state of a number.
@@ -245,6 +245,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             deliveryFee = store.deliveryFee;
           }
           const lines = await priceItems(tx, store.id, todayIn(store.timezone, now()), body.items);
+          const pickupAt = explicitPickupAt ?? estimateReadyAt(now(), lines.map((l) => l.serviceDurationHours));
           // Takes the store's lock on limited plans until this transaction ends.
           if (!(await storeCanTakeOrder(tx, store.id, now()))) {
             throw new Refused(409, 'pesanan_penuh', 'Pesanan online toko ini sudah penuh bulan ini. Silakan hubungi pedagang lewat WhatsApp.');
@@ -262,7 +263,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
             estimatedTotal: sumRupiah([...lines.map((l) => l.estimatedSubtotal), deliveryFee]), trackingTokenHash, idempotencyKey,
             createdAt: now(),
           }).returning({ id: s.orders.id });
-          await tx.insert(s.orderItems).values(lines.map((line) => ({ ...line, orderId: created!.id })));
+          await tx.insert(s.orderItems).values(lines.map(({ serviceDurationHours: _dur, ...line }) => ({ ...line, orderId: created!.id })));
           // The database decides: only if the store allows it, all goods are packaged and stock covers them.
           await tx.execute(sql`select terima_otomatis_pesanan(${created!.id})`);
           fresh = true;

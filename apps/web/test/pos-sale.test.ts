@@ -7,7 +7,7 @@ import {
 const unit = (id: string, extra: object = {}) => ({ id, name: 'pcs', content: '1', isBase: true, wholesale: null, price: null, isActive: true, ...extra });
 const product = (id: string, extra: Partial<Product> = {}): Product => ({
   id, name: 'Mi goreng', categoryId: null, kind: 'kemasan', unit: 'pcs', barcode: null, isActive: true, inStock: true, isTobacco: false,
-  tracksStock: true, isIngredient: false, recipeCount: 0, photoId: null, stock: '10', minStock: null, price: 3500, units: [unit(`${id}-u`)], ...extra,
+  tracksStock: true, isIngredient: false, serviceDurationHours: null, recipeCount: 0, photoId: null, stock: '10', minStock: null, price: 3500, units: [unit(`${id}-u`)], ...extra,
 });
 const noodles = product('p1', {
   units: [unit('u1'), unit('u2', { name: 'dus', content: '40', isBase: false, price: 120000, wholesale: { price: 110000, minQuantity: '2' } })],

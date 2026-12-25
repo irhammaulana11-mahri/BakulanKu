@@ -3,7 +3,7 @@
  * of that moment; nothing is paid or booked in the cash book until the bill is paid.
  */
 import { schema as s, storeCanTakeOrder, type Transaction } from '@bakulanku/db';
-import { MAX_OPEN_BILLS, parseQuantity, sumRupiah, type apiSchema } from '@bakulanku/shared';
+import { estimateReadyAt, MAX_OPEN_BILLS, parseQuantity, sumRupiah, type apiSchema } from '@bakulanku/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -75,7 +75,7 @@ async function putOnBill(tx: Transaction, order: typeof s.orders.$inferSelect, u
   const lines = await priceLines(tx, order.storeId, today, items);
   await checkShelf(tx, lines);
   const rows = await tx.insert(s.orderItems)
-    .values(lines.map(({ tracksStock: _tracks, content: _content, ...line }) => ({ ...line, orderId: order.id, addKey: key })))
+    .values(lines.map(({ tracksStock: _tracks, content: _content, serviceDurationHours: _dur, ...line }) => ({ ...line, orderId: order.id, addKey: key })))
     .returning({ id: s.orderItems.id });
   await takeFromStock(tx, order, userId, rows.map((r) => r.id));
   await recomputeBillTotal(tx, order.id);
@@ -158,14 +158,16 @@ export function posBillHandlers(deps: StoreDeps): Record<string, Handler> {
         const lines = await priceLines(tx, store.storeId, today, body.items);
         await checkShelf(tx, lines);
         const total = sumRupiah(lines.map((l) => l.finalSubtotal));
+        const pickupAt = estimateReadyAt(now, lines.map((l) => l.serviceDurationHours));
         // The database wants a final total on any order that is not new; it is kept equal to the estimate while the bill is open.
         const [order] = await tx.insert(s.orders).values({
           storeId: store.storeId, buyerName: body.buyerName, buyerPhone: '-', source: 'kasir', status: 'bill_terbuka',
+          pickupAt, itemPieceCount: body.itemPieceCount ?? null,
           estimatedTotal: total, finalTotal: total, trackingTokenHash: hashSessionToken(crypto.randomUUID()),
           idempotencyKey: key, createdAt: now, updatedAt: now,
         }).returning();
         const rows = await tx.insert(s.orderItems)
-          .values(lines.map(({ tracksStock: _tracks, content: _content, ...line }) => ({ ...line, orderId: order!.id, addKey: key })))
+          .values(lines.map(({ tracksStock: _tracks, content: _content, serviceDurationHours: _dur, ...line }) => ({ ...line, orderId: order!.id, addKey: key })))
           .returning({ id: s.orderItems.id });
         await takeFromStock(tx, order!, userId, rows.map((r) => r.id));
         await recomputeBillTotal(tx, order!.id);

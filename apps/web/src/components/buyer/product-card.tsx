@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  formatDurationHours,
   formatQuantity,
   formatRupiah,
   isWeighedLine,
@@ -79,7 +80,10 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+            {product.serviceDurationHours !== null && (
+              <Badge tone="outline">Estimasi {formatDurationHours(product.serviceDurationHours)}</Badge>
+            )}
             {!anyAvailable ? (
               <Badge tone="warning">Habis</Badge>
             ) : wholesaleActive ? (

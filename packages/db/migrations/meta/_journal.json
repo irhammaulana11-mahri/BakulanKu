@@ -498,6 +498,13 @@
       "when": 1799159819972,
       "tag": "0070_sesi_perangkat",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1799159820972,
+      "tag": "0071_umkm_laundry",
+      "breakpoints": true
     }
   ]
 }

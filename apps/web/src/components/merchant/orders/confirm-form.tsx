@@ -89,8 +89,18 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
   const [choices, setChoices] = useState(() => initialChoices(order));
   const [replacing, setReplacing] = useState<OrderLine | null>(null);
   const [warning, setWarning] = useState(false);
+  const [pieceCountText, setPieceCountText] = useState(() => (order.itemPieceCount ? String(order.itemPieceCount) : ''));
   const total = totalPreview(lines, choices, products);
   const body = confirmBody(lines, choices, products);
+  const parsedPieceCount = (() => {
+    const raw = pieceCountText.trim();
+    if (!raw) return null;
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    return Number.isSafeInteger(n) && n >= 1 && n <= 9999 ? n : null;
+  })();
+  const submitBody: ConfirmBody | null = body
+    ? { ...body, ...(parsedPieceCount !== null ? { itemPieceCount: parsedPieceCount } : {}) }
+    : null;
   const nothingLeft = lines.every((line) => choices[line.id]!.status === 'habis');
   const offers = lines.some((line) => choices[line.id]!.status === 'diganti');
   const availableCount = lines.filter((line) => choices[line.id]!.status === 'tersedia').length;
@@ -149,6 +159,24 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
           </div>
         )}
 
+        <div className="hidden space-y-1.5 lg:block">
+          <label htmlFor="confirm-piece-count" className="block text-xs font-semibold text-muted-foreground">
+            Jumlah potong (opsional)
+          </label>
+          <input
+            id="confirm-piece-count"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={9999}
+            step={1}
+            value={pieceCountText}
+            onChange={(e) => setPieceCountText(e.target.value)}
+            placeholder="Contoh: 14 (untuk laundry)"
+            className="min-h-11 w-full rounded-xl border border-border bg-surface/50 px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          />
+        </div>
+
         <div className="flex items-baseline justify-between gap-2 lg:border-t lg:pt-3">
           <span className="text-sm font-bold text-foreground">
             Total final <span className="text-xs font-normal text-muted-foreground lg:hidden">(perkiraan {formatRupiah(order.estimatedTotal)})</span>
@@ -171,8 +199,8 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
               Batalkan pesanan
             </Button>
           )}
-          <Button size="lg" loading={sending} disabled={!body}
-            onClick={() => body && (nothingLeft ? setWarning(true) : onSend(body))}>
+          <Button size="lg" loading={sending} disabled={!submitBody}
+            onClick={() => submitBody && (nothingLeft ? setWarning(true) : onSend(submitBody))}>
             {!nothingLeft && !sending && <Send aria-hidden />}
             {label}
           </Button>

@@ -50,11 +50,19 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
   const [failure, setFailure] = useState<unknown>(null);
   const [printError, setPrintError] = useState('');
   const [taking, setTaking] = useState(false);
+  const [pieceCountText, setPieceCountText] = useState('');
   const [receipt, setReceipt] = useState<{ order: Receipt; change: number | null; channel: PaymentChannel; voided: boolean; customerName: string | null } | null>(null);
   // One key per sale: pressing "Selesai" again after a bad connection is the same sale, never a second one. Changing the sale makes a new one.
   const key = useRef<{ for: string; value: string } | null>(null);
 
-  const signature = JSON.stringify([channel, customerId, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
+  const parsedPieceCount = (() => {
+    const raw = pieceCountText.trim();
+    if (!raw) return null;
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    return Number.isSafeInteger(n) && n >= 1 && n <= 9999 ? n : null;
+  })();
+
+  const signature = JSON.stringify([channel, customerId, parsedPieceCount, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
 
   const setQuantity = (target: PricedLine, direction: 'up' | 'down') => {
     const next = stepQuantity(target.line.quantity, direction, { step: stepOf(target), min: '0', max: '999999' });
@@ -68,7 +76,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
     try {
       const order = await api.request('createPosSale', {
         params: { storeId },
-        body: buildSaleBody(lines.map((l) => l.line), channel, customerId),
+        body: buildSaleBody(lines.map((l) => l.line), channel, customerId, parsedPieceCount),
         idempotencyKey: key.current.value,
       });
       key.current = null;
@@ -167,6 +175,24 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
           )}
 
           <PosPaymentFields canCredit={canCredit} total={total} payment={payment} />
+
+          <div className="space-y-1.5 rounded-xl border border-border bg-surface/50 p-3">
+            <label htmlFor="pos-piece-count" className="block text-xs font-semibold text-foreground">
+              Jumlah potong (opsional)
+            </label>
+            <input
+              id="pos-piece-count"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={9999}
+              step={1}
+              value={pieceCountText}
+              onChange={(e) => setPieceCountText(e.target.value)}
+              placeholder="Contoh: 14 (untuk laundry)"
+              className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            />
+          </div>
 
           <details className="group rounded-xl border border-border bg-card">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">

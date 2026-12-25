@@ -3,7 +3,7 @@
  * stock taken out and the cost of goods are written in one database transaction. Prices are read here, never accepted.
  */
 import { schema as s, storeCanTakeOrder, type Transaction } from '@bakulanku/db';
-import { canUse, hasPermission, parseQuantity, POS_VOID_WINDOW_HOURS, parseStock, priceLine, sumRupiah, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
+import { canUse, estimateReadyAt, hasPermission, parseQuantity, POS_VOID_WINDOW_HOURS, parseStock, priceLine, sumRupiah, toBaseQuantity, type apiSchema } from '@bakulanku/shared';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -52,6 +52,7 @@ export async function priceLines(tx: Transaction, storeId: string, today: string
     const line = priceLine(item.quantity, { price, wholesale }, { weighed });
     return {
       storeId, productId: product.id, unitId: unit.id, productName: product.name, unit: unit.name, tracksStock: product.tracksStock,
+      serviceDurationHours: product.serviceDurationHours ?? null,
       content: trimDecimal(unit.content), requestedQuantity: item.quantity, finalQuantity: item.quantity,
       unitPrice: line.unitPrice, estimatedSubtotal: line.total, finalSubtotal: line.total,
     };
@@ -257,12 +258,14 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
         if (!(await storeCanTakeOrder(tx, store.storeId, deps.now()))) {
           throw new Refused(409, 'transaksi_penuh', 'Batas transaksi bulan ini sudah penuh. Naikkan paket untuk menambah, atau tunggu bulan depan.');
         }
+        const pickupAt = estimateReadyAt(now, lines.map((l) => l.serviceDurationHours));
         const [order] = await tx.insert(s.orders).values({
           storeId: store.storeId, buyerName: WALK_IN_BUYER, buyerPhone: '-', source: 'kasir', status: 'selesai',
+          pickupAt, itemPieceCount: body.itemPieceCount ?? null,
           estimatedTotal: total, finalTotal: total, trackingTokenHash: hashSessionToken(crypto.randomUUID()),
           idempotencyKey: key, createdAt: now, completedAt: now, updatedAt: now,
         }).returning();
-        await tx.insert(s.orderItems).values(lines.map(({ tracksStock: _tracks, content: _content, ...line }) => ({ ...line, orderId: order!.id })));
+        await tx.insert(s.orderItems).values(lines.map(({ tracksStock: _tracks, content: _content, serviceDurationHours: _dur, ...line }) => ({ ...line, orderId: order!.id })));
         await recordSalePayment(tx, {
           order: order!, total, channel: body.paymentChannel, customerId: body.customerId, key, today, userId, store, now, deps,
         });

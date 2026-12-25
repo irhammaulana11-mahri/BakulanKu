@@ -5,7 +5,7 @@
 import { randomInt } from 'node:crypto';
 import { schema as s, type Transaction } from '@bakulanku/db';
 import {
-  acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, orderCancelledMessage, orderReceivedMessage, parseQuantity,
+  acceptedStatus, canTransition, directAcceptBlockers, estimateReadyAt, formatStock, hasPermission, orderCancelledMessage, orderReceivedMessage, parseQuantity,
   parseStock, paymentAcceptedMessage, paymentRefusedMessage, priceLine, readyForDeliveryMessage, readyForPickupMessage, STOCK_RESERVING_STATUSES,
   sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
@@ -107,7 +107,7 @@ export async function views(tx: Transaction, store: StoreAccess, orders: Order[]
       addOns: related.filter((r) => r.parent === order.id).map((r) => ({ id: r.id, code: r.code, status: r.status, total: r.total ?? r.estimated })),
       canAddOn: false,
       buyerName: order.buyerName, buyerPhone: order.buyerPhone, source: order.source, paymentMethod: order.paymentMethod,
-      pickupAt: order.pickupAt?.toISOString() ?? null, note: order.note,
+      pickupAt: order.pickupAt?.toISOString() ?? null, itemPieceCount: order.itemPieceCount ?? null, note: order.note,
       estimatedTotal: order.estimatedTotal, finalTotal: order.finalTotal,
       // The buyer proves the pickup with this code, so the merchant's screens never show it.
       pickupCode: null,
@@ -197,7 +197,7 @@ function assertWholeUnless(weighed: boolean, quantity: string, name: string, uni
   }
 }
 
-async function confirmPrice(tx: Transaction, storeId: string, today: string, order: Order, body: ConfirmBody) {
+async function confirmPrice(tx: Transaction, storeId: string, today: string, order: Order, body: ConfirmBody, nowTime: Date) {
   if (order.status !== 'baru') throw wrongStatus();
   const asked = (await itemsOf(tx, [order.id])).filter((i) => i.replacesItemId === null);
   const answers = new Map(body.items.map((a) => [a.itemId, a]));
@@ -208,11 +208,13 @@ async function confirmPrice(tx: Transaction, storeId: string, today: string, ord
   const prices = await priceList(tx, storeId, today, unitIds);
   const set = (item: Item, values: Partial<typeof s.orderItems.$inferInsert>) =>
     tx.update(s.orderItems).set(values).where(eq(s.orderItems.id, item.id));
+  const durations: (number | null | undefined)[] = [];
 
   for (const item of asked) {
     const answer = answers.get(item.id)!;
     if (answer.status === 'tersedia') {
       const now = prices.get(item.unitId ?? '');
+      durations.push(now?.product.serviceDurationHours);
       const weighed = now?.weighed ?? false;
       assertWholeUnless(weighed, answer.finalQuantity, item.productName, item.unit);
       // A unit that lost its price keeps the one the buyer ordered at.
@@ -230,6 +232,7 @@ async function confirmPrice(tx: Transaction, storeId: string, today: string, ord
         || !other.product.isActive || other.product.tobacco) {
         throw new Refused(400, 'barang_tidak_tersedia', 'Barang pengganti itu tidak bisa ditawarkan.');
       }
+      durations.push(other.product.serviceDurationHours);
       assertWholeUnless(other.weighed, answer.finalQuantity, other.product.name, other.unit.name);
       const line = priceLine(answer.finalQuantity, { price: other.price, wholesale: other.wholesale }, { weighed: other.weighed });
       await tx.insert(s.orderItems).values({
@@ -240,6 +243,13 @@ async function confirmPrice(tx: Transaction, storeId: string, today: string, ord
       });
     }
     await set(item, { status: answer.status, finalQuantity: '0', finalSubtotal: 0 });
+  }
+  const autoPickupAt = order.pickupAt === null ? estimateReadyAt(nowTime, durations) : null;
+  if (body.itemPieceCount !== undefined || autoPickupAt !== null) {
+    await tx.update(s.orders).set({
+      ...(body.itemPieceCount !== undefined ? { itemPieceCount: body.itemPieceCount } : {}),
+      ...(autoPickupAt !== null ? { pickupAt: autoPickupAt } : {}),
+    }).where(eq(s.orders.id, order.id));
   }
   await settle(tx, order);
 }
@@ -472,7 +482,7 @@ export function merchantOrderHandlers(deps: MerchantOrderDeps): Record<string, H
 
     [`POST ${M}/orders/:orderId/confirm-price`]: (request, reply) => change(request, reply, (tx, order, today) => {
       if (!order.phoneConfirmedAt) throw unconfirmed();
-      return confirmPrice(tx, order.storeId, today, order, request.body as ConfirmBody);
+      return confirmPrice(tx, order.storeId, today, order, request.body as ConfirmBody, deps.now());
     }),
 
     [`POST ${M}/orders/:orderId/items/:itemId/withdraw-substitute`]: (request, reply) =>

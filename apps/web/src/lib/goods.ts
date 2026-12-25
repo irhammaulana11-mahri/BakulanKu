@@ -12,5 +12,6 @@ export const GOODS_LABELS: Record<(typeof GOODS_CATEGORIES)[number], string> = {
   elektronik_aksesori: 'Elektronik dan aksesori',
   perabot_rumah: 'Perabot dan peralatan rumah',
   tanaman_bunga: 'Tanaman dan bunga',
+  jasa_laundry: 'Jasa laundry',
   lainnya: 'Lainnya',
 };

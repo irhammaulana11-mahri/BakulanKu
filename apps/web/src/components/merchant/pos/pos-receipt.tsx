@@ -1,12 +1,13 @@
 'use client';
 
 import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { Printer } from 'lucide-react';
+import { Printer, Tag } from 'lucide-react';
+import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api } from '@/lib/api';
-import { loadPrinterSettings } from '@/lib/merchant/printer';
+import { loadPrinterSettings, printLaundryTag } from '@/lib/merchant/printer';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
@@ -19,6 +20,7 @@ export function PosReceipt({ orderId }: { orderId: string }) {
   const { store } = useMerchantStore();
   const loaded = useLoad((signal) => api.request('getMerchantOrder', { params: { storeId: store.storeId, orderId }, signal }), `${store.storeId}:${orderId}`);
   const order = loaded.data;
+  const [printingTag, setPrintingTag] = useState(false);
 
   let body;
   if (loaded.error) body = <ErrorBlock error={loaded.error} onRetry={loaded.reload} retrying={loaded.loading} />;
@@ -36,6 +38,12 @@ export function PosReceipt({ orderId }: { orderId: string }) {
           <p className="text-xs text-muted-foreground print:text-black">Penjualan #{order.number}</p>
           {order.buyerName && order.buyerName !== 'Pembeli di lapak' && (
             <p className="text-xs font-semibold text-foreground print:text-black">Pemesan: {order.buyerName}</p>
+          )}
+          {order.itemPieceCount != null && (
+            <p className="text-xs font-semibold text-foreground print:text-black">Jumlah potong: {order.itemPieceCount} potong</p>
+          )}
+          {order.pickupAt && (
+            <p className="text-xs text-muted-foreground print:text-black">Estimasi selesai: {when.format(new Date(order.pickupAt))} WIB</p>
           )}
           {order.status === 'dibatalkan' && <p className="mt-1 font-extrabold uppercase">Dibatalkan</p>}
         </div>
@@ -65,8 +73,26 @@ export function PosReceipt({ orderId }: { orderId: string }) {
       </div>
       {body}
       {order && order.source === 'kasir' && (
-        <div data-no-print className="mt-4">
+        <div data-no-print className="mt-4 flex flex-col gap-2">
           <Button size="lg" className="w-full" onClick={() => window.print()}><Printer aria-hidden />Cetak struk</Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            loading={printingTag}
+            onClick={async () => {
+              setPrintingTag(true);
+              try {
+                await printLaundryTag(order, store.name, loadPrinterSettings(store.storeId));
+              } finally {
+                setPrintingTag(false);
+              }
+            }}
+            className="w-full gap-1.5"
+          >
+            {!printingTag && <Tag aria-hidden className="size-4 text-primary-strong" />}
+            Cetak Tag Keranjang
+          </Button>
         </div>
       )}
     </main>
