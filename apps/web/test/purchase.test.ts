@@ -5,7 +5,7 @@ import { buildPurchaseBody, emptyLine, hasErrors, purchasable, totalOf, validate
 const unit = (id: string, name: string, content: string, isBase: boolean) => ({ id, name, content, isBase, wholesale: null, price: 1000, isActive: true });
 const P = (id: string, name: string, kind: 'kemasan' | 'timbang' | 'satuan', tracksStock = true) => apiSchema.product.parse({
   id, name, categoryId: null, kind, photoId: null, unit: kind === 'timbang' ? 'kg' : 'pcs', barcode: null, isActive: true, inStock: true, isTobacco: false,
-  tracksStock, isIngredient: false, recipeCount: 0, stock: '0', minStock: null, price: 1000, units: [unit('00000000-0000-4000-8000-0000000000a1', 'pcs', '1', true)],
+  tracksStock, isIngredient: false, serviceDurationHours: null, recipeCount: 0, stock: '0', minStock: null, price: 1000, units: [unit('00000000-0000-4000-8000-0000000000a1', 'pcs', '1', true)],
 });
 const mi = P('00000000-0000-4000-8000-000000000001', 'Mi', 'kemasan');
 const beras = P('00000000-0000-4000-8000-000000000002', 'Beras', 'timbang');

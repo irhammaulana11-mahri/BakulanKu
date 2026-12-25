@@ -7,7 +7,7 @@ const SUSU = id(702);
 
 const base = (n: number, over: Record<string, unknown>) => ({
   id: id(n), name: 'x', categoryId: null, kind: 'kemasan', unit: 'pcs', barcode: null, isActive: true, inStock: true, isTobacco: false,
-  photoId: null, tracksStock: true, stock: '0', minStock: null, price: null, isIngredient: false, recipeCount: 0,
+  photoId: null, tracksStock: true, stock: '0', minStock: null, price: null, isIngredient: false, serviceDurationHours: null, recipeCount: 0,
   units: [{ id: id(n + 5000), name: 'x', content: '1', isBase: true, wholesale: null, price: null, isActive: true }], ...over,
 });
 const list = (items: unknown[]) => apiSchema.productList.parse({ items, nextCursor: null });
