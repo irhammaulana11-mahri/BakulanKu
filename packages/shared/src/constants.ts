@@ -88,6 +88,7 @@ export const NOTIFICATION_JOB_OPTIONS = {
  *  - `kode`: a one-time code. Valid for 5 minutes, so two minutes of trying at most.
  *  - `pesanan`: the confirmation of an order. The buyer needs it within the hour an unconfirmed order lives.
  *  - `status`: everything else about an order or the shop. A few hours.
+ *  - `keamanan`: a warning about the account, such as a sign-in from a new device. A quarter of an hour.
  * Between tries the wait grows from 5 seconds to a minute, so a gateway that comes back is found within a minute.
  */
 /**
@@ -95,7 +96,7 @@ export const NOTIFICATION_JOB_OPTIONS = {
  * in the cash book, not by undoing the sale. The API enforces it; the screens use it to hide the button.
  */
 export const POS_VOID_WINDOW_HOURS = 24;
-export const NOTIFICATION_KINDS = ['kode', 'pesanan', 'status'] as const;
+export const NOTIFICATION_KINDS = ['kode', 'pesanan', 'status', 'keamanan'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Asking again for the confirmation message of one order: a wait between asks, and a few asks in all. */
 export const CONFIRMATION_RESEND_WAIT_SECONDS = 60;
@@ -114,6 +115,8 @@ export const NOTIFICATION_POLICY: Record<NotificationKind, { attempts: number; t
   kode: { attempts: 4, ttlSeconds: 120 },
   pesanan: { attempts: 70, ttlSeconds: 60 * 60 },
   status: { attempts: 200, ttlSeconds: 3 * 60 * 60 },
+  // A warning about a sign-in from a new device: useless after a quarter of an hour. 20 tries last that long (5+10+20+40 s, then a minute each).
+  keamanan: { attempts: 20, ttlSeconds: 15 * 60 },
 };
 /** The wait before try number `attemptsMade + 1`: 5 s, 10 s, 20 s, 40 s, then a minute. */
 export const notificationBackoffMs = (attemptsMade: number) => Math.min(5_000 * 2 ** Math.max(attemptsMade - 1, 0), NOTIFICATION_RETRY_CAP_MS);

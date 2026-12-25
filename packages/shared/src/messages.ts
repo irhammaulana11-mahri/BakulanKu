@@ -42,6 +42,11 @@ export const findOrdersOtpMessage = (code: string, minutes: number) =>
   `Kode untuk mencari pesanan Anda di BakulanKu: ${code}\n\n${codeWarning(minutes)}`;
 
 /** Sent when the owner adds an employee. No code: the employee asks for one at the sign-in page. */
+/** To the owner when the account is opened on a device not seen before. The label comes from a fixed list; it is flattened anyway. */
+export const newDeviceMessage = ({ label, timeText, profileUrl }: { label: string; timeText: string; profileUrl: string }) =>
+  `Ada yang masuk ke akun BakulanKu Anda dari ${inline(label)} pada ${inline(timeText)}.\n\n` +
+  `Jika itu bukan Anda, buka ${profileUrl} lalu akhiri perangkat itu di bagian Perangkat yang masuk.`;
+
 export const staffInvitedMessage = ({ storeName, loginUrl }: { storeName: string; loginUrl: string }) =>
   `Anda ditambahkan sebagai karyawan di ${inline(storeName)} lewat BakulanKu.\n\n` +
   `Masuk dengan nomor WhatsApp ini di ${loginUrl}. Kode masuk akan dikirim ke nomor ini.`;

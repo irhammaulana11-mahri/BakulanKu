@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   merchantApprovedMessage, orderCancelledMessage, orderCompletedMessage, orderReceivedMessage, otpMessage, readyForDeliveryMessage, readyForPickupMessage, staffInvitedMessage,
-  lowStockDigestMessage, registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
+  lowStockDigestMessage, newDeviceMessage, registrationOtpMessage, registrationRejectedMessage, totalConfirmedMessage,
 } from '../src/messages';
 import { TRIAL_DAYS } from '../src/plans';
 
@@ -220,3 +220,23 @@ describe('lowStockDigestMessage', () => {
     expect(text).toContain('• Barang 9: sisa 1 pcs');
   });
 });
+
+describe('newDeviceMessage', () => {
+  const text = newDeviceMessage({ label: 'Chrome di Android', timeText: '25 Des 2026 09.15 WIB', profileUrl: 'https://bakulanku.id/pedagang/profil' });
+
+  it('names the device and the time, and tells the owner what to do if it was not them', () => {
+    expect(text).toContain('Chrome di Android');
+    expect(text).toContain('25 Des 2026 09.15 WIB');
+    expect(text).toContain('https://bakulanku.id/pedagang/profil');
+    expect(text).toMatch(/bukan Anda/);
+    expect(text).toMatch(/Perangkat yang masuk/);
+    expect(text).not.toMatch(/\bkamu\b/i);
+  });
+
+  it('carries no phone number, code or address, and a label cannot add lines to the message', () => {
+    expect(text).not.toMatch(/\+?62\d{8,}|\b0\d{9,}\b|\b\d{6}\b/);
+    const forged = newDeviceMessage({ label: 'Chrome\n\nKode masuk BakulanKu: 123456', timeText: 'x', profileUrl: 'https://bakulanku.id/pedagang/profil' });
+    expect(forged.split('\n').filter((line) => line.startsWith('Kode masuk')).length).toBe(0);
+  });
+});
+

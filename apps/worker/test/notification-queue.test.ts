@@ -52,6 +52,13 @@ describe('notification job options', () => {
 });
 
 describe('how long a message is tried', () => {
+  it('keeps a security notice for a quarter of an hour, and the tries last that long', () => {
+    expect(NOTIFICATION_POLICY.keamanan.ttlSeconds).toBe(15 * 60);
+    const covered = Array.from({ length: NOTIFICATION_POLICY.keamanan.attempts }, (_, i) => notificationBackoffMs(i + 1)).reduce((a, b) => a + b, 0);
+    expect(covered).toBeGreaterThanOrEqual(15 * 60 * 1000);
+    expect(notificationJobOptions('keamanan')).toMatchObject({ attempts: NOTIFICATION_POLICY.keamanan.attempts, removeOnComplete: true });
+  });
+
   it('waits 5, 10, 20, 40 seconds and then a minute between tries', () => {
     expect([1, 2, 3, 4, 5, 9].map(notificationBackoffMs)).toEqual([5_000, 10_000, 20_000, 40_000, 60_000, 60_000]);
   });
