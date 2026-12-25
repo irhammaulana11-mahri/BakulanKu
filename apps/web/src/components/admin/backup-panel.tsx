@@ -67,22 +67,27 @@ function formatWibDateParts(iso: string): { date: string; time: string } {
   return { date, time: `Pukul ${time.replace(':', '.')} WIB` };
 }
 
-function VerificationStatusCell({ item }: { item: BackupItem }) {
+function VerificationStatusCell({ item, compact = false }: { item: BackupItem; compact?: boolean }) {
   if (!item.verification) {
-    return <span className="text-xs text-muted-foreground">Belum diperiksa</span>;
+    return <span className="whitespace-nowrap text-xs text-muted-foreground">Belum diperiksa</span>;
   }
   return (
-    <div className="space-y-1">
-      <Badge tone={VERIFICATION_STATUS_TONES[item.verification.status]}>
+    <div className={compact ? 'min-w-44 max-w-60 space-y-1' : 'min-w-0 space-y-1'}>
+      <Badge tone={VERIFICATION_STATUS_TONES[item.verification.status]} className="whitespace-nowrap">
         {VERIFICATION_STATUS_LABELS[item.verification.status]}
       </Badge>
       {item.verification.checkedAt && (
-        <p className="text-xs text-muted-foreground tabular-nums">
+        <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
           {formatTime(item.verification.checkedAt)}
         </p>
       )}
       {item.verification.note && (
-        <p className="text-xs text-muted-foreground break-words">{item.verification.note}</p>
+        <p
+          title={item.verification.note}
+          className={compact ? 'line-clamp-2 text-xs leading-snug text-muted-foreground break-words' : 'text-xs leading-snug text-muted-foreground break-words'}
+        >
+          {item.verification.note}
+        </p>
       )}
     </div>
   );
@@ -405,7 +410,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                 <Server aria-hidden className="size-4" />
               </span>
               <div>
-                <h2 className="text-base font-extrabold text-foreground">Backup Otomatis &amp; Lokasi Server</h2>
+                <h2 className="text-base font-bold text-foreground">Backup Otomatis &amp; Lokasi Server</h2>
                 <p className="text-xs text-muted-foreground">
                   Dijalankan server sesuai jadwal (WIB). Cadangan lama dibersihkan otomatis sesuai batas simpan.
                 </p>
@@ -418,7 +423,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
 
           <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-surface/60 p-3">
-              <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Frekuensi</dt>
+              <dt className="text-xs font-semibold text-muted-foreground">Frekuensi</dt>
               <dd className="mt-1 text-sm font-bold text-foreground">
                 {settings
                   ? settings.enabled
@@ -439,7 +444,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
               </dd>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3">
-              <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Batas Simpan</dt>
+              <dt className="text-xs font-semibold text-muted-foreground">Batas Simpan</dt>
               <dd className="mt-1 text-sm font-bold text-foreground">Bertingkat</dd>
               <dd className="mt-0.5 text-xs text-muted-foreground">
                 {settings
@@ -450,7 +455,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
               </dd>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3">
-              <dt className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Akses Berkas</dt>
+              <dt className="text-xs font-semibold text-muted-foreground">Akses Berkas</dt>
               <dd className="mt-1 text-sm font-bold text-foreground">Khusus server</dd>
               <dd className="mt-0.5 text-xs text-muted-foreground">Tidak diunduh lewat web</dd>
             </div>
@@ -467,7 +472,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
         <div className="rounded-2xl border border-success/30 bg-success-soft/45 p-5 shadow-card lg:col-span-5">
           <div className="flex items-center gap-2 text-success-strong">
             <ShieldCheck aria-hidden className="size-5 shrink-0" />
-            <h2 className="text-base font-extrabold">Prosedur Pemulihan Aman</h2>
+            <h2 className="text-base font-bold">Prosedur Pemulihan Aman</h2>
           </div>
           <ol className="mt-3 space-y-1.5 text-xs leading-relaxed text-foreground">
             <li>1. Berkas cadangan berisi data semua toko sehingga hanya dapat diakses langsung dari server.</li>
@@ -494,7 +499,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
       {/* History Table */}
       <section aria-labelledby="riwayat-pencadangan" className="overflow-hidden rounded-2xl border bg-card shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3.5 sm:px-5">
-          <h2 id="riwayat-pencadangan" className="text-base font-extrabold">
+          <h2 id="riwayat-pencadangan" className="text-base font-bold">
             Riwayat Pencadangan
           </h2>
           <span className="text-xs font-semibold text-muted-foreground tabular-nums">
@@ -512,7 +517,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
           </div>
         ) : wide ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="w-full min-w-[900px] text-left">
               <caption className="sr-only">Riwayat pencadangan database</caption>
               <thead className="border-b bg-surface">
                 <tr>
@@ -541,9 +546,12 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                           {BACKUP_KIND_LABELS[item.kind]}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                      <td className="max-w-56 px-4 py-3 text-xs text-muted-foreground">
                         <div className="space-y-1">
-                          <span className={`block font-mono break-all ${item.fileRemoved ? 'line-through opacity-75' : ''}`}>
+                          <span
+                            title={item.fileName ?? undefined}
+                            className={`block truncate font-mono ${item.fileRemoved ? 'line-through opacity-75' : ''}`}
+                          >
                             {item.fileName ?? '-'}
                           </span>
                           {item.fileRemoved && <Badge tone="neutral">Berkas sudah dihapus</Badge>}
@@ -556,11 +564,11 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
                         <Badge tone={BACKUP_STATUS_TONES[item.status]}>{BACKUP_STATUS_LABELS[item.status]}</Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <VerificationStatusCell item={item} />
+                        <VerificationStatusCell item={item} compact />
                       </td>
-                      <td className="px-4 py-3 text-sm break-words">
+                      <td className="min-w-40 max-w-60 px-4 py-3 text-sm break-words">
                         {item.status === 'gagal' && item.error ? (
-                          <span className="font-medium text-destructive">{item.error}</span>
+                          <span title={item.error} className="line-clamp-2 font-medium text-destructive">{item.error}</span>
                         ) : (
                           <span className="text-muted-foreground">-</span>
                         )}

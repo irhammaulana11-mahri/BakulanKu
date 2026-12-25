@@ -101,9 +101,9 @@ export function hasRunningVerification(items: readonly BackupItem[]): boolean {
   );
 }
 
-/** Returns true when a backup row has a file on the server that can be verified. */
+/** Returns true when a backup row has a file on the server that has not been verified yet. */
 export function canVerifyBackup(item: BackupItem): boolean {
-  return item.status === 'berhasil' && !item.fileRemoved && item.fileName !== null;
+  return item.status === 'berhasil' && !item.fileRemoved && item.fileName !== null && item.verification === null;
 }
 
 /** Returns the stale warning message when backups are overdue, or null when healthy. */

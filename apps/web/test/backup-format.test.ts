@@ -91,10 +91,14 @@ describe('backup-format helpers', () => {
   });
 
   it('determines whether a backup row can be verified', () => {
-    expect(canVerifyBackup(makeItem())).toBe(true);
+    expect(canVerifyBackup(makeItem({ verification: null }))).toBe(true);
     expect(canVerifyBackup(makeItem({ fileRemoved: true }))).toBe(false);
     expect(canVerifyBackup(makeItem({ status: 'gagal', fileName: null }))).toBe(false);
     expect(canVerifyBackup(makeItem({ status: 'diminta', fileName: null }))).toBe(false);
+    expect(canVerifyBackup(makeItem({ verification: { status: 'lolos', checkedAt: null, note: null } }))).toBe(false);
+    expect(canVerifyBackup(makeItem({ verification: { status: 'gagal', checkedAt: null, note: null } }))).toBe(false);
+    expect(canVerifyBackup(makeItem({ verification: { status: 'diminta', checkedAt: null, note: null } }))).toBe(false);
+    expect(canVerifyBackup(makeItem({ verification: { status: 'berjalan', checkedAt: null, note: null } }))).toBe(false);
   });
 
   it('returns stale and scheduler warnings', () => {
