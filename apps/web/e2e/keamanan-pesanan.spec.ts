@@ -11,7 +11,7 @@ const item = {
 };
 const base = {
   id: id(801), number: '12', code: 'BK-7K3M9Q', phoneConfirmed: false, messageStatus: null, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 }, status: 'baru', storeName: 'Lapak Bu Sri', buyerName: 'Bu Narti',
-  source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null, estimatedTotal: 30000, finalTotal: null, pickupCode: null,
+  source: 'web', paymentMethod: 'bayar_saat_ambil', pickupAt: null, itemPieceCount: null, note: null, estimatedTotal: 30000, finalTotal: null, pickupCode: null,
   proofs: [], history: [{ status: 'baru', at: '2026-12-07T01:00:00.000Z' }], createdAt: '2026-12-07T01:00:00.000Z',
 };
 

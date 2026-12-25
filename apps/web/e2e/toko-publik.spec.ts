@@ -53,7 +53,7 @@ const CATALOG = {
       name: 'Cabai Rawit Merah',
       categoryId: ID.catSayur,
       kind: 'timbang' as const,
-      photoId: null, priceDate: '2026-12-07',
+      photoId: null, priceDate: '2026-12-07', serviceDurationHours: null,
       units: [
         { id: ID.cabaiKg, name: 'kg', content: '1', isBase: true, price: 60_000, available: true, wholesale: null },
       ],
@@ -63,7 +63,7 @@ const CATALOG = {
       name: 'Kangkung Segar',
       categoryId: ID.catSayur,
       kind: 'satuan' as const,
-      photoId: null, priceDate: '2026-12-07',
+      photoId: null, priceDate: '2026-12-07', serviceDurationHours: null,
       units: [
         { id: ID.kangkungIkat, name: 'ikat', content: '1', isBase: true, price: 3_500, available: true, wholesale: null },
       ],
@@ -73,7 +73,7 @@ const CATALOG = {
       name: 'Kopi Kapal Api',
       categoryId: ID.catMinuman,
       kind: 'kemasan' as const,
-      photoId: null, priceDate: null,
+      photoId: null, priceDate: null, serviceDurationHours: null,
       units: [
         { id: ID.kopiSachet, name: 'sachet', content: '1', isBase: true, price: 1_500, available: true, wholesale: null },
         {
@@ -88,7 +88,7 @@ const CATALOG = {
       name: 'Sabun Lifebuoy',
       categoryId: ID.catSabun,
       kind: 'kemasan' as const,
-      photoId: null, priceDate: null,
+      photoId: null, priceDate: null, serviceDurationHours: null,
       units: [
         { id: ID.sabunPcs, name: 'pcs', content: '1', isBase: true, price: 4_500, available: false, wholesale: null },
       ],
@@ -217,6 +217,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
           source: 'web',
           paymentMethod: 'bayar_saat_ambil',
           pickupAt: '2026-12-07T03:00:00.000Z',
+          itemPieceCount: null,
           note: 'Cabai yang segar ya Bu',
           estimatedTotal: 54_000,
           finalTotal: null,
@@ -256,6 +257,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
             source: 'web',
             paymentMethod: 'bayar_saat_ambil',
             pickupAt: body.pickupAt,
+            itemPieceCount: null,
             note: body.note ?? null,
             estimatedTotal: 54_000,
             finalTotal: null,
@@ -372,6 +374,7 @@ test.describe('public store catalogue and cart (T16 + C17)', () => {
             source: 'web',
             paymentMethod: body.paymentMethod,
             pickupAt: body.pickupAt,
+            itemPieceCount: null,
             note: body.note ?? null,
             estimatedTotal: 15_000,
             finalTotal: null,

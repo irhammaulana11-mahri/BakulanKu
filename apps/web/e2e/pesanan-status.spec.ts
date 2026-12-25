@@ -29,6 +29,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
     source: 'web',
     paymentMethod: 'bayar_saat_ambil',
     pickupAt: '2026-12-07T03:00:00.000Z',
+    itemPieceCount: null,
     note: 'Cabai yang segar ya Bu',
     estimatedTotal: 29_000,
     finalTotal: 31_500,

@@ -25,7 +25,7 @@ function line(n: number, product: Product, quantity: string, subtotal: number, f
 function order(n: number, fields: Partial<Order> & Pick<Order, 'buyerName' | 'items'>): Order {
   return apiSchema.merchantOrder.parse({
     id: id(800 + n), number: String(n), status: 'baru', storeName: 'Lapak Bu Sri', buyerPhone: '+6281200000001',
-    source: 'whatsapp', paymentMethod: 'bayar_saat_ambil', pickupAt: null, note: null,
+    source: 'whatsapp', paymentMethod: 'bayar_saat_ambil', pickupAt: null, itemPieceCount: null, note: null,
     estimatedTotal: fields.items.reduce((sum, i) => sum + i.estimatedSubtotal, 0), finalTotal: null, pickupCode: null, proofs: [],
     code: `BK-${n}`, storeSlug: 'lapak-bu-sri', parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 }, phoneConfirmed: true,
     canAcceptDirectly: false, history: [], createdAt: `2026-12-07T01:${String(n).padStart(2, "0")}:00.000Z`, ...fields,

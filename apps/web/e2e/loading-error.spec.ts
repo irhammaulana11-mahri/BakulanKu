@@ -32,7 +32,7 @@ const PUBLIC_CATALOG = {
       categoryId: uuid(10),
       kind: 'timbang' as const,
       photoId: null,
-      priceDate: '2026-12-08',
+      serviceDurationHours: null, priceDate: '2026-12-08',
       units: [{ id: uuid(201), name: 'kg', content: '1', isBase: true, price: 60_000, available: true, wholesale: null }],
     },
   ],

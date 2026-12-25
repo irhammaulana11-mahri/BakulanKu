@@ -22,6 +22,7 @@ function makeBill(overrides: Partial<ReturnType<typeof apiSchema.merchantOrder.p
     source: 'kasir',
     paymentMethod: 'bayar_saat_ambil',
     pickupAt: null,
+    itemPieceCount: null,
     note: null,
     estimatedTotal: 1500,
     finalTotal: 1500,

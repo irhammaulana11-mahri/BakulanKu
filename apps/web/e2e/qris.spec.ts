@@ -64,7 +64,7 @@ test('a buyer whose order has no QRIS to show does not see the card', async ({ p
   const id = uuid(502);
   const order = apiSchema.order.parse({
     id, number: 'BK-2', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 }, status: 'baru', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
-    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null, payTo: null, proofs: [],
+    pickupAt: null, itemPieceCount: null, note: null, estimatedTotal: 39000, finalTotal: null, pickupCode: null, qris: null, payTo: null, proofs: [],
     items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
   });
   await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
@@ -77,7 +77,7 @@ test('a buyer with a settled order sees the store QRIS and the amount to type, w
   const id = uuid(501);
   const order = apiSchema.order.parse({
     id, number: 'BK-1', code: 'BK-7K3M9Q', phoneConfirmed: true, storeSlug: 'toko-uji', parent: null, addOns: [], canAddOn: false, review: null, delivery: { method: 'ambil_sendiri', address: null, latitude: null, longitude: null, distanceKm: null, fee: 0 }, status: 'siap_diambil', storeName: 'Lapak Bu Siti', buyerName: 'Pak Budi', source: 'web', paymentMethod: 'bayar_saat_ambil',
-    pickupAt: null, note: null, estimatedTotal: 39000, finalTotal: 39000, pickupCode: '7391', qris: { payload: qris(), merchantName: 'WARUNG BU SRI' }, payTo: null, proofs: [],
+    pickupAt: null, itemPieceCount: null, note: null, estimatedTotal: 39000, finalTotal: 39000, pickupCode: '7391', qris: { payload: qris(), merchantName: 'WARUNG BU SRI' }, payTo: null, proofs: [],
     items: [], history: [{ status: 'baru', at: '2026-12-08T02:00:00.000Z' }, { status: 'siap_diambil', at: '2026-12-08T02:30:00.000Z' }], createdAt: '2026-12-08T02:00:00.000Z',
   });
   await mockApi(page, { [`GET /v1/orders/${id}`]: () => ok(apiSchema.order, order) });
