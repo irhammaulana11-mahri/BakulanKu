@@ -1068,3 +1068,13 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Teks: kebijakan privasi menyebut dua cookie, cookie perangkat (1 tahun, hanya hash disimpan), dan data perangkat di daftar "Yang tercatat otomatis".
 - Tes: `packages/db/test/sesi-perangkat.test.ts`, `apps/api/test/device-cookie.test.ts`, tambahan di `admin-login.test.ts` dan `info-content.test.ts`. Satu tes lama (`session-policy`) disempitkan ke cookie sesi karena respons kini juga membawa cookie perangkat.
 - **Server:** migrasi 0070 perlu `update.sh` (backup otomatis), dan menunggu persetujuan PO.
+
+## Sesi per perangkat, Tahap 3 (25 Des 2026, branch `feat/sesi-perangkat-3`)
+
+- Disetujui PO: "lanjut kerjakan Tahap 3". Tahap 1 sudah di main (`3f057fa`). Ini satu-satunya PR yang menyentuh kontrak OpenAPI.
+- API: `GET /v1/auth/sessions` (sesi hidup milik pengguna itu, terbaru dulu, paling banyak 20, perangkat yang dipakai selalu ikut; isi hanya `id`, `label`, `createdAt`, `lastActiveAt`, `current`) dan `DELETE /v1/auth/sessions/:sessionId` (204; menandai `dicabut_alasan = 'diakhiri_pengguna'`; sesi yang sedang dipakai juga menghapus cookie; id asing, tidak ada, atau sudah berakhir menjawab 404 `tidak_ditemukan` yang sama; audit `sesi.diakhiri` kategori `akun`, penolakan juga dicatat).
+- Isolasi: tidak ada kolom `toko_id`; RLS `sesi` per pengguna membuat id milik orang lain tidak pernah ketemu. Jawaban tidak memuat token, hash token, hash perangkat, alamat IP, atau User-Agent.
+- Web: `apps/web/src/components/profile/signed-in-devices.tsx`, tampil di Profil Saya hanya untuk pemilik (tab Data Diri), dengan konfirmasi sebelum mengakhiri dan keluar bila yang diakhiri adalah perangkat ini. Sekalian memperbaiki label "Nomor WhatsApp" yang tidak terhubung ke kolomnya (axe).
+- Tes: `apps/api/test/session-list.test.ts` (7), `apps/web/e2e/perangkat-masuk.spec.ts` (5).
+- Tidak ada migrasi baru: memakai kolom dari 0070.
+
