@@ -1105,3 +1105,8 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Tes: `apps/api/test/device-notice.test.ts` (6), tambahan di `messages.test.ts` dan `notification-queue.test.ts`.
 - **Belum dilakukan:** uji nyata dengan nomor WhatsApp pilot lewat gateway sungguhan (bagian gerbang Tahap 4 di rencana).
 
+## Review frontend Tahap 3 oleh Antigravity (26 Des 2026, branch `fix/ses-tahap3-fe-review`)
+
+- Laporan: `docs/review/SES-T3-FE.md`. Tanpa temuan Tinggi; 2 Sedang dan 2 Rendah, semuanya di UI `signed-in-devices.tsx` dan `e2e/perangkat-masuk.spec.ts`, diperbaiki dengan tes dulu (lihat bagian "Tindak lanjut" di laporan). Tanpa perubahan API, skema, atau auth.
+- Antigravity headless menolak perintah terminal secara otomatis (exit 2); tugas review dikirim ulang dengan instruksi memakai alat baca/cari/tulis saja.
+

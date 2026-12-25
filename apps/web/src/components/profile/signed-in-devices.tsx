@@ -9,7 +9,7 @@ import { ProfileSection } from '@/components/profile/profile-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
-import { api, errorMessage, isLoginRequired, type ResponseOf } from '@/lib/api';
+import { ApiError, api, errorMessage, isLoginRequired, type ResponseOf } from '@/lib/api';
 import { forgetSignedIn } from '@/lib/signed-in';
 import { useLoad } from '@/lib/use-load';
 
@@ -40,10 +40,14 @@ export function SignedInDevices() {
       setAsking(undefined);
       devices.reload();
     } catch (failure) {
-      if (isLoginRequired(failure)) return router.push(LOGIN);
+      if (isLoginRequired(failure)) {
+        forgetSignedIn();
+        return router.push(LOGIN);
+      }
       setError(errorMessage(failure));
       setAsking(undefined);
-      devices.reload();
+      // Only "not found" means the list is out of date (the device is already gone); a rate limit or a lost connection changes nothing.
+      if (failure instanceof ApiError && failure.status === 404) devices.reload();
     } finally {
       setEnding(undefined);
     }
@@ -102,6 +106,12 @@ export function SignedInDevices() {
               </li>
             ))}
           </ul>
+        )}
+        {Boolean(devices.error) && devices.data && (
+          <div className="space-y-2">
+            <FormError message="Daftar perangkat belum bisa diperbarui, jadi yang tampil mungkin sudah tidak terbaru." />
+            <Button variant="outline" className="w-full sm:w-auto" loading={devices.loading} onClick={devices.reload}>Muat ulang</Button>
+          </div>
         )}
         <FormError message={error} />
       </div>

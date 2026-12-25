@@ -93,3 +93,50 @@ test('an employee does not get this section, and the list is never asked for', a
   await expect(page.getByRole('heading', { name: 'Perangkat yang masuk' })).toHaveCount(0);
   expect(calls.filter((c) => c.path === LIST)).toHaveLength(0);
 });
+
+test('an empty list and a slow load each say so', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await mockApi(page, routes({ [LIST]: async () => { await gate; return apiSchema.signedInDeviceList.parse({ items: [] }); } }));
+  await page.goto('/pedagang/profil');
+  await expect(section(page).getByText('Memuat perangkat…')).toBeVisible();
+  release();
+  await expect(section(page).getByText('Belum ada perangkat')).toBeVisible();
+});
+
+test('when the list cannot be refreshed after ending a device, the screen says the list may be out of date', async ({ page }) => {
+  let ended = false;
+  await mockApi(page, routes({
+    [LIST]: () => (ended ? fail(500, 'galat_server', 'Terjadi masalah di server.') : apiSchema.signedInDeviceList.parse({ items: [HERE, THERE] })),
+    [END(THERE.id)]: () => { ended = true; return { status: 204 }; },
+  }));
+  await page.goto('/pedagang/profil');
+  await section(page).getByRole('button', { name: 'Akhiri Firefox di Windows' }).click();
+  await section(page).getByRole('button', { name: 'Ya, akhiri' }).click();
+  await expect(section(page).getByText(/belum bisa diperbarui/)).toBeVisible();
+  await section(page).getByRole('button', { name: 'Muat ulang' }).click();
+  await expect(section(page).getByText(/belum bisa diperbarui/)).toBeVisible();
+});
+
+test('a rate limit on ending a device says so and does not ask for the list again', async ({ page }) => {
+  const calls = await mockApi(page, routes({ [END(THERE.id)]: () => fail(429, 'terlalu_sering', 'Terlalu sering mencoba. Coba lagi sebentar.') }));
+  await page.goto('/pedagang/profil');
+  await expect(section(page).getByRole('listitem')).toHaveCount(2);
+  const before = calls.filter((c) => c.path === LIST).length;
+  await section(page).getByRole('button', { name: 'Akhiri Firefox di Windows' }).click();
+  await section(page).getByRole('button', { name: 'Ya, akhiri' }).click();
+  await expect(section(page).getByText('Terlalu sering mencoba. Coba lagi sebentar.')).toBeVisible();
+  await expect(section(page).getByRole('listitem')).toHaveCount(2);
+  expect(calls.filter((c) => c.path === LIST)).toHaveLength(before);
+});
+
+test('when the session is already gone, ending a device clears the sign-in hint and goes to the sign-in page', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('bk_masuk', '1'));
+  await mockApi(page, routes({ [END(THERE.id)]: () => fail(401, 'perlu_masuk', 'Silakan masuk dulu.') }));
+  await page.goto('/pedagang/profil');
+  await section(page).getByRole('button', { name: 'Akhiri Firefox di Windows' }).click();
+  await section(page).getByRole('button', { name: 'Ya, akhiri' }).click();
+  await expect(page).toHaveURL(/\/masuk/);
+  expect(await page.evaluate(() => window.localStorage.getItem('bk_masuk'))).toBeNull();
+});
+
