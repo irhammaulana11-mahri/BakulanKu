@@ -51,7 +51,7 @@ const created = (body: { name: string; price: number; unit: string; kind: string
   status: 201,
   body: {
     id: CREATED_ID, name: body.name, categoryId: null, kind: body.kind, unit: body.unit, barcode: null, isActive: true, inStock: true, isTobacco: false,
-    photoId: null, tracksStock: body.kind === 'kemasan', isIngredient: false, recipeCount: 0, stock: '0', minStock: null, price: body.price,
+    photoId: null, tracksStock: body.kind === 'kemasan', isIngredient: false, serviceDurationHours: null, recipeCount: 0, stock: '0', minStock: null, price: body.price,
     units: [{ id: '00000000-0000-4000-8000-000000000998', name: body.unit, content: '1', isBase: true, wholesale: null, price: body.price, isActive: true }],
   },
 });

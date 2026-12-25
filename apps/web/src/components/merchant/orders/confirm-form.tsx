@@ -173,7 +173,7 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
             value={pieceCountText}
             onChange={(e) => setPieceCountText(e.target.value)}
             placeholder="Contoh: 14 (untuk laundry)"
-            className="min-h-11 w-full rounded-xl border border-border bg-surface/50 px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="min-h-12 w-full rounded-xl border border-border bg-surface/50 px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
           />
         </div>
 

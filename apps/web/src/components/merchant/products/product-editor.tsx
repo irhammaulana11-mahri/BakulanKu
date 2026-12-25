@@ -536,7 +536,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                             type="button"
                             onClick={() => setForm((f) => ({ ...f, serviceDurationHours: String(preset.hours) }))}
                             className={cn(
-                              'inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-3 text-xs font-bold transition-colors',
+                              'inline-flex min-h-12 cursor-pointer items-center rounded-xl border px-3 text-xs font-bold transition-colors',
                               selected
                                 ? 'border-primary bg-primary text-primary-foreground'
                                 : 'border-border bg-card text-foreground hover:bg-surface',
@@ -550,7 +550,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                         <button
                           type="button"
                           onClick={() => setForm((f) => ({ ...f, serviceDurationHours: '' }))}
-                          className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-muted-foreground hover:bg-surface hover:text-foreground"
+                          className="inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-muted-foreground hover:bg-surface hover:text-foreground"
                         >
                           Kosongkan
                         </button>
