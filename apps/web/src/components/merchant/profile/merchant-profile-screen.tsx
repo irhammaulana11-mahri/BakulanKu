@@ -20,6 +20,7 @@ import { ErrorBlock } from '@/components/error-block';
 import { MerchantStoreProvider, useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
 import { ProfileSection } from '@/components/profile/profile-section';
+import { SignedInDevices } from '@/components/profile/signed-in-devices';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
@@ -270,6 +271,11 @@ function MerchantProfileInner() {
               roleLabel={store.role === 'pemilik' ? 'Pemilik' : 'Karyawan'}
               onUpdated={() => me.reload()}
             />
+            {store.role === 'pemilik' && (
+              <div className="mt-8 border-t pt-8">
+                <SignedInDevices />
+              </div>
+            )}
           </div>
 
           {/* Sections 2 & 3: Informasi Lapak + Lokasi Peta */}

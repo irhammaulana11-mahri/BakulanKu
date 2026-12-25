@@ -96,11 +96,12 @@ export function UserProfileCard({
             />
 
             <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <label htmlFor="profile-phone" className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                 <Lock aria-hidden className="size-3.5 text-muted-foreground" />
                 <span>Nomor WhatsApp</span>
               </label>
               <input
+                id="profile-phone"
                 type="text"
                 readOnly
                 disabled
