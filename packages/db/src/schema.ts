@@ -7,7 +7,7 @@ import {
   ATTENDANCE_SOURCES, ATTENDANCE_STATUSES, CASH_DIRECTIONS, CASH_SOURCES, DEFAULT_TIMEZONE, EXPENSE_CATEGORIES, GOODS_CATEGORIES, INVOICE_STATUSES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES,
   ORDER_ACTORS, ORDER_ITEM_STATUSES, ORDER_SOURCES, ORDER_STATUSES, PAYMENT_CHANNELS, PAYMENT_METHODS,
   PAYMENT_STATUSES, PAY_KINDS, PAYSLIP_STATUSES, PLANS, PRODUCT_KINDS, RECEIVABLE_KINDS, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS, STORE_ROLES,
-  SESSION_POLICIES, STORE_STATUSES, SUBSTITUTE_ANSWERS,
+  SESSION_END_REASONS, SESSION_POLICIES, STORE_STATUSES, SUBSTITUTE_ANSWERS,
   type Permission,
 } from '@bakulanku/shared';
 import { sql } from 'drizzle-orm';
@@ -76,8 +76,14 @@ export const sessions = pgTable('sesi', {
   lastActiveAt: at('terakhir_aktif_pada').notNull().defaultNow(),
   /** When the user last proved themselves again for a sensitive action (W-17d). */
   reauthAt: at('reauth_pada'),
+  /** HMAC of the id in the device cookie. Never the id itself, never an address. Written once, when the session is made. */
+  deviceHash: text('perangkat_hash'),
+  /** A short label such as "Chrome di Android", never the raw User-Agent. Written once, when the session is made. */
+  deviceLabel: text('perangkat_label'),
+  /** Why the session ended: set together with `revokedAt`. */
+  revokedReason: text('dicabut_alasan', { enum: SESSION_END_REASONS }),
   createdAt: createdAt(),
-}, (t) => [index('sesi_user_idx').on(t.userId)]);
+}, (t) => [index('sesi_user_idx').on(t.userId), index('sesi_user_perangkat_idx').on(t.userId, t.deviceHash)]);
 
 /** The authenticator key of a platform admin. Only the server command adds or replaces one. */
 export const adminTotp = pgTable('admin_totp', {

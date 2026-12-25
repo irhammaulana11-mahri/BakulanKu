@@ -146,6 +146,9 @@ export const SUPPORT_ACCESS_MAX_HOURS = 8;
 /** Session policies, strictest first (W-17): the policy of a session is the strictest one its user has when signing in. */
 export const SESSION_POLICIES = ['admin', 'karyawan', 'pemilik', 'pembeli'] as const;
 export type SessionPolicy = (typeof SESSION_POLICIES)[number];
+/** Why a session ended (`sesi.dicabut_alasan`). The database holds the same list in a CHECK. */
+export const SESSION_END_REASONS = ['keluar', 'semua_perangkat', 'perangkat_baru', 'diakhiri_pengguna', 'perubahan_sensitif'] as const;
+export type SessionEndReason = (typeof SESSION_END_REASONS)[number];
 
 /**
  * What each session policy allows (PO decision, 8 Dec 2026; `docs/audit/SESSION-POLICY.md`): minutes without activity
