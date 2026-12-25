@@ -233,6 +233,16 @@ describe('api client: a session that ended in the middle of work (W-17e)', () =>
     expect(ended).toHaveBeenCalledTimes(1);
   });
 
+  it('says whether the session was replaced by a sign-in on another device', async () => {
+    const replaced = json(401, { error: { code: 'sesi_diganti', message: 'Akun Anda masuk di perangkat lain. Silakan masuk lagi.' } });
+    const ended = vi.fn();
+    await createApiClient({ fetch: fakeFetch(replaced), onSessionEnded: ended }).request('listExpenses', { params: { storeId: STORE_ID } } as never).catch(() => undefined);
+    expect(ended).toHaveBeenCalledWith({ replaced: true });
+    const plain = vi.fn();
+    await createApiClient({ fetch: fakeFetch(gone()), onSessionEnded: plain }).request('listExpenses', { params: { storeId: STORE_ID } } as never).catch(() => undefined);
+    expect(plain).toHaveBeenCalledWith({ replaced: false });
+  });
+
   it.each(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp'] as const)('stays quiet for %s: it has its own screen', async (name) => {
     const ended = vi.fn();
     const api = createApiClient({ fetch: fakeFetch(gone()), onSessionEnded: ended });

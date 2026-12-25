@@ -14,10 +14,11 @@ import { setSessionEndedHandler } from '@/lib/api/client';
  */
 export function SessionEndedProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [replaced, setReplaced] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
-    setSessionEndedHandler(() => setOpen(true));
+    setSessionEndedHandler((why) => { setReplaced(why.replaced); setOpen(true); });
     return () => setSessionEndedHandler(undefined);
   }, []);
 
@@ -27,8 +28,10 @@ export function SessionEndedProvider({ children }: { children: ReactNode }) {
       <Sheet
         open={open}
         onOpenChange={setOpen}
-        title="Sesi Anda sudah berakhir"
-        description="Demi keamanan, Anda keluar otomatis bila lama tidak dipakai. Aksi tadi belum tersimpan."
+        title={replaced ? 'Akun Anda masuk di perangkat lain' : 'Sesi Anda sudah berakhir'}
+        description={replaced
+          ? 'Akun ini hanya bisa dipakai di satu perangkat. Aksi tadi belum tersimpan.'
+          : 'Demi keamanan, Anda keluar otomatis bila lama tidak dipakai. Aksi tadi belum tersimpan.'}
         footer={(
           <>
             <Button asChild size="lg"><Link href={`/masuk?next=${encodeURIComponent(pathname)}`}>Masuk lagi</Link></Button>

@@ -10,11 +10,11 @@ export const MESSAGES = {
 
 /**
  * Codes the API is known to send (see docs/api.md). Other codes may appear; always show `message`.
- * 400 input_tidak_valid, kode_salah, kode_tidak_berlaku · 401 perlu_masuk · 403 tidak_diizinkan,
+ * 400 input_tidak_valid, kode_salah, kode_tidak_berlaku · 401 perlu_masuk, sesi_diganti · 403 tidak_diizinkan,
  * fitur_paket, asal_tidak_diizinkan, reauth_required · 404 toko_tidak_ditemukan · 429 terlalu_sering · 501 belum_tersedia
  */
 export type ApiErrorCode =
-  | 'input_tidak_valid' | 'kode_salah' | 'kode_tidak_berlaku' | 'perlu_masuk' | 'tidak_diizinkan' | 'fitur_paket'
+  | 'input_tidak_valid' | 'kode_salah' | 'kode_tidak_berlaku' | 'perlu_masuk' | 'sesi_diganti' | 'tidak_diizinkan' | 'fitur_paket'
   | 'asal_tidak_diizinkan' | 'reauth_required' | 'toko_tidak_ditemukan' | 'terlalu_sering' | 'belum_tersedia'
   // Made by the client itself when the answer has no usable error.
   | 'server_bermasalah' | 'galat_tidak_dikenal' | 'respons_tidak_valid'

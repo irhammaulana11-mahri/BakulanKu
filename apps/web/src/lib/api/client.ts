@@ -31,7 +31,7 @@ export interface ApiClientOptions {
    */
   onReauthRequired?: () => Promise<boolean>;
   /** The server no longer knows the session (idle, expired, signed out elsewhere). Told once per such answer; the error is still thrown. */
-  onSessionEnded?: () => void;
+  onSessionEnded?: (why: { replaced: boolean }) => void;
 }
 
 interface LooseInput {
@@ -179,7 +179,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const parsed = apiSchema.errorSchema.safeParse(await readJson(response));
       if (parsed.success) {
         const { code, message } = parsed.data.error;
-        if (response.status === 401 && code === 'perlu_masuk' && !OWN_SIGN_IN_SCREEN.has(name)) options.onSessionEnded?.();
+        if (response.status === 401 && (code === 'perlu_masuk' || code === 'sesi_diganti') && !OWN_SIGN_IN_SCREEN.has(name)) {
+          options.onSessionEnded?.({ replaced: code === 'sesi_diganti' });
+        }
         throw new ApiError(response.status, code, message, retryAfter(response));
       }
       throw response.status >= 500
@@ -199,11 +201,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 /** The client the app uses in the browser. */
-export const api = createApiClient({ onReauthRequired: () => askForReauth(), onSessionEnded: () => sessionEndedHandler?.() });
+export const api = createApiClient({ onReauthRequired: () => askForReauth(), onSessionEnded: (why) => sessionEndedHandler?.(why) });
 
-let sessionEndedHandler: (() => void) | undefined;
+let sessionEndedHandler: ((why: { replaced: boolean }) => void) | undefined;
 /** The "session ended" sheet registers itself here while it is on screen (see `SessionEndedProvider`). */
-export function setSessionEndedHandler(handler: (() => void) | undefined) {
+export function setSessionEndedHandler(handler: ((why: { replaced: boolean }) => void) | undefined) {
   sessionEndedHandler = handler;
 }
 

@@ -335,6 +335,27 @@ test.describe('merchant cash book & expenses (T26)', () => {
     await expect(form.getByLabel('Alasan koreksi')).toHaveValue('Salah catat nominal');
   });
 
+  test('a session replaced by a sign-in on another device says so, and offers to sign in again', async ({ page }) => {
+    await mockApi(page, cashRoutes({
+      [`POST /v1/merchant/stores/${STORE_ID}/cash/entries/${ENTRY_ORDER_ID}/reverse`]: () =>
+        refused(401, 'sesi_diganti', 'Akun Anda masuk di perangkat lain. Silakan masuk lagi.'),
+    }));
+
+    await page.goto('/pedagang/kas');
+    await page.getByRole('button', { name: 'Koreksi' }).click();
+    const form = page.locator('dialog[open]');
+    await form.getByLabel('Alasan koreksi').fill('Salah catat nominal');
+    await form.getByRole('button', { name: 'Buat transaksi pembalik' }).click();
+
+    const ended = page.locator('dialog[open]', { hasText: 'Akun Anda masuk di perangkat lain' }).last();
+    await expect(ended.getByRole('heading', { name: 'Akun Anda masuk di perangkat lain' })).toBeVisible();
+    await expect(ended).toContainText('hanya bisa dipakai di satu perangkat');
+    await expect(ended).not.toContainText('keluar otomatis bila lama tidak dipakai');
+    await expect(ended.getByRole('link', { name: 'Masuk lagi' })).toHaveAttribute('href', '/masuk?next=%2Fpedagang%2Fkas');
+    await ended.getByRole('button', { name: 'Tutup dulu' }).click();
+    await expect(form.getByLabel('Alasan koreksi')).toHaveValue('Salah catat nominal');
+  });
+
   test('staff with pengeluaran.catat only never calls cash report endpoints and sees no cash report', async ({ page }) => {
     const calls = await mockApi(page, cashRoutes({
       'GET /v1/me': () => meWithPermissions(['pengeluaran.catat'], 'karyawan'),

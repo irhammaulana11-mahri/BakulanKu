@@ -1078,3 +1078,12 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Tes: `apps/api/test/session-list.test.ts` (7), `apps/web/e2e/perangkat-masuk.spec.ts` (5).
 - Tidak ada migrasi baru: memakai kolom dari 0070.
 
+## Sesi per perangkat, Tahap 2 (25 Des 2026, branch `feat/sesi-perangkat-2`)
+
+- Disetujui PO: "setuju, lanjut kerjakan Tahap 2". Keputusan yang menyertainya: hash perangkat tetap memakai `ORDER_SECRET` (efek rotasi dicatat di `docs/audit/SESSION-POLICY.md`, bagian 3.5a), dan baris `sesi` yang berakhir dihapus setelah 90 hari lewat PR tersendiri sebelum Tahap 4.
+- API: `createSession` untuk kebijakan `admin` dan `karyawan` mengambil kunci `pg_advisory_xact_lock(hashtext('sesi:' || userId))`, memanggil `endOtherLiveSessions(..., 'perangkat_baru')`, lalu menyisipkan sesi baru dalam satu transaksi. `findSession`, `markReauthenticated`, `revokeOtherSessions` tidak berubah. Request dengan cookie mati mencari alasan sesi itu (`sessionEndReason`), dan penjaga menjawab `401 sesi_diganti` hanya bila alasannya `perangkat_baru`; selain itu tetap `perlu_masuk`.
+- Web: klien membedakan `sesi_diganti`; sheet sesi berakhir memakai judul "Akun Anda masuk di perangkat lain".
+- Dampak ke tes lama: tujuh berkas tes API yang membuat dua sesi untuk satu admin kini memakai satu sesi per pengguna, dan "admin tanpa kode" menjadi admin lain. Tidak ada perubahan perilaku produk selain aturan satu sesi.
+- Tes: `apps/api/test/session-satu-sesi.test.ts` (10, termasuk 5 login serentak), tambahan di `api-client.test.ts` dan `pedagang-kas.spec.ts`.
+- **Uji pilot:** kasir yang masuk di tablet lalu di HP sendiri akan keluar dari tablet. Dua kasir yang berbagi satu tablet tidak terpengaruh. Perlu diuji dengan pedagang pilot (pertanyaan 7 di rencana).
+

@@ -55,6 +55,14 @@ Urutan guard tetap: 401, admin/TOTP 403, membership 404, izin 403, paket 403; pe
 ### 3.5 Logout
 `logout-all` sudah ada. Tambahan usulan: pemilik bisa mencabut sesi karyawan tokonya (terkait W-karyawan, di luar W-17b). Cabut semua sesi otomatis saat nomor HP atau rekening berubah.
 
+### 3.5a Satu sesi aktif, dan perangkat yang masuk (keputusan PO 25 Des 2026)
+
+- Admin dan karyawan/kasir hanya punya **satu sesi hidup**: masuk di perangkat lain mengakhiri sesi sebelumnya (`dicabut_alasan = 'perangkat_baru'`), dalam transaksi yang sama dengan pembuatan sesi baru dan di bawah kunci per pengguna, sehingga dua login serentak tetap menyisakan satu sesi. Pemilik dan pembeli tidak dibatasi.
+- Perangkat lama mendapat `401 sesi_diganti` satu kali ("Akun Anda masuk di perangkat lain"); alasan lain tetap `perlu_masuk`. Token yang tidak dikenal tidak bisa dibedakan dari sesi yang berakhir tanpa alasan.
+- Pemilik melihat daftar perangkat yang masuk di Profil dan bisa mengakhirinya satu per satu (`GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/:sessionId`).
+- Perangkat dikenali lewat cookie `__Host-bk_device` (acak, 1 tahun); yang disimpan hanya HMAC-nya dan label singkat, tanpa alamat IP. Kunci HMAC memakai `ORDER_SECRET` (diputuskan 25 Des 2026): bila diganti, semua perangkat tampak baru. Itu arah yang aman.
+- Baris `sesi` yang sudah berakhir dihapus setelah 90 hari (keputusan PO 25 Des 2026; pembersihan dikerjakan sebagai PR tersendiri sebelum Tahap 4).
+
 ### 3.6 Cookie
 `Max-Age` cookie mengikuti umur maksimum kebijakan. Atribut cookie tidak berubah.
 
