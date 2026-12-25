@@ -214,6 +214,6 @@ Rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (
 | RSP-2 | Transfer dan ringkasan stok antar cabang | Belum, belum dirancang |
 | RSP-3A | Barang terlaris (laporan per periode, widget dashboard) | Selesai di branch `feat/menu-terlaris` (24 Des 2026, tanpa migrasi), menunggu gabung |
 | RSP-3B | Stok menipis: banner dashboard dan ringkasan WA harian | Banner sudah di `main`. Ringkasan WA (migrasi 0066) selesai di branch `feat/ringkasan-stok-wa` (25 Des 2026), menunggu gabung |
-| RSP-3C | Tutup shift kasir | Dirancang, belum dikerjakan; perlu keputusan kanal pengeluaran (lihat handoff) |
+| RSP-3C | Tutup shift kasir dan kanal pengeluaran | Selesai di branch `feat/tutup-shift-kasir` (25 Des 2026, migrasi 0067), menunggu gabung |
 
 Urutan usulan: TIM-1 digabung dulu, lalu RSP-1 dan TIM-2 (keduanya sentuh pengeluaran dan HPP, jangan paralel pada berkas yang sama), kemudian TIM-3 dan RSP-2/3.
