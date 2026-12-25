@@ -1053,3 +1053,9 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - **Server:** migrasi ini perlu dijalankan lewat `update.sh` (backup otomatis). Sebelum itu, di server dapat dicek `SELECT count(*) FROM pasar WHERE koordinator_user_id IS NOT NULL;` (seharusnya 0).
 
 - **2026-12-25 (BK-FE / Cadangkan Database Polish)**: Menyederhanakan kartu **Pengaturan Jadwal & Batas Simpan** (`apps/web/src/components/admin/backup-settings-card.tsx`) agar awalnya hanya menampilkan toggle *"Aktifkan jadwal cadangan otomatis"*, ringkasan 1 baris, dan tombol **Pengaturan** yang membuka form lengkap di dalam modal `Sheet`; membatasi tombol **Periksa** (`canVerifyBackup` di `backup-format.ts`) hanya untuk cadangan yang belum diperiksa (`verification === null`); dan merapikan kolom `Berkas`, `Verifikasi`, serta `Keterangan` pada tabel riwayat di `backup-panel.tsx` agar tidak meluap/terlalu tinggi di mode tablet maupun mobile.
+
+## Rencana sesi per perangkat (25 Des 2026, hanya dokumen)
+
+- Permintaan PO: satu sesi aktif untuk admin dan karyawan/kasir; pemilik boleh beberapa perangkat dengan daftar perangkat aktif yang bisa diakhiri; pemberitahuan WhatsApp ke pemilik saat ada masuk dari perangkat baru.
+- Rencana: `docs/superpowers/plans/2026-12-25-sesi-perangkat.md`. Empat tahap, masing-masing PR sendiri dengan review keamanan: (1) migrasi 0070 + cookie perangkat tanpa perubahan perilaku, (2) satu sesi aktif, (3) daftar dan akhiri perangkat (satu-satunya yang menyentuh kontrak OpenAPI), (4) pemberitahuan WhatsApp (jenis pesan baru `keamanan`). Urutan yang disarankan: 1, 3, 2, 4.
+- Belum ada kode yang berubah. Tahap 1 butuh persetujuan skema dari PO, dan ada 7 pertanyaan untuk PO di rencana (terutama cookie perangkat dan data yang disimpan: label peramban saja, tanpa alamat IP).
