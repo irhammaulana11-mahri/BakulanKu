@@ -56,6 +56,19 @@ describe('listing the devices', () => {
     }
   });
 
+  it('leaves out a device that has been idle longer than its limit, as the guard would already refuse it', async () => {
+    const me = await newUser();
+    const here = await start(me.id, 'Chrome di Android');
+    const idle = await start(me.id, 'Firefox di Windows');
+    const recent = await start(me.id, 'Edge di Windows');
+    const byToken = (token: string) => eq(s.sessions.tokenHash, hashSessionToken(token));
+    await t.owner.db.update(s.sessions).set({ policy: 'pemilik' }).where(eq(s.sessions.userId, me.id));
+    await t.owner.db.update(s.sessions).set({ lastActiveAt: new Date(Date.now() - 31 * 60_000) }).where(byToken(idle.token));
+    await t.owner.db.update(s.sessions).set({ lastActiveAt: new Date(Date.now() - 20 * 60_000) }).where(byToken(recent.token));
+    const { items } = (await get(here.token)).json() as { items: { label: string }[] };
+    expect(items.map((i) => i.label).sort()).toEqual(['Chrome di Android', 'Edge di Windows']);
+  });
+
   it('lists the newest first, at most 20, and gives an old session without a label a plain name', async () => {
     const me = await newUser();
     const first = await createSession(t.app.db, me.id, new Date());
@@ -125,6 +138,19 @@ describe('ending a device', () => {
     expect((await get(theirs.token)).statusCode).toBe(200);
     const refusals = await t.owner.db.select().from(s.auditLogs).where(and(eq(s.auditLogs.actorUserId, me.id), eq(s.auditLogs.result, 'ditolak'), eq(s.auditLogs.action, 'sesi.diakhiri')));
     expect(refusals).toHaveLength(3);
+  });
+
+  it('limits how fast one address can try, so refusals cannot fill the audit log', async () => {
+    const me = await newUser();
+    const here = await start(me.id, 'Chrome di Android');
+    const codes: number[] = [];
+    for (let i = 0; i < 25; i += 1) {
+      const res = await app.inject({ method: 'DELETE', url: `${LIST}/00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        headers: { cookie: cookie(here.token), origin: WEB }, remoteAddress: '10.99.0.1' });
+      codes.push(res.statusCode);
+    }
+    expect(codes.slice(0, 20).every((c) => c === 404)).toBe(true);
+    expect(codes.slice(20)).toContain(429);
   });
 
   it('asks to sign in without a session, and refuses a malformed id', async () => {

@@ -3,7 +3,7 @@ import type { PhotoStorage } from '../photo-storage';
 import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
-import { PERMISSIONS, REAUTH_WINDOW_MINUTES, apiSchema, hasPermission, isAsleepStall, type Permission } from '@bakulanku/shared';
+import { PERMISSIONS, REAUTH_WINDOW_MINUTES, SESSION_RULES, apiSchema, hasPermission, isAsleepStall, type Permission } from '@bakulanku/shared';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -164,12 +164,17 @@ export function authHandlers({ db, otp, now, deviceSecret }: Services): Record<s
       if (!session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
       const stamp = (now ?? (() => new Date()))();
       const rows = await withContext(db, { userId: session.user.id }, (tx) => tx.select({
-        id: s.sessions.id, label: s.sessions.deviceLabel, createdAt: s.sessions.createdAt, lastActiveAt: s.sessions.lastActiveAt, tokenHash: s.sessions.tokenHash,
+        id: s.sessions.id, label: s.sessions.deviceLabel, createdAt: s.sessions.createdAt, lastActiveAt: s.sessions.lastActiveAt, tokenHash: s.sessions.tokenHash, policy: s.sessions.policy,
       }).from(s.sessions).where(and(eq(s.sessions.userId, session.user.id), isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, stamp)))
         .orderBy(desc(s.sessions.createdAt)));
       // The one in use always stays in the list, even when 20 newer ones exist.
       const inUse = rows.filter((row) => row.tokenHash === session.tokenHash);
-      const rest = rows.filter((row) => row.tokenHash !== session.tokenHash).slice(0, MAX_LISTED_DEVICES - inUse.length);
+      // A device idle past the limit of its policy is already refused by the guard, so it is not shown as signed in.
+      const stillActive = (row: (typeof rows)[number]) => {
+        const idle = SESSION_RULES[row.policy].idleMinutes;
+        return idle === null || stamp.getTime() - row.lastActiveAt.getTime() < idle * 60_000;
+      };
+      const rest = rows.filter((row) => row.tokenHash !== session.tokenHash && stillActive(row)).slice(0, MAX_LISTED_DEVICES - inUse.length);
       const items = [...inUse, ...rest].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((row) => ({
         id: row.id, label: row.label ?? 'Perangkat tidak dikenal', createdAt: row.createdAt.toISOString(),
         lastActiveAt: row.lastActiveAt.toISOString(), current: row.tokenHash === session.tokenHash,

@@ -57,7 +57,7 @@ export const contract: RouteContract[] = [
   { method: 'GET', url: '/v1/auth/sessions', tag: 'Auth', summary: 'Perangkat yang sedang masuk dengan akun ini (paling banyak 20)', auth: 'session',
     success: ok(s.signedInDeviceList) },
   { method: 'DELETE', url: '/v1/auth/sessions/:sessionId', tag: 'Auth', summary: 'Akhiri satu perangkat yang masuk (diaudit; sesi yang sedang dipakai sama dengan keluar)', auth: 'session',
-    params: s.params.sessionId, success: noContent },
+    params: s.params.sessionId, success: noContent, rateLimit: { max: 20, timeWindow: '1 minute' } },
   { method: 'GET', url: '/v1/me', tag: 'Auth', summary: 'Profil, toko, dan izin pengguna', auth: 'session', success: ok(s.meResponse) },
   { method: 'PATCH', url: '/v1/me', tag: 'Auth', summary: 'Ubah nama profil pengguna (tanpa nomor HP)', auth: 'session',
     body: s.userProfileBody, success: ok(s.userSchema) },
