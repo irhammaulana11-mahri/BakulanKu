@@ -144,9 +144,8 @@ for (const size of [{ width: 360, height: 740 }, { width: 1365, height: 800 }] a
       await expect(page.getByText('Berkas sudah dihapus')).toBeVisible();
       await expect(page.getByText('pg_dump gagal: ruang disk penuh')).toBeVisible();
 
-      // Only the existing successful file has a "Periksa" button.
-      await expect(page.getByRole('button', { name: /Periksa cadangan/i })).toHaveCount(1);
-      await expect(page.getByRole('button', { name: 'Periksa cadangan bakulanku-20261214-200000.dump' })).toBeVisible();
+      // "Periksa" is only for a backup that exists and was not checked yet. This file already passed, so there is none.
+      await expect(page.getByRole('button', { name: /Periksa cadangan/i })).toHaveCount(0);
 
       if (wide) {
         await expect(page.getByRole('link', { name: 'Pencadangan', exact: true })).toHaveAttribute('href', '/admin/pencadangan');
@@ -222,6 +221,8 @@ test('validates, saves backup settings, and shows API error when save fails', as
   });
 
   await page.goto('/admin/pencadangan');
+  await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
+  const dialog = page.getByRole('dialog');
 
   // Client validation: keepDailyDays <= keepAllDays
   const keepAllInput = page.getByLabel('Simpan semua cadangan (hari)');
@@ -235,12 +236,13 @@ test('validates, saves backup settings, and shows API error when save fails', as
   await keepAllInput.fill('5');
   await keepDailyInput.fill('20');
   await page.getByRole('button', { name: 'Simpan Pengaturan' }).click();
-  await expect(page.locator('main').getByRole('alert')).toContainText('Pengaturan ditolak oleh server.');
+  await expect(dialog.getByRole('alert')).toContainText('Pengaturan ditolak oleh server.');
 
-  // Second PUT succeeds
+  // Second PUT succeeds: the dialog closes and the page says so
   await page.getByRole('button', { name: 'Simpan Pengaturan' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Pengaturan jadwal dan batas simpan berhasil disimpan.')).toBeVisible();
-  await expect(page.getByText('5 hr semua · 20 hr harian · 73 hr mingguan · min. 2 terbaru')).toBeVisible();
+  await expect(page.getByText('5 hr semua · 20 hr harian · 73 hr mingguan · min. 2 terbaru').first()).toBeVisible();
 });
 
 test('verifies a backup, polls while requested/running, and handles 409 conflict', async ({ page }) => {

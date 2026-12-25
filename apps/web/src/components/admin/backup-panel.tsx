@@ -516,7 +516,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
             />
           </div>
         ) : wide ? (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
             <table className="w-full min-w-[900px] text-left">
               <caption className="sr-only">Riwayat pencadangan database</caption>
               <thead className="border-b bg-surface">
