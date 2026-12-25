@@ -7,6 +7,8 @@ import { apiSchema } from '@bakulanku/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Handler } from './auth';
+import { buildWorkbook } from '../xlsx';
+import { XLSX_TYPE } from './contract';
 import { fail } from './errors';
 import { stallsOf } from './stalls';
 import { context, inStore, M, Refused, type StoreDeps } from './store-scope';
@@ -90,6 +92,41 @@ export function bestSellerHandlers(deps: StoreDeps): Record<string, Handler> {
         items: rows.map((item) => ({ ...item, profit: item.cost === null ? null : item.sales - item.cost })),
       };
     }),
+
+    [`GET ${M}/reports/best-sellers/export`]: async (request, reply) => {
+      const query = request.query as z.infer<typeof apiSchema.bestSellersExportQuery>;
+      const { store } = context(request);
+      const built = await inStore(deps, request, reply, async (tx, today) => {
+        const to = query.to ?? today;
+        const from = query.from ?? `${to.slice(0, 8)}01`;
+        checkPeriod(from, to);
+        const { totalSales, rows } = await rankProducts(tx, store.storeId, { ...query, limit: apiSchema.BEST_SELLER_EXPORT_MAX }, from, to);
+        return { from, to, totalSales, rows };
+      });
+      if (reply.sent) return reply;
+      const { from, to, totalSales, rows } = built as { from: string; to: string; totalSales: number; rows: Awaited<ReturnType<typeof rankProducts>>['rows'] };
+      const sortName = { quantity: 'Paling banyak terjual', sales: 'Penjualan terbesar', profit: 'Untung terbesar' }[query.sort];
+      const sourceName = { all: 'Semua penjualan', kasir: 'Kasir saja', online: 'Pesanan online saja' }[query.source];
+      const sheets = [
+        { name: 'Ringkasan', widths: [30, 22], rows: [
+          ['Barang terlaris', ''], ['Dari tanggal', from], ['Sampai tanggal', to], ['Asal penjualan', sourceName], ['Diurutkan menurut', sortName],
+          ['Total penjualan periode (rupiah)', totalSales], ['Jumlah barang di daftar', rows.length],
+        ] },
+        { name: 'Barang terlaris', widths: [6, 36, 10, 16, 18, 12, 18, 18], rows: [
+          ['No', 'Barang', 'Satuan', 'Jumlah terjual', 'Penjualan (rupiah)', 'Bagian (%)', 'Modal (rupiah)', 'Untung (rupiah)'],
+          ...rows.map((item, index) => [
+            index + 1, item.name, item.unit, { quantity: item.quantity }, item.sales,
+            totalSales > 0 ? Math.round((item.sales / totalSales) * 100) : 0,
+            item.cost, item.cost === null ? null : item.sales - item.cost,
+          ]),
+        ] },
+      ];
+      return reply
+        .header('content-type', XLSX_TYPE)
+        .header('content-disposition', `attachment; filename="terlaris-${from}-${to}.xlsx"`)
+        .header('cache-control', 'no-store')
+        .send(buildWorkbook(sheets));
+    },
 
     /**
      * The same ranking over every awake stall of the owner (Juragan, owner only). Each stall is ranked in its own database context and

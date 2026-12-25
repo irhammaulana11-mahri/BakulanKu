@@ -1,16 +1,20 @@
 'use client';
 
 import { canUse, formatRupiah } from '@bakulanku/shared';
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { AdminTabs } from '@/components/admin/tabs';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
+import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select-field';
+import { TextField } from '@/components/ui/text-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { todayIsoDate } from '@/lib/merchant/cash';
+import { downloadBestSellersExcel } from '@/lib/merchant/cash-export';
 import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
 import { profitLabel, quantityLabel, shareLabel } from '@/lib/merchant/best-sellers';
 import { useLoad } from '@/lib/use-load';
@@ -78,31 +82,59 @@ function CombinedList({ report }: { report: CombinedReport }) {
 export function BestSellersScreen() {
   const { store } = useMerchantStore();
   const allowed = store.permissions.includes('kas.lihat_laporan');
-  const [period, setPeriod] = useState<ReportPeriod>('bulan_ini');
+  const [period, setPeriod] = useState<ReportPeriod | 'bebas'>('bulan_ini');
+  const today = todayIsoDate();
+  const [pickedFrom, setPickedFrom] = useState(`${today.slice(0, 8)}01`);
+  const [pickedTo, setPickedTo] = useState(today);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string>();
+  const canExport = canUse('excel_export', storePlan(store));
   const [sort, setSort] = useState<(typeof SORTS)[number]['value']>('quantity');
   const [source, setSource] = useState<(typeof SOURCES)[number]['value']>('all');
   const canAll = store.permissions.includes('lapak.kelola') && canUse('multi_stall', storePlan(store));
   const [scope, setScope] = useState<'ini' | 'semua'>('ini');
   const all = canAll && scope === 'semua';
-  const { from, to } = periodRange(period, todayIsoDate());
+  const { from, to } = period === 'bebas' ? { from: pickedFrom, to: pickedTo } : periodRange(period, today);
+  const rangeProblem = pickedFrom && pickedTo && from > to ? 'Tanggal awal tidak boleh sesudah tanggal akhir.' : !from || !to ? 'Isi tanggal awal dan akhir.' : undefined;
   const combined = useLoad(
     (signal) => api.request('getStallsBestSellers', { params: { storeId: store.storeId }, query: { from, to, sort, source, limit: 25 }, signal }),
-    all ? `${store.storeId}:${from}:${to}:${sort}:${source}:semua` : null,
+    all && !rangeProblem ? `${store.storeId}:${from}:${to}:${sort}:${source}:semua` : null,
   );
   const report = useLoad(
     (signal) => (allowed
       ? api.request('getBestSellers', { params: { storeId: store.storeId }, query: { from, to, sort, source, limit: 25 }, signal })
       : Promise.resolve(null)),
-    `${store.storeId}:${from}:${to}:${sort}:${source}:${allowed}`,
+    allowed && !rangeProblem ? `${store.storeId}:${from}:${to}:${sort}:${source}` : null,
   );
+
+  async function handleExport() {
+    setExportBusy(true);
+    setExportError(undefined);
+    setExportError(await downloadBestSellersExcel(store.storeId, { from, to, sort, source }));
+    setExportBusy(false);
+  }
   const data = report.data ?? null;
 
   return (
     <main className="flex w-full flex-col gap-5 pb-24 lg:pb-4">
       <PageHeader
         title="Barang terlaris"
-        subtitle={`Barang yang paling laku di ${store.name} · ${formatReportRange(data?.from ?? from, data?.to ?? to)}.`}
+        subtitle={`Barang yang paling laku di ${store.name}${rangeProblem ? '' : ` · ${formatReportRange(data?.from ?? from, data?.to ?? to)}`}.`}
+        action={allowed && canExport && !all ? (
+          <Button
+            type="button"
+            variant="outline"
+            loading={exportBusy}
+            disabled={Boolean(rangeProblem)}
+            onClick={handleExport}
+            className="gap-2 border border-border bg-card text-foreground hover:bg-surface"
+          >
+            {!exportBusy && <Download aria-hidden className="size-4 text-primary-strong" />}
+            Unduh Excel
+          </Button>
+        ) : undefined}
       />
+      {exportError ? <p role="alert" className="font-semibold text-destructive">{exportError}</p> : null}
 
       {!allowed ? (
         <StatusBlock kind="empty" title="Akses laporan dibatasi" description="Anda belum punya izin melihat laporan kas. Hubungi pemilik lapak." />
@@ -114,9 +146,16 @@ export function BestSellersScreen() {
               ariaLabel="Periode barang terlaris"
               value={period}
               onChange={setPeriod}
-              items={REPORT_PERIODS.map((p) => ({ id: p.value, label: p.label }))}
+              items={[...REPORT_PERIODS.map((p) => ({ id: p.value, label: p.label })), { id: 'bebas' as const, label: 'Pilih tanggal' }]}
             />
           </div>
+
+          {period === 'bebas' && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextField label="Dari tanggal" type="date" value={pickedFrom} max={pickedTo || undefined} onChange={(event) => setPickedFrom(event.target.value)} />
+              <TextField label="Sampai tanggal" type="date" value={pickedTo} min={pickedFrom || undefined} max={today} onChange={(event) => setPickedTo(event.target.value)} error={rangeProblem} />
+            </div>
+          )}
 
           <div className={canAll ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
             {canAll && (
@@ -133,7 +172,7 @@ export function BestSellersScreen() {
             </SelectField>
           </div>
 
-          {all ? (
+          {rangeProblem && period === 'bebas' ? null : all ? (
             combined.error ? (
               <ErrorBlock error={combined.error} onRetry={combined.reload} retrying={combined.loading} />
             ) : !combined.data || combined.loading ? (

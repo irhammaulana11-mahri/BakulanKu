@@ -292,6 +292,7 @@
 | `GET /v1/merchant/stores/{storeId}/cash/report` | Laporan uang masuk dan keluar per periode (maksimal 366 hari) | `kas.lihat_laporan` |
 | `GET /v1/merchant/stores/{storeId}/profit/report` | Laporan untung rugi per periode (maksimal 366 hari): penjualan, modal barang, biaya | `kas.lihat_laporan` |
 | `GET /v1/merchant/stores/{storeId}/reports/best-sellers` | Barang terlaris satu periode (maksimal 366 hari): jumlah terjual, penjualan, dan untung per barang | `kas.lihat_laporan` |
+| `GET /v1/merchant/stores/{storeId}/reports/best-sellers/export` | Unduh barang terlaris satu periode sebagai berkas Excel (.xlsx), paling banyak 200 barang | `kas.lihat_laporan` |
 | `GET /v1/merchant/stores/{storeId}/cash/export` | Unduh laporan kas satu periode sebagai berkas Excel (.xlsx), tanpa data pribadi pembeli | `kas.lihat_laporan` |
 | `POST /v1/merchant/stores/{storeId}/cash/entries/{entryId}/reverse` | Koreksi dengan transaksi pembalik (diaudit) | `kas.koreksi` |
 

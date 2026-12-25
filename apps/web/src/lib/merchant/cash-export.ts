@@ -10,7 +10,7 @@ const FAILED = 'Berkas belum bisa dibuat. Coba lagi sebentar lagi.';
 export async function downloadExcel(
   endpointPath: string,
   filename: string,
-  range: { from: string; to: string },
+  range: { from: string; to: string } & Record<string, string>,
   doFetch: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<string | undefined> {
   const query = new URLSearchParams(range).toString();
@@ -66,6 +66,20 @@ export function downloadStockExcel(
     endpoints.exportStockReport.path.replace(':storeId', encodeURIComponent(storeId)),
     `stok-${range.from}-${range.to}.xlsx`,
     range,
+    doFetch,
+  );
+}
+
+/** Downloads the best sellers of a period as an Excel file (`terlaris-<from>-<to>.xlsx`), in the order and source on the screen. */
+export function downloadBestSellersExcel(
+  storeId: string,
+  query: { from: string; to: string; sort: string; source: string },
+  doFetch?: typeof fetch,
+): Promise<string | undefined> {
+  return downloadExcel(
+    endpoints.exportBestSellers.path.replace(':storeId', encodeURIComponent(storeId)),
+    `terlaris-${query.from}-${query.to}.xlsx`,
+    query,
     doFetch,
   );
 }

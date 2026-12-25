@@ -983,3 +983,11 @@ Branch `feat/transfer-stok-cabang`, migrasi **0068**. Spek: `docs/superpowers/sp
 Branch `feat/terlaris-semua-lapak`. `GET /stalls/best-sellers` (izin `lapak.kelola`, fitur `multi_stall`, query sama dengan `/reports/best-sellers`): tiap lapak aktif diperingkat di konteks databasenya sendiri (`rankProducts`, dipakai bersama laporan satu lapak), lalu digabung di API per nama dan satuan dasar (huruf besar kecil dan spasi tepi diabaikan). Tiap barang membawa `byStall`. Modal gabungan hanya diketahui bila semua lapak mengetahuinya, jika tidak untungnya kosong. Layar Terlaris punya pilihan "Lapak ini saja" atau "Semua lapak Anda" untuk pemilik Juragan.
 - **Keputusan saya:** tiap lapak dipotong 500 barang sebelum digabung (total penjualan tetap lengkap); barang bersatuan beda tidak digabung; lapak yang tidur (paket turun) tidak ikut.
 - **Tes:** `apps/api/test/stalls-best-sellers.test.ts` (4), tambahan di `apps/web/e2e/terlaris.spec.ts`.
+
+## Barang terlaris: unduh Excel dan tanggal bebas (25 Des 2026, tanpa migrasi)
+
+Branch `feat/terlaris-ekspor-rentang`.
+- **Excel:** `GET /reports/best-sellers/export` (izin `kas.lihat_laporan`, fitur `excel_export` jadi Juragan, batas 10 unduhan per 10 menit seperti ekspor kas). Dua lembar: Ringkasan (periode, asal, urutan, total penjualan) dan Barang terlaris (sampai 200 barang: jumlah, penjualan, bagian dalam persen bulat, modal, untung; modal dan untung kosong bila modal belum lengkap). Tombol "Unduh Excel" di halaman Terlaris hanya untuk paket yang boleh; tidak ada untuk tampilan semua lapak.
+- **Tanggal bebas:** tab "Pilih tanggal" dengan dua isian tanggal. Tanggal terbalik ditolak di layar sebelum meminta ke server; batas 366 hari tetap ditegakkan API.
+- **Keputusan saya:** ekspor hanya satu lapak (belum gabungan semua lapak); bagian dibulatkan ke persen utuh karena penulis xlsx hanya menerima bilangan bulat.
+- **Tes:** tambahan di `apps/api/test/best-sellers.test.ts` dan `apps/web/e2e/terlaris.spec.ts`.

@@ -136,3 +136,24 @@ describe('best sellers', () => {
     expect((await get(other, `?${RANGE}`)).items).toEqual([]);
   });
 });
+
+describe('best sellers export', () => {
+  const exportUrl = (store: Store, query = '') => `/v1/merchant/stores/${store.storeId}/reports/best-sellers/export${query}`;
+  it('gives an Excel file with the period, for Juragan only, to those who may see reports', async () => {
+    const store = await fresh('pedagang');
+    await db().update(h.s.subscriptions).set({ plan: 'juragan' }).where(eq(h.s.subscriptions.storeId, store.storeId));
+    const rice = await product(store, 'Beras', 'kg');
+    await sold(store, DAY, [{ product: rice, name: 'Beras', unit: 'kg', quantity: '2.5', subtotal: 30_000, cost: 20_000 }]);
+    const res = await h.request('GET', exportUrl(store, `?${RANGE}`), store.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml');
+    expect(res.headers['content-disposition']).toContain('terlaris-2026-12-01-2026-12-31.xlsx');
+    expect(res.rawPayload.subarray(0, 2).toString()).toBe('PK');
+
+    const free = await fresh('pedagang');
+    expect((await h.request('GET', exportUrl(free, `?${RANGE}`), free.cookie)).statusCode).toBe(403);
+    const helper = await h.member(store.storeId, 'karyawan', {});
+    expect((await h.request('GET', exportUrl(store, `?${RANGE}`), helper.cookie)).statusCode).toBe(403);
+    expect((await h.request('GET', exportUrl(store, '?from=2026-12-31&to=2026-12-01'), store.cookie)).statusCode).toBe(400);
+  });
+});

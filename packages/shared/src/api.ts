@@ -1378,6 +1378,9 @@ export const bestSellersQuery = z.object({
   sort: z.enum(BEST_SELLER_SORTS).default('quantity'),
   limit: z.coerce.number().int().min(1).max(BEST_SELLER_MAX).default(10),
 });
+/** The Excel file lists more than the screen: up to `BEST_SELLER_EXPORT_MAX` goods, same period, source and order. */
+export const BEST_SELLER_EXPORT_MAX = 200;
+export const bestSellersExportQuery = bestSellersQuery.omit({ limit: true });
 export const bestSellers = z.object({
   from: date, to: date,
   source: z.enum(BEST_SELLER_SOURCES), sort: z.enum(BEST_SELLER_SORTS),

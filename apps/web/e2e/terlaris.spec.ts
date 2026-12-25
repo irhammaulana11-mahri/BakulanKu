@@ -89,3 +89,30 @@ test('a Juragan owner can switch to all stalls and sees where each good sold; ot
   await expect(page.getByLabel('Urutkan menurut')).toBeVisible();
   await expect(page.getByLabel('Lapak', { exact: true })).toHaveCount(0);
 });
+
+test('a period of the owner\'s own dates goes to the server, a backwards one is refused on the spot, and Juragan can download Excel', async ({ page }) => {
+  const owner = me({ plan: 'juragan' });
+  const calls = await mockApi(page, merchantRoutes({ 'GET /v1/me': () => owner, [`GET ${URL}`]: () => REPORT, [`GET ${URL}/export`]: () => ({ ok: true }) }));
+  await page.goto('/pedagang/kas/terlaris');
+  await page.getByRole('tab', { name: 'Pilih tanggal' }).click();
+  await page.getByLabel('Dari tanggal').fill('2026-11-05');
+  const ranged = page.waitForRequest((r) => r.url().includes('/reports/best-sellers') && r.url().includes('from=2026-11-05') && r.url().includes('to=2026-11-20'));
+  await page.getByLabel('Sampai tanggal').fill('2026-11-20');
+  await ranged;
+  await page.getByLabel('Sampai tanggal').fill('2026-11-01');
+  await expect(page.getByText('Tanggal awal tidak boleh sesudah tanggal akhir.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toBeDisabled();
+  await page.getByLabel('Sampai tanggal').fill('2026-11-20');
+  const download = page.waitForRequest((r) => r.url().includes('/reports/best-sellers/export') && r.url().includes('from=2026-11-05') && r.url().includes('sort=quantity'));
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
+  await download;
+  expect(calls.some((c) => c.path.endsWith('/best-sellers/export'))).toBe(true);
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  await checkA11y(page);
+});
+
+test('Pedagang has no Excel button here', async ({ page }) => {
+  await mockApi(page, merchantRoutes({ [`GET ${URL}`]: () => REPORT }));
+  await page.goto('/pedagang/kas/terlaris');
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
+});
