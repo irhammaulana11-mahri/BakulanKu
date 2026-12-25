@@ -40,6 +40,8 @@
 | `POST /v1/auth/reauth/verify` | Konfirmasi kode: aksi sensitif dibuka beberapa menit untuk sesi ini | login |
 | `POST /v1/auth/logout` | Akhiri sesi | login |
 | `POST /v1/auth/logout-all` | Akhiri sesi di semua perangkat | login |
+| `GET /v1/auth/sessions` | Perangkat yang sedang masuk dengan akun ini (paling banyak 20) | login |
+| `DELETE /v1/auth/sessions/{sessionId}` | Akhiri satu perangkat yang masuk (diaudit; sesi yang sedang dipakai sama dengan keluar) | login |
 | `GET /v1/me` | Profil, toko, dan izin pengguna | login |
 | `PATCH /v1/me` | Ubah nama profil pengguna (tanpa nomor HP) | login |
 

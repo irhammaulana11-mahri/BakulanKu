@@ -32,6 +32,8 @@ export const endpoints = {
   verifyReauth: { method: 'POST', path: '/v1/auth/reauth/verify', body: s.reauthBody, response: s.reauthDone },
   logout: { method: 'POST', path: '/v1/auth/logout' },
   logoutAll: { method: 'POST', path: '/v1/auth/logout-all' },
+  listSignedInDevices: { method: 'GET', path: '/v1/auth/sessions', response: s.signedInDeviceList },
+  endSignedInDevice: { method: 'DELETE', path: '/v1/auth/sessions/:sessionId', params: s.params.sessionId },
   getMe: { method: 'GET', path: '/v1/me', response: s.meResponse },
   updateMe: { method: 'PATCH', path: '/v1/me', body: s.userProfileBody, response: s.userSchema },
 

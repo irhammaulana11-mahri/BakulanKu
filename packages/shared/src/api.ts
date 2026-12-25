@@ -49,6 +49,7 @@ export const params = {
   slug: z.object({ slug: slugSchema }),
   orderId: z.object({ orderId: id }),
   registrationId: z.object({ registrationId: id }),
+  sessionId: z.object({ sessionId: id }),
   adminStoreId: z.object({ targetStoreId: id }),
   adminBackup: z.object({ backupId: id }),
   adminStoreReview: z.object({ targetStoreId: id, reviewId: id }),
@@ -108,6 +109,9 @@ export const reauthDone = z.object({ reauthUntil: dateTime });
 export const userSchema = z.object({ id, name: z.string(), phone: z.string(), isPlatformAdmin: z.boolean() });
 export const userProfileBody = z.strictObject({ name });
 export const sessionResponse = z.object({ user: userSchema });
+/** One live sign-in of the person. The label is a short name such as "Chrome di Android"; nothing that identifies the session to a thief. */
+export const signedInDevice = z.object({ id, label: z.string(), createdAt: dateTime, lastActiveAt: dateTime, current: z.boolean() });
+export const signedInDeviceList = z.object({ items: z.array(signedInDevice) });
 export const meResponse = z.object({
   user: userSchema,
   stores: z.array(z.object({

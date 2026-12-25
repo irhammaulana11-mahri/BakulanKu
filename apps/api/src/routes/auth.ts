@@ -4,7 +4,7 @@ import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
 import { PERMISSIONS, REAUTH_WINDOW_MINUTES, apiSchema, hasPermission, isAsleepStall, type Permission } from '@bakulanku/shared';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
@@ -49,6 +49,9 @@ export interface Services {
   /** Keys the hash of the address a merchant signed up from (see `routes/registration.ts`). */
   deviceSecret?: string;
 }
+/** The list of signed-in devices stays short; the one in use is always part of it. */
+const MAX_LISTED_DEVICES = 20;
+
 export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 /** Placeholder until the user tells us their name, e.g. at checkout. */
@@ -153,6 +156,45 @@ export function authHandlers({ db, otp, now, deviceSecret }: Services): Record<s
     'POST /v1/auth/logout-all': async (request, reply) => {
       await revokeAllSessions(db, request.session!.user.id);
       reply.header('set-cookie', sessionCookieHeader('', 0));
+      return reply.status(204).send();
+    },
+
+    'GET /v1/auth/sessions': async (request, reply) => {
+      const session = request.session;
+      if (!session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+      const stamp = (now ?? (() => new Date()))();
+      const rows = await withContext(db, { userId: session.user.id }, (tx) => tx.select({
+        id: s.sessions.id, label: s.sessions.deviceLabel, createdAt: s.sessions.createdAt, lastActiveAt: s.sessions.lastActiveAt, tokenHash: s.sessions.tokenHash,
+      }).from(s.sessions).where(and(eq(s.sessions.userId, session.user.id), isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, stamp)))
+        .orderBy(desc(s.sessions.createdAt)));
+      // The one in use always stays in the list, even when 20 newer ones exist.
+      const inUse = rows.filter((row) => row.tokenHash === session.tokenHash);
+      const rest = rows.filter((row) => row.tokenHash !== session.tokenHash).slice(0, MAX_LISTED_DEVICES - inUse.length);
+      const items = [...inUse, ...rest].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((row) => ({
+        id: row.id, label: row.label ?? 'Perangkat tidak dikenal', createdAt: row.createdAt.toISOString(),
+        lastActiveAt: row.lastActiveAt.toISOString(), current: row.tokenHash === session.tokenHash,
+      }));
+      return { items };
+    },
+
+    'DELETE /v1/auth/sessions/:sessionId': async (request, reply) => {
+      const session = request.session;
+      if (!session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+      const { sessionId } = request.params as { sessionId: string };
+      const stamp = (now ?? (() => new Date()))();
+      // Row-level security limits this to the person's own sessions, so a stranger's id finds nothing, the same as an id that does not exist.
+      const ended = await withContext(db, { userId: session.user.id }, (tx) => tx.update(s.sessions)
+        .set({ revokedAt: stamp, revokedReason: 'diakhiri_pengguna' })
+        .where(and(eq(s.sessions.id, sessionId), eq(s.sessions.userId, session.user.id), isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, stamp)))
+        .returning({ id: s.sessions.id, tokenHash: s.sessions.tokenHash }));
+      const audit = { userId: session.user.id, role: session.policy, action: 'sesi.diakhiri', category: 'akun', objectType: 'sesi' } as const;
+      if (ended.length === 0) {
+        await recordAudit(db, { ...audit, result: 'ditolak', detail: { why: 'tidak_ditemukan' } });
+        return fail(reply, 404, 'tidak_ditemukan', 'Perangkat itu tidak ditemukan.');
+      }
+      const inUse = ended[0]!.tokenHash === session.tokenHash;
+      await recordAudit(db, { ...audit, objectId: ended[0]!.id, detail: { inUse } });
+      if (inUse) reply.header('set-cookie', sessionCookieHeader('', 0));
       return reply.status(204).send();
     },
 
