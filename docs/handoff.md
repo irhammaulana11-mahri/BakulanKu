@@ -1093,3 +1093,14 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Yang berubah: baris "Catatan sesi yang sudah berakhir" di tabel masa simpan kebijakan privasi (menyebut tanda perangkat dan 30 hari), tes yang mengikat teks itu ke SQL 0009 (`info-content.test.ts`), tes batas 30 hari dengan kolom perangkat (`apps/worker/test/cleanup.test.ts`), dan koreksi di rencana dan `SESSION-POLICY.md`.
 - Untuk Tahap 4: perangkat yang tidak dipakai lebih dari sekitar 30 hari setelah sesi terakhirnya berakhir dianggap baru, jadi pemilik dapat satu pemberitahuan ekstra. Arah yang aman.
 
+## Sesi per perangkat, Tahap 4 (25 Des 2026, branch `feat/sesi-perangkat-4`)
+
+- Disetujui PO: "lanjut kerjakan Tahap 4". Tanpa skema dan tanpa kontrak baru.
+- Jenis pesan baru `keamanan` (`NOTIFICATION_KINDS`, `NOTIFICATION_POLICY.keamanan = { attempts: 20, ttlSeconds: 900 }`) dan `newDeviceMessage` di `packages/shared/src/messages.ts`. **Penyimpangan dari rencana:** rencana menulis 10 percobaan, tetapi dengan jeda 5, 10, 20, 40 detik lalu semenit, 10 percobaan hanya mencakup sekitar 6 menit dari 15 menit masa berlaku. Dipakai 20 supaya batas waktu, bukan jumlah percobaan, yang menghentikan pesan (aturan yang sama dengan jenis lain; tes di `notification-queue.test.ts`).
+- API: `isNewDevice(db, userId, deviceHash)` di `session.ts`; `POST /v1/auth/otp/verify` mengantrekan pesan ke nomor pemilik (tanpa `storeId`, lewat WhatsApp platform) hanya bila kebijakan sesi `pemilik` dan perangkat belum pernah dipakai. Galat antrean tidak mengubah jawaban login dan tidak menulis apa pun tentang pengguna ke log.
+- **Keputusan:** "perangkat dikenal" dihitung hanya dari sesi yang punya hash perangkat. Sesi lama (sebelum migrasi 0070) tidak punya hash, jadi tanpa ini setiap pemilik mendapat pesan palsu di login pertama setelah rilis. Akibatnya login pertama setelah rilis tidak memberi tahu siapa pun, dan perangkat baru berikutnya baru diberi tahu.
+- Pemilik yang juga karyawan di toko lain (kebijakan `karyawan`), karyawan, admin, dan pembeli tidak diberi tahu. Perangkat yang tidak dipakai lebih dari sekitar 30 hari setelah sesi terakhirnya berakhir dianggap baru (pembersihan malam).
+- Web: label "Peringatan akun" untuk jenis `keamanan` di daftar kegagalan pesan admin.
+- Tes: `apps/api/test/device-notice.test.ts` (6), tambahan di `messages.test.ts` dan `notification-queue.test.ts`.
+- **Belum dilakukan:** uji nyata dengan nomor WhatsApp pilot lewat gateway sungguhan (bagian gerbang Tahap 4 di rencana).
+
