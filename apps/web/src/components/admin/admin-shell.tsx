@@ -533,14 +533,14 @@ export function AdminShell({
         </header>
 
         {/* Fluid Main Content */}
-        <main className="w-full flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-          <div className="mx-auto w-full max-w-[1600px] space-y-4 rounded-2xl border border-border/80 bg-surface/65 p-4 shadow-xs sm:p-6">
+        <main className="w-full flex-1 px-2.5 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6">
+          <div className="mx-auto w-full max-w-[1600px] space-y-4 rounded-2xl border border-border/80 bg-surface/65 p-2.5 shadow-xs sm:p-6">
             {/* The gate and code screens have no page header, but the page still needs its one level-1 heading. */}
             {!showPageHeader && <h1 className="sr-only">{headingTitle}</h1>}
             {/* Unified Card Page Header */}
             {showPageHeader && (
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card sm:px-5 sm:py-4">
-                <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3.5">
                   {breadcrumbDetail && currentSection && (
                     <Link
                       href={currentSection.href}

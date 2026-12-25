@@ -181,7 +181,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
                     id="registration-search"
                     type="search"
                     autoComplete="off"
-                    placeholder="Cari nama toko, pendaftar, atau lokasi…"
+                    placeholder="Cari toko, pendaftar, lokasi…"
                     title="Cari pendaftaran berdasarkan nama toko, nama pendaftar, lokasi, atau patokan lapak"
                     value={search}
                     onChange={(event) => {

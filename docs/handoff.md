@@ -1005,3 +1005,11 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - `AdminTabs` punya opsi `wrap` (dipakai Kas, dua tab) supaya tab turun ke baris berikutnya, bukan terpotong. Layar dengan banyak tab (Pengaturan, 8 tab) tetap satu baris yang bisa digulir: versi yang membungkus membuat uji ukuran target aksesibilitas gagal di e2e.
 - Kasir: pilihan "Tampilkan 12/24/48/Semua" tidak lagi keluar dari kartu; placeholder cari dipendekkan.
 - Tes penjaga: `apps/web/e2e/uir-merchant-360.spec.ts`. Catatan jujur: tes kartu "Siap diambil" dan Produk terbukti gagal tanpa perbaikan; tes jarak menu bawah tidak diuji merah-dulu.
+
+## UIR-05: perapian layar admin di 360px (25 Des 2026, disetujui PO, tanpa API dan tanpa migrasi)
+
+- Temuan utama: header halaman admin (`admin-shell.tsx`) memeras judul ke kolom sempit di 360px karena tombol "Segarkan" berebut baris ("Verifi-ka-si Ped-aga-ng", satu huruf per baris). Kolom judul sekarang punya lebar dasar 16rem sehingga tombol turun ke baris sendiri.
+- Bingkai halaman admin memakai padding 10px di layar kecil (tadinya kartu bersarang menyisakan lebar sempit).
+- Placeholder cari di direktori toko dan antrean verifikasi dipendekkan supaya tidak terpotong.
+- Tes penjaga: `apps/web/e2e/uir-admin-360.spec.ts` (judul maksimal dua baris di Ringkasan, Verifikasi, Toko; tidak ada gulir samping). Terbukti gagal di kode lama (3 dari 3).
+- Layar koordinator masih halaman placeholder ("belum tersedia"); tidak ada yang dirapikan karena fiturnya belum ada.

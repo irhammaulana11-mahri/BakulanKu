@@ -165,7 +165,7 @@ export function StoreDirectory({ onAccessLost }: Props) {
               id="admin-store-search"
               type="search"
               autoComplete="off"
-              placeholder="Cari nama, link toko, atau nomor HP pemilik…"
+              placeholder="Cari toko, link, atau HP…"
               title="Cari toko berdasarkan nama toko, link toko, atau nomor HP pemilik"
               value={search.text}
               onChange={(event) => {
