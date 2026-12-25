@@ -412,6 +412,14 @@ export function OrderBoard() {
     return target ? inTab(active.data, target.statuses).length : undefined;
   };
 
+  // An unknown count (still loading, or the load failed) is never shown as zero.
+  const newCount = countFor('baru');
+  const newOrdersNote =
+    newCount === undefined
+      ? active.error ? 'Daftar pesanan belum termuat' : 'Memuat pesanan…'
+      : newCount > 0 ? `${newCount} perlu konfirmasi` : 'Tidak ada pesanan baru';
+  const known = (n: number | undefined) => n ?? '–';
+
   function selectTab(next: ViewId) {
     setTab(next);
     paged.setPage(1);
@@ -421,7 +429,7 @@ export function OrderBoard() {
     <main className="w-full space-y-6 pb-24 lg:pb-4">
       <PageHeader
         title="Pesanan"
-        subtitle={`${today} · ${(countFor('baru') ?? 0) > 0 ? `${countFor('baru')} perlu konfirmasi` : 'Tidak ada pesanan baru'}`}
+        subtitle={`${today} · ${newOrdersNote}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {canHandOver(store) && (
@@ -457,7 +465,7 @@ export function OrderBoard() {
         <AdminStatCard
           icon={ClipboardList}
           label="Pesanan baru"
-          value={countFor('baru') ?? 0}
+          value={known(countFor('baru'))}
           hint="Perlu konfirmasi"
           tone={(countFor('baru') ?? 0) > 0 ? 'warning' : 'neutral'}
           active={tab === 'baru'}
@@ -466,7 +474,7 @@ export function OrderBoard() {
         <AdminStatCard
           icon={Clock}
           label="Disiapkan"
-          value={countFor('siapkan') ?? 0}
+          value={known(countFor('siapkan'))}
           hint="Sedang dikemas"
           tone="primary"
           active={tab === 'siapkan'}
@@ -475,7 +483,7 @@ export function OrderBoard() {
         <AdminStatCard
           icon={PackageCheck}
           label="Siap diambil"
-          value={countFor('siap') ?? 0}
+          value={known(countFor('siap'))}
           hint="Menunggu pembeli"
           tone={(countFor('siap') ?? 0) > 0 ? 'success' : 'neutral'}
           href={canHandOver(store) ? pickupHref() : undefined}
@@ -486,7 +494,7 @@ export function OrderBoard() {
         <AdminStatCard
           icon={CheckCircle2}
           label="Selesai bulan ini"
-          value={finishedThisMonthCount ?? 0}
+          value={known(finishedThisMonthCount)}
           hint="Transaksi bulan berjalan"
           tone="success"
           active={tab === 'selesai'}

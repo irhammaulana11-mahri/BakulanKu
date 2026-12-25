@@ -247,3 +247,30 @@ describe('api client: a session that ended in the middle of work (W-17e)', () =>
     expect(ended).not.toHaveBeenCalled();
   });
 });
+
+describe('api client: shared public reads', () => {
+  const contact = { phone: null, appName: null, description: null, email: null };
+
+  it('sends one request when several parts of a page ask for the support contact at once', async () => {
+    const fetch = fakeFetch(json(200, contact));
+    const api = createApiClient({ fetch });
+    const answers = await Promise.all([api.request('getSupportContact'), api.request('getSupportContact'), api.request('getSupportContact')]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(answers[0]).toEqual(answers[2]);
+  });
+
+  it('asks again once the first answer is in, and a failure is not remembered', async () => {
+    const fetch = fakeFetch(json(500, { error: { code: 'galat', message: 'x' } }), json(200, contact));
+    const api = createApiClient({ fetch });
+    await expect(api.request('getSupportContact')).rejects.toBeInstanceOf(ApiError);
+    await expect(api.request('getSupportContact')).resolves.toEqual(contact);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not share other reads', async () => {
+    const fetch = fakeFetch(json(200, markets), json(200, markets));
+    const api = createApiClient({ fetch });
+    await Promise.all([api.request('listMarkets'), api.request('listMarkets')]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});

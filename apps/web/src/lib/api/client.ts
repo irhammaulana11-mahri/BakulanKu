@@ -47,6 +47,9 @@ const TIMEOUT_REASON = Symbol('timeout');
 /** Calls whose 401 is part of their own screen (login, loading who is signed in, signing out), not a session that ended. */
 const OWN_SIGN_IN_SCREEN = new Set<EndpointName>(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp', 'adminLogin']);
 
+/** Public reads without input or a session behind them, safe for callers to share while one is in flight. */
+const SHARED_READS = new Set<EndpointName>(['getSupportContact']);
+
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
@@ -84,7 +87,22 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const timeoutMs = options.timeoutMs ?? 20_000;
   const isOnline = options.isOnline ?? (() => typeof navigator === 'undefined' || navigator.onLine !== false);
 
+  // Several parts of one page ask for the same public, read-only answer at the same moment (the footer and the
+  // contact buttons all want the support contact). They share one request while it is on its way.
+  const sharedReads = new Map<EndpointName, Promise<unknown>>();
+
   async function request<K extends EndpointName>(name: K, ...args: Args<K>): Promise<ResponseOf<K>> {
+    if (SHARED_READS.has(name) && args.length === 0) {
+      const running = sharedReads.get(name);
+      if (running) return running as Promise<ResponseOf<K>>;
+      const started = requestOnce(name, ...args).finally(() => sharedReads.delete(name));
+      sharedReads.set(name, started);
+      return started;
+    }
+    return requestOnce(name, ...args);
+  }
+
+  async function requestOnce<K extends EndpointName>(name: K, ...args: Args<K>): Promise<ResponseOf<K>> {
     try {
       return await send(name, ...args);
     } catch (error) {

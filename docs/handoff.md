@@ -1013,3 +1013,15 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Placeholder cari di direktori toko dan antrean verifikasi dipendekkan supaya tidak terpotong.
 - Tes penjaga: `apps/web/e2e/uir-admin-360.spec.ts` (judul maksimal dua baris di Ringkasan, Verifikasi, Toko; tidak ada gulir samping). Terbukti gagal di kode lama (3 dari 3).
 - Layar koordinator masih halaman placeholder ("belum tersedia"); tidak ada yang dirapikan karena fiturnya belum ada.
+
+## UIR-06 + W-12 + W-13: status memuat/error dan noise console (25 Des 2026, disetujui PO, tanpa API dan tanpa migrasi)
+
+- **Error 500 di 11 layar merchant utama** (Dashboard, Pesanan, Produk, Kas, Kasir, Kulakan, Opname, Laporan stok, Bon, Tim, Pengaturan): semuanya sudah menampilkan "Gagal memuat" berbahasa Indonesia dan tombol "Coba lagi", tanpa gulir samping. Sekarang dijaga tes (`apps/web/e2e/uir-states.spec.ts`), termasuk pemulihan setelah "Coba lagi" dan teks "Memuat" saat server lambat.
+- **Perbaikan nyata di Pesanan:** saat daftar belum termuat (memuat atau gagal) papan menulis "Tidak ada pesanan baru" dan kartu menunjukkan 0, seolah memang kosong. Sekarang subtitle "Memuat pesanan…" atau "Daftar pesanan belum termuat" dan kartu menampilkan "–". Tes terbukti gagal di kode lama.
+- **Noise console (W-13):** `getSupportContact` diminta 4–5 kali per halaman (footer dan tombol kontak). Klien API kini membagi satu permintaan selama masih berjalan (hanya untuk bacaan publik tanpa input ini; galat tidak diingat). Tes unit di `test/api-client.test.ts`.
+- **Sengaja tidak diubah:**
+  - Halaman toko yang tidak ada tetap meminta data toko dan daftar barang bersamaan (dua 404 di console). Dibuat berurutan menambah satu kali tunggu di setiap kunjungan toko yang ada.
+  - `/me` diminta dua kali di halaman merchant tanpa sesi. Itu bagian bootstrap sesi; aturan 17 mewajibkan perubahan sesi/auth di PR tersendiri dengan review keamanan. Perlu keputusan PO bila ingin dikerjakan.
+  - Header merchant: temuan baseline (nama toko membungkus) sudah tidak terjadi; tidak ada yang diubah.
+- **UIR-02 dan UIR-03:** dicek ulang dari tangkapan layar 360px (landing, daftar, masuk, katalog toko, keranjang, checkout); tidak ada temuan baru.
+- **Belum bisa dikerjakan tanpa perangkat nyata:** halaman `/offline` dan service worker (UX-05), karena Playwright memblokir service worker.
