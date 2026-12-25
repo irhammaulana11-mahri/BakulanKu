@@ -106,7 +106,6 @@ export const markets = pgTable('pasar', {
   id: id(),
   name: text('nama').notNull(),
   city: text('kota').notNull(),
-  coordinatorUserId: uuid('koordinator_user_id').references(() => users.id),
   referralCode: text('kode_referral').unique(),
   createdAt: createdAt(),
 });

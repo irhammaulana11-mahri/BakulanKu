@@ -13,7 +13,6 @@ erDiagram
     pengguna |o--o{ audit_log : "pelaku_user_id"
     pengguna |o--o{ harga_harian : "dibuat_oleh"
     pengguna |o--o{ kas : "dicatat_oleh"
-    pengguna |o--o{ pasar : "koordinator_user_id"
     pengguna |o--o{ pendaftaran_pedagang : "diproses_oleh"
     pengguna |o--o{ pengeluaran : "dibatalkan_oleh"
     pengguna |o--o{ pesanan : "pembeli_user_id"
@@ -142,7 +141,6 @@ erDiagram
         uuid id PK
         text nama
         text kota
-        uuid koordinator_user_id FK
         text kode_referral UK
         timestamptz dibuat_pada
     }

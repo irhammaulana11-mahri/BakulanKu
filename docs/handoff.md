@@ -1043,4 +1043,11 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 ## Fitur koordinator dihapus (25 Des 2026, keputusan PO)
 
 - Dihapus: halaman placeholder `/koordinator` (route group `(koordinator)`), tesnya di `navigasi.spec.ts` (diganti tes bahwa `/koordinator` bukan halaman lagi), dua kalimat tentang "koordinator lokasi" di Kebijakan Privasi dan Bantuan, dan baris route di CLAUDE.md/AGENTS.md.
-- **Sengaja dibiarkan:** `koordinator` tetap di `RESERVED_SLUGS` (supaya tidak ada toko yang memakai alamat itu), peran `koordinator_pasar` di database dan kolom `toko.koordinator_user_id`, serta label peran di catatan audit. Menghapusnya butuh migrasi skema, yang perlu persetujuan PO terpisah. Aturan 3 di CLAUDE.md (koordinator tidak boleh melihat keuangan toko) tetap sebagai pengaman bila peran itu kelak dipakai lagi.
+- **Sengaja dibiarkan:** `koordinator` tetap di `RESERVED_SLUGS` (supaya tidak ada toko yang memakai alamat itu). Sisa di database ditangani di bagian berikut.
+
+## Migrasi 0069: kolom koordinator pasar dihapus (25 Des 2026, disetujui PO)
+
+- **Koreksi:** sebelumnya saya menyebut ada peran `koordinator_pasar` di database. Itu keliru: `STORE_ROLES` hanya pemilik, karyawan, pembeli, dan tidak ada nilai enum atau data peran itu. Yang ada hanya kolom `pasar.koordinator_user_id` (kunci asing ke `pengguna` dan izin UPDATE kolomnya) yang tidak pernah diisi oleh kode mana pun.
+- **Migrasi `0069_hapus_koordinator_pasar.sql`:** `ALTER TABLE pasar DROP COLUMN koordinator_user_id` (kunci asing dan izin kolom ikut hilang). Pengaman: bila ada pasar yang kolomnya terisi, migrasi berhenti dengan pesan jelas (satu transaksi, tidak ada yang berubah) supaya tidak ada data hilang diam-diam. Pengaman diuji di database sementara: menolak saat ada nilai, menghapus saat kosong.
+- Kode: kolom dihapus dari `packages/db/src/schema.ts`; label `koordinator_pasar` dihapus dari catatan audit; `docs/erd.md` dan CLAUDE.md/AGENTS.md disesuaikan. Tes `rls.test.ts` yang memakai "koordinator" kini memakai pengguna biasa tanpa tempat di toko (makna tesnya sama). Tes baru: `packages/db/test/pasar-tanpa-koordinator.test.ts`.
+- **Server:** migrasi ini perlu dijalankan lewat `update.sh` (backup otomatis). Sebelum itu, di server dapat dicek `SELECT count(*) FROM pasar WHERE koordinator_user_id IS NOT NULL;` (seharusnya 0).

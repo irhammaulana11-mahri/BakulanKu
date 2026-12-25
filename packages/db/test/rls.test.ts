@@ -12,16 +12,16 @@ let t: TestDatabase;
 let A: Awaited<ReturnType<typeof createStoreWithData>>;
 let B: typeof A;
 let adminId: string;
-let coordinatorId: string;
+let outsiderId: string;
 let marketId: string;
 
 beforeAll(async () => {
   t = await createTestDatabase();
   const db = t.owner.db;
   adminId = (await createUser(db, 'Admin', true)).id;
-  coordinatorId = (await createUser(db, 'Koordinator')).id;
+  outsiderId = (await createUser(db, 'Orang luar')).id;
   const [market] = await db.insert(s.markets)
-    .values({ name: 'Pasar A', city: 'Kota', coordinatorUserId: coordinatorId }).returning();
+    .values({ name: 'Pasar A', city: 'Kota' }).returning();
   marketId = market!.id;
   A = await createStoreWithData(db, 'toko-a', marketId);
   B = await createStoreWithData(db, 'toko-b', marketId);
@@ -114,9 +114,9 @@ describe('other roles', () => {
     for (const table of FINANCE) expect(await visible({ userId: buyer.id, storeId: B.storeId }, table, B.storeId)).toBe(0);
   });
 
-  it('the market coordinator sees no store finances or orders', async () => {
+  it('a signed-in user with no place in the store sees no store finances or orders', async () => {
     for (const table of [...FINANCE, 'pesanan', 'item_pesanan', 'tagihan', 'produk_stok', 'stok_mutasi', 'item_pesanan_modal'])
-      expect(await visible({ userId: coordinatorId, storeId: A.storeId }, table, A.storeId)).toBe(0);
+      expect(await visible({ userId: outsiderId, storeId: A.storeId }, table, A.storeId)).toBe(0);
   });
 
   it('staff see orders but not the bank account', async () => {
@@ -126,7 +126,7 @@ describe('other roles', () => {
     expect(await visible(context, 'pesanan', A.storeId)).toBeGreaterThan(0);
     expect(await visible(context, 'rekening_toko', A.storeId)).toBe(0);
     await rejects(withContext(t.app.db, context, (tx) => tx.insert(s.memberships)
-      .values({ userId: coordinatorId, storeId: A.storeId, role: 'karyawan' })), /row-level security/);
+      .values({ userId: outsiderId, storeId: A.storeId, role: 'karyawan' })), /row-level security/);
   });
 
   it('admin reads finances only with a logged, unexpired support grant', async () => {

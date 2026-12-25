@@ -25,7 +25,7 @@ const CATEGORY_LABEL: Record<Category, string> = {
 const RESULT_LABEL: Record<Result, string> = { berhasil: 'Berhasil', ditolak: 'Ditolak' };
 
 const ROLE_LABEL: Record<string, string> = {
-  admin_platform: 'admin', koordinator_pasar: 'koordinator', pemilik: 'pemilik', karyawan: 'karyawan', pembeli: 'pembeli',
+  admin_platform: 'admin', pemilik: 'pemilik', karyawan: 'karyawan', pembeli: 'pembeli',
 };
 
 function Actor({ entry }: { entry: Entry }) {

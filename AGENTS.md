@@ -27,7 +27,7 @@ packages/wa     WhatsAppSender: BaileysAdapter (dev/uji coba), CloudApiAdapter (
 packages/payments  PaymentGateway: adapter Xendit sandbox, webhook idempoten
 ```
 
-Route web: `(pembeli)`, `(pedagang)/pedagang`, `(admin)/admin`, toko publik `/[slugToko]`. Setiap path tingkat atas yang baru **wajib** ditambahkan ke `RESERVED_SLUGS` di `packages/shared`. Halaman koordinator dihapus (keputusan PO 25 Des 2026); `koordinator` tetap dicadangkan di `RESERVED_SLUGS`, dan peran `koordinator_pasar` di database tidak dipakai.
+Route web: `(pembeli)`, `(pedagang)/pedagang`, `(admin)/admin`, toko publik `/[slugToko]`. Setiap path tingkat atas yang baru **wajib** ditambahkan ke `RESERVED_SLUGS` di `packages/shared`. Halaman koordinator dihapus (keputusan PO 25 Des 2026); `koordinator` tetap dicadangkan di `RESERVED_SLUGS`.
 
 Target produk mencakup Web dan Android. **Keputusan PO (8 Des 2026): pilot Android = PWA online-first (opsi C).** Pertahankan Next.js 16 App Router, backend Fastify + PostgreSQL, dan autentikasi cookie yang sekarang. Jangan memaksakan Next.js static export, jangan membangun `apps/mobile` (React/Vite/Capacitor) sekarang, dan jangan membuat Android native. **Keputusan PO (11 Des 2026): TWA/Bubblewrap dikerjakan sebagai APK yang diunduh dari tautan di web, tidak diunggah ke Play Store** (paket Android yang membuka PWA yang sama, ID `dev.zuhd.bakulanku`, di `tools/twa/`, bukan `apps/mobile`), setelah uji PWA di perangkat nyata lulus; rencana di `docs/ANDROID-APK-PLAN.md`. Keystore tanda tangan tidak pernah masuk repo. React Native atau Capacitor native dipertimbangkan di fase berikutnya dengan persetujuan PO. **Jangan mengklaim transaksi offline tersedia.** Pengurangan stok, pencatatan kas, dan perubahan status pesanan tidak boleh lewat antrean offline sebelum ada sinkronisasi dan idempotensi yang teruji.
 
@@ -51,7 +51,7 @@ Target produk mencakup Web dan Android. **Keputusan PO (8 Des 2026): pilot Andro
 
 1. Uang: `BIGINT` rupiah, tidak pernah float. Berat: `DECIMAL(10,3)` kg (stok: lihat aturan 11). Hitung lewat `packages/shared` (`money`, `quantity`), jangan `price * weight` langsung.
 2. Buku kas (`kas`) dan `audit_log` **append-only**: tidak ada UPDATE/DELETE (dijaga trigger). Koreksi kas = transaksi pembalik.
-3. Otorisasi berbasis **izin** (`hasPermission(membership, 'kas.lihat_laporan')`), bukan nama peran. Peran per toko: pemilik, karyawan (izin diatur pemilik), pembeli; plus admin_platform dan koordinator_pasar. **Koordinator tidak boleh melihat data keuangan toko.**
+3. Otorisasi berbasis **izin** (`hasPermission(membership, 'kas.lihat_laporan')`), bukan nama peran. Peran per toko: pemilik, karyawan (izin diatur pemilik), pembeli; plus admin_platform. Peran koordinator pasar dihapus (keputusan PO 25 Des 2026); bila kelak ada peran baru di luar toko, ia tidak boleh melihat data keuangan toko.
 4. Aksi sensitif hanya pemilik **dan wajib `audit_log`**: pembatalan/koreksi transaksi, ubah rekening (wajib OTP), kelola karyawan. Percobaan yang ditolak juga dicatat.
 5. Admin membuka keuangan toko hanya lewat `akses_support` (alasan + nomor tiket, berbatas waktu, otomatis tercatat).
 6. Semua input divalidasi zod. OTP dan login di-rate-limit.

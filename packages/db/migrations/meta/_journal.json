@@ -484,6 +484,13 @@
       "when": 1799159817972,
       "tag": "0068_transfer_stok_cabang",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1799159818972,
+      "tag": "0069_hapus_koordinator_pasar",
+      "breakpoints": true
     }
   ]
 }
