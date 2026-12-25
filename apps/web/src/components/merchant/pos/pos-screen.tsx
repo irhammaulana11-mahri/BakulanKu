@@ -247,7 +247,7 @@ export function PosScreen() {
                   onChange={(event) => { setQ(event.target.value); setPage(1); setScanNote(null); }}
                   // A barcode scanner types the code and presses Enter.
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (/^\d{4,}$/.test(q.trim())) scanned(q); } }}
-                  placeholder="Cari nama barang atau scan barcode…"
+                  placeholder="Cari barang atau scan barcode…"
                   className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
                 {q && (
@@ -330,7 +330,7 @@ export function PosScreen() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold">Tampilkan:</span>
                   <div className="inline-flex rounded-xl border border-border bg-surface/60 p-0.5" role="radiogroup" aria-label="Jumlah barang per halaman">
                     {PAGE_SIZE_OPTIONS.map((option) => {

@@ -185,7 +185,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
             )}
             <Button type="button" variant="ghost" loading={catalog.loading} onClick={catalog.reload} className="gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface">
               <RefreshCw aria-hidden className="size-4" />
-              Segarkan
+              <span className="sr-only min-[420px]:not-sr-only">Segarkan</span>
             </Button>
             {canAdd && (
               <Button asChild className="gap-1.5 text-sm">
@@ -200,7 +200,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
       />
 
       {catalog.data && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           <AdminStatCard
             icon={Package}
             label="Total produk"
@@ -225,6 +225,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
             value={lowOrEmptyCount}
             hint="Stok menipis, habis, atau kosong"
             tone={lowOrEmptyCount > 0 ? 'warning' : 'neutral'}
+            className="col-span-2 sm:col-span-1"
             active={stockFilter === 'perhatian'}
             onClick={() => { setStockFilter('perhatian'); paged.setPage(1); }}
           />
@@ -264,13 +265,13 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
                 id="product-search"
                 type="search"
                 autoComplete="off"
-                title="Cari nama barang atau kategori"
+                title="Cari barang atau kategori"
                 value={q}
                 onChange={(event) => {
                   setQ(event.target.value);
                   paged.setPage(1);
                 }}
-                placeholder="Cari nama barang atau kategori…"
+                placeholder="Cari barang atau kategori…"
                 className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               {q && (

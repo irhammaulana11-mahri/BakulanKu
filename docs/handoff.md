@@ -995,3 +995,13 @@ Branch `feat/terlaris-ekspor-rentang`.
 ## Excel barang terlaris semua lapak (25 Des 2026, tanpa migrasi)
 
 Branch `feat/terlaris-ekspor-semua-lapak`, atas permintaan PO setelah ekspor satu lapak. `GET /stalls/best-sellers/export` (izin `lapak.kelola`, fitur `multi_stall`, 10 unduhan per 10 menit): sama dengan tampilan gabungan, sampai 200 barang, lembar Ringkasan (ditambah jumlah lapak) dan Barang terlaris dengan kolom "Per lapak". Penggabungan dipakai bersama tampilan layar lewat satu fungsi. Tombol di halaman Terlaris berubah menjadi "Unduh Excel semua lapak" saat memilih "Semua lapak Anda". Bagian penjualan tetap persen bulat (disetujui PO).
+
+## UIR-04a: perapian merchant harian di layar 360px (25 Des 2026, disetujui PO, tanpa API dan tanpa migrasi)
+
+Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terlewati). Temuan dan perbaikan:
+- Kartu statistik: teks petunjuk dan tautan aksi ("Serahkan") bertumpuk di bawah 420px, tidak lagi berebut baris (kartu "Siap diambil" tadinya memecah "Menunggu pembeli" jadi satu kata per baris). `AdminStatCard` menerima `className`.
+- Menu bawah: label rapat di 360px (11px), jarak antar label minimal 3px.
+- Produk: tiga kartu statistik jadi 2 kolom (yang ketiga selebar penuh) supaya daftar barang naik ke layar pertama; "Segarkan" tinggal ikon di bawah 420px; placeholder cari tidak terpotong.
+- `AdminTabs` (dipakai di Kas, Terlaris, dan lainnya) membungkus ke baris berikutnya, bukan menggulir ke samping dengan tab terpotong.
+- Kasir: pilihan "Tampilkan 12/24/48/Semua" tidak lagi keluar dari kartu; placeholder cari dipendekkan.
+- Tes penjaga: `apps/web/e2e/uir-merchant-360.spec.ts`. Catatan jujur: tes kartu "Siap diambil" dan Produk terbukti gagal tanpa perbaikan; tes jarak menu bawah tidak diuji merah-dulu.

@@ -14,6 +14,7 @@ export interface AdminStatCardProps {
   actionLabel?: string;
   onClick?: () => void;
   active?: boolean;
+  className?: string;
 }
 
 const ICON_TONE: Record<StatTone, string> = {
@@ -36,6 +37,7 @@ export function AdminStatCard({
   actionLabel,
   onClick,
   active = false,
+  className,
 }: AdminStatCardProps) {
   const formatted = typeof value === 'number' ? value.toLocaleString('id-ID') : value;
 
@@ -57,6 +59,7 @@ export function AdminStatCard({
         'flex min-w-0 flex-col justify-between rounded-2xl border bg-card p-3.5 shadow-card transition-[border-color,box-shadow] duration-150 sm:p-5',
         onClick && 'hover:shadow-sm',
         active && 'border-primary/50 ring-1 ring-primary/25',
+        className,
       )}
     >
       {onClick ? (
@@ -73,7 +76,7 @@ export function AdminStatCard({
       )}
 
       {(hint || (href && actionLabel)) && (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5 sm:mt-3.5">
+        <div className="mt-3 flex flex-col items-start gap-x-2 border-t pt-2.5 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between sm:mt-3.5">
           <span className="min-w-0 break-words text-[11px] text-muted-foreground sm:text-xs">{hint ?? ''}</span>
           {href && actionLabel && (
             <Link

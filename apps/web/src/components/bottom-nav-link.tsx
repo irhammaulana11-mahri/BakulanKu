@@ -14,7 +14,7 @@ export function BottomNavLink({ href, label, children }: { href: string; label: 
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs transition-colors',
+        'relative flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] leading-tight tracking-tight transition-colors min-[400px]:text-xs min-[400px]:tracking-normal',
         'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
         active ? 'font-extrabold text-primary-strong' : 'font-semibold text-muted-foreground hover:text-foreground',
       )}

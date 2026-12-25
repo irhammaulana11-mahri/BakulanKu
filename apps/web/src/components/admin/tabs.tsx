@@ -27,7 +27,7 @@ export function AdminTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="flex w-full max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 sm:inline-flex sm:w-auto sm:flex-wrap"
+      className="flex w-full max-w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1 sm:inline-flex sm:w-auto"
     >
       {items.map(({ id, label, icon: Icon, badge }) => {
         const active = id === value;
@@ -38,7 +38,7 @@ export function AdminTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(id)}
-            className={`inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
+            className={`inline-flex min-h-12 grow cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:grow-0 sm:text-sm ${
               active
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:bg-surface hover:text-foreground'
