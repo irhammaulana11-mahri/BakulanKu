@@ -1058,4 +1058,4 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 
 - Permintaan PO: satu sesi aktif untuk admin dan karyawan/kasir; pemilik boleh beberapa perangkat dengan daftar perangkat aktif yang bisa diakhiri; pemberitahuan WhatsApp ke pemilik saat ada masuk dari perangkat baru.
 - Rencana: `docs/superpowers/plans/2026-12-25-sesi-perangkat.md`. Empat tahap, masing-masing PR sendiri dengan review keamanan: (1) migrasi 0070 + cookie perangkat tanpa perubahan perilaku, (2) satu sesi aktif, (3) daftar dan akhiri perangkat (satu-satunya yang menyentuh kontrak OpenAPI), (4) pemberitahuan WhatsApp (jenis pesan baru `keamanan`). Urutan yang disarankan: 1, 3, 2, 4.
-- Belum ada kode yang berubah. Tahap 1 butuh persetujuan skema dari PO, dan ada 7 pertanyaan untuk PO di rencana (terutama cookie perangkat dan data yang disimpan: label peramban saja, tanpa alamat IP).
+- Belum ada kode yang berubah. PO menyetujui rencana dan jawaban bawaan 7 pertanyaan, termasuk cookie perangkat `__Host-bk_device` dan penyimpanan label perangkat saja tanpa alamat IP. Tahap 1 (migrasi 0070) tetap menunggu persetujuan skema PO sendiri sebelum dikerjakan.

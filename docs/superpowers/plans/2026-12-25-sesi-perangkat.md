@@ -16,6 +16,10 @@
 - Kebijakan sesi lama tetap: admin 15 menit / 8 jam, pemilik 30 menit / 7 hari, karyawan/kasir 15 menit / 12 jam, pembeli 30 hari. Aksi sensitif tetap butuh autentikasi ulang.
 - Pembeli tidak dibatasi.
 
+## Jawaban PO (25 Des 2026)
+
+PO menyetujui rencana ini. Dua pertanyaan dijawab eksplisit: **(2) cookie perangkat `__Host-bk_device` disetujui** dan **(3) hanya label perangkat, tanpa alamat IP, disetujui**. Atas pertanyaan "setuju dengan jawaban bawaan 7 pertanyaan?" PO menjawab "iya", jadi jawaban bawaan di kurung untuk pertanyaan 1, 4, 5, 6, dan 7 berlaku. Persetujuan ini untuk rencana; **migrasi 0070 dan tiap tahap tetap menunggu persetujuan PO sendiri** sebelum dikerjakan dan sebelum dijalankan di server.
+
 ## Pertanyaan untuk PO sebelum Tahap 1 (jawaban bawaan di kurung)
 
 1. **Pemilik sekaligus karyawan di toko lain.** Kebijakan sesi sudah memakai peran terketat (`currentPolicy`), jadi orang ini mendapat kebijakan `karyawan` dan ikut aturan satu sesi. (Setuju: sama dengan kebijakan sesi yang berlaku.)
