@@ -15,8 +15,8 @@ describe('the kinds of goods (migration 0061)', () => {
     expect(rows.map((r) => r.label).sort()).toEqual([...GOODS_CATEGORIES].sort());
   });
 
-  it('keeps "lainnya" as the last choice shown, and has twelve choices', () => {
-    expect(GOODS_CATEGORIES).toHaveLength(12);
+  it('keeps "lainnya" as the last choice shown, and has thirteen choices', () => {
+    expect(GOODS_CATEGORIES).toHaveLength(13);
     expect(GOODS_CATEGORIES.at(-1)).toBe('lainnya');
   });
 
