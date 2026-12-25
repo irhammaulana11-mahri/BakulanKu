@@ -61,7 +61,7 @@ Urutan guard tetap: 401, admin/TOTP 403, membership 404, izin 403, paket 403; pe
 - Perangkat lama mendapat `401 sesi_diganti` satu kali ("Akun Anda masuk di perangkat lain"); alasan lain tetap `perlu_masuk`. Token yang tidak dikenal tidak bisa dibedakan dari sesi yang berakhir tanpa alasan.
 - Pemilik melihat daftar perangkat yang masuk di Profil dan bisa mengakhirinya satu per satu (`GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/:sessionId`).
 - Perangkat dikenali lewat cookie `__Host-bk_device` (acak, 1 tahun); yang disimpan hanya HMAC-nya dan label singkat, tanpa alamat IP. Kunci HMAC memakai `ORDER_SECRET` (diputuskan 25 Des 2026): bila diganti, semua perangkat tampak baru. Itu arah yang aman.
-- Baris `sesi` yang sudah berakhir dihapus setelah 90 hari (keputusan PO 25 Des 2026; pembersihan dikerjakan sebagai PR tersendiri sebelum Tahap 4).
+- Baris `sesi` yang sudah berakhir (kedaluwarsa atau dicabut) dihapus otomatis tiap malam, 30 hari sesudahnya, oleh `bersihkan_data_kedaluwarsa()` (migrasi 0009), termasuk hash dan label perangkatnya. Perangkat yang tidak dipakai lebih dari itu dianggap baru lagi. Aturan ini sudah ada sebelum Tahap 1; usulan 90 hari (25 Des 2026) tidak dipakai karena 30 hari lebih ketat. Teksnya ada di kebijakan privasi.
 
 ### 3.6 Cookie
 `Max-Age` cookie mengikuti umur maksimum kebijakan. Atribut cookie tidak berubah.

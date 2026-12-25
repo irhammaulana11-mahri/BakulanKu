@@ -37,7 +37,7 @@ PO menyetujui rencana ini. Dua pertanyaan dijawab eksplisit: **(2) cookie perang
 - Token sesi: 32 byte acak, hanya SHA-256 yang disimpan; **token, hash token, nomor HP, kode OTP, dan alamat IP tidak pernah ditulis ke log, ke jawaban API, ke audit, atau ke pesan WhatsApp**. Daftar perangkat memakai `sesi.id`, bukan hash token.
 - Query selalu di dalam `withContext`; `sesi` tidak punya `toko_id`, isolasi per pengguna lewat RLS yang ada. Role `bakulanku_app` hanya mendapat `UPDATE` untuk kolom yang memang harus ditulis.
 - Migrasi ditulis tangan (bukan `drizzle-kit generate`) dengan entri `_journal.json` yang `when`-nya lebih besar dari entri sebelumnya (`migration-journal.test.ts`).
-- Tabel `sesi` tidak dihapus barisnya; sesi hanya ditandai `dicabut_pada`.
+- Sesi diakhiri dengan menandai `dicabut_pada`; barisnya dihapus oleh pembersihan malam `bersihkan_data_kedaluwarsa()` (migrasi 0009) 30 hari setelah berakhir atau keluar.
 - Penegakan di API; UI hanya menampilkan. Gagalnya pengiriman WhatsApp tidak pernah menghalangi login.
 - Teks yang dilihat pengguna: Bahasa Indonesia sehari-hari, "Anda". Kode dan komentar: bahasa Inggris.
 - Satu cabang, satu PR kecil (<30 menit direview), `pnpm check` dan `scripts/check-local.sh --record` lulus, commit tanpa atribusi AI.
