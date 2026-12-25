@@ -3,13 +3,13 @@ import type { PhotoStorage } from '../photo-storage';
 import type { OrderGate } from '../order-gate';
 import type { TotpGate } from '../totp';
 import { withContext, schema as s, type Database } from '@bakulanku/db';
-import { PERMISSIONS, REAUTH_WINDOW_MINUTES, SESSION_RULES, apiSchema, hasPermission, isAsleepStall, type Permission } from '@bakulanku/shared';
+import { PERMISSIONS, REAUTH_WINDOW_MINUTES, SESSION_RULES, apiSchema, newDeviceMessage, hasPermission, isAsleepStall, type Permission } from '@bakulanku/shared';
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
 import { deviceOfRequest } from '../device';
-import { createSession, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
+import { createSession, isNewDevice, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { recordAudit } from '../audit';
 import { planOfStore } from '../store-plan';
 import { withheldOf } from '../withheld';
@@ -57,6 +57,11 @@ export type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<
 /** Placeholder until the user tells us their name, e.g. at checkout. */
 const NEW_USER_NAME = 'Pengguna';
 
+/** "25 Des 2026 09.15 WIB": the time of a sign-in as the owner reads it. */
+const timeInWib = (at: Date) =>
+  `${at.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })} ` +
+  `${at.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB`;
+
 const toUser = (user: SessionUser) => ({ id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: user.isPlatformAdmin });
 
 async function storesOf(db: Database, userId: string, now: () => Date) {
@@ -90,7 +95,7 @@ const isOwner = async (db: Database, userId: string) => (await withContext(db, {
 const isAdminNumber = async (db: Database, phone: string) =>
   (await db.execute(sql`select nomor_admin_platform(${phone}) as admin`)).rows[0]?.admin === true;
 
-export function authHandlers({ db, otp, now, deviceSecret }: Services): Record<string, Handler> {
+export function authHandlers({ db, otp, now, deviceSecret, notify, webUrl }: Services): Record<string, Handler> {
   return {
     'POST /v1/auth/otp/request': async (request, reply) => {
       const { phone } = request.body as z.infer<typeof apiSchema.otpRequestBody>;
@@ -113,9 +118,18 @@ export function authHandlers({ db, otp, now, deviceSecret }: Services): Record<s
       if (await isAdminNumber(db, phone)) return codeRefused(reply, { ok: false, reason: 'kode_tidak_berlaku' });
       const found = await db.execute(sql`select auth_cari_atau_buat_pengguna(${phone}, ${NEW_USER_NAME}) as id`);
       const device = deviceOfRequest(request, deviceSecret);
-      const { token, user, maxAgeSeconds } = await createSession(db, found.rows[0]!.id as string, (now ?? (() => new Date()))(), {}, device);
+      const userId = found.rows[0]!.id as string;
+      const stamp = (now ?? (() => new Date()))();
+      // Asked before the session is made, or the new session would make the device known.
+      const unseen = notify ? await isNewDevice(db, userId, device.hash) : false;
+      const { token, user, policy, maxAgeSeconds } = await createSession(db, userId, stamp, {}, device);
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
       if (device.setCookie) reply.header('set-cookie', device.setCookie);
+      // Only an owner is told. A failure to queue the notice never changes the answer, and nothing about the person goes to the log.
+      if (unseen && policy === 'pemilik' && notify) {
+        const text = newDeviceMessage({ label: device.label, timeText: timeInWib(stamp), profileUrl: `${webUrl ?? 'http://localhost:3000'}/pedagang/profil` });
+        void (async () => notify({ to: user.phone, text, kind: 'keamanan' }))().catch(() => request.log.warn('The new-device notice could not be queued'));
+      }
       return { user: toUser(user) };
     },
 

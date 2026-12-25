@@ -46,6 +46,22 @@ async function currentPolicy(tx: Transaction, user: SessionUser): Promise<Sessio
   return 'pembeli';
 }
 
+/**
+ * True when the person has signed in from a device before (a session that has a device record) and never from this one.
+ * A person with no such session has nothing to compare with, so a first sign-in is not "new". Sessions made before devices were
+ * noted carry no record and count for nothing, so the first sign-in after that change warns nobody. Ask before the new session is made.
+ */
+export async function isNewDevice(db: Database, userId: string, deviceHash: string): Promise<boolean> {
+  return withContext(db, { userId }, async (tx) => {
+    const noted = await tx.select({ hash: s.sessions.deviceHash }).from(s.sessions)
+      .where(and(eq(s.sessions.userId, userId), isNotNull(s.sessions.deviceHash))).limit(1);
+    if (noted.length === 0) return false;
+    const same = await tx.select({ id: s.sessions.id }).from(s.sessions)
+      .where(and(eq(s.sessions.userId, userId), eq(s.sessions.deviceHash, deviceHash))).limit(1);
+    return same.length === 0;
+  });
+}
+
 /** An admin and an employee keep one live session: signing in on another device ends the one before. */
 const ONE_SESSION_POLICIES: ReadonlySet<SessionPolicy> = new Set<SessionPolicy>(['admin', 'karyawan']);
 

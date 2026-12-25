@@ -37,7 +37,7 @@ const FAILURE_REASONS: Record<string, string> = {
   UNAUTHENTICATED: 'Kunci gateway ditolak',
   INVALID_NUMBER: 'Nomor tidak dikenal WhatsApp',
 };
-const FAILURE_KINDS: Record<string, string> = { kode: 'Kode masuk', pesanan: 'Pesanan', status: 'Kabar lain' };
+const FAILURE_KINDS: Record<string, string> = { kode: 'Kode masuk', pesanan: 'Pesanan', status: 'Kabar lain', keamanan: 'Peringatan akun' };
 
 /** The last messages the gateway did not take: when, what, which store, and why. No number and no text, so nothing private is shown. */
 function WhatsappFailures() {
