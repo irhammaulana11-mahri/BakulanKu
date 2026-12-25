@@ -47,8 +47,12 @@ const TIMEOUT_REASON = Symbol('timeout');
 /** Calls whose 401 is part of their own screen (login, loading who is signed in, signing out), not a session that ended. */
 const OWN_SIGN_IN_SCREEN = new Set<EndpointName>(['getMe', 'logout', 'logoutAll', 'requestOtp', 'verifyOtp', 'adminLogin']);
 
-/** Public reads without input or a session behind them, safe for callers to share while one is in flight. */
-const SHARED_READS = new Set<EndpointName>(['getSupportContact']);
+/**
+ * Reads without input that every part of a page may ask for at the same moment (the footer and the contact buttons
+ * want the support contact; the header and the page both want who is signed in). They share one request while it is
+ * on its way. Only these two: they need no input, and a shared answer is never kept once it has arrived.
+ */
+const SHARED_READS = new Set<EndpointName>(['getSupportContact', 'getMe']);
 
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
@@ -87,19 +91,38 @@ export function createApiClient(options: ApiClientOptions = {}) {
   const timeoutMs = options.timeoutMs ?? 20_000;
   const isOnline = options.isOnline ?? (() => typeof navigator === 'undefined' || navigator.onLine !== false);
 
-  // Several parts of one page ask for the same public, read-only answer at the same moment (the footer and the
-  // contact buttons all want the support contact). They share one request while it is on its way.
   const sharedReads = new Map<EndpointName, Promise<unknown>>();
 
+  /** Gives one caller its own way out of a request it shares with others: leaving never cancels the request itself. */
+  function withOwnSignal<T>(shared: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+    if (!signal) return shared;
+    if (signal.aborted) return Promise.reject(signal.reason);
+    return new Promise<T>((resolve, reject) => {
+      const leave = () => reject(signal.reason);
+      signal.addEventListener('abort', leave, { once: true });
+      shared.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+    });
+  }
+
   async function request<K extends EndpointName>(name: K, ...args: Args<K>): Promise<ResponseOf<K>> {
-    if (SHARED_READS.has(name) && args.length === 0) {
-      const running = sharedReads.get(name);
-      if (running) return running as Promise<ResponseOf<K>>;
-      const started = requestOnce(name, ...args).finally(() => sharedReads.delete(name));
-      sharedReads.set(name, started);
-      return started;
+    if (endpoints[name].method !== 'GET') {
+      // Signing in or out, or saving something, can change what a read says: never hand out an answer asked for before.
+      sharedReads.clear();
+      return requestOnce(name, ...args);
     }
-    return requestOnce(name, ...args);
+    if (!SHARED_READS.has(name)) return requestOnce(name, ...args);
+
+    const signal = (args[0] as LooseInput | undefined)?.signal;
+    let running = sharedReads.get(name);
+    if (!running) {
+      // Started without anybody's signal: one caller leaving must not cancel the answer the others wait for.
+      const started: Promise<unknown> = requestOnce(name, ...([] as unknown as Args<K>)).finally(() => {
+        if (sharedReads.get(name) === started) sharedReads.delete(name);
+      });
+      sharedReads.set(name, started);
+      running = started;
+    }
+    return withOwnSignal(running as Promise<ResponseOf<K>>, signal);
   }
 
   async function requestOnce<K extends EndpointName>(name: K, ...args: Args<K>): Promise<ResponseOf<K>> {

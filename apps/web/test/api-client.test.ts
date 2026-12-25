@@ -274,3 +274,74 @@ describe('api client: shared public reads', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('api client: who is signed in is read once at a time', () => {
+  const who = { user: { id: PRODUCT_ID, name: 'Bu Sri', phone: '6281234567890', isPlatformAdmin: false }, stores: [] };
+
+  /** A fetch whose answers are released by hand, so the calls overlap. */
+  function manualFetch() {
+    const pending: { url: string; method: string; release: (r: Response) => void; signal?: AbortSignal | null }[] = [];
+    const fn = vi.fn<typeof fetch>((url, init) => new Promise<Response>((resolve) => {
+      pending.push({ url: String(url), method: String(init?.method), release: resolve, signal: init?.signal });
+    }));
+    return { fn, pending };
+  }
+  const meCalls = (pending: { url: string }[]) => pending.filter((p) => p.url.endsWith('/v1/me'));
+
+  it('sends one request when the header and the page both ask at once, even if only one passes a signal', async () => {
+    const { fn, pending } = manualFetch();
+    const api = createApiClient({ fetch: fn });
+    const first = api.request('getMe');
+    const second = api.request('getMe', { signal: new AbortController().signal });
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    pending[0]!.release(json(200, who));
+    await expect(Promise.all([first, second])).resolves.toEqual([who, who]);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets each caller cancel on its own without cancelling the other or the request', async () => {
+    const { fn, pending } = manualFetch();
+    const api = createApiClient({ fetch: fn });
+    const leaving = new AbortController();
+    const staying = api.request('getMe');
+    const left = api.request('getMe', { signal: leaving.signal });
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    leaving.abort(new DOMException('gone', 'AbortError'));
+    await expect(left).rejects.toMatchObject({ name: 'AbortError' });
+    expect(pending[0]!.signal?.aborted).toBe(false);
+    pending[0]!.release(json(200, who));
+    await expect(staying).resolves.toEqual(who);
+  });
+
+  it('does not reuse an answer that was asked for before a sign-in, sign-out or save', async () => {
+    const { fn, pending } = manualFetch();
+    const api = createApiClient({ fetch: fn });
+    const before = api.request('getMe');
+    await vi.waitFor(() => expect(meCalls(pending)).toHaveLength(1));
+    const leaving = api.request('logout');
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    const after = api.request('getMe');
+    await vi.waitFor(() => expect(meCalls(pending)).toHaveLength(2));
+    pending[1]!.release(new Response(null, { status: 204 }));
+    pending[0]!.release(json(200, who));
+    pending[2]!.release(json(401, { error: { code: 'perlu_masuk', message: 'Silakan masuk.' } }));
+    await leaving;
+    await expect(before).resolves.toEqual(who);
+    await expect(after).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('shares a failure with everyone waiting, and asks again afterwards', async () => {
+    const { fn, pending } = manualFetch();
+    const api = createApiClient({ fetch: fn });
+    const a = api.request('getMe');
+    const b = api.request('getMe');
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    pending[0]!.release(json(401, { error: { code: 'perlu_masuk', message: 'Silakan masuk.' } }));
+    await expect(a).rejects.toMatchObject({ status: 401 });
+    await expect(b).rejects.toMatchObject({ status: 401 });
+    const again = api.request('getMe');
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    pending[1]!.release(json(200, who));
+    await expect(again).resolves.toEqual(who);
+  });
+});

@@ -1025,3 +1025,14 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
   - Header merchant: temuan baseline (nama toko membungkus) sudah tidak terjadi; tidak ada yang diubah.
 - **UIR-02 dan UIR-03:** dicek ulang dari tangkapan layar 360px (landing, daftar, masuk, katalog toko, keranjang, checkout); tidak ada temuan baru.
 - **Belum bisa dikerjakan tanpa perangkat nyata:** halaman `/offline` dan service worker (UX-05), karena Playwright memblokir service worker.
+
+## Perbaikan `/me` diminta dua kali (25 Des 2026, disetujui PO, PR tersendiri, tanpa API dan tanpa migrasi)
+
+- **Penyebab:** halaman merchant punya dua pembaca "siapa yang masuk": `MerchantShell` (header, dibaca ulang tiap pindah halaman) dan `MerchantStoreProvider` (per halaman). Keduanya memanggil `getMe` hampir bersamaan, jadi tiap halaman memanggil `/me` dua kali.
+- **Perbaikan** (hanya `apps/web/src/lib/api/client.ts`): `getMe` dan `getSupportContact` dibagi satu permintaan selama masih berjalan. Aturan keamanannya:
+  - Permintaan bersama dimulai tanpa signal siapa pun; tiap pemanggil membatalkan dirinya sendiri tanpa membatalkan permintaan atau pemanggil lain.
+  - Jawaban tidak disimpan: begitu permintaan selesai (berhasil atau gagal), pemanggil berikutnya meminta lagi.
+  - Setiap permintaan non-GET (masuk, keluar, ubah profil, simpan apa pun) membuang entri bersama, jadi jawaban yang diminta sebelum masuk/keluar tidak pernah diberikan sesudahnya.
+  - Penanganan 401, `onSessionEnded`, dan autentikasi ulang tidak berubah. Cookie, header, dan isi permintaan sama. Tidak ada perubahan di API, token, atau kebijakan session (aturan 17).
+- **Tes:** `apps/web/test/api-client.test.ts` (4 tes baru: satu permintaan, batal sendiri-sendiri, tidak memakai ulang jawaban lama setelah non-GET, galat dibagi tetapi tidak diingat; penjaga non-GET terbukti merah bila dicabut) dan `apps/web/e2e/me-sekali.spec.ts` (5 tes browser, semuanya gagal di klien lama).
+- **Review keamanan:** lihat bagian review di PR ini.
