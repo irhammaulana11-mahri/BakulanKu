@@ -5,7 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as s from '../../../packages/db/src/schema';
 import { createTestDatabase, type TestDatabase } from '../../../packages/db/test/setup';
 import { buildApp } from '../src/app';
-import { DEVICE_COOKIE, deviceHash, deviceLabel, newDeviceId } from '../src/device';
+import type { FastifyRequest } from 'fastify';
+import { DEVICE_COOKIE, deviceHash, deviceLabel, deviceOfRequest, newDeviceId } from '../src/device';
 import { createOtpService, type OtpDelivery } from '../src/otp';
 import { createTestRedis } from './redis';
 
@@ -46,6 +47,24 @@ describe('deviceHash', () => {
     expect(deviceHash(SECRET, id)).toBe(hash);
     expect(deviceHash('rahasia-lain-yang-juga-panjang-1234567', id)).not.toBe(hash);
     expect(hash).toBe(createHmac('sha256', SECRET).update(`perangkat-sesi:${id}`).digest('hex'));
+  });
+});
+
+describe('the device secret', () => {
+  const request = { headers: {} } as unknown as FastifyRequest;
+  const withEnv = (value: string | undefined, fn: () => void) => {
+    const before = process.env.NODE_ENV;
+    process.env.NODE_ENV = value;
+    try { fn(); } finally { process.env.NODE_ENV = before; }
+  };
+
+  it('refuses to run in production without a secret, so the public dev key is never used there', () => {
+    withEnv('production', () => expect(() => deviceOfRequest(request, undefined)).toThrow(/rahasia perangkat|device secret/i));
+  });
+
+  it('works in production with a secret, and without one outside production', () => {
+    withEnv('production', () => expect(deviceOfRequest(request, 'a-real-secret-of-enough-length-123').hash).toMatch(/^[0-9a-f]{64}$/));
+    withEnv('test', () => expect(deviceOfRequest(request, undefined).hash).toMatch(/^[0-9a-f]{64}$/));
   });
 });
 

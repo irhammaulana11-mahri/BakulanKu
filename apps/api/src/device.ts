@@ -64,6 +64,7 @@ export interface DeviceOfRequest {
 
 /** Reads the device cookie of a sign-in request, or makes a new id when there is none or it is not one of ours. */
 export function deviceOfRequest(request: FastifyRequest, secret: string | undefined): DeviceOfRequest {
+  if (secret === undefined && process.env.NODE_ENV === 'production') throw new Error('The device secret is missing in production');
   const key = secret ?? FALLBACK_SECRET;
   const sent = readCookie(request.headers.cookie, DEVICE_COOKIE);
   const known = sent !== undefined && DEVICE_ID.test(sent);
