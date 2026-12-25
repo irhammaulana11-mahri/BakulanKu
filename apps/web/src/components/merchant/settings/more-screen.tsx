@@ -2,6 +2,7 @@
 
 import { canUse } from '@bakulanku/shared';
 import {
+  ArrowRightLeft,
   BookOpen,
   Calculator,
   ChevronRight,
@@ -92,6 +93,9 @@ export function MoreScreen() {
       : []),
     ...(store.permissions.includes('stok.lihat') && canUse('stock_report', storePlan(store))
       ? [{ href: '/pedagang/laporan-stok', label: 'Laporan stok', description: 'Lihat keluar masuk barang per periode.', icon: PackageSearch }]
+      : []),
+    ...(store.permissions.includes('lapak.kelola') && canUse('multi_stall', storePlan(store))
+      ? [{ href: '/pedagang/transfer-stok', label: 'Stok semua lapak', description: 'Lihat stok tiap lapak dan pindahkan barang antar lapak.', icon: ArrowRightLeft }]
       : []),
     ...(store.permissions.includes('tim.kelola')
       ? [{ href: '/pedagang/tim', label: 'Tim dan absensi', description: 'Catat pekerja dan siapa yang masuk hari ini.', icon: Users }]
