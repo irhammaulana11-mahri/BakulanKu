@@ -200,9 +200,9 @@ describe('over HTTP', () => {
       const res = await app.inject({ method: 'POST', url: '/v1/auth/otp/verify', payload: { phone, code },
         headers: { origin: WEB, cookie: `__Host-bk_session=${dead.token}` }, remoteAddress: '10.6.0.1' });
       expect(res.statusCode).toBe(200);
-      const cookies = [res.headers['set-cookie']].flat().map(String);
-      expect(cookies.at(-1)).toMatch(/__Host-bk_session=[A-Za-z0-9_-]{20,};/);
-      expect(cookies.at(-1)).toContain(`Max-Age=${SESSION_RULES.pembeli.maxHours * 3600}`);
+      const sessionCookies = [res.headers['set-cookie']].flat().map(String).filter((c) => c.startsWith('__Host-bk_session='));
+      expect(sessionCookies.at(-1)).toMatch(/__Host-bk_session=[A-Za-z0-9_-]{20,};/);
+      expect(sessionCookies.at(-1)).toContain(`Max-Age=${SESSION_RULES.pembeli.maxHours * 3600}`);
     } finally { clock.now = T0; }
   });
 

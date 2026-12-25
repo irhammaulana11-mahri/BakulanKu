@@ -58,6 +58,19 @@ describe('signing in', () => {
     expect(JSON.stringify(audit)).not.toContain(PASSWORD);
   });
 
+  it('notes the device the session was made on, and gives the browser a device cookie', async () => {
+    const a = await adminAccount();
+    const res = await app.inject({ method: 'POST', url: LOGIN, remoteAddress: `10.7.0.${++ip}`,
+      headers: { origin: WEB, 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:127.0) Gecko/20100101 Firefox/127.0' },
+      payload: { email: a.email, password: PASSWORD, code: codeAt(a.key) } });
+    expect(res.statusCode, res.body).toBe(200);
+    const names = (res.cookies as { name: string }[]).map((c) => c.name);
+    expect(names).toEqual(expect.arrayContaining(['__Host-bk_session', '__Host-bk_device']));
+    const [session] = await t.owner.db.select().from(s.sessions).where(eq(s.sessions.userId, a.user.id));
+    expect(session).toMatchObject({ deviceLabel: 'Firefox di Windows' });
+    expect(session!.deviceHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it('answers the same for a wrong password, a wrong code and an unknown e-mail', async () => {
     const a = await adminAccount();
     const answers = await Promise.all([

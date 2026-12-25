@@ -10,6 +10,7 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { spendPasswordTime, verifyPassword } from '../admin-password';
 import { recordAudit } from '../audit';
+import { deviceOfRequest } from '../device';
 import { createSession, sessionCookieHeader } from '../session';
 import { matchingStep, type TotpGate } from '../totp';
 import type { Handler } from './auth';
@@ -17,7 +18,7 @@ import { fail } from './errors';
 
 const REFUSED = 'Surel, kata sandi, atau kode salah. Setelah 5 kali salah berturut-turut, akun terkunci 15 menit.';
 
-export function adminLoginHandlers({ db, totp, now }: { db: Database; totp: TotpGate; now: () => Date }): Record<string, Handler> {
+export function adminLoginHandlers({ db, totp, now, deviceSecret }: { db: Database; totp: TotpGate; now: () => Date; deviceSecret?: string }): Record<string, Handler> {
   return {
     'POST /v1/admin/auth/login': async (request, reply) => {
       const { email, password, code } = request.body as z.infer<typeof apiSchema.adminLoginBody>;
@@ -61,8 +62,10 @@ export function adminLoginHandlers({ db, totp, now }: { db: Database; totp: Totp
 
       await totp.passed(userId);
       // The authenticator code was part of this request: the session starts with the second factor proven.
-      const { token, user, maxAgeSeconds } = await createSession(db, userId, moment, { totpAt: moment });
+      const device = deviceOfRequest(request, deviceSecret);
+      const { token, user, maxAgeSeconds } = await createSession(db, userId, moment, { totpAt: moment }, device);
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
+      if (device.setCookie) reply.header('set-cookie', device.setCookie);
       return { user: { id: user.id, name: user.name, phone: user.phone, isPlatformAdmin: user.isPlatformAdmin } };
     },
   };

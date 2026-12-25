@@ -8,6 +8,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { OtpRateLimitedError, type OtpDelivery, type OtpService } from '../otp';
+import { deviceOfRequest } from '../device';
 import { createSession, markReauthenticated, revokeAllSessions, revokeSession, sessionCookieHeader, type SessionUser } from '../session';
 import { recordAudit } from '../audit';
 import { planOfStore } from '../store-plan';
@@ -86,7 +87,7 @@ const isOwner = async (db: Database, userId: string) => (await withContext(db, {
 const isAdminNumber = async (db: Database, phone: string) =>
   (await db.execute(sql`select nomor_admin_platform(${phone}) as admin`)).rows[0]?.admin === true;
 
-export function authHandlers({ db, otp, now }: Services): Record<string, Handler> {
+export function authHandlers({ db, otp, now, deviceSecret }: Services): Record<string, Handler> {
   return {
     'POST /v1/auth/otp/request': async (request, reply) => {
       const { phone } = request.body as z.infer<typeof apiSchema.otpRequestBody>;
@@ -108,8 +109,10 @@ export function authHandlers({ db, otp, now }: Services): Record<string, Handler
       // Never a session for an admin from a WhatsApp code, even for a code that was sent before this rule: same answer as an expired code.
       if (await isAdminNumber(db, phone)) return codeRefused(reply, { ok: false, reason: 'kode_tidak_berlaku' });
       const found = await db.execute(sql`select auth_cari_atau_buat_pengguna(${phone}, ${NEW_USER_NAME}) as id`);
-      const { token, user, maxAgeSeconds } = await createSession(db, found.rows[0]!.id as string, (now ?? (() => new Date()))());
+      const device = deviceOfRequest(request, deviceSecret);
+      const { token, user, maxAgeSeconds } = await createSession(db, found.rows[0]!.id as string, (now ?? (() => new Date()))(), {}, device);
       reply.header('set-cookie', sessionCookieHeader(token, maxAgeSeconds));
+      if (device.setCookie) reply.header('set-cookie', device.setCookie);
       return { user: toUser(user) };
     },
 
