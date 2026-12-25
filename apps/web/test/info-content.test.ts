@@ -75,6 +75,15 @@ describe('privacy policy', () => {
     expect(pendingFacts().map((f) => f.name)).not.toContain('wazapServerLocation');
   });
 
+  it('describes the device cookie: what it is for, how long it lasts, and that only a scrambled form and a label are kept', () => {
+    expect(body).not.toContain('satu cookie sesi');
+    expect(body).toMatch(/Cookie perangkat dipasang saat Anda masuk/);
+    expect(body).toContain('1 tahun');
+    expect(body).toMatch(/bentuk acak/);
+    expect(body).toMatch(/tidak menyimpan alamat IP/);
+    expect(body).toMatch(/perangkat baru/);
+  });
+
   it('explains every data subject right the brief asks for', () => {
     for (const right of ['melihat', 'memperbaiki', 'menghapus', 'menarik persetujuan']) expect(body.toLowerCase()).toContain(right);
   });

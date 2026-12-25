@@ -82,6 +82,10 @@ export const privacyPage: InfoPageContent = {
           <List>
             <Item>Sesi masuk, supaya Anda tidak perlu memasukkan kode setiap kali membuka aplikasi.</Item>
             <Item>
+              Perangkat tempat Anda masuk: tanda pengenal perangkat dalam bentuk acak (hash) dan nama singkat seperti "Chrome di
+              Android". Kami tidak menyimpan alamat IP atau keterangan peramban yang lengkap untuk ini.
+            </Item>
+            <Item>
               Jejak audit: siapa melakukan apa dan kapan, untuk transaksi uang dan aksi penting seperti pembatalan, ganti
               rekening, dan akses admin. Percobaan yang ditolak juga dicatat.
             </Item>
@@ -208,8 +212,14 @@ export const privacyPage: InfoPageContent = {
       body: (
         <>
           <P>
-            BakulanKu memakai satu cookie sesi supaya Anda tetap masuk. Lamanya mengikuti peran Anda di BakulanKu dan lebih
-            singkat bila Anda lama tidak aktif; rinciannya ada di tabel masa simpan data.
+            BakulanKu memakai dua cookie. Cookie sesi membuat Anda tetap masuk. Lamanya mengikuti peran Anda di BakulanKu dan
+            lebih singkat bila Anda lama tidak aktif; rinciannya ada di tabel masa simpan data.
+          </P>
+          <P>
+            Cookie perangkat dipasang saat Anda masuk, supaya BakulanKu bisa mengenali HP atau komputer yang sama dan memberi
+            tahu pemilik toko bila ada masuk dari perangkat baru. Cookie ini berisi kode acak, bukan data pribadi, dan berlaku
+            1 tahun. Di server hanya disimpan bentuk acaknya (hash), bukan kodenya. Cookie ini tidak dipakai untuk iklan atau
+            melacak Anda di situs lain.
           </P>
           <P>
             Situs juga bisa menyimpan halaman dan isi keranjang di HP Anda, supaya tetap jalan saat sinyal lemah. Kami tidak
