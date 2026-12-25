@@ -107,8 +107,9 @@ test('an expense paid by transfer or QRIS says so, and one paid in cash sends no
   const calls = await mockApi(page, merchantRoutes({
     [`POST ${storePath('/expenses')}`]: (request) => {
       const body = request.postDataJSON() as { category: string; amount: number; channel?: string };
+      // The app's day is Jakarta's; UTC's differs from it between 00:00 and 07:00 WIB.
       return { status: 201, body: apiSchema.expense.parse({
-        id: '00000000-0000-4000-8000-0000000000e1', category: body.category, amount: body.amount, note: null, date: new Date().toISOString().slice(0, 10),
+        id: '00000000-0000-4000-8000-0000000000e1', category: body.category, amount: body.amount, note: null, date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()),
         channel: body.channel ?? 'tunai', voidedAt: null, createdAt: new Date().toISOString(),
       }) };
     },
