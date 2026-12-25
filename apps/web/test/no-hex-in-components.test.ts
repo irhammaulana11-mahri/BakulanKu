@@ -76,5 +76,6 @@ describe('design tokens', () => {
 
     const offenses = files.flatMap(findHexOffenses);
     expect(offenses, offenses.join('\n')).toEqual([]);
-  });
+    // Reads every source file: well under a second alone, but the local gate runs it beside other heavy work.
+  }, 30_000);
 });
