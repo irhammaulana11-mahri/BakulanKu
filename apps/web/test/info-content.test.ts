@@ -98,6 +98,14 @@ describe('privacy policy', () => {
     expect(body).not.toContain('Cookie ini berlaku 30 hari');
   });
 
+  it('says how long a finished session row, with its device hash and label, is kept, as the nightly cleanup really does', () => {
+    expect(body).toContain('Catatan sesi yang sudah berakhir');
+    expect(body).toMatch(/30 hari setelah sesi berakhir atau Anda keluar/);
+    expect(body).toMatch(/tanda perangkat/);
+    const cleanup = readFileSync(path.resolve(import.meta.dirname, '../../../packages/db/migrations/0009_pembersihan_data.sql'), 'utf8');
+    expect(cleanup).toMatch(/DELETE FROM sesi WHERE[^;]*interval '30 days'/);
+  });
+
   it('states the order limit per phone number the API really uses', () => {
     const gate = readFileSync(path.resolve(import.meta.dirname, '../../api/src/order-gate.ts'), 'utf8');
     const perHour = /ORDERS_PER_PHONE_PER_HOUR = (\d+)/.exec(gate)![1];

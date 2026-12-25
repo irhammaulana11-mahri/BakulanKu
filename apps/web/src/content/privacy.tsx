@@ -241,6 +241,10 @@ export const privacyPage: InfoPageContent = {
             ['Sesi masuk karyawan', sessionText('karyawan')],
             ['Sesi masuk admin platform', sessionText('admin')],
             [
+              'Catatan sesi yang sudah berakhir',
+              'Baris sesi beserta tanda perangkat (hash dan nama singkat) dihapus otomatis tiap malam, 30 hari setelah sesi berakhir atau Anda keluar.',
+            ],
+            [
               'Pesanan dan buku kas',
               <>
                 Catatan uang tidak bisa diubah atau dihapus; koreksi dicatat sebagai transaksi baru. Masa simpan:{' '}

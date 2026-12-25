@@ -23,6 +23,28 @@ describe('the nightly cleanup', () => {
   });
 });
 
+describe('the nightly cleanup of session rows', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
+  it('removes a session row, with its device hash and label, 30 days after it ended, and keeps newer and live ones', async () => {
+    const user = await createUser(t.owner.db, 'Perangkat');
+    const row = (tokenHash: string, expiresAt: Date, revokedAt: Date | null = null) => ({
+      userId: user.id, tokenHash, expiresAt, revokedAt, policy: 'pemilik' as const, deviceHash: `hash-${tokenHash}`, deviceLabel: 'Chrome di Android',
+    });
+    await t.owner.db.insert(s.sessions).values([
+      row('lewat-31-hari', daysAgo(31)),
+      row('keluar-31-hari', new Date(Date.now() + 5 * 86_400_000), daysAgo(31)),
+      row('lewat-29-hari', daysAgo(29)),
+      row('keluar-29-hari', new Date(Date.now() + 5 * 86_400_000), daysAgo(29)),
+      row('masih-hidup', new Date(Date.now() + 5 * 86_400_000)),
+    ]);
+    const task = scheduledTasks(t.app.db, { sender: { provider: 'test', sendText: async () => ({ messageId: 'x' }) } as never, webUrl: 'https://x.id' }, () => {}).bersihkan_data!;
+    await task.run();
+    const left = (await t.owner.db.select({ hash: s.sessions.tokenHash }).from(s.sessions)).map((r) => r.hash).sort();
+    expect(left).toEqual(['keluar-29-hari', 'lewat-29-hari', 'masih-hidup']);
+  });
+});
+
 describe('a task that fails', () => {
   it('logs what broke without the values the query carried', async () => {
     const error = await t.app.db.execute(sql`select ${'+6281234567890'}::int`).then(() => undefined, (e: unknown) => e);
