@@ -35,6 +35,8 @@ test('nothing is shown when no goods run low, and an employee who may not see st
   await page.goto('/pedagang/dashboard');
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard Lapak' })).toBeVisible();
   await expect(page.getByText(/barang habis|hampir habis/)).toHaveCount(0);
+  // The first dashboard may still have a request in flight; it must not be counted as the employee's.
+  await page.waitForLoadState('networkidle');
 
   const calls = await mockApi(page, merchantRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat']), [`GET ${URL}`]: () => LOW, ...dashboard }));
   await page.goto('/pedagang/dashboard');
