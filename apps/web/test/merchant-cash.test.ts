@@ -57,6 +57,12 @@ describe('expense form validation and payload', () => {
     expect(future.date).toBeDefined();
   });
 
+  it('sends the channel only when the money did not come from the drawer', () => {
+    const values = { category: 'listrik_air' as const, amount: 80_000, note: '', date: today };
+    expect(apiSchema.expenseBody.parse(buildExpenseBody({ ...values, channel: 'tunai' }, today))).toEqual({ category: 'listrik_air', amount: 80_000 });
+    expect(apiSchema.expenseBody.parse(buildExpenseBody({ ...values, channel: 'non_tunai' }, today))).toEqual({ category: 'listrik_air', amount: 80_000, channel: 'non_tunai' });
+  });
+
   it('builds a strict createExpense payload and omits date when matching today', () => {
     const values = { category: 'retribusi' as const, amount: 5_000, note: '  Retribusi pasar  ', date: today };
     expect(validateExpenseForm(values, today)).toEqual({});

@@ -66,11 +66,19 @@ export function formatCashDate(isoDate: string): string {
   }).format(new Date(Date.UTC(y!, m! - 1, d!)));
 }
 
+export type ExpenseChannel = 'tunai' | 'non_tunai';
+export const EXPENSE_CHANNEL_OPTIONS: readonly { value: ExpenseChannel; label: string; hint: string }[] = [
+  { value: 'tunai', label: 'Uang tunai', hint: 'Diambil dari laci' },
+  { value: 'non_tunai', label: 'Transfer atau QRIS', hint: 'Tidak mengurangi uang di laci' },
+];
+
 export interface ExpenseFormValues {
   category: ExpenseCategory | '';
   amount: number | null;
   note: string;
   date: string;
+  /** Where the money came from; left out of the request when it is cash, the server's default. */
+  channel?: ExpenseChannel;
 }
 
 export type ExpenseFormErrors = Partial<Record<'category' | 'amount' | 'note' | 'date', string>>;
@@ -95,6 +103,7 @@ export function buildExpenseBody(values: ExpenseFormValues, today: string = toda
     amount: values.amount,
     ...(note ? { note } : {}),
     ...(includeDate ? { date: values.date } : {}),
+    ...(values.channel === 'non_tunai' ? { channel: 'non_tunai' as const } : {}),
   };
 }
 

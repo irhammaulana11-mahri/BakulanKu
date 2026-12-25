@@ -10,6 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, newIdempotencyKey } from '@/lib/api';
 import {
   EXPENSE_CATEGORY_OPTIONS,
+  EXPENSE_CHANNEL_OPTIONS,
   buildExpenseBody,
   todayIsoDate,
   validateExpenseForm,
@@ -49,6 +50,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
     amount: null,
     note: '',
     date: defaultDate,
+    channel: 'tunai',
   });
   const [errors, setErrors] = useState<ExpenseFormErrors>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -58,7 +60,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
   useEffect(() => {
     if (open) {
       idempotencyKeyRef.current = null;
-      setForm({ category: '', amount: null, note: '', date: defaultDate });
+      setForm({ category: '', amount: null, note: '', date: defaultDate, channel: 'tunai' });
       setErrors({});
       setSubmitError(null);
     }
@@ -69,7 +71,7 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => {
       const next = { ...prev };
-      delete next[key];
+      delete next[key as keyof ExpenseFormErrors];
       return next;
     });
     setSubmitError(null);
@@ -167,6 +169,38 @@ export function ExpenseSheet({ open, onOpenChange, storeId, defaultDate, onCreat
             })}
           </div>
           <FieldError>{errors.category}</FieldError>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-bold text-foreground">Dibayar dari</legend>
+          <div className="grid grid-cols-2 gap-2.5">
+            {EXPENSE_CHANNEL_OPTIONS.map(({ value, label, hint }) => {
+              const selected = form.channel === value;
+              return (
+                <label
+                  key={value}
+                  className={cn(
+                    'relative flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 text-sm transition-colors',
+                    'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                    selected
+                      ? 'border-primary bg-primary-soft/80 text-primary-strong shadow-xs'
+                      : 'border-border bg-surface/60 text-foreground hover:bg-card',
+                  )}
+                >
+                  <span className="font-bold">{label}</span>
+                  <span className="text-xs text-muted-foreground">{hint}</span>
+                  <input
+                    type="radio"
+                    name="expense-channel"
+                    value={value}
+                    checked={selected}
+                    onChange={() => update('channel', value)}
+                    className="absolute inset-0 cursor-pointer appearance-none rounded-xl opacity-0"
+                  />
+                </label>
+              );
+            })}
+          </div>
         </fieldset>
 
         <RupiahField

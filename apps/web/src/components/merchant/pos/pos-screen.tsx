@@ -27,6 +27,7 @@ import { PosBillDetail } from './pos-bill-detail';
 import { PosBillCatalogSheet, PosSaveToBillSheet } from './pos-bill-modals';
 import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
+import { ShiftCard } from './shift-card';
 
 function priceLabel(product: Product) {
   const units = sellableUnits(product);
@@ -992,6 +993,8 @@ export function PosScreen() {
           );
         })}
       </div>
+
+      <ShiftCard />
 
       <NoticeBadge message={billNotice} onDismiss={() => setBillNotice('')} />
 
