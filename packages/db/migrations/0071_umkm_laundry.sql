@@ -9,3 +9,7 @@ ALTER TABLE "produk" ADD CONSTRAINT "bahan_baku_tanpa_estimasi" CHECK (NOT "baha
 ALTER TABLE "pesanan" ADD COLUMN IF NOT EXISTS "jumlah_potong" integer;
 --> statement-breakpoint
 ALTER TABLE "pesanan" ADD CONSTRAINT "pesanan_jumlah_potong_range" CHECK ("jumlah_potong" IS NULL OR "jumlah_potong" BETWEEN 1 AND 9999);
+--> statement-breakpoint
+GRANT UPDATE (estimasi_jam) ON produk TO bakulanku_app;
+--> statement-breakpoint
+GRANT UPDATE (jumlah_potong) ON pesanan TO bakulanku_app;
