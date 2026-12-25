@@ -1059,3 +1059,12 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Permintaan PO: satu sesi aktif untuk admin dan karyawan/kasir; pemilik boleh beberapa perangkat dengan daftar perangkat aktif yang bisa diakhiri; pemberitahuan WhatsApp ke pemilik saat ada masuk dari perangkat baru.
 - Rencana: `docs/superpowers/plans/2026-12-25-sesi-perangkat.md`. Empat tahap, masing-masing PR sendiri dengan review keamanan: (1) migrasi 0070 + cookie perangkat tanpa perubahan perilaku, (2) satu sesi aktif, (3) daftar dan akhiri perangkat (satu-satunya yang menyentuh kontrak OpenAPI), (4) pemberitahuan WhatsApp (jenis pesan baru `keamanan`). Urutan yang disarankan: 1, 3, 2, 4.
 - Belum ada kode yang berubah. PO menyetujui rencana dan jawaban bawaan 7 pertanyaan, termasuk cookie perangkat `__Host-bk_device` dan penyimpanan label perangkat saja tanpa alamat IP. Tahap 1 (migrasi 0070) tetap menunggu persetujuan skema PO sendiri sebelum dikerjakan.
+
+## Sesi per perangkat, Tahap 1 (25 Des 2026, branch `feat/sesi-perangkat-1`)
+
+- Disetujui PO: "mulai Tahap 1 migrasi 0070". Tanpa perubahan perilaku: tidak ada sesi yang dibatasi atau diakhiri.
+- Migrasi `0070_sesi_perangkat.sql`: kolom `sesi.perangkat_hash`, `perangkat_label`, `dicabut_alasan` (semua boleh kosong, sesi lama tetap berlaku), CHECK alasan dan panjang label, indeks `(user_id, perangkat_hash)`. Role aplikasi hanya boleh UPDATE `dicabut_alasan`; hash dan label hanya bisa diisi saat INSERT.
+- Kode: `apps/api/src/device.ts` (cookie `__Host-bk_device`, 1 tahun, HttpOnly, Secure, SameSite=Lax; hash HMAC dengan `ORDER_SECRET`; label dari daftar kata tetap, tidak pernah menyalin User-Agent), `createSession` menerima perangkat, dipasang di `POST /v1/auth/otp/verify` dan login admin. Alamat IP dan User-Agent mentah tidak disimpan maupun dicatat.
+- Teks: kebijakan privasi menyebut dua cookie, cookie perangkat (1 tahun, hanya hash disimpan), dan data perangkat di daftar "Yang tercatat otomatis".
+- Tes: `packages/db/test/sesi-perangkat.test.ts`, `apps/api/test/device-cookie.test.ts`, tambahan di `admin-login.test.ts` dan `info-content.test.ts`. Satu tes lama (`session-policy`) disempitkan ke cookie sesi karena respons kini juga membawa cookie perangkat.
+- **Server:** migrasi 0070 perlu `update.sh` (backup otomatis), dan menunggu persetujuan PO.
