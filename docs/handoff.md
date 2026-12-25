@@ -1123,3 +1123,12 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Perbaikan: hanya `Refused` yang dijawab di sana (lalu `return null`); error lain dilempar ke error handler Fastify. Tanpa perubahan skema, kontrak, atau auth.
 - Tes baru `apps/api/test/stalls-best-sellers-error.test.ts`: gagal pada satu lapak memberi 500 untuk laporan dan ekspornya, periode terbalik tetap 400, dan sesudahnya laporan normal 200.
 - DA-BE-002 (estimasi selesai laundry) belum dikerjakan; menunggu keputusan PO soal penanda waktu manual atau otomatis.
+
+## Perbaikan DA-BE-002: estimasi selesai laundry mengikuti isi pesanan (26 Des 2026, branch `fix/laundry-pickup-auto`, migrasi 0072)
+
+- Temuan audit lanjutan (`docs/audit/follow-up-2026-12-26-claude/FINDINGS.md`): `pickupAt` laundry dihitung sekali saat dibuat, lalu basi setelah isi bill atau jawaban konfirmasi berubah; tidak ada penanda antara waktu dari pembeli dan waktu hitungan aplikasi. Opsi kolom penanda dipilih PO (26 Des 2026).
+- Skema (`0072_waktu_ambil_otomatis.sql`, disetujui PO): `pesanan.waktu_ambil_otomatis boolean NOT NULL DEFAULT false`, constraint `pesanan_waktu_ambil_otomatis_ada` (otomatis hanya bila `waktu_ambil` terisi), `GRANT UPDATE (waktu_ambil_otomatis)`. Baris lama = diminta pembeli (tidak dihitung ulang). **Belum dijalankan di server.**
+- Aturan: `nextReadyAt` (`packages/shared/src/laundry.ts`): waktu dari pembeli tidak pernah disentuh; waktu hitungan aplikasi dihitung ulang dari durasi terpanjang baris yang masih berlaku, atau dihapus bila tidak ada layanan berdurasi.
+- API: pesanan online, Kasir, dan bill menandai waktu hitungan sebagai otomatis saat dibuat. Bill menghitung ulang di `recomputeBillTotal` (tambah, batal, bayar), dihitung dari waktu bill dibuat. Konfirmasi harga pesanan online menghitung ulang dari jawaban pedagang (tersedia dan diganti, bukan habis), dihitung dari waktu konfirmasi.
+- Batas yang diketahui: durasi dibaca dari produk saat ini (bukan salinan di baris pesanan), dan barang pengganti yang masih menunggu persetujuan pembeli ikut dihitung.
+- Tes baru: `apps/api/test/laundry-ready-at.test.ts` (5, merah dulu lalu hijau) dan `nextReadyAt` di `packages/shared/test/laundry.test.ts`. Checklist deploy diganti nama menjadi `docs/deploy-migrasi-0069-0072.md`.

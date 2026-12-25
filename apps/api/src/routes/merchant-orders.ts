@@ -5,7 +5,7 @@
 import { randomInt } from 'node:crypto';
 import { schema as s, type Transaction } from '@bakulanku/db';
 import {
-  acceptedStatus, canTransition, directAcceptBlockers, estimateReadyAt, formatStock, hasPermission, orderCancelledMessage, orderReceivedMessage, parseQuantity,
+  acceptedStatus, canTransition, directAcceptBlockers, formatStock, hasPermission, nextReadyAt, orderCancelledMessage, orderReceivedMessage, parseQuantity,
   parseStock, paymentAcceptedMessage, paymentRefusedMessage, priceLine, readyForDeliveryMessage, readyForPickupMessage, STOCK_RESERVING_STATUSES,
   sumRupiah, toBaseQuantity, totalConfirmedMessage,
   PICKUP_CODE_LENGTH, type apiSchema, type OrderStatus, type TransitionFacts,
@@ -244,11 +244,13 @@ async function confirmPrice(tx: Transaction, storeId: string, today: string, ord
     }
     await set(item, { status: answer.status, finalQuantity: '0', finalSubtotal: 0 });
   }
-  const autoPickupAt = order.pickupAt === null ? estimateReadyAt(nowTime, durations) : null;
-  if (body.itemPieceCount !== undefined || autoPickupAt !== null) {
+  // Only lines the merchant has, or offers instead, count; a time the buyer asked for stays, one the app worked out follows the answer.
+  const ready = nextReadyAt({ at: order.pickupAt, auto: order.pickupAtAuto }, nowTime, durations);
+  const readyChanged = ready.at?.getTime() !== order.pickupAt?.getTime() || ready.auto !== order.pickupAtAuto;
+  if (body.itemPieceCount !== undefined || readyChanged) {
     await tx.update(s.orders).set({
       ...(body.itemPieceCount !== undefined ? { itemPieceCount: body.itemPieceCount } : {}),
-      ...(autoPickupAt !== null ? { pickupAt: autoPickupAt } : {}),
+      ...(readyChanged ? { pickupAt: ready.at, pickupAtAuto: ready.auto } : {}),
     }).where(eq(s.orders.id, order.id));
   }
   await settle(tx, order);

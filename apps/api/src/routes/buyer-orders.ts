@@ -253,7 +253,7 @@ export function buyerOrderHandlers({ db, gate, otp, now, notify, webUrl }: Buyer
 
           const [created] = await tx.insert(s.orders).values({
             storeId: store.id, buyerUserId: request.session?.user.id, buyerName: body.buyerName,
-            buyerPhone: body.buyerPhone, source: body.source, paymentMethod: body.paymentMethod, pickupAt, note: body.note,
+            buyerPhone: body.buyerPhone, source: body.source, paymentMethod: body.paymentMethod, pickupAt, pickupAtAuto: explicitPickupAt === null && pickupAt !== null, note: body.note,
             deliveryMethod: body.delivery.method,
             deliveryAddress: body.delivery.method === 'kirim' ? body.delivery.address! : null,
             deliveryLatitude: body.delivery.method === 'kirim' ? body.delivery.latitude!.toFixed(6) : null,

@@ -27,6 +27,23 @@ export function estimateReadyAt(
   return new Date(baseTime.getTime() + maxHours * 3_600_000);
 }
 
+/** A ready time and whether the app worked it out (true) or the buyer asked for it (false). */
+export interface ReadyEstimate { at: Date | null; auto: boolean }
+
+/**
+ * The ready time after the lines of an order changed. A time the buyer asked for is never touched; one the app worked out is worked out
+ * again from the lines that still stand, and is dropped when none of them is a timed service.
+ */
+export function nextReadyAt(
+  current: ReadyEstimate,
+  anchor: Date,
+  durationHours: readonly (number | null | undefined)[],
+): ReadyEstimate {
+  if (current.at !== null && !current.auto) return current;
+  const at = estimateReadyAt(anchor, durationHours);
+  return at === null ? { at: null, auto: false } : { at, auto: true };
+}
+
 /** Formats a service duration in hours into a concise Indonesian label (e.g. "6 jam", "3 hari"). */
 export function formatDurationHours(hours: number | null | undefined): string | null {
   if (typeof hours !== 'number' || !Number.isFinite(hours) || hours <= 0) return null;

@@ -404,6 +404,8 @@ export const orders = pgTable('pesanan', {
   status: orderStatus('status').notNull().default('baru'),
   paymentMethod: paymentMethod('metode_bayar').notNull().default('bayar_saat_ambil'),
   pickupAt: at('waktu_ambil'),
+  /** True when the app worked the pickup time out from the service durations; false when the buyer asked for it. */
+  pickupAtAuto: boolean('waktu_ambil_otomatis').notNull().default(false),
   /** Migration 0070: optional piece count (e.g. clothing items in a laundry order). */
   itemPieceCount: integer('jumlah_potong'),
   note: text('catatan'),
@@ -448,6 +450,7 @@ export const orders = pgTable('pesanan', {
   check('kode_ambil_4_angka', sql`${t.pickupCode} ~ '^[0-9]{4}$'`),
   check('total_tidak_negatif', sql`${t.estimatedTotal} >= 0 AND (${t.finalTotal} IS NULL OR ${t.finalTotal} >= 0)`),
   check('total_final_wajib', sql`${t.status} IN ('baru', 'dibatalkan') OR ${t.finalTotal} IS NOT NULL`),
+  check('pesanan_waktu_ambil_otomatis_ada', sql`NOT ${t.pickupAtAuto} OR ${t.pickupAt} IS NOT NULL`),
   check('pesanan_jumlah_potong_range', sql`${t.itemPieceCount} IS NULL OR ${t.itemPieceCount} BETWEEN 1 AND 9999`),
 ]);
 

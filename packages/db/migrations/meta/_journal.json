@@ -505,6 +505,13 @@
       "when": 1799159820972,
       "tag": "0071_umkm_laundry",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1799159821972,
+      "tag": "0072_waktu_ambil_otomatis",
+      "breakpoints": true
     }
   ]
 }

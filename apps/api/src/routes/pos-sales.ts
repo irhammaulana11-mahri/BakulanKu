@@ -261,7 +261,7 @@ export function posSaleHandlers(deps: StoreDeps): Record<string, Handler> {
         const pickupAt = estimateReadyAt(now, lines.map((l) => l.serviceDurationHours));
         const [order] = await tx.insert(s.orders).values({
           storeId: store.storeId, buyerName: WALK_IN_BUYER, buyerPhone: '-', source: 'kasir', status: 'selesai',
-          pickupAt, itemPieceCount: body.itemPieceCount ?? null,
+          pickupAt, pickupAtAuto: pickupAt !== null, itemPieceCount: body.itemPieceCount ?? null,
           estimatedTotal: total, finalTotal: total, trackingTokenHash: hashSessionToken(crypto.randomUUID()),
           idempotencyKey: key, createdAt: now, completedAt: now, updatedAt: now,
         }).returning();

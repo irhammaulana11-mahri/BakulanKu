@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  estimateReadyAt,
+  estimateReadyAt, nextReadyAt,
   formatDurationHours,
   GOODS_CATEGORIES,
   LAUNDRY_DURATION_PRESETS,
@@ -37,5 +37,27 @@ describe('laundry helpers', () => {
     expect(formatDurationHours(24)).toBe('1 hari');
     expect(formatDurationHours(72)).toBe('3 hari');
     expect(formatDurationHours(30)).toBe('30 jam');
+  });
+});
+
+describe('nextReadyAt', () => {
+  const anchor = new Date('2026-12-10T05:00:00Z');
+  const hoursAfter = (hours: number) => new Date(anchor.getTime() + hours * 3_600_000);
+
+  it('recomputes an estimate that was worked out by the app, from the longest active service', () => {
+    const earlier = { at: hoursAfter(6), auto: true };
+    expect(nextReadyAt(earlier, anchor, [6, 72])).toEqual({ at: hoursAfter(72), auto: true });
+    expect(nextReadyAt({ at: hoursAfter(72), auto: true }, anchor, [6])).toEqual({ at: hoursAfter(6), auto: true });
+  });
+
+  it('never touches a time the buyer asked for', () => {
+    const asked = { at: hoursAfter(2), auto: false };
+    expect(nextReadyAt(asked, anchor, [72])).toEqual(asked);
+    expect(nextReadyAt(asked, anchor, [])).toEqual(asked);
+  });
+
+  it('starts an estimate when there was none, and drops it when no laundry service is left', () => {
+    expect(nextReadyAt({ at: null, auto: false }, anchor, [24])).toEqual({ at: hoursAfter(24), auto: true });
+    expect(nextReadyAt({ at: hoursAfter(24), auto: true }, anchor, [null, undefined])).toEqual({ at: null, auto: false });
   });
 });

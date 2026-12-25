@@ -3,7 +3,7 @@
  * of that moment; nothing is paid or booked in the cash book until the bill is paid.
  */
 import { schema as s, storeCanTakeOrder, type Transaction } from '@bakulanku/db';
-import { estimateReadyAt, MAX_OPEN_BILLS, parseQuantity, sumRupiah, type apiSchema } from '@bakulanku/shared';
+import { estimateReadyAt, MAX_OPEN_BILLS, nextReadyAt, parseQuantity, sumRupiah, type apiSchema } from '@bakulanku/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -39,10 +39,14 @@ export async function lockBill(tx: Transaction, storeId: string, orderId: string
  * may not update `total_perkiraan` (no column grant), so the estimate stays at the first batch until a migration grants it.
  */
 export async function recomputeBillTotal(tx: Transaction, orderId: string) {
-  const rows = await tx.select({ subtotal: s.orderItems.finalSubtotal }).from(s.orderItems)
+  const rows = await tx.select({ subtotal: s.orderItems.finalSubtotal, hours: s.products.serviceDurationHours }).from(s.orderItems)
+    .leftJoin(s.products, and(eq(s.products.id, s.orderItems.productId), eq(s.products.storeId, s.orderItems.storeId)))
     .where(and(eq(s.orderItems.orderId, orderId), eq(s.orderItems.status, 'tersedia')));
   const total = sumRupiah(rows.map((r) => r.subtotal ?? 0));
-  await tx.update(s.orders).set({ finalTotal: total, updatedAt: new Date() }).where(eq(s.orders.id, orderId));
+  const [order] = await tx.select({ at: s.orders.pickupAt, auto: s.orders.pickupAtAuto, createdAt: s.orders.createdAt }).from(s.orders).where(eq(s.orders.id, orderId));
+  // The ready time follows the lines that stand, counted from when the laundry was taken in; a time the buyer asked for stays.
+  const ready = nextReadyAt({ at: order!.at, auto: order!.auto }, order!.createdAt, rows.map((r) => r.hours));
+  await tx.update(s.orders).set({ finalTotal: total, pickupAt: ready.at, pickupAtAuto: ready.auto, updatedAt: new Date() }).where(eq(s.orders.id, orderId));
   return total;
 }
 
@@ -162,7 +166,7 @@ export function posBillHandlers(deps: StoreDeps): Record<string, Handler> {
         // The database wants a final total on any order that is not new; it is kept equal to the estimate while the bill is open.
         const [order] = await tx.insert(s.orders).values({
           storeId: store.storeId, buyerName: body.buyerName, buyerPhone: '-', source: 'kasir', status: 'bill_terbuka',
-          pickupAt, itemPieceCount: body.itemPieceCount ?? null,
+          pickupAt, pickupAtAuto: pickupAt !== null, itemPieceCount: body.itemPieceCount ?? null,
           estimatedTotal: total, finalTotal: total, trackingTokenHash: hashSessionToken(crypto.randomUUID()),
           idempotencyKey: key, createdAt: now, updatedAt: now,
         }).returning();
