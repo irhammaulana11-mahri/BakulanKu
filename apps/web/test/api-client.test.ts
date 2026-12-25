@@ -57,7 +57,7 @@ describe('api client: requests', () => {
 
   it('sends the Idempotency-Key the caller chose, so a retry reuses it', async () => {
     const created = {
-      id: PRODUCT_ID, category: 'kulakan', amount: 50000, note: null, date: '2026-12-07',
+      id: PRODUCT_ID, category: 'kulakan', amount: 50000, note: null, date: '2026-12-07', channel: 'tunai',
       voidedAt: null, createdAt: '2026-12-07T01:00:00.000Z',
     };
     const fetch = fakeFetch(new TypeError('Failed to fetch'), json(201, created));

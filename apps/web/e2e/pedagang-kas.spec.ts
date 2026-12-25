@@ -78,6 +78,7 @@ const EXPENSES = {
       amount: 25_000,
       note: 'Beli kantong plastik & es',
       date: TODAY,
+      channel: 'tunai' as const,
       voidedAt: null,
       createdAt: `${TODAY}T01:30:00.000Z`,
     },
@@ -118,6 +119,7 @@ test.describe('merchant cash book & expenses (T26)', () => {
           amount: body.amount,
           note: body.note ?? null,
           date: body.date ?? TODAY,
+          channel: body.channel ?? 'tunai',
           voidedAt: null,
           createdAt: `${TODAY}T03:00:00.000Z`,
         };

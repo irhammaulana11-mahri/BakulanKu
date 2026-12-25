@@ -12,6 +12,9 @@ export const MANUAL_EXPENSE_CATEGORIES = ['kulakan', 'transport', 'retribusi', '
 export const PAY_KINDS = ['harian', 'mingguan', 'bulanan', 'bagi_hasil'] as const;
 export const PAYSLIP_STATUSES = ['dibayar', 'dibatalkan'] as const;
 export const PAYSLIP_LINE_KINDS = ['bonus', 'lembur', 'potongan'] as const;
+/** Where the money for an expense came from: the drawer (`tunai`) or a transfer or QRIS (`non_tunai`). Only the first one empties the drawer. */
+export const EXPENSE_CHANNELS = ['tunai', 'non_tunai'] as const;
+export const SHIFT_STATUSES = ['buka', 'tutup'] as const;
 export const CASH_DIRECTIONS = ['masuk', 'keluar'] as const;
 export const CASH_SOURCES = ['pesanan', 'kasir', 'pengeluaran', 'bayar_bon', 'koreksi'] as const;
 /** What a product photo may be: the app shrinks it on the phone, the server refuses anything else (bytes, not only the name). */

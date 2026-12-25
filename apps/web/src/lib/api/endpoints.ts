@@ -368,6 +368,10 @@ export const endpoints = {
   countStockTake: { method: 'PATCH', path: `${M}/stock-takes/:stockTakeId/counts`, params: s.params.storeStockTake, body: s.stockTakeCountBody, response: s.stockTake },
   finishStockTake: { method: 'POST', path: `${M}/stock-takes/:stockTakeId/finish`, params: s.params.storeStockTake, response: s.stockTake },
   getProfitReport: { method: 'GET', path: `${M}/profit/report`, params: s.params.storeId, query: s.cashReportQuery, response: s.profitReport },
+  getCurrentShift: { method: 'GET', path: `${M}/shifts/current`, params: s.params.storeId, response: s.currentShift },
+  listShifts: { method: 'GET', path: `${M}/shifts`, params: s.params.storeId, query: s.shiftListQuery, response: s.shiftList },
+  openShift: { method: 'POST', path: `${M}/shifts`, params: s.params.storeId, body: s.shiftOpenBody, idempotent: true, response: s.shift },
+  closeShift: { method: 'POST', path: `${M}/shifts/:shiftId/close`, params: s.params.storeShift, body: s.shiftCloseBody, response: s.shift },
   getLowStock: { method: 'GET', path: `${M}/stock/low`, params: s.params.storeId, query: s.lowStockQuery, response: s.lowStock },
   getBestSellers: { method: 'GET', path: `${M}/reports/best-sellers`, params: s.params.storeId, query: s.bestSellersQuery, response: s.bestSellers },
   getCashReport: {

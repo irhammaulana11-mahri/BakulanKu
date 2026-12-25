@@ -17,14 +17,14 @@ type ExpenseRow = typeof s.expenses.$inferSelect;
 const VOID_ACTION = 'pengeluaran.batal';
 
 const view = (e: ExpenseRow) => ({
-  id: e.id, category: e.category, amount: e.amount, note: e.note, date: e.date,
+  id: e.id, category: e.category, amount: e.amount, note: e.note, date: e.date, channel: e.channel,
   voidedAt: e.voidedAt?.toISOString() ?? null, createdAt: e.createdAt.toISOString(),
 });
 
 /** A retry with the same key must be the same request by the same person. Without a date it meant "that day". */
 function sameRequest(existing: ExpenseRow, body: ExpenseBody, userId: string) {
   return existing.recordedBy === userId && existing.category === body.category && existing.amount === body.amount
-    && existing.note === (body.note || null) && (body.date === undefined || existing.date === body.date);
+    && existing.note === (body.note || null) && existing.channel === (body.channel ?? 'tunai') && (body.date === undefined || existing.date === body.date);
 }
 
 export const offsetFrom = (cursor: string | undefined) => (cursor && /^\d{1,9}$/.test(cursor) ? Number(cursor) : 0);
@@ -130,7 +130,7 @@ export function expenseHandlers(deps: StoreDeps): Record<string, Handler> {
       if (date > today) throw new Refused(400, 'tanggal_nanti', 'Tanggal pengeluaran tidak boleh lewat dari hari ini.');
       const note = body.note || null;
       const [expense] = await tx.insert(s.expenses).values({
-        storeId: store.storeId, category: body.category, amount: body.amount, note, date, recordedBy: userId, idempotencyKey: key,
+        storeId: store.storeId, category: body.category, amount: body.amount, note, date, channel: body.channel ?? 'tunai', recordedBy: userId, idempotencyKey: key,
       }).returning();
       await tx.insert(s.cashEntries).values({
         storeId: store.storeId, direction: 'keluar', amount: body.amount, source: 'pengeluaran', expenseId: expense!.id,

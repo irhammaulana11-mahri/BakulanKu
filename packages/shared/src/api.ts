@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import {
-  ATTENDANCE_SOURCES, ATTENDANCE_STATUSES, CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
+  ATTENDANCE_SOURCES, ATTENDANCE_STATUSES, CASH_DIRECTIONS, CASH_SOURCES, EXPENSE_CATEGORIES, EXPENSE_CHANNELS, SHIFT_STATUSES, RECEIVABLE_KINDS, GOODS_CATEGORIES, ORDER_ITEM_STATUSES, ORDER_SOURCES,
   OTP_LENGTH, PAYMENT_CHANNELS, PAYMENT_METHODS, PICKUP_CODE_LENGTH, REGISTRATION_STATUSES, STOCK_MOVEMENT_KINDS,
   AUDIT_CATEGORIES, AUDIT_RESULTS, BANK_NAMES, BILLING_CYCLES, INVOICE_STATUSES, PAID_PLANS, STORE_STATUSES, SUBSTITUTE_ANSWERS, SUPPORT_ACCESS_MAX_HOURS,
   WA_GATEWAY_IDS, PRODUCT_PHOTO_MAX_BYTES, PRODUCT_PHOTO_TYPES, ORDER_PROOF_STATUSES, PLAN_REQUEST_STATUSES, PROOF_MAX_BYTES, PROOF_MAX_FILES, PROOF_TYPES,
@@ -54,6 +54,7 @@ export const params = {
   adminStoreReview: z.object({ targetStoreId: id, reviewId: id }),
   adminUserId: z.object({ userId: id }),
   storeId: z.object({ storeId: id }),
+  storeShift: z.object({ storeId: id, shiftId: id }),
   waGateway: z.object({ gatewayId: z.enum(WA_GATEWAY_IDS) }),
   storeStaff: z.object({ storeId: id, staffUserId: id }),
   storeOrder: z.object({ storeId: id, orderId: id }),
@@ -1279,9 +1280,11 @@ export const dateQuery = z.object({ date: date.optional() });
 export const expenseBody = z.strictObject({
   /** `gaji` is left out: only payslips and advances write it. */
   category: z.enum(MANUAL_EXPENSE_CATEGORIES), amount: price, note: note.optional(), date: date.optional(),
+  /** Left out means `tunai`: the money came out of the drawer. */
+  channel: z.enum(EXPENSE_CHANNELS).optional(),
 });
 export const expense = z.object({
-  id, category: z.enum(EXPENSE_CATEGORIES), amount: price, note: z.string().nullable(), date,
+  id, category: z.enum(EXPENSE_CATEGORIES), amount: price, note: z.string().nullable(), date, channel: z.enum(EXPENSE_CHANNELS),
   voidedAt: dateTime.nullable(), createdAt: dateTime,
 });
 export const expenseList = list(expense);
@@ -1368,6 +1371,31 @@ export const lowStock = z.object({
     level: z.enum(['habis', 'menipis']),
   })),
 });
+
+/* ---------- cashier shifts (RSP-3C) ---------- */
+export const SHIFT_NOTE_MAX = 300;
+export const SHIFT_AMOUNT_MAX = 1_000_000_000;
+const shiftAmount = rupiahSchema.max(SHIFT_AMOUNT_MAX);
+export const shiftOpenBody = z.strictObject({ openingFloat: shiftAmount });
+/** `note` is required when the count differs from what the system expects; the server checks that, as it alone knows the expected cash. */
+export const shiftCloseBody = z.strictObject({ countedCash: shiftAmount, note: z.string().trim().max(SHIFT_NOTE_MAX).optional() });
+export const shift = z.object({
+  id, cashierId: id, cashierName: z.string(), status: z.enum(SHIFT_STATUSES),
+  openedAt: dateTime, closedAt: dateTime.nullable(), closedByName: z.string().nullable(),
+  openingFloat: rupiahSchema,
+  /** Known only once the shift is closed: the till is counted blind, so the cashier never sees it before. */
+  expectedCash: z.int().nullable(), countedCash: rupiahSchema.nullable(), difference: z.int().nullable(),
+  /** Money that came in during the shift without going into the drawer. */
+  nonCash: z.object({ qris: rupiahSchema, transfer: rupiahSchema, bon: rupiahSchema }).nullable(),
+  note: z.string().nullable(),
+});
+export const currentShift = z.object({
+  shift: shift.nullable(),
+  /** What the last closed shift counted: offered to the next cashier, who must confirm the figure when opening. Null before any shift. */
+  suggestedOpeningFloat: rupiahSchema.nullable(),
+});
+export const shiftList = list(shift);
+export const shiftListQuery = z.object({ ...page });
 export const cashSummary = z.object({
   date, moneyIn: rupiahSchema, moneyOut: rupiahSchema, net: z.int(), unpaidOrders: rupiahSchema,
 });

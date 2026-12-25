@@ -37,6 +37,7 @@ const BY_CONSTRAINT: Record<string, Refusal> = {
   permohonan_terbuka: { status: 409, code: 'permohonan_terbuka', message: 'Anda masih punya permohonan paket yang belum selesai. Selesaikan atau batalkan dulu.' },
   produk_barcode_per_toko: { status: 409, code: 'barcode_dipakai', message: 'Barcode ini sudah dipakai barang lain di toko Anda.' },
   produk_satuan_nama: { status: 400, code: 'satuan_ganda', message: 'Barang ini sudah punya satuan dengan nama itu.' },
+  shift_kasir_satu_buka: { status: 409, code: 'shift_sudah_buka', message: 'Masih ada shift yang terbuka di lapak ini. Tutup dulu sebelum membuka yang baru.' },
   pelanggan_nama_unik: { status: 409, code: 'pelanggan_sudah_ada', message: 'Sudah ada pelanggan dengan nama itu.' },
   pelanggan_no_wa_unik: { status: 409, code: 'nomor_dipakai', message: 'Nomor itu sudah dipakai pelanggan lain.' },
   pemasok_nama_unik: { status: 409, code: 'pemasok_sudah_ada', message: 'Sudah ada pemasok dengan nama itu.' },

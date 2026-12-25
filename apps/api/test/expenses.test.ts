@@ -66,7 +66,7 @@ describe('recording an expense', () => {
     expect(response.statusCode).toBe(201);
     const expense = response.json() as Expense;
     expect(expense).toEqual({
-      id: expect.any(String), category: 'transport', amount: 25000, note: 'Ojek ke pasar induk', date: '2026-12-07',
+      id: expect.any(String), category: 'transport', amount: 25000, note: 'Ojek ke pasar induk', date: '2026-12-07', channel: 'tunai',
       voidedAt: null, createdAt: expect.any(String),
     });
     expect(await expenseRow(expense.id)).toMatchObject({ storeId: A.storeId, recordedBy: A.owner.id, voidedAt: null });
@@ -248,7 +248,7 @@ describe('listing', () => {
     expect(amounts(response)).toEqual([80000, 5000, 2000, 10000, 150000]);
     expect(response.json().nextCursor).toBeNull();
     expect(response.json().items[0]).toEqual({
-      id: expect.any(String), category: 'kulakan', amount: 80000, note: null, date: '2026-12-07', voidedAt: null,
+      id: expect.any(String), category: 'kulakan', amount: 80000, note: null, date: '2026-12-07', channel: 'tunai', voidedAt: null,
       createdAt: expect.any(String),
     });
   });

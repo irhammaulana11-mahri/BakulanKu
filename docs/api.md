@@ -200,6 +200,10 @@
 | `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/items/{itemId}/cancel` | Batalkan satu barang di bill terbuka: stok kembali | `kasir.transaksi` |
 | `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/pay` | Bayar bill terbuka: selesai, masuk kas atau bon (satu transaksi) | `kasir.transaksi` |
 | `POST /v1/merchant/stores/{storeId}/pos-bills/{orderId}/cancel` | Batalkan seluruh bill terbuka: stok kembali | `kasir.transaksi` |
+| `GET /v1/merchant/stores/{storeId}/shifts/current` | Shift kasir yang sedang buka (kalau ada) dan saran modal awal dari shift terakhir | `kasir.transaksi` |
+| `GET /v1/merchant/stores/{storeId}/shifts` | Riwayat semua shift kasir lapak: modal awal, uang seharusnya, uang dihitung, selisih | `kas.lihat_laporan` |
+| `POST /v1/merchant/stores/{storeId}/shifts` | Buka shift kasir dengan modal awal laci (satu shift terbuka per lapak; diaudit) | `kasir.transaksi` |
+| `POST /v1/merchant/stores/{storeId}/shifts/{shiftId}/close` | Tutup shift dengan uang tunai yang dihitung; selisih wajib dijelaskan, tidak menulis buku kas (diaudit) | `kasir.transaksi` |
 
 ## Kategori
 

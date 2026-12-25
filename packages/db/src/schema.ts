@@ -576,6 +576,8 @@ export const expenses = pgTable('pengeluaran', {
   amount: money('jumlah').notNull(),
   note: text('catatan'),
   receiptPhotoKey: text('foto_nota'),
+  /** Migration 0067: `tunai` empties the drawer, `non_tunai` (transfer, QRIS) does not. */
+  channel: text('kanal').$type<'tunai' | 'non_tunai'>().notNull().default('tunai'),
   date: date('tanggal').notNull(),
   recordedBy: uuid('dicatat_oleh').notNull().references(() => users.id),
   idempotencyKey: text('idempotency_key'),
@@ -587,6 +589,34 @@ export const expenses = pgTable('pengeluaran', {
   unique('pengeluaran_idempotensi').on(t.storeId, t.idempotencyKey),
   index('pengeluaran_tanggal_idx').on(t.storeId, t.date),
   check('pengeluaran_positif', sql`${t.amount} > 0`),
+  check('pengeluaran_kanal', sql`${t.channel} IN ('tunai', 'non_tunai')`),
+]);
+
+/**
+ * Migration 0067: a cashier's shift at the till. One open shift per store. Closing computes the cash that should be in the drawer and
+ * records the difference against what was counted, in the cashier's name. A closed shift never changes, and closing writes nothing to the cash book.
+ */
+export const cashierShifts = pgTable('shift_kasir', {
+  id: id(),
+  storeId: uuid('toko_id').notNull().references(() => stores.id),
+  cashierId: uuid('kasir_id').notNull().references(() => users.id),
+  openedAt: timestamp('dibuka_pada', { withTimezone: true }).notNull().defaultNow(),
+  closedAt: at('ditutup_pada'),
+  closedBy: uuid('ditutup_oleh').references(() => users.id),
+  openingFloat: money('modal_awal').notNull().default(0),
+  expectedCash: bigint('tunai_sistem', { mode: 'number' }),
+  countedCash: money('tunai_fisik'),
+  difference: bigint('selisih', { mode: 'number' }),
+  /** What came in without touching the drawer during the shift: `{ qris, transfer, bon }` in rupiah. */
+  nonCashSummary: jsonb('ringkasan_nontunai').$type<{ qris: number; transfer: number; bon: number }>(),
+  note: text('catatan'),
+  status: text('status').$type<'buka' | 'tutup'>().notNull().default('buka'),
+  idempotencyKey: text('idempotency_key'),
+}, (t) => [
+  unique('shift_kasir_id_toko').on(t.id, t.storeId),
+  unique('shift_kasir_idempotensi').on(t.storeId, t.idempotencyKey),
+  uniqueIndex('shift_kasir_satu_buka').on(t.storeId).where(sql`status = 'buka'`),
+  index('shift_kasir_riwayat_idx').on(t.storeId, t.openedAt.desc()),
 ]);
 
 /** Append-only. A correction is a new row pointing at the one it reverses. */
