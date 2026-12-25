@@ -42,7 +42,7 @@ describe('products and their list', () => {
   });
   it('shows the flag and the number of ingredients on a product', () => {
     const shown = { id: ID_A, name: 'Nasi', categoryId: null, kind: 'satuan', unit: 'porsi', barcode: null, isActive: true, inStock: true, isTobacco: false,
-      tracksStock: false, photoId: null, stock: null, minStock: null, price: 15000, units: [], isIngredient: false, recipeCount: 2 };
+      tracksStock: false, photoId: null, serviceDurationHours: null, stock: null, minStock: null, price: 15000, units: [], isIngredient: false, recipeCount: 2 };
     expect(s.product.parse(shown)).toMatchObject({ isIngredient: false, recipeCount: 2 });
   });
 });
