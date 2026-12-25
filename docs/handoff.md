@@ -977,3 +977,9 @@ Branch `feat/transfer-stok-cabang`, migrasi **0068**. Spek: `docs/superpowers/sp
 - **Keputusan saya (Ruling):** (1) ringkasan stok tanpa filter kategori (cukup pencarian dan filter menipis/habis); (2) harga jual tidak ikut disalin saat "Salin ke lapak tujuan" kecuali harga satuan dasar barang kemasan; (3) tidak ada cek batas barang aktif saat menyalin karena hanya paket Juragan yang bisa; (4) rokok hanya bisa pindah antar barang rokok (kategori tembakau sama di kedua lapak); (5) pembatalan mengembalikan jumlah yang sama dengan nilai rata-rata tertimbang tujuan saat itu, supaya nilai tidak hilang atau bertambah.
 - **Tes:** `packages/db/test/transfer-stok.test.ts` (15), `apps/api/test/stock-transfers.test.ts` (8), `apps/web/test/stock-transfer.test.ts` (6), `apps/web/e2e/transfer-stok.spec.ts` (5).
 - **Server:** perlu `git pull --ff-only` dan `update.sh` (backup otomatis) untuk migrasi 0068.
+
+## Barang terlaris semua lapak (25 Des 2026, tanpa migrasi)
+
+Branch `feat/terlaris-semua-lapak`. `GET /stalls/best-sellers` (izin `lapak.kelola`, fitur `multi_stall`, query sama dengan `/reports/best-sellers`): tiap lapak aktif diperingkat di konteks databasenya sendiri (`rankProducts`, dipakai bersama laporan satu lapak), lalu digabung di API per nama dan satuan dasar (huruf besar kecil dan spasi tepi diabaikan). Tiap barang membawa `byStall`. Modal gabungan hanya diketahui bila semua lapak mengetahuinya, jika tidak untungnya kosong. Layar Terlaris punya pilihan "Lapak ini saja" atau "Semua lapak Anda" untuk pemilik Juragan.
+- **Keputusan saya:** tiap lapak dipotong 500 barang sebelum digabung (total penjualan tetap lengkap); barang bersatuan beda tidak digabung; lapak yang tidur (paket turun) tidak ikut.
+- **Tes:** `apps/api/test/stalls-best-sellers.test.ts` (4), tambahan di `apps/web/e2e/terlaris.spec.ts`.

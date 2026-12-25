@@ -63,3 +63,29 @@ test('the dashboard shows the five best sellers of the month with a link to all'
   await expect(card.getByRole('link', { name: /Lihat semua/ })).toHaveAttribute('href', '/pedagang/kas/terlaris');
   expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
 });
+
+test('a Juragan owner can switch to all stalls and sees where each good sold; others never get the switch', async ({ page }) => {
+  const MAIN = '00000000-0000-4000-8000-0000000000a1';
+  const BRANCH = '00000000-0000-4000-8000-0000000000a2';
+  const combined = apiSchema.stallsBestSellers.parse({
+    from: '2026-12-01', to: '2026-12-10', source: 'all', sort: 'quantity', totalSales: 100_000, stallCount: 2,
+    items: [{
+      name: 'Beras', unit: 'kg', quantity: '8.5', sales: 100_000, cost: null, profit: null,
+      byStall: [{ storeId: MAIN, name: 'Warung Utama', quantity: '5' }, { storeId: BRANCH, name: 'Warung Cabang', quantity: '3.5' }],
+    }],
+  });
+  const owner = me({ plan: 'juragan', permissions: [...me().stores[0]!.permissions, 'lapak.kelola'] });
+  await mockApi(page, merchantRoutes({ 'GET /v1/me': () => owner, [`GET ${URL}`]: () => REPORT, [`GET ${storePath('/stalls/best-sellers')}`]: () => combined }));
+  await page.goto('/pedagang/kas/terlaris');
+  await page.getByLabel('Lapak', { exact: true }).selectOption('semua');
+  const list = page.getByRole('region', { name: /dari 2 lapak/ });
+  await expect(list).toContainText('8,5 kg terjual');
+  await expect(list).toContainText('Warung Utama: 5 kg · Warung Cabang: 3,5 kg');
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  await checkA11y(page);
+
+  await mockApi(page, merchantRoutes({ [`GET ${URL}`]: () => REPORT }));
+  await page.goto('/pedagang/kas/terlaris');
+  await expect(page.getByLabel('Urutkan menurut')).toBeVisible();
+  await expect(page.getByLabel('Lapak', { exact: true })).toHaveCount(0);
+});

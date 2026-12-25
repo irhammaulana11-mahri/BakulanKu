@@ -1392,6 +1392,17 @@ export const bestSellers = z.object({
     profit: z.int().nullable(),
   })),
 });
+/** The same over every awake stall of one owner (Juragan): goods are merged by name and base unit; `byStall` says where they sold. */
+export const stallsBestSellers = z.object({
+  from: date, to: date,
+  source: z.enum(BEST_SELLER_SOURCES), sort: z.enum(BEST_SELLER_SORTS),
+  totalSales: rupiahSchema, stallCount: z.int(),
+  items: z.array(z.object({
+    name: z.string(), unit: z.string(), quantity: stockQuantitySchema, sales: rupiahSchema,
+    cost: rupiahSchema.nullable(), profit: z.int().nullable(),
+    byStall: z.array(z.object({ storeId: id, name: z.string(), quantity: stockQuantitySchema })),
+  })),
+});
 export const LOW_STOCK_MAX = 10;
 export const lowStockQuery = z.object({ limit: z.coerce.number().int().min(1).max(LOW_STOCK_MAX).default(5) });
 /** Tracked, active goods that are empty (`habis`) or at or under their own minimum (`menipis`). The counts cover all of them; `items` the first few. */

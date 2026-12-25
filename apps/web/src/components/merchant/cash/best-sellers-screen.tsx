@@ -1,6 +1,6 @@
 'use client';
 
-import { formatRupiah } from '@bakulanku/shared';
+import { canUse, formatRupiah } from '@bakulanku/shared';
 import { useState } from 'react';
 import { AdminTabs } from '@/components/admin/tabs';
 import { ErrorBlock } from '@/components/error-block';
@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/merchant/page-header';
 import { SelectField } from '@/components/ui/select-field';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
+import { storePlan } from '@/lib/merchant/access';
 import { todayIsoDate } from '@/lib/merchant/cash';
 import { formatReportRange, periodRange, REPORT_PERIODS, type ReportPeriod } from '@/lib/merchant/cash-report';
 import { profitLabel, quantityLabel, shareLabel } from '@/lib/merchant/best-sellers';
@@ -16,6 +17,7 @@ import { useLoad } from '@/lib/use-load';
 import { CashSubnav } from './cash-subnav';
 
 type Report = ResponseOf<'getBestSellers'>;
+type CombinedReport = ResponseOf<'getStallsBestSellers'>;
 
 const SORTS = [
   { value: 'quantity', label: 'Paling banyak terjual' },
@@ -50,13 +52,43 @@ export function BestSellerList({ report }: { report: Report }) {
   );
 }
 
+/** The ranking over all stalls: same lines as above, and under each the stalls it sold in. */
+function CombinedList({ report }: { report: CombinedReport }) {
+  return (
+    <ol className="divide-y">
+      {report.items.map((item, index) => (
+        <li key={`${item.name}:${item.unit}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-extrabold text-primary-strong">{index + 1}</span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold break-words">{item.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {quantityLabel(item.quantity, item.unit)} terjual · {formatRupiah(item.sales)} · {shareLabel(item.sales, report.totalSales)} dari penjualan
+            </p>
+            <p className="text-sm font-semibold text-foreground">{profitLabel(item.profit)}</p>
+            {item.byStall.length > 1 && (
+              <p className="text-sm text-muted-foreground">{item.byStall.map((stall) => `${stall.name}: ${quantityLabel(stall.quantity, item.unit)}`).join(' · ')}</p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function BestSellersScreen() {
   const { store } = useMerchantStore();
   const allowed = store.permissions.includes('kas.lihat_laporan');
   const [period, setPeriod] = useState<ReportPeriod>('bulan_ini');
   const [sort, setSort] = useState<(typeof SORTS)[number]['value']>('quantity');
   const [source, setSource] = useState<(typeof SOURCES)[number]['value']>('all');
+  const canAll = store.permissions.includes('lapak.kelola') && canUse('multi_stall', storePlan(store));
+  const [scope, setScope] = useState<'ini' | 'semua'>('ini');
+  const all = canAll && scope === 'semua';
   const { from, to } = periodRange(period, todayIsoDate());
+  const combined = useLoad(
+    (signal) => api.request('getStallsBestSellers', { params: { storeId: store.storeId }, query: { from, to, sort, source, limit: 25 }, signal }),
+    all ? `${store.storeId}:${from}:${to}:${sort}:${source}:semua` : null,
+  );
   const report = useLoad(
     (signal) => (allowed
       ? api.request('getBestSellers', { params: { storeId: store.storeId }, query: { from, to, sort, source, limit: 25 }, signal })
@@ -86,7 +118,13 @@ export function BestSellersScreen() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={canAll ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
+            {canAll && (
+              <SelectField label="Lapak" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
+                <option value="ini">Lapak ini saja</option>
+                <option value="semua">Semua lapak Anda</option>
+              </SelectField>
+            )}
             <SelectField label="Urutkan menurut" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
               {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </SelectField>
@@ -95,7 +133,22 @@ export function BestSellersScreen() {
             </SelectField>
           </div>
 
-          {report.error ? (
+          {all ? (
+            combined.error ? (
+              <ErrorBlock error={combined.error} onRetry={combined.reload} retrying={combined.loading} />
+            ) : !combined.data || combined.loading ? (
+              <StatusBlock kind="loading" title="Menghitung barang terlaris semua lapak…" />
+            ) : combined.data.items.length === 0 ? (
+              <StatusBlock kind="empty" title="Belum ada penjualan" description="Belum ada penjualan selesai di lapak mana pun pada periode ini." />
+            ) : (
+              <section aria-labelledby="peringkat-semua" className="rounded-2xl border bg-card p-5 shadow-card">
+                <h2 id="peringkat-semua" className="mb-3 text-base font-extrabold">
+                  25 barang teratas dari {combined.data.stallCount} lapak · total penjualan {formatRupiah(combined.data.totalSales)}
+                </h2>
+                <CombinedList report={combined.data} />
+              </section>
+            )
+          ) : report.error ? (
             <ErrorBlock error={report.error} onRetry={report.reload} retrying={report.loading} />
           ) : !data || report.loading ? (
             <StatusBlock kind="loading" title="Menghitung barang terlaris…" />
