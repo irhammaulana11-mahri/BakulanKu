@@ -3,9 +3,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { withContext, type Database, type Transaction } from '@bakulanku/db';
 import { schema as s } from '@bakulanku/db';
 import {
-  REAUTH_WINDOW_MINUTES, SESSION_CLOCK_SKEW_SECONDS, SESSION_RULES, SESSION_TOUCH_SECONDS, policyRank, type SessionPolicy,
+  REAUTH_WINDOW_MINUTES, SESSION_CLOCK_SKEW_SECONDS, SESSION_RULES, SESSION_TOUCH_SECONDS, policyRank, type SessionEndReason, type SessionPolicy,
 } from '@bakulanku/shared';
-import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 
 /** `__Host-`: the browser only accepts it from this exact host, so another app on the same domain cannot set it. */
 export const SESSION_COOKIE = '__Host-bk_session';
@@ -46,6 +46,34 @@ async function currentPolicy(tx: Transaction, user: SessionUser): Promise<Sessio
   return 'pembeli';
 }
 
+/** An admin and an employee keep one live session: signing in on another device ends the one before. */
+const ONE_SESSION_POLICIES: ReadonlySet<SessionPolicy> = new Set<SessionPolicy>(['admin', 'karyawan']);
+
+/**
+ * Ends every live session of the person except `keepTokenHash` (null: keep none), with the reason that tells the old device why.
+ * Runs in the caller's transaction. Sessions that already ended or expired are left as they are, with their first reason.
+ */
+export async function endOtherLiveSessions(
+  tx: Transaction, userId: string, keepTokenHash: string | null, reason: SessionEndReason, now: Date,
+): Promise<number> {
+  const ended = await tx.update(s.sessions).set({ revokedAt: now, revokedReason: reason })
+    .where(and(eq(s.sessions.userId, userId), keepTokenHash === null ? undefined : ne(s.sessions.tokenHash, keepTokenHash),
+      isNull(s.sessions.revokedAt), gt(s.sessions.expiresAt, now)))
+    .returning({ id: s.sessions.id });
+  return ended.length;
+}
+
+/**
+ * Why the session behind this token ended, for a token that no longer opens a session. Asked only for a request that carried a
+ * dead cookie; a token nobody knows and one that ended without a reason both give null, so the answer says nothing about either.
+ */
+export async function sessionEndReason(db: Database, token: string): Promise<SessionEndReason | null> {
+  const tokenHash = hashSessionToken(token);
+  const [row] = await withContext(db, { sessionTokenHash: tokenHash }, (tx) => tx.select({ reason: s.sessions.revokedReason }).from(s.sessions)
+    .where(and(eq(s.sessions.tokenHash, tokenHash), isNotNull(s.sessions.revokedAt))));
+  return row?.reason ?? null;
+}
+
 /**
  * `now` comes from the caller (the API's clock, a fake one in tests). The policy is the user's strictest role at this moment;
  * it is written once and never changed, and the session ends at the maximum age of that policy.
@@ -60,6 +88,11 @@ export async function createSession(
     if (!user) throw new Error('Cannot start a session for an unknown user');
     const policy = await currentPolicy(tx, user);
     const maxAgeSeconds = SESSION_RULES[policy].maxHours * 3600;
+    if (ONE_SESSION_POLICIES.has(policy)) {
+      // One lock per person: two sign-ins at the same moment take turns, so the second sees and ends the first. Released at commit.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sesi:${userId}`}))`);
+      await endOtherLiveSessions(tx, userId, null, 'perangkat_baru', now);
+    }
     await tx.insert(s.sessions).values({
       userId, tokenHash: hashSessionToken(token), policy, lastActiveAt: now, ...(proven.totpAt && { totpAt: proven.totpAt }),
       ...(device && { deviceHash: device.hash, deviceLabel: device.label }),

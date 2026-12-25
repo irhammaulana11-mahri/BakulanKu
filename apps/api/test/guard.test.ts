@@ -25,7 +25,13 @@ let A: Awaited<ReturnType<typeof createStoreWithData>>;
 let B: typeof A;
 const cookies: Record<string, string> = {};
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId)).token}`;
+/** One session per person: an admin or employee who signs in again ends the one before, so a test reuses its session. */
+const sessions = new Map<string, string>();
+const cookieFor = async (userId: string) => {
+  const known = sessions.get(userId) ?? (await createSession(t.app.db, userId)).token;
+  sessions.set(userId, known);
+  return `__Host-bk_session=${known}`;
+};
 async function member(name: string, storeId: string, role: 'karyawan' | 'pembeli') {
   const user = await createUser(t.owner.db, name);
   await t.owner.db.insert(s.memberships).values({ userId: user.id, storeId, role });
@@ -48,7 +54,8 @@ beforeAll(async () => {
   cookies.buyerA = await cookieFor((await member('Langganan', A.storeId, 'pembeli')).id);
   const admin = await createUser(t.owner.db, 'Admin', true);
   cookies.admin = await proveAdmin(t, await cookieFor(admin.id));
-  cookies.adminWithoutCode = await cookieFor(admin.id);
+  // An admin has one live session, so the one without the code is another admin.
+  cookies.adminWithoutCode = await cookieFor((await createUser(t.owner.db, 'Admin tanpa kode', true)).id);
 });
 afterAll(async () => {
   await app?.close();

@@ -60,12 +60,14 @@ import { posSaleHandlers } from './routes/pos-sales';
 import { contract, type RouteContract } from './routes/contract';
 import { fail } from './routes/errors';
 import { registrationHandlers } from './routes/registration';
-import { SESSION_COOKIE, findSession, readCookie, sessionCookieHeader, type Session } from './session';
+import { SESSION_COOKIE, findSession, readCookie, sessionCookieHeader, sessionEndReason, type Session } from './session';
 
 declare module 'fastify' {
   interface FastifyRequest {
     /** The signed-in user, when the request carries a valid session cookie. */
     session: Session | null;
+    /** When the cookie's session ended because the person signed in on another device. */
+    sessionReplaced: boolean;
   }
 }
 
@@ -170,6 +172,7 @@ export async function buildApp(options: AppOptions = {}) {
   });
 
   app.decorateRequest('session', null);
+  app.decorateRequest('sessionReplaced', false);
   app.decorateRequest('store', null);
   // onRequest, so the guard (preValidation) already knows who is asking.
   if (services) {
@@ -179,7 +182,10 @@ export async function buildApp(options: AppOptions = {}) {
       request.session = await findSession(services.db, token, (services.now ?? (() => new Date()))());
       // A cookie that no longer opens a session (idle, expired, revoked) is cleared, so the browser stops sending it.
       // A sign-in on this same request adds its own cookie after this one, which wins.
-      if (!request.session) reply.header('set-cookie', sessionCookieHeader('', 0));
+      if (!request.session) {
+        reply.header('set-cookie', sessionCookieHeader('', 0));
+        request.sessionReplaced = (await sessionEndReason(services.db, token)) === 'perangkat_baru';
+      }
     });
   }
   const handlers: Record<string, Handler> = services ? {

@@ -20,7 +20,14 @@ let adminId: string;
 let marketId: string;
 const stores: Record<string, { storeId: string; owner: { id: string; name: string; phone: string } }> = {};
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
+/** One session per person at a given test time: an admin or employee who signs in again ends the one before, so a test reuses its session. */
+const sessions = new Map<string, string>();
+const cookieFor = async (userId: string) => {
+  const key = `${userId}@${clock.now.getTime()}`;
+  const known = sessions.get(key) ?? (await createSession(t.app.db, userId, clock.now)).token;
+  sessions.set(key, known);
+  return `__Host-bk_session=${known}`;
+};
 let ipSeq = 0;
 const get = (url: string, cookie: string) =>
   app.inject({ method: 'GET', url, headers: { origin: WEB, cookie }, remoteAddress: `10.9.0.${(++ipSeq % 200) + 1}` });
@@ -89,7 +96,7 @@ describe('who may look', () => {
   });
 
   it('refuses an admin who has not entered the authenticator code', async () => {
-    const unproven = await cookieFor(adminId);
+    const unproven = await cookieFor((await createUser(t.owner.db, 'Admin tanpa kode', true)).id); // one session per admin
     for (const url of urls()) expect((await get(url, unproven)).statusCode, url).toBe(403);
   });
 });

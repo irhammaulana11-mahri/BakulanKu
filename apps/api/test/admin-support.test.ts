@@ -24,7 +24,14 @@ let adminId: string;
 let otherAdminId: string;
 let marketId: string;
 
-const cookieFor = async (userId: string) => `__Host-bk_session=${(await createSession(t.app.db, userId, clock.now)).token}`;
+/** One session per person at a given test time: an admin or employee who signs in again ends the one before, so a test reuses its session. */
+const sessions = new Map<string, string>();
+const cookieFor = async (userId: string) => {
+  const key = `${userId}@${clock.now.getTime()}`;
+  const known = sessions.get(key) ?? (await createSession(t.app.db, userId, clock.now)).token;
+  sessions.set(key, known);
+  return `__Host-bk_session=${known}`;
+};
 let ipSeq = 0;
 const call = (method: 'GET' | 'POST', url: string, cookie?: string, payload?: object) =>
   app.inject({ method, url, payload, headers: { origin: WEB, ...(cookie ? { cookie } : {}) }, remoteAddress: `10.9.0.${(++ipSeq % 200) + 1}` });
@@ -49,7 +56,7 @@ beforeAll(async () => {
   otherAdminId = (await createUser(t.owner.db, 'Admin Dua', true)).id;
   cookies.admin = await proveAdmin(t, await cookieFor(adminId), clock.now);
   cookies.other = await proveAdmin(t, await cookieFor(otherAdminId), clock.now);
-  cookies.stale = await cookieFor(adminId);
+  cookies.stale = await cookieFor((await createUser(t.owner.db, 'Admin tanpa kode', true)).id); // one session per admin, so this is another admin
   const a = await createStoreWithData(t.owner.db, 'toko-a', marketId);
   const b = await createStoreWithData(t.owner.db, 'toko-b', marketId);
   stores.a = { id: a.storeId };

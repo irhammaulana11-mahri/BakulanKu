@@ -76,6 +76,7 @@ export function guardFor(route: RouteContract, db: Database | undefined, now: ()
       if (session || request.headers['x-order-token']) return;
       return fail(reply, 401, 'perlu_masuk', 'Buka lagi link pesanan dari WhatsApp, atau masuk dulu.');
     }
+    if (!session && request.sessionReplaced) return fail(reply, 401, 'sesi_diganti', 'Akun Anda masuk di perangkat lain. Silakan masuk lagi.');
     if (!session) return fail(reply, 401, 'perlu_masuk', signedOutMessage(request));
     if (route.auth === 'admin' && !session.user.isPlatformAdmin) {
       return fail(reply, 403, 'tidak_diizinkan', 'Halaman ini khusus admin.');
