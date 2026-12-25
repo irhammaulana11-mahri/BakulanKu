@@ -184,7 +184,7 @@ export async function buildApp(options: AppOptions = {}) {
       // A sign-in on this same request adds its own cookie after this one, which wins.
       if (!request.session) {
         reply.header('set-cookie', sessionCookieHeader('', 0));
-        request.sessionReplaced = (await sessionEndReason(services.db, token)) === 'perangkat_baru';
+        request.sessionReplaced = (await sessionEndReason(services.db, token, (services.now ?? (() => new Date()))())) === 'perangkat_baru';
       }
     });
   }

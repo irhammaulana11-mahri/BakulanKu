@@ -101,6 +101,15 @@ describe('the old device is told why', () => {
     expect(String(res.headers['set-cookie'])).toMatch(new RegExp(`${SESSION_COOKIE}=;.*Max-Age=0`));
   });
 
+  it('stops saying sesi_diganti a day after the replacement: an old token only gets perlu_masuk', async () => {
+    const first = await createSession(t.app.db, who.admin!, new Date());
+    await createSession(t.app.db, who.admin!, new Date());
+    await t.owner.db.update(s.sessions).set({ revokedAt: new Date(Date.now() - 25 * 3600_000) }).where(eq(s.sessions.tokenHash, hashSessionToken(first.token)));
+    const res = await call(cookie(first.token));
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe('perlu_masuk');
+  });
+
   it('keeps perlu_masuk for signing out, an expired session, an idle one, an ended device and an unknown token', async () => {
     const out = await createSession(t.app.db, who.pemilik!, new Date());
     await t.owner.db.update(s.sessions).set({ revokedAt: new Date(), revokedReason: 'keluar' }).where(eq(s.sessions.tokenHash, hashSessionToken(out.token)));

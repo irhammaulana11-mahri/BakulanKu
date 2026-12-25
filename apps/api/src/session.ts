@@ -63,14 +63,18 @@ export async function endOtherLiveSessions(
   return ended.length;
 }
 
+/** After this long the reason is no longer told: a device that was replaced weeks ago just has to sign in. */
+const END_REASON_HOURS = 24;
+
 /**
  * Why the session behind this token ended, for a token that no longer opens a session. Asked only for a request that carried a
  * dead cookie; a token nobody knows and one that ended without a reason both give null, so the answer says nothing about either.
  */
-export async function sessionEndReason(db: Database, token: string): Promise<SessionEndReason | null> {
+export async function sessionEndReason(db: Database, token: string, now: Date = new Date()): Promise<SessionEndReason | null> {
   const tokenHash = hashSessionToken(token);
+  const since = new Date(now.getTime() - END_REASON_HOURS * 3600_000);
   const [row] = await withContext(db, { sessionTokenHash: tokenHash }, (tx) => tx.select({ reason: s.sessions.revokedReason }).from(s.sessions)
-    .where(and(eq(s.sessions.tokenHash, tokenHash), isNotNull(s.sessions.revokedAt))));
+    .where(and(eq(s.sessions.tokenHash, tokenHash), isNotNull(s.sessions.revokedAt), gt(s.sessions.revokedAt, since))));
   return row?.reason ?? null;
 }
 
@@ -84,15 +88,14 @@ export async function createSession(
   Promise<{ token: string; user: SessionUser; policy: SessionPolicy; maxAgeSeconds: number }> {
   const token = newSessionToken();
   return withContext(db, { userId }, async (tx) => {
+    // One lock per person, taken before the policy is read: sign-ins at the same moment take turns, so the later one sees the
+    // earlier one's session and its policy, even when the person's role changes in between. Released at commit.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sesi:${userId}`}))`);
     const [user] = await tx.select().from(s.users).where(eq(s.users.id, userId));
     if (!user) throw new Error('Cannot start a session for an unknown user');
     const policy = await currentPolicy(tx, user);
     const maxAgeSeconds = SESSION_RULES[policy].maxHours * 3600;
-    if (ONE_SESSION_POLICIES.has(policy)) {
-      // One lock per person: two sign-ins at the same moment take turns, so the second sees and ends the first. Released at commit.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sesi:${userId}`}))`);
-      await endOtherLiveSessions(tx, userId, null, 'perangkat_baru', now);
-    }
+    if (ONE_SESSION_POLICIES.has(policy)) await endOtherLiveSessions(tx, userId, null, 'perangkat_baru', now);
     await tx.insert(s.sessions).values({
       userId, tokenHash: hashSessionToken(token), policy, lastActiveAt: now, ...(proven.totpAt && { totpAt: proven.totpAt }),
       ...(device && { deviceHash: device.hash, deviceLabel: device.label }),
