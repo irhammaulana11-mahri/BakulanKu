@@ -12,7 +12,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
+import { IconTip } from '@/components/merchant/icon-tip';
 import { AdminStatCard } from '@/components/admin/stat-card';
 import { AdminTabs, type AdminTabItem } from '@/components/admin/tabs';
 import { ErrorBlock } from '@/components/error-block';
@@ -66,40 +67,6 @@ function paidTimestamp(sale: SaleItem): string {
 
 function isWithinVoidWindow(paidAt: string): boolean {
   return Date.now() - new Date(paidAt).getTime() <= TEN_MINUTES_MS;
-}
-
-/** Hover/focus tooltip rendered with fixed positioning so table overflow never clips it. */
-function IconTip({ label, children }: { label: string; children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
-
-  function show() {
-    const rect = ref.current?.getBoundingClientRect();
-    if (!rect) return;
-    setPos({ top: rect.top - 6, right: Math.max(8, window.innerWidth - rect.right) });
-  }
-
-  return (
-    <span
-      ref={ref}
-      onMouseEnter={show}
-      onMouseLeave={() => setPos(null)}
-      onFocus={show}
-      onBlur={() => setPos(null)}
-      className="inline-flex"
-    >
-      {children}
-      {pos && (
-        <span
-          aria-hidden
-          style={{ top: pos.top, right: pos.right }}
-          className="pointer-events-none fixed z-50 -translate-y-full rounded-md bg-foreground px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-background shadow-md"
-        >
-          {label}
-        </span>
-      )}
-    </span>
-  );
 }
 
 /** The sales made at the stall on one day, newest first. The owner can take one back within 10 minutes. */

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AmountField, ChoiceChips } from '@/components/ui/form-controls';
 import { Sheet } from '@/components/ui/sheet';
+import { parsePieceCount } from '@/lib/laundry';
 import type { Order, OrderLine } from '@/lib/orders/board';
 import {
   askedLines, confirmBody, initialChoices, linePreview, totalPreview, type Choice, type ConfirmBody,
@@ -105,12 +106,7 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
   const [pieceCountText, setPieceCountText] = useState(() => (order.itemPieceCount ? String(order.itemPieceCount) : ''));
   const total = totalPreview(lines, choices, products);
   const body = confirmBody(lines, choices, products);
-  const parsedPieceCount = (() => {
-    const raw = pieceCountText.trim();
-    if (!raw) return null;
-    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
-    return Number.isSafeInteger(n) && n >= 1 && n <= 9999 ? n : null;
-  })();
+  const parsedPieceCount = parsePieceCount(pieceCountText);
   const submitBody: ConfirmBody | null = body
     ? { ...body, ...(parsedPieceCount !== null ? { itemPieceCount: parsedPieceCount } : {}) }
     : null;

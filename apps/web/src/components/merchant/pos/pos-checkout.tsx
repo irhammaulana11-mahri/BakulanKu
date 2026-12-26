@@ -3,6 +3,7 @@
 import { formatQuantity, formatRupiah } from '@bakulanku/shared';
 import { ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { parsePieceCount } from '@/lib/laundry';
 import { useLoad } from '@/lib/use-load';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
@@ -56,12 +57,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
   // One key per sale: pressing "Selesai" again after a bad connection is the same sale, never a second one. Changing the sale makes a new one.
   const key = useRef<{ for: string; value: string } | null>(null);
 
-  const parsedPieceCount = (() => {
-    const raw = pieceCountText.trim();
-    if (!raw) return null;
-    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
-    return Number.isSafeInteger(n) && n >= 1 && n <= 9999 ? n : null;
-  })();
+  const parsedPieceCount = parsePieceCount(pieceCountText);
 
   const signature = JSON.stringify([channel, customerId, parsedPieceCount, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
 

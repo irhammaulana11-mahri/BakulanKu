@@ -7,6 +7,7 @@ import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { TextField } from '@/components/ui/text-field';
+import { parsePieceCount } from '@/lib/laundry';
 import { api, ApiError, newIdempotencyKey } from '@/lib/api';
 import { formatUnitContent } from '@/lib/buyer/catalog';
 import { BILL_FULL_MESSAGE, billDisplayTotal, billErrorMessage, validateBillBuyerName, type PosBill } from '@/lib/pos/bill';
@@ -342,11 +343,7 @@ export function PosBillCatalogSheet({
       }
       setNameError(null);
       const trimmed = buyerName.trim();
-      const rawPieces = pieceCountText.trim();
-      const parsedPieces = /^\d+$/.test(rawPieces) ? Number(rawPieces) : NaN;
-      const itemPieceCount = Number.isSafeInteger(parsedPieces) && parsedPieces >= 1 && parsedPieces <= 9999
-        ? parsedPieces
-        : undefined;
+      const itemPieceCount = parsePieceCount(pieceCountText) ?? undefined;
       const signature = JSON.stringify(['open', trimmed, itemPieceCount ?? null, items]);
       if (idempKey.current?.for !== signature) {
         idempKey.current = { for: signature, value: newIdempotencyKey() };
