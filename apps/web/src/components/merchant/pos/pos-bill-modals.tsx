@@ -14,6 +14,7 @@ import { addToSale, isWeighed, priceSale, sellableUnits, unitPrice, unsellableRe
 import type { Product } from '@/lib/products/list';
 import { stepQuantity } from '@/lib/quantity-step';
 import { cn } from '@/lib/utils';
+import { useSay } from '@/components/merchant/merchant-store';
 
 /** Modal to save the current Kasir cart into a new bill or append to an existing open bill. */
 export function PosSaveToBillSheet({
@@ -37,6 +38,7 @@ export function PosSaveToBillSheet({
   onDone: (message: string) => void;
   onReloadBills: () => void;
 }) {
+  const say = useSay();
   const isFull = openBills.length >= maxBills;
   const [target, setTarget] = useState<'new' | string>(isFull && openBills[0] ? openBills[0].id : 'new');
   const [buyerName, setBuyerName] = useState('');
@@ -99,7 +101,7 @@ export function PosSaveToBillSheet({
         idempotencyKey: idempKey.current.value,
       });
       idempKey.current = null;
-      onDone(`Barang ditambahkan ke bill ${updated.buyerName} (#${updated.number}).`);
+      onDone(say(`Barang ditambahkan ke bill ${updated.buyerName} (#${updated.number}).`));
     } catch (failure) {
       setSubmitError(failure);
     } finally {
@@ -114,7 +116,7 @@ export function PosSaveToBillSheet({
         if (!saving) onOpenChange(next);
       }}
       title="Simpan keranjang ke bill"
-      subtitle={`${lines.length} jenis barang · ${formatRupiah(total)}`}
+      subtitle={say(`${lines.length} jenis barang · ${formatRupiah(total)}`)}
       footer={(
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button
@@ -273,6 +275,7 @@ export function PosBillCatalogSheet({
   onSaved: (message: string, reopenBillId?: string) => void;
   onReloadBills: () => void;
 }) {
+  const say = useSay();
   const [search, setSearch] = useState('');
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [selectedUnits, setSelectedUnits] = useState<Record<string, string>>({});
@@ -383,7 +386,7 @@ export function PosBillCatalogSheet({
       setLines([]);
       setSearch('');
       idempKey.current = null;
-      onSaved(`Barang ditambahkan ke bill ${updated.buyerName}.`, updated.id);
+      onSaved(say(`Barang ditambahkan ke bill ${updated.buyerName}.`), updated.id);
     } catch (failure) {
       setSubmitError(failure);
     } finally {
@@ -397,12 +400,12 @@ export function PosBillCatalogSheet({
       onOpenChange={(open) => {
         if (!open) resetAndClose();
       }}
-      title={mode?.kind === 'new-bill' ? 'Buka bill baru' : mode ? `Tambah barang · ${mode.bill.buyerName} (#${mode.bill.number})` : 'Bill'}
-      subtitle="Pilih barang dan jumlahnya tanpa meninggalkan tab Bill Terbuka."
+      title={mode?.kind === 'new-bill' ? 'Buka bill baru' : mode ? say(`Tambah barang · ${mode.bill.buyerName} (#${mode.bill.number})`) : 'Bill'}
+      subtitle={say("Pilih barang dan jumlahnya tanpa meninggalkan tab Bill Terbuka.")}
       footer={(
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between text-sm sm:gap-3">
-            <span className="text-muted-foreground">{priced.lines.length} jenis barang</span>
+            <span className="text-muted-foreground">{say(`${priced.lines.length} jenis barang`)}</span>
             <span className="text-base font-extrabold tabular-nums text-foreground">{formatRupiah(priced.total)}</span>
           </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -469,7 +472,7 @@ export function PosBillCatalogSheet({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama barang…"
+            placeholder={say("Cari nama barang…")}
             className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
           {search && (
@@ -506,7 +509,7 @@ export function PosBillCatalogSheet({
 
         <ul className="divide-y rounded-2xl border bg-card">
           {filteredProducts.length === 0 ? (
-            <li className="p-6 text-center text-sm text-muted-foreground">Barang tidak ditemukan.</li>
+            <li className="p-6 text-center text-sm text-muted-foreground">{say('Barang tidak ditemukan.')}</li>
           ) : (
             filteredProducts.map((product) => {
               const units = sellableUnits(product);

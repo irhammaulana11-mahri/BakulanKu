@@ -19,7 +19,7 @@ import { KIND_LABELS, priceLabel, type Category, type Product } from '@/lib/prod
 import { useLoad } from '@/lib/use-load';
 import { PageHeader } from '../page-header';
 import { StockSection } from './stock-section';
-import { useMerchantStore } from '../merchant-store';
+import { useMerchantStore, useSay } from '../merchant-store';
 
 function Facts({ product, category }: { product: Product; category: Category | undefined }) {
   const extras = product.units.filter((u) => !u.isBase && u.isActive);
@@ -78,6 +78,7 @@ function Facts({ product, category }: { product: Product; category: Category | u
 }
 
 export function ProductDetailScreen({ productId }: { productId: string }) {
+  const say = useSay();
   const { store, access } = useMerchantStore();
   const loaded = useLoad((signal) => fetchProduct(store.storeId, productId, signal), `${store.storeId}:${productId}`);
   const product = loaded.data?.product ?? null;
@@ -120,8 +121,8 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
 
   let body;
   if (loaded.error) body = <ErrorBlock error={loaded.error} onRetry={loaded.reload} retrying={loaded.loading} />;
-  else if (!loaded.data) body = <StatusBlock kind="loading" title="Memuat barang…" />;
-  else if (!product) body = <StatusBlock kind="error" title="Barang tidak ditemukan" description="Mungkin sudah dihapus dari daftar." />;
+  else if (!loaded.data) body = <StatusBlock kind="loading" title={say("Memuat barang…")} />;
+  else if (!product) body = <StatusBlock kind="error" title={say("Barang tidak ditemukan")} description="Mungkin sudah dihapus dari daftar." />;
   else {
     const { categories } = loaded.data;
     body = (
@@ -158,7 +159,7 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
                 <Button asChild className="gap-2">
                   <Link href={`/pedagang/produk/${product.id}/ubah`}>
                     <Pencil aria-hidden className="size-4" />
-                    Ubah barang
+                    {say('Ubah barang')}
                   </Link>
                 </Button>
                 <Button
@@ -193,8 +194,8 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
           title={product.isActive ? `Nonaktifkan ${product.name}?` : `Aktifkan ${product.name}?`}
           description={
             product.isActive
-              ? 'Barang tidak akan tampil di katalog pembeli, tetapi riwayat pesanan dan kas tetap tersimpan.'
-              : 'Barang akan kembali tampil dan bisa dipesan oleh pembeli.'
+              ? say('Barang tidak akan tampil di katalog pembeli, tetapi riwayat pesanan dan kas tetap tersimpan.')
+              : say('Barang akan kembali tampil dan bisa dipesan oleh pembeli.')
           }
           confirmLabel={product.isActive ? 'Ya, nonaktifkan' : 'Ya, aktifkan'}
           cancelLabel="Batal"
@@ -210,7 +211,7 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
   return (
     <main className="w-full pb-24 lg:pb-4">
       <PageHeader
-        title={product?.name ?? 'Barang'}
+        title={product?.name ?? say('Barang')}
         subtitle={`Rincian harga, satuan, dan keluar masuk stok di ${store.name}.`}
         backHref="/pedagang/produk"
       />

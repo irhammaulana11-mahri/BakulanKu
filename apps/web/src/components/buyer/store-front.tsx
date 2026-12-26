@@ -32,6 +32,7 @@ import {
   formatOpeningHours,
   whatsappStoreUrl,
 } from '@/lib/buyer/catalog';
+import { wordsFor } from '@/lib/terms';
 import { useLoad } from '@/lib/use-load';
 import { CartSheet } from './cart-sheet';
 import { ProductCard } from './product-card';
@@ -61,6 +62,7 @@ export function StoreFront({
     },
     initialNotFound ? null : slug,
   );
+  const say = wordsFor(data?.store.goodsCategory);
 
   const [extraItems, setExtraItems] = useState<PublicProduct[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -268,7 +270,7 @@ export function StoreFront({
 
           {!store.isAcceptingOrders && (
             <p className="mt-3 rounded-xl bg-primary-soft/70 px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
-              Sedang tidak menerima pesanan online. Anda tetap bisa melihat daftar barang atau menghubungi pedagang langsung lewat WhatsApp.
+              {say('Sedang tidak menerima pesanan online. Anda tetap bisa melihat daftar barang atau menghubungi pedagang langsung lewat WhatsApp.')}
             </p>
           )}
         </header>
@@ -293,7 +295,7 @@ export function StoreFront({
                     : 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
                 }
               >
-                <span>Daftar Barang</span>
+                <span>{say('Daftar Barang')}</span>
                 <span
                   className={
                     activeTab === 'katalog'
@@ -334,9 +336,9 @@ export function StoreFront({
               <section aria-labelledby="catalog-heading" className="space-y-4">
                 <div className="rounded-2xl border bg-card p-4 shadow-card">
                   <div className="flex items-center justify-between gap-2 pb-3">
-                    <h2 id="catalog-heading" className="text-base font-extrabold sm:text-lg">Daftar barang</h2>
+                    <h2 id="catalog-heading" className="text-base font-extrabold sm:text-lg">{say('Daftar barang')}</h2>
                     <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                      {filteredProducts.length} barang
+                      {say(`${filteredProducts.length} barang`)}
                     </span>
                   </div>
 
@@ -347,7 +349,7 @@ export function StoreFront({
                 />
                 <input
                   type="search"
-                  aria-label="Cari barang"
+                  aria-label={say("Cari barang")}
                   placeholder="Cari cabai, kopi, beras..."
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -388,13 +390,13 @@ export function StoreFront({
             {allProducts.length === 0 ? (
               <StatusBlock
                 kind="empty"
-                title="Belum ada barang yang dijual"
-                description="Pedagang belum menambahkan daftar barang hari ini."
+                title={say("Belum ada barang yang dijual")}
+                description={say("Pedagang belum menambahkan daftar barang hari ini.")}
               />
             ) : filteredProducts.length === 0 ? (
               <StatusBlock
                 kind="empty"
-                title="Tidak ada barang yang cocok"
+                title={say("Tidak ada barang yang cocok")}
                 description="Coba kata kunci lain atau pilih kategori Semua."
                 action={(
                   <Button
@@ -406,7 +408,7 @@ export function StoreFront({
                       setCategoryId('semua');
                     }}
                   >
-                    Tampilkan semua barang
+                    {say('Tampilkan semua barang')}
                   </Button>
                 )}
               />
@@ -435,7 +437,7 @@ export function StoreFront({
                     onClick={handleLoadMore}
                     className="border border-border bg-card text-foreground hover:bg-surface"
                   >
-                    Muat barang lainnya
+                    {say('Muat barang lainnya')}
                   </Button>
                 </div>
               )}
@@ -454,7 +456,7 @@ export function StoreFront({
               <div className="flex items-center justify-between gap-2 border-b pb-3">
                 <h2 className="text-base font-extrabold">Keranjang Belanja</h2>
                 <Badge tone={summary.lineCount > 0 ? 'success' : 'neutral'}>
-                  {summary.lineCount} barang
+                  {say(`${summary.lineCount} barang`)}
                 </Badge>
               </div>
 
@@ -463,7 +465,7 @@ export function StoreFront({
                   <ShoppingBag aria-hidden className="mx-auto size-8 text-muted-foreground/60" />
                   <p className="mt-2 text-sm font-semibold text-foreground">Keranjang masih kosong</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Pilih barang di sebelah kiri untuk mulai memesan.
+                    {say('Pilih barang di sebelah kiri untuk mulai memesan.')}
                   </p>
                 </div>
               ) : (
@@ -521,7 +523,7 @@ export function StoreFront({
               >
                 <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                   <ShoppingBag aria-hidden className="size-4 shrink-0" />
-                  <span>Keranjang · {summary.lineCount} barang</span>
+                  <span>{say(`Keranjang · ${summary.lineCount} barang`)}</span>
                 </span>
                 <span className="shrink-0 font-extrabold tabular-nums">{formatRupiah(summary.estimatedTotal)}</span>
               </Button>

@@ -1132,3 +1132,11 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - API: pesanan online, Kasir, dan bill menandai waktu hitungan sebagai otomatis saat dibuat. Bill menghitung ulang di `recomputeBillTotal` (tambah, batal, bayar), dihitung dari waktu bill dibuat. Konfirmasi harga pesanan online menghitung ulang dari jawaban pedagang (tersedia dan diganti, bukan habis), dihitung dari waktu konfirmasi.
 - Batas yang diketahui: durasi dibaca dari produk saat ini (bukan salinan di baris pesanan), dan barang pengganti yang masih menunggu persetujuan pembeli ikut dihitung.
 - Tes baru: `apps/api/test/laundry-ready-at.test.ts` (5, merah dulu lalu hijau) dan `nextReadyAt` di `packages/shared/test/laundry.test.ts`. Checklist deploy diganti nama menjadi `docs/deploy-migrasi-0069-0072.md`.
+
+## Istilah di tampilan: "layanan" untuk laundry (26 Des 2026, branch `feat/istilah-layanan`)
+
+- Keputusan PO: tidak memakai kata "outlet". "Lapak" tetap untuk usaha/tempatnya, "toko" hanya untuk halaman dan tautan publik. "Barang" menjadi "layanan" hanya untuk toko laundry (`goodsCategory === 'jasa_laundry'`); halaman pemasaran tetap menulis "barang atau layanan".
+- Kontrak (tambahan opsional, klien lama tetap jalan): `goodsCategory` di `GET /v1/me` (`stores[]`) dan di `publicStore`. `docs/openapi.json` ditulis ulang.
+- Web: `apps/web/src/lib/terms.ts` (`wordsFor`, `isServiceStore`) mengganti kata utuh "barang"→"layanan" dan "Produk"→"Layanan"; hook `useSay()` di `merchant-store.tsx`. Dipakai di menu, daftar/detail/editor produk, Kasir, pesanan pedagang, katalog dan keranjang pembeli. Toko lain tidak berubah. Ini bukan penggantian global 302 teks "barang".
+- Belum dikerjakan: halaman bantuan, syarat, dan daftar belum diubah menjadi "barang atau layanan"; menunggu keputusan PO apakah termasuk lingkup.
+- Tes: `apps/web/test/terms.test.ts`, `apps/web/e2e/istilah-layanan.spec.ts` (360px; laundry, toko lain, halaman publik), `apps/api/test/goods-category.test.ts`.

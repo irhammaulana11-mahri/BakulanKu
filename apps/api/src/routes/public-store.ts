@@ -29,7 +29,7 @@ async function findStore(tx: Transaction, slug: string) {
     openingHours: s.stores.openingHours, acceptsOnlineOrders: s.stores.acceptsOnlineOrders,
     timezone: s.stores.timezone, marketName: s.markets.name,
     deliveryEnabled: s.stores.deliveryEnabled, deliveryRadiusKm: s.stores.deliveryRadiusKm, deliveryFee: s.stores.deliveryFee,
-    latitude: s.stores.latitude, longitude: s.stores.longitude,
+    latitude: s.stores.latitude, longitude: s.stores.longitude, goodsCategory: s.stores.goodsCategory,
   }).from(s.stores).leftJoin(s.markets, eq(s.markets.id, s.stores.marketId))
     .where(and(eq(s.stores.slug, slug), eq(s.stores.status, 'aktif')));
   return store ?? null;
@@ -111,7 +111,7 @@ export function publicStoreHandlers(deps: PublicStoreDeps): Record<string, Handl
       const { row: store, ok: acceptsPrepay, rating } = found;
       return {
         id: store.id, slug: store.slug, name: store.name, stall: store.stall, marketName: store.marketName,
-        phone: store.phone, openingHours: store.openingHours,
+        phone: store.phone, openingHours: store.openingHours, goodsCategory: store.goodsCategory,
         // The monthly order limit of the plan is checked when the order is placed (T17/T18).
         isAcceptingOrders: store.acceptsOnlineOrders, acceptsPrepay,
         rating: { average: rating?.rata != null ? Number(rating.rata) : null, count: rating?.jumlah ?? 0 },

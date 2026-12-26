@@ -7,7 +7,7 @@ import { useLoad } from '@/lib/use-load';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
-import { useMerchantStore } from '@/components/merchant/merchant-store';
+import { useMerchantStore, useSay } from '@/components/merchant/merchant-store';
 import { ReceiptPrintActions } from '@/components/merchant/thermal-receipt';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
@@ -37,6 +37,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
   /** The sale is booked: start a new one, and reload what is in stock. */
   onDone: () => void;
 }) {
+  const say = useSay();
   const { store } = useMerchantStore();
   const storeProfile = useLoad((signal) => api.request('getStore', { params: { slug: store.slug }, signal }), store.slug);
   const storeMeta: ReceiptStoreMeta = {
@@ -107,7 +108,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
       open={open}
       onOpenChange={close}
       title={receipt ? `Penjualan #${receipt.order.number} ${receipt.voided ? 'dibatalkan' : 'selesai'}` : 'Penjualan'}
-      subtitle={receipt ? undefined : `${lines.length} jenis barang`}
+      subtitle={receipt ? undefined : say(`${lines.length} jenis barang`)}
       footer={receipt ? (
         <div className="flex w-full flex-col gap-2">
           <Button size="lg" className="w-full" onClick={startNew}>Penjualan baru</Button>
@@ -164,7 +165,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
               <p className="text-2xl font-bold tabular-nums text-foreground">{formatRupiah(total)}</p>
             </div>
             <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground">
-              {lines.length} barang
+              {lines.length} {say('barang')}
             </span>
           </div>
 
@@ -196,7 +197,7 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
 
           <details className="group rounded-xl border border-border bg-card">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">
-              <span>Rincian {lines.length} jenis barang</span>
+              <span>{say(`Rincian ${lines.length} jenis barang`)}</span>
               <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
             <ul className="divide-y border-t">

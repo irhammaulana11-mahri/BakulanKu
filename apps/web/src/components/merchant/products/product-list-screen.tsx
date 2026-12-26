@@ -39,7 +39,7 @@ import {
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
-import { useMerchantStore } from '../merchant-store';
+import { useMerchantStore, useSay } from '../merchant-store';
 
 const STOCK_BADGES = {
   habis: { label: 'Stok habis', tone: 'warning' },
@@ -91,6 +91,7 @@ function ProductCard({ product, categoryName, lowStockAlert, storeId, onPreview 
 }
 
 export function ProductListScreen({ initialStockFilter = 'semua' }: { initialStockFilter?: 'semua' | 'perhatian' }) {
+  const say = useSay();
   const { store, access } = useMerchantStore();
   const wide = useWide();
   const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal), store.storeId);
@@ -174,8 +175,8 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
   return (
     <main className="w-full space-y-6 pb-24 lg:pb-4">
       <PageHeader
-        title="Produk"
-        subtitle={`Kelola daftar barang, harga jual, dan stok lapak ${store.name}.`}
+        title={say("Produk")}
+        subtitle={say(`Kelola daftar barang, harga jual, dan stok lapak ${store.name}.`)}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {hasDailyPrices && (
@@ -194,7 +195,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
               <Button asChild className="gap-1.5 text-sm">
                 <Link href="/pedagang/produk/baru">
                   <Plus aria-hidden className="size-4" />
-                  Tambah barang
+                  {say('Tambah barang')}
                 </Link>
               </Button>
             )}
@@ -250,31 +251,31 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
       {catalog.error ? (
         <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />
       ) : !catalog.data ? (
-        <StatusBlock kind="loading" title="Memuat barang…" />
+        <StatusBlock kind="loading" title={say("Memuat barang…")} />
       ) : products.length === 0 ? (
         <StatusBlock
           kind="empty"
-          title="Belum ada barang"
-          description={access.canEditProducts ? 'Tambahkan barang yang Anda jual. Harga bisa diubah kapan saja.' : 'Pemilik lapak belum menambahkan barang.'}
-          action={canAdd && <Button asChild><Link href="/pedagang/produk/baru"><Plus aria-hidden />Tambah barang</Link></Button>}
+          title={say("Belum ada barang")}
+          description={access.canEditProducts ? say('Tambahkan barang yang Anda jual. Harga bisa diubah kapan saja.') : say('Pemilik lapak belum menambahkan barang.')}
+          action={canAdd && <Button asChild><Link href="/pedagang/produk/baru"><Plus aria-hidden />{say('Tambah barang')}</Link></Button>}
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
           <div className="flex flex-col gap-3 border-b bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-sm">
-              <label htmlFor="product-search" className="sr-only">Cari barang</label>
+              <label htmlFor="product-search" className="sr-only">{say('Cari barang')}</label>
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 id="product-search"
                 type="search"
                 autoComplete="off"
-                title="Cari barang atau kategori"
+                title={say("Cari barang atau kategori")}
                 value={q}
                 onChange={(event) => {
                   setQ(event.target.value);
                   paged.setPage(1);
                 }}
-                placeholder="Cari barang atau kategori…"
+                placeholder={say("Cari barang atau kategori…")}
                 className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               {q && (
@@ -290,10 +291,10 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
             </div>
 
             <div className="w-full sm:w-auto sm:min-w-48">
-              <label htmlFor="product-category-filter" className="sr-only">Filter kategori barang</label>
+              <label htmlFor="product-category-filter" className="sr-only">{say('Filter kategori barang')}</label>
               <select
                 id="product-category-filter"
-                title="Filter berdasarkan kategori barang"
+                title={say("Filter berdasarkan kategori barang")}
                 value={categoryId}
                 onChange={(event) => {
                   setCategoryId(event.target.value as CategoryFilter);
@@ -311,10 +312,10 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
 
             {showTypeFilter && (
               <div className="w-full sm:w-auto sm:min-w-44">
-                <label htmlFor="product-type-filter" className="sr-only">Filter jenis barang</label>
+                <label htmlFor="product-type-filter" className="sr-only">{say('Filter jenis barang')}</label>
                 <select
                   id="product-type-filter"
-                  title="Tampilkan barang dijual atau bahan baku"
+                  title={say("Tampilkan barang dijual atau bahan baku")}
                   value={typeFilter}
                   onChange={(event) => {
                     setTypeFilter(event.target.value as TypeFilter);
@@ -332,7 +333,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
 
           {filtered.length === 0 ? (
             <div className="p-4">
-              <StatusBlock kind="empty" title="Tidak ada barang yang cocok" description="Coba kata lain atau pilih Semua kategori." />
+              <StatusBlock kind="empty" title={say("Tidak ada barang yang cocok")} description="Coba kata lain atau pilih Semua kategori." />
             </div>
           ) : wide ? (
             <div className="overflow-x-auto">
@@ -340,7 +341,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
                 <caption className="sr-only">Daftar produk lapak</caption>
                 <thead className="border-b bg-surface">
                   <tr>
-                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Barang</th>
+                    <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">{say('Barang')}</th>
                     <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Kategori</th>
                     <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Harga</th>
                     <th scope="col" className="px-4 py-3 text-xs font-bold text-muted-foreground">Stok</th>
@@ -399,7 +400,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
                             </Button>
                             {access.canEditProducts && (
                               <Button asChild variant="ghost" size="icon" className="size-10 text-muted-foreground hover:bg-primary-soft hover:text-primary-strong">
-                                <Link href={`/pedagang/produk/${product.id}/ubah`} aria-label={`Ubah ${product.name}`} title="Ubah barang">
+                                <Link href={`/pedagang/produk/${product.id}/ubah`} aria-label={`Ubah ${product.name}`} title={say("Ubah barang")}>
                                   <Pencil aria-hidden className="size-4" />
                                 </Link>
                               </Button>
@@ -466,7 +467,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
                   <Button asChild className="gap-1.5">
                     <Link href={`/pedagang/produk/${previewProduct.id}/ubah`}>
                       <Pencil aria-hidden className="size-4" />
-                      Ubah barang
+                      {say('Ubah barang')}
                     </Link>
                   </Button>
                 )}
@@ -483,7 +484,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
                   }
                 >
                   {previewProduct.isActive ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
-                  {previewProduct.isActive ? 'Nonaktifkan barang' : 'Aktifkan kembali'}
+                  {previewProduct.isActive ? say('Nonaktifkan barang') : 'Aktifkan kembali'}
                 </Button>
               )}
             </div>
@@ -577,8 +578,8 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
         title={previewProduct?.isActive ? `Nonaktifkan ${previewProduct.name}?` : `Aktifkan ${previewProduct?.name ?? ''}?`}
         description={
           previewProduct?.isActive
-            ? 'Barang tidak akan tampil di katalog pembeli, tetapi riwayat pesanan dan kas tetap tersimpan.'
-            : 'Barang akan kembali tampil dan bisa dipesan oleh pembeli.'
+            ? say('Barang tidak akan tampil di katalog pembeli, tetapi riwayat pesanan dan kas tetap tersimpan.')
+            : say('Barang akan kembali tampil dan bisa dipesan oleh pembeli.')
         }
         confirmLabel={previewProduct?.isActive ? 'Ya, nonaktifkan' : 'Ya, aktifkan'}
         cancelLabel="Batal"

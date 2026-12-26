@@ -31,6 +31,7 @@ import {
   type PublicStore,
 } from '@/lib/buyer/catalog';
 import { stepQuantity } from '@/lib/quantity-step';
+import { wordsFor } from '@/lib/terms';
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 
@@ -70,6 +71,7 @@ export function CartSheet({
   onOrderCreated,
   addTo,
 }: CartSheetProps) {
+  const say = wordsFor(store.goodsCategory);
   const hydrated = useHydrated();
   const [step, setStep] = useState<SheetStep>('cart');
   const [form, setForm] = useState<CheckoutFormValues>(EMPTY_FORM);
@@ -288,19 +290,19 @@ export function CartSheet({
             <div className="rounded-xl border border-primary/25 bg-primary-soft/60 p-3.5 text-xs leading-relaxed text-foreground">
               <p className="font-extrabold text-primary-strong">Tambahan untuk pesanan {addTo.code}</p>
               <p className="mt-0.5 text-muted-foreground">
-                Barang di keranjang ini dikirim sebagai pesanan tambahan dengan nomor dan data pemesan yang sama.
+                {say('Barang di keranjang ini dikirim sebagai pesanan tambahan dengan nomor dan data pemesan yang sama.')}
               </p>
             </div>
           )}
           {lines.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Keranjang masih kosong. Pilih barang dari daftar toko dulu.
+              {say('Keranjang masih kosong. Pilih barang dari daftar toko dulu.')}
             </p>
           ) : (
             <>
               {summary.unavailableCount > 0 && (
                 <div role="alert" className="rounded-xl bg-primary-soft p-3 text-xs font-semibold text-primary-strong">
-                  Ada {summary.unavailableCount} barang yang sedang habis atau tidak lagi dijual. Hapus dulu supaya bisa lanjut pesan.
+                  {say(`Ada ${summary.unavailableCount} barang yang sedang habis atau tidak lagi dijual. Hapus dulu supaya bisa lanjut pesan.`)}
                 </div>
               )}
 
@@ -447,7 +449,7 @@ export function CartSheet({
         <form id="buyer-checkout-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 rounded-xl border bg-surface/60 px-4 py-3 text-sm">
             <span className="font-semibold text-muted-foreground">
-              {summary.lineCount} barang · {effectivePaymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
+              {say(`${summary.lineCount} barang`)} · {effectivePaymentMethod === 'qris' ? 'Bayar di muka' : 'Bayar saat ambil'}
             </span>
             <span className="text-base font-extrabold tabular-nums text-primary-strong">
               {formatRupiah(checkoutTotal)}
@@ -644,7 +646,7 @@ export function CartSheet({
                   : createdOrder.order.status === 'menunggu_bayar'
                   ? 'Pesanan diterima. Bayar lewat QRIS atau transfer ke pedagang, lalu kirim bukti bayar di halaman pesanan (link dikirim ke WhatsApp Anda).'
                   : createdOrder.order.status === 'bayar_saat_ambil'
-                    ? 'Pesanan langsung diterima. Pedagang akan segera menyiapkan barang Anda.'
+                    ? say('Pesanan langsung diterima. Pedagang akan segera menyiapkan barang Anda.')
                     : createdOrder.order.paymentMethod === 'qris'
                       ? 'Pesanan masuk ke pedagang untuk dicek harga akhirnya. Setelah itu Anda bayar dan kirim bukti bayar di halaman pesanan.'
                       : 'Pesanan masuk ke pedagang untuk dicek ketersediaan dan harga akhirnya.'}

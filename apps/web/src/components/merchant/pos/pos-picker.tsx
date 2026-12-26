@@ -8,6 +8,7 @@ import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { formatAmountInput, parseAmountInput } from '@/lib/quantity-input';
 import { isWeighed, priceSale, sellableUnits, unitPrice } from '@/lib/pos/sale';
 import type { Product } from '@/lib/products/list';
+import { useSay } from '@/components/merchant/merchant-store';
 
 /** For goods that need a choice before they go in the sale: which unit, or how much it weighs. */
 export function PosPicker({ product, inCartLabel, onAdd, onClose }: {
@@ -16,13 +17,14 @@ export function PosPicker({ product, inCartLabel, onAdd, onClose }: {
   onAdd: (unitId: string, quantity: string) => void;
   onClose: () => void;
 }) {
+  const say = useSay();
   const [canSubmit, setCanSubmit] = useState(false);
 
   return (
     <PreviewDrawer
       open={product !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={product?.name ?? 'Barang'}
+      title={product?.name ?? say('Barang')}
       subtitle="Pilih satuan atau jumlah yang dibeli"
       footer={(
         <Button type="submit" form="pos-picker-form" size="lg" className="w-full" disabled={!canSubmit}>

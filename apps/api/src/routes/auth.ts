@@ -66,7 +66,7 @@ const toUser = (user: SessionUser) => ({ id: user.id, name: user.name, phone: us
 
 async function storesOf(db: Database, userId: string, now: () => Date) {
   const rows = await withContext(db, { userId }, (tx) => tx
-    .select({ storeId: s.stores.id, slug: s.stores.slug, name: s.stores.name, role: s.memberships.role, grants: s.memberships.grants })
+    .select({ storeId: s.stores.id, slug: s.stores.slug, name: s.stores.name, goodsCategory: s.stores.goodsCategory, role: s.memberships.role, grants: s.memberships.grants })
     .from(s.memberships).innerJoin(s.stores, eq(s.stores.id, s.memberships.storeId))
     .where(and(eq(s.memberships.userId, userId), inArray(s.memberships.role, ['pemilik', 'karyawan'])))
     .orderBy(s.stores.name));
