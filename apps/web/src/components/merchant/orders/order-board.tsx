@@ -68,6 +68,12 @@ function useRefresh(reload: () => void) {
   }, [reload]);
 }
 
+function pickupLabel(order: Order): string {
+  const verb = order.delivery.method === 'kirim' ? 'Kirim' : 'Ambil';
+  if (!order.pickupAt) return `${verb} secepatnya`;
+  return `${verb} ${new Date(order.pickupAt).toLocaleString('id-ID', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+}
+
 function initials(name: string): string {
   return name
     .split(/\s+/)
@@ -114,9 +120,8 @@ function IconTip({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Direct icon shortcuts for order detail and WhatsApp chat. */
-function RowQuickActions({ order, compact = false }: { order: Order; compact?: boolean }) {
+function RowQuickActions({ order }: { order: Order }) {
   const hasPhone = order.source !== 'kasir' && order.buyerPhone && order.buyerPhone !== '-';
-  const sizeClass = compact ? 'size-10' : 'size-12';
   return (
     <>
       {hasPhone && (
@@ -125,7 +130,7 @@ function RowQuickActions({ order, compact = false }: { order: Order; compact?: b
             asChild
             variant="ghost"
             size="icon"
-            className={cn(sizeClass, 'border border-border bg-card text-success-strong hover:bg-surface')}
+            className="size-12 border border-border bg-card text-success-strong hover:bg-surface"
           >
             <a
               href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`}
@@ -144,7 +149,7 @@ function RowQuickActions({ order, compact = false }: { order: Order; compact?: b
           asChild
           variant="ghost"
           size="icon"
-          className={cn(sizeClass, 'border border-border bg-card text-foreground hover:bg-surface')}
+          className="size-12 border border-border bg-card text-foreground hover:bg-surface"
         >
           <Link
             href={`/pedagang/pesanan/${order.id}`}
@@ -191,7 +196,7 @@ function OrderActionButton({
     setBusy(false);
   }
 
-  const sizeClass = compact ? 'min-h-10 px-3 text-xs' : '';
+  const sizeClass = compact ? 'min-h-12 px-3.5 text-sm' : '';
   if (isStep(action.kind)) {
     const StepIcon = STEP_ICONS[action.kind];
     if (compact && StepIcon) {
@@ -204,7 +209,7 @@ function OrderActionButton({
             title={action.label}
             onClick={act}
             loading={busy}
-            className="size-10"
+            className="size-12"
           >
             {!busy && <StepIcon aria-hidden className="size-4" />}
           </Button>
@@ -232,46 +237,76 @@ function OrderCard({ order, onChanged, onPreview }: {
   const [error, setError] = useState('');
   const chip = orderChip(order);
   const time = new Date(order.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const total = order.finalTotal ?? order.estimatedTotal;
 
   return (
-    <li className="flex flex-col gap-3 p-4">
+    <li className="flex flex-col gap-3.5 rounded-2xl border bg-card p-4 shadow-card">
       <button
         type="button"
         onClick={() => onPreview(order)}
-        className="flex min-h-12 w-full cursor-pointer flex-col gap-1.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-h-12 w-full cursor-pointer flex-col gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <span className="flex w-full items-baseline justify-between gap-2">
-          <strong className="min-w-0 text-base break-words">{order.buyerName}</strong>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{sourceLabel(order.source)} · {time}</span>
+        <span className="flex w-full items-center justify-between gap-2">
+          <span className="inline-flex shrink-0 items-center rounded-md bg-primary-soft px-2 py-0.5 text-xs font-extrabold tracking-wide whitespace-nowrap text-primary-strong tabular-nums">
+            {order.code}
+          </span>
+          <Badge tone={chip.tone} className="shrink-0 whitespace-nowrap">{chip.label}</Badge>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-          <span className="rounded-md bg-primary-soft px-1.5 py-0.5 font-extrabold tracking-wide text-primary-strong">{order.code}</span>
-          {order.buyerPhone && order.buyerPhone !== '-' && (
-            <span className="inline-flex items-center gap-1">
-              <Phone aria-hidden className="size-3" />
-              {order.buyerPhone}
-            </span>
-          )}
+
+        <span className="flex w-full min-w-0 items-center gap-3">
+          <span
+            aria-hidden
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong"
+          >
+            {initials(order.buyerName)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <strong className="block text-base font-extrabold text-foreground break-words">{order.buyerName}</strong>
+            {order.buyerPhone && order.buyerPhone !== '-' && (
+              <span className="mt-0.5 inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                <Phone aria-hidden className="size-3 shrink-0" />
+                <span>{order.buyerPhone}</span>
+              </span>
+            )}
+          </span>
         </span>
+
         {(order.parent || order.addOns.length > 0) && (
           <span className="flex flex-wrap items-center gap-1.5">
             {order.parent && <Badge tone="neutral">Tambahan untuk {order.parent.code}</Badge>}
             {order.addOns.length > 0 && <Badge tone="neutral">{order.addOns.length} tambahan</Badge>}
           </span>
         )}
-        <span className="text-sm text-muted-foreground">{itemsSummary(order.items)}</span>
-        <span className="flex w-full items-center justify-between gap-2">
-          <Badge tone={chip.tone}>{chip.label}</Badge>
-          <span className="flex items-center gap-1 font-extrabold tabular-nums">
-            {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
+
+        <span className="rounded-xl bg-surface/80 px-3 py-2.5 text-sm leading-relaxed text-foreground">
+          {itemsSummary(order.items)}
+        </span>
+
+        <span className="flex w-full flex-wrap items-center justify-between gap-2 pt-0.5">
+          <span className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+              <Clock aria-hidden className="size-3.5 text-primary-strong" />
+              <span className="capitalize">{pickupLabel(order)}</span>
+            </span>
+            <span className="tabular-nums">{sourceLabel(order.source)} · {time}</span>
+          </span>
+          <span className="text-right">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              {order.finalTotal === null ? 'Perkiraan' : 'Total'}
+            </span>
+            <span className="text-xl font-extrabold tabular-nums text-foreground">
+              {formatRupiah(total)}
+            </span>
           </span>
         </span>
       </button>
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 [&>*]:w-full">
+      <div className="flex flex-col gap-2 border-t pt-3">
+        <div className="w-full empty:hidden [&>*]:w-full">
           <OrderActionButton order={order} onChanged={onChanged} onError={setError} />
         </div>
-        <RowQuickActions order={order} />
+        <div className="flex items-center justify-end gap-2">
+          <RowQuickActions order={order} />
+        </div>
       </div>
       <FormError message={error} />
     </li>
@@ -315,8 +350,11 @@ function OrderRow({ order, onChanged, onPreview }: {
           </button>
         </td>
         <td className="px-4 py-3 text-sm whitespace-nowrap">
-          <span className="block font-semibold text-foreground">{sourceLabel(order.source)}</span>
-          <span className="block text-xs tabular-nums text-muted-foreground">{time}</span>
+          <span className="block font-semibold text-foreground">{sourceLabel(order.source)} · {time}</span>
+          <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground capitalize">
+            <Clock aria-hidden className="size-3 text-primary-strong" />
+            {pickupLabel(order)}
+          </span>
         </td>
         <td className="max-w-xs px-4 py-3 text-sm text-muted-foreground">
           <span className="line-clamp-2">{itemsSummary(order.items)}</span>
@@ -324,13 +362,13 @@ function OrderRow({ order, onChanged, onPreview }: {
         <td className="px-4 py-3 whitespace-nowrap">
           <Badge tone={chip.tone}>{chip.label}</Badge>
         </td>
-        <td className="px-4 py-3 text-sm font-extrabold tabular-nums whitespace-nowrap">
+        <td className="px-4 py-3 text-base font-extrabold tabular-nums whitespace-nowrap text-foreground">
           {formatRupiah(order.finalTotal ?? order.estimatedTotal)}
         </td>
         <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
-          <div className="inline-flex items-center justify-end gap-1.5">
+          <div className="inline-flex items-center justify-end gap-2">
             <OrderActionButton compact order={order} onChanged={onChanged} onError={setError} />
-            <RowQuickActions compact order={order} />
+            <RowQuickActions order={order} />
           </div>
         </td>
       </tr>
@@ -518,7 +556,7 @@ export function OrderBoard() {
                 id="order-search"
                 type="search"
                 autoComplete="off"
-                placeholder="Cari nama, nomor HP, kode, atau barang"
+                placeholder="Cari nama, HP, kode"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -628,7 +666,7 @@ export function OrderBoard() {
             </table>
           </div>
         ) : (
-          <ul className="divide-y">
+          <ul className="space-y-3 bg-surface/40 p-3 sm:p-4">
             {paged.pageItems.map((order) => (
               <OrderCard
                 key={order.id}

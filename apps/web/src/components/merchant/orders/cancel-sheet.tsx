@@ -78,7 +78,7 @@ export function CancelSheet({ open, buyerName, sending, canNoShow, onCancel, onC
                   setError('');
                 }}
                 className={cn(
-                  'min-h-10 cursor-pointer rounded-lg border px-3 text-xs font-semibold transition-colors',
+                  'min-h-12 cursor-pointer rounded-lg border px-3 text-xs font-semibold transition-colors',
                   reason === preset ? 'border-primary bg-primary-soft text-primary-strong' : 'border-border bg-surface/60 text-foreground hover:bg-surface',
                 )}
               >

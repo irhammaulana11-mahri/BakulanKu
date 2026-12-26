@@ -148,7 +148,7 @@ export function PaymentProofPanel({ order, storeId, canAnswer, sending, onSend }
                   key={preset}
                   type="button"
                   onClick={() => setReason(preset)}
-                  className="min-h-9 cursor-pointer rounded-lg border border-border bg-surface/60 px-2.5 py-1 text-left text-xs font-semibold text-foreground hover:bg-surface"
+                  className="min-h-12 cursor-pointer rounded-lg border border-border bg-surface/60 px-3 py-2 text-left text-xs font-semibold text-foreground hover:bg-surface"
                 >
                   {preset}
                 </button>
