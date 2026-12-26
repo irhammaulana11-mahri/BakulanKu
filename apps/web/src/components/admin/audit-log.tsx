@@ -10,7 +10,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { api, type ResponseOf } from '@/lib/api';
 import { formatTime } from '@/app/(admin)/admin/labels';
 import { useAdminRefresh } from './admin-shell';
-import { link, usePagedList } from './directory';
+import { link, usePagedList } from './directory-shared';
 import { AdminStatCard } from './stat-card';
 import { TablePagination, useClientPagination } from './table-pagination';
 import { useWide } from './use-wide';
