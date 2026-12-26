@@ -473,14 +473,14 @@ export function PosBillCatalogSheet({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={say("Cari nama barang…")}
-            className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
               aria-label="Hapus pencarian"
-              className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface"
+              className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface"
             >
               <X aria-hidden className="size-4" />
             </button>
@@ -530,12 +530,12 @@ export function PosBillCatalogSheet({
                     </div>
 
                     {inLine ? (
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           aria-label={`Kurangi ${product.name}`}
                           onClick={() => stepLine(inLine, 'down')}
-                          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface hover:bg-card"
+                          className="inline-flex size-12 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface hover:bg-card"
                         >
                           <Minus aria-hidden className="size-4" />
                         </button>
@@ -546,7 +546,7 @@ export function PosBillCatalogSheet({
                           type="button"
                           aria-label={`Tambah ${product.name}`}
                           onClick={() => stepLine(inLine, 'up')}
-                          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-primary/30 bg-primary-soft text-primary-strong hover:bg-primary hover:text-primary-foreground"
+                          className="inline-flex size-12 cursor-pointer items-center justify-center rounded-xl border border-primary/30 bg-primary-soft text-primary-strong hover:bg-primary hover:text-primary-foreground"
                         >
                           <Plus aria-hidden className="size-4" />
                         </button>
@@ -556,7 +556,7 @@ export function PosBillCatalogSheet({
                         type="button"
                         variant="outline"
                         onClick={() => setLines((current) => addToSale(current, product, activeUnit, '1'))}
-                        className="min-h-10 shrink-0 gap-1 border border-primary/30 bg-primary-soft/60 px-3 text-xs font-bold text-primary-strong hover:bg-primary hover:text-primary-foreground"
+                        className="min-h-12 shrink-0 gap-1.5 rounded-xl border border-primary/30 bg-primary-soft/60 px-3.5 text-xs font-bold text-primary-strong hover:bg-primary hover:text-primary-foreground"
                       >
                         <Plus aria-hidden className="size-3.5" />
                         Tambah
@@ -575,7 +575,7 @@ export function PosBillCatalogSheet({
                             type="button"
                             onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
                             className={cn(
-                              'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition-colors',
+                              'inline-flex min-h-12 cursor-pointer items-center gap-1 rounded-xl border px-3 text-xs font-bold transition-colors',
                               selected
                                 ? 'border-primary bg-primary-soft text-primary-strong'
                                 : 'border-border bg-surface/60 text-muted-foreground hover:text-foreground',
