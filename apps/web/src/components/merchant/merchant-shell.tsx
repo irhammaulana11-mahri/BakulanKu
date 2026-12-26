@@ -1,58 +1,20 @@
 'use client';
 
-import {
-  Bell,
-  BookOpen,
-  Calculator,
-  ClipboardCheck,
-  ClipboardList,
-  HelpCircle,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  PackageSearch,
-  ReceiptText,
-  Scale,
-  Settings,
-  ShoppingBag,
-  Smartphone,
-  Truck,
-  User,
-  Wallet,
-  X,
-} from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
-import { BottomNav, type NavItem } from '@/components/bottom-nav';
+import { BottomNav } from '@/components/bottom-nav';
 import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { api, isLoginRequired, type ResponseOf } from '@/lib/api';
 import { forgetSignedIn } from '@/lib/signed-in';
 import { isServiceStore } from '@/lib/terms';
 import { MerchantSessionContext } from './merchant-store';
-
-const PRIMARY_ITEMS: NavItem[] = [
-  { href: '/pedagang/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/pedagang/pesanan', label: 'Pesanan', icon: ClipboardList },
-  { href: '/pedagang/kasir', label: 'Kasir', icon: Calculator },
-  { href: '/pedagang/produk', label: 'Produk', icon: Package },
-  { href: '/pedagang/kas', label: 'Kas', icon: Wallet },
-  { href: '/pedagang/profil', label: 'Profil Saya', icon: User },
-  { href: '/pedagang/lainnya', label: 'Lainnya', icon: Menu },
-];
-
-const QUICK_LINKS = [
-  { href: '/pedagang/produk/harga', label: 'Harga hari ini', icon: Scale },
-  { href: '/pedagang/pesanan/ambil', label: 'Ambil pesanan', icon: ShoppingBag },
-  { href: '/pedagang/bon', label: 'Bon pelanggan', icon: ReceiptText },
-  { href: '/pedagang/kulakan', label: 'Kulakan', icon: Truck },
-  { href: '/pedagang/opname', label: 'Stok opname', icon: ClipboardCheck },
-  { href: '/pedagang/laporan-stok', label: 'Laporan stok', icon: PackageSearch },
-  { href: '/pedagang/mulai', label: 'Panduan mulai', icon: BookOpen },
-] as const;
+import { MerchantSidebar, PRIMARY_ITEMS, QUICK_LINKS } from './merchant-sidebar';
+import { MerchantNotificationMenu } from './merchant-notification-menu';
+import { MerchantProfileMenu } from './merchant-profile-menu';
 
 /**
  * Full-width Volt-style responsive merchant shell:
@@ -154,75 +116,9 @@ export function MerchantShell({
   }
 
   const sidebarContent = (onNavigate?: () => void) => (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto bg-sidebar p-4 text-sidebar-foreground">
-      <div className="flex items-center justify-between gap-2 border-b border-sidebar-foreground/15 pb-4">
-        <Link
-          href="/pedagang/dashboard"
-          onClick={onNavigate}
-          className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <BrandLogo tone="dark" />
-        </Link>
-        <span className="rounded-full bg-sidebar-foreground/15 px-2.5 py-0.5 text-xs font-bold text-sidebar-foreground">
-          Lapak
-        </span>
-      </div>
-
-      <div className="space-y-1">
-        <p className="px-3 pb-1 text-xs font-semibold text-sidebar-foreground/60">
-          Menu Utama
-        </p>
-        <nav aria-label="Menu pedagang" className="flex flex-col gap-1">
-          {primaryItems.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={onNavigate}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  active
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground'
-                }`}
-              >
-                <Icon aria-hidden className="size-4 shrink-0" />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-      <div className="space-y-1 border-t border-sidebar-foreground/15 pt-4">
-        <p className="px-3 pb-1 text-xs font-semibold text-sidebar-foreground/60">
-          Submenu &amp; Pintasan
-        </p>
-        <nav aria-label="Submenu pedagang" className="flex flex-col gap-1">
-          {QUICK_LINKS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={onNavigate}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-sidebar-foreground/15 text-sidebar-foreground'
-                    : 'text-sidebar-foreground/75 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground'
-                }`}
-              >
-                <Icon aria-hidden className="size-4 shrink-0" />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-    </div>
+    <MerchantSidebar pathname={pathname} primaryItems={primaryItems} onNavigate={onNavigate} />
   );
+
 
   const showChrome = !meFailed;
 
@@ -292,139 +188,26 @@ export function MerchantShell({
 
               {/* Notification Bell */}
               {showChrome && (
-                <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu((m) => (m === 'notif' ? null : 'notif'))}
-                  aria-expanded={openMenu === 'notif'}
-                  aria-label={`${newOrdersCount} notifikasi pesanan baru`}
-                  title="Notifikasi"
-                  className="relative flex size-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <Bell aria-hidden className="size-4 text-foreground" />
-                  {newOrdersCount > 0 && (
-                    <span className="absolute -top-1 -right-1 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[10px] leading-none font-extrabold tabular-nums text-primary-foreground">
-                      {newOrdersCount > 99 ? '99+' : newOrdersCount}
-                    </span>
-                  )}
-                </button>
-
-                {openMenu === 'notif' && (
-                  <div
-                    role="region"
-                    aria-label="Notifikasi pedagang"
-                    className="absolute right-0 z-30 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border bg-popover p-4 text-popover-foreground shadow-md"
-                  >
-                    <div className="mb-2 flex items-center justify-between border-b pb-2">
-                      <p className="text-sm font-extrabold">Notifikasi</p>
-                      <button
-                        type="button"
-                        onClick={() => setOpenMenu(null)}
-                        className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                      >
-                        Tutup
-                      </button>
-                    </div>
-                    <ul className="space-y-2 text-sm">
-                      <li>
-                        <Link
-                          href="/pedagang/pesanan"
-                          onClick={() => setOpenMenu(null)}
-                          className="flex min-h-11 items-center justify-between rounded-xl bg-surface px-3 py-2 transition-colors hover:bg-primary-soft/50"
-                        >
-                          <span className="font-medium">Pesanan baru</span>
-                          <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-extrabold tabular-nums text-primary-strong">
-                            {newOrdersCount}
-                          </span>
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          href="/bantuan"
-                          onClick={() => setOpenMenu(null)}
-                          className="flex min-h-11 items-center gap-2 rounded-xl bg-surface px-3 py-2 font-medium transition-colors hover:bg-primary-soft/50"
-                        >
-                          <HelpCircle aria-hidden className="size-4 text-primary-strong" />
-                          <span>Pusat Bantuan</span>
-                        </Link>
-                      </li>
-                    </ul>
-                  </div>
-                )}
-                </div>
+                <MerchantNotificationMenu
+                  count={newOrdersCount}
+                  open={openMenu === 'notif'}
+                  onToggle={() => setOpenMenu((m) => (m === 'notif' ? null : 'notif'))}
+                  onClose={() => setOpenMenu(null)}
+                />
               )}
 
               {/* User Avatar & Profile Dropdown */}
               {showChrome && (
-                <div className="relative">
-                <button
-                  type="button"
-                  aria-expanded={openMenu === 'profile'}
-                  aria-label="Menu akun lapak"
-                  title="Akun Lapak"
-                  onClick={() => setOpenMenu((m) => (m === 'profile' ? null : 'profile'))}
-                  className="flex size-12 cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {userInitial}
-                </button>
-
-                {openMenu === 'profile' && (
-                  <div
-                    role="menu"
-                    aria-label="Menu akun pedagang"
-                    className="absolute top-full right-0 z-30 mt-2 w-64 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-md"
-                  >
-                    <div className="mb-1 border-b px-3 py-2.5">
-                      <p className="truncate text-sm font-extrabold">{userName}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {me?.user.phone ?? activeStore?.name ?? 'Kelola lapak BakulanKu'}
-                      </p>
-                      <span className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary-strong">
-                        {roleLabel}
-                      </span>
-                    </div>
-                    <Link
-                      role="menuitem"
-                      href="/pedagang/profil"
-                      onClick={() => setOpenMenu(null)}
-                      className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
-                    >
-                      <User aria-hidden className="size-4 text-primary-strong" />
-                      Profil Saya
-                    </Link>
-                    <Link
-                      role="menuitem"
-                      href="/pedagang/lainnya"
-                      onClick={() => setOpenMenu(null)}
-                      className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
-                    >
-                      <Settings aria-hidden className="size-4 text-primary-strong" />
-                      Pengaturan Lapak
-                    </Link>
-                    <Link
-                      role="menuitem"
-                      href="/aplikasi"
-                      onClick={() => setOpenMenu(null)}
-                      className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface"
-                    >
-                      <Smartphone aria-hidden className="size-4 text-primary-strong" />
-                      Unduh Aplikasi
-                    </Link>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        setConfirmLogout(true);
-                      }}
-                      className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border-t px-3 py-2 text-left text-sm font-bold text-destructive hover:bg-primary-soft/40"
-                    >
-                      <LogOut aria-hidden className="size-4" />
-                      Keluar
-                    </button>
-                  </div>
-                )}
-                </div>
+                <MerchantProfileMenu
+                  userName={userName}
+                  userInitial={userInitial}
+                  userContact={me?.user.phone ?? activeStore?.name ?? 'Kelola lapak BakulanKu'}
+                  roleLabel={roleLabel}
+                  open={openMenu === 'profile'}
+                  onToggle={() => setOpenMenu((m) => (m === 'profile' ? null : 'profile'))}
+                  onClose={() => setOpenMenu(null)}
+                  onRequestLogout={() => setConfirmLogout(true)}
+                />
               )}
             </div>
           </div>
