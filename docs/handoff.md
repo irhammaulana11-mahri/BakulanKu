@@ -1138,5 +1138,36 @@ Audit ulang dari tangkapan layar e2e hari ini (baseline 8 Des sudah banyak terle
 - Keputusan PO: tidak memakai kata "outlet". "Lapak" tetap untuk usaha/tempatnya, "toko" hanya untuk halaman dan tautan publik. "Barang" menjadi "layanan" hanya untuk toko laundry (`goodsCategory === 'jasa_laundry'`); halaman pemasaran tetap menulis "barang atau layanan".
 - Kontrak (tambahan opsional, klien lama tetap jalan): `goodsCategory` di `GET /v1/me` (`stores[]`) dan di `publicStore`. `docs/openapi.json` ditulis ulang.
 - Web: `apps/web/src/lib/terms.ts` (`wordsFor`, `isServiceStore`) mengganti kata utuh "barang"→"layanan" dan "Produk"→"Layanan"; hook `useSay()` di `merchant-store.tsx`. Dipakai di menu, daftar/detail/editor produk, Kasir, pesanan pedagang, katalog dan keranjang pembeli. Toko lain tidak berubah. Ini bukan penggantian global 302 teks "barang".
-- Belum dikerjakan: halaman bantuan, syarat, dan daftar belum diubah menjadi "barang atau layanan"; menunggu keputusan PO apakah termasuk lingkup.
+- Teks pemasaran (syarat, bantuan, privasi, langkah daftar, kolom cari) sudah memakai "barang atau layanan" lewat PR terpisah `feat/istilah-pemasaran` (`6ee56ce`). Beranda sengaja tidak diubah di PR itu karena berkasnya sama dengan PR landing.
 - Tes: `apps/web/test/terms.test.ts`, `apps/web/e2e/istilah-layanan.spec.ts` (360px; laundry, toko lain, halaman publik), `apps/api/test/goods-category.test.ts`.
+
+## Ringkasan pekerjaan 26 Des 2026 (landing, istilah, aturan 16, tampilan ala Moka, pembersihan)
+
+Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, masing-masing dengan gerbang lokal 4/4 yang tercatat di `docs/audit/ci/local-runs/`. `origin/main` terakhir di `c44acb1` sebelum bagian ini.
+
+### Landing, istilah, dan aturan 16
+- **Landing fitur baru** (`417aa14`): 15 kartu dalam 4 grup (pesanan online, kasir dan uang, stok dan modal, tim dan banyak lapak) dan satu FAQ baru. Gerbang `417aa1490e2e`.
+- **Istilah "layanan"** (`e81d1e9`, `5679c2d`): toko laundry (`goodsCategory === 'jasa_laundry'`) memakai "layanan" lewat field opsional `goodsCategory` di `GET /v1/me` dan `publicStore`. Keputusan PO: tanpa kata "outlet"; "lapak" untuk usaha, "toko" hanya untuk halaman dan tautan publik. Satu tes lama (`public-catalog`) diperbarui karena jawaban halaman toko bertambah satu field. Gerbang `5679c2dc784e`.
+- **Teks pemasaran** (`6ee56ce`): lihat bagian istilah di atas. Gerbang `6ee56ce22ef8`.
+- **Aturan 16** (`d3a0e3a`, instruksi PO): toko jasa laundry (layanan dengan durasi, jumlah potong, estimasi selesai) masuk daftar fitur yang sudah jadi di `CLAUDE.md`; `AGENTS.md` disinkronkan. Landing boleh menyebut laundry.
+- **Server**: PO menyatakan rilis sudah diperbarui (migrasi 0069 sampai 0072). Agen tidak punya akses ke server, jadi ini belum diverifikasi; `deploy/check.sh` di server masih perlu dijalankan.
+
+### Tampilan ala mokapos.com dengan warna tetap
+- Arah PO: pola tata letak seperti Moka, token warna tetap. Pola dibaca dari mokapos.com (hero besar dua tombol, blok teks-gambar berselang-seling, kartu fitur berikon, angka besar, FAQ terbuka); tidak ada teks atau gambar yang disalin.
+- Empat PR, dikerjakan Antigravity (BK-FE) di empat worktree terpisah dan direview Claude: landing (`c73653d`), produk (`3d116d5`), kasir (`c4a6659`), pemesanan (`445ee4e`). Ringkasan pelaksana di `docs/review/UI-MOKA-*.md`. Review pertama menemukan tombol Bayar kasir membungkus 3 baris dan badge kode pesanan terputus di 360px; diperbaiki Antigravity. Saya memperbaiki sendiri satu regresi aksesibilitas (`aria-label` tombol Bayar tidak memuat teks yang terlihat).
+- **Review independen** oleh Antigravity (sesi baru, read-only): `docs/review/UI-MOKA-REVIEW-INDEPENDEN.md`. Catatan: Antigravity yang mengerjakan tampilan itu, jadi ini bukan review dari pihak ketiga; aturan kerja menyebut frontend direview Claude.
+- **Perbaikan review** (`0c42c10`): 9 dari 12 temuan terbukti dan diperbaiki (label input cari, tombol hapus pencarian dan tombol Harga hari ini 48px, nama tombol Grid/Daftar, tombol keranjang desktop, tombol cetak struk di 360px, grup satuan, klik ganda baris pesanan, kelas mati). Tes baru di `harga-harian.spec.ts` (merah dulu). Gerbang `0c42c10ec67b`.
+- Gerbang gabungan di `main` (`7b7a6883af02`): percobaan pertama gagal di satu tes full-stack (`journey.spec.ts` "substitute", menunggu kolom "Kode ambil" sampai 90 detik). Tidak bisa direproduksi: lulus pada ulangan, pada gerbang kedua, dan pada 6 jalan penuh berturut-turut. Penyebab tidak ditemukan. Bila muncul lagi, mulai dari `pickup-screen.tsx`. Menjalankan tes itu sendirian (`-g substitute`) selalu gagal karena bergantung pada tes sebelumnya di berkas yang sama; itu bukan bukti.
+
+### Pembersihan kode (tanpa perubahan perilaku)
+- `IconTip` dan parser jumlah potong (`parsePieceCount` di `apps/web/src/lib/laundry.ts`, batas dari `ITEM_PIECE_COUNT_MAX`) disatukan (`d942b3e`).
+- Inisial produk disatukan di `apps/web/src/lib/products/initials.ts` (`88afd7f`). Perubahan tampilan kecil: Kasir kini menampilkan dua huruf untuk nama satu kata ("KA" untuk Kangkung), sama seperti daftar produk.
+- `pos-screen.tsx` dipecah dari 1.219 ke 418 baris (`1b77d4f`): toolbar katalog, baris dan kartu produk, paginasi, panel keranjang, pemilih bill dan bilah keranjang HP, tab, dan jam toko.
+- `order-detail.tsx` dipecah dari 874 ke 285 baris (`14c8634`): progres dan histori, daftar barang, kartu samping, kartu pembayaran, laci struk, dan bilah aksi HP.
+- `product-editor.tsx` (±800 baris) sengaja belum dipecah: satu formulir dengan state yang saling terkait, jarang berubah; kerjakan bersamaan dengan fitur berikutnya yang menyentuhnya.
+
+### Masih terbuka (menunggu PO)
+- Uji tampilan baru (Kasir dan Pemesanan) di HP Android sungguhan; semua pemeriksaan visual sejauh ini lewat tangkapan layar e2e 360px.
+- Verifikasi server setelah migrasi 0069 sampai 0072 (`deploy/check.sh`).
+- Uji pemberitahuan perangkat baru lewat gateway WhatsApp, dan uji satu sesi di tablet kasir (dari bagian sesi per perangkat).
+- Opsional: beri tahu pemilik saat sesinya diakhiri dari perangkat lain.
