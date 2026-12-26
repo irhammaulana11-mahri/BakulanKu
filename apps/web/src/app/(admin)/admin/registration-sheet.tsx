@@ -1,21 +1,21 @@
 'use client';
 
 import { apiSchema } from '@bakulanku/shared';
-import { ExternalLink, MessageCircle, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { TextAreaField } from '@/components/ui/text-area-field';
 import { TextField } from '@/components/ui/text-field';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { GOODS_LABELS } from '@/lib/goods';
 import { slugError, suggestSlug } from '@/lib/slug-suggest';
 import { isAccessLost } from './access';
-import { STATUS_LABELS, formatTime } from './labels';
 import type { Registration } from './registration-queue';
 import { RegistrationWarnings } from '@/components/admin/registration-warnings';
+import { RegistrationSheetFooter } from './registration-sheet-footer';
+import { RegistrationHero } from './registration-hero';
+import { RegistrationDetails } from './registration-details';
+import { RegistrationPhotoCard } from './registration-photo-card';
+import { RegistrationPhotoDialog } from './registration-photo-dialog';
+import { RegistrationReasonForm } from './registration-reason-form';
 
 /** The registration is no longer waiting: the list on screen is out of date. */
 const STALE = ['sudah_diproses', 'sudah_diverifikasi', 'pendaftaran_tidak_ditemukan'];
@@ -23,15 +23,6 @@ const CANCEL_PRESETS = ['Tidak pernah mengisi kode', 'Salah nomor atau daftar ga
 /** The server removes a registration without a code after this many days (migration 0009). */
 const CODE_WAIT_DAYS = 7;
 const REJECT_PRESETS = ['Data belum lengkap', 'Duplikat lapak', 'Di luar jangkauan wilayah'];
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || 'TK';
-}
 
 interface Props {
   registration: Registration;
@@ -62,14 +53,6 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
-  const photoDialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = photoDialogRef.current;
-    if (!dialog) return;
-    if (photoOpen && !dialog.open) dialog.showModal();
-    else if (!photoOpen && dialog.open) dialog.close();
-  }, [photoOpen]);
 
   useEffect(() => {
     if (status !== 'menunggu_verifikasi') return;
@@ -140,24 +123,12 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
     setError(undefined);
   }
 
-  const details: [string, string][] = [
-    ['Nama pendaftar', registration.name],
-    ['Nomor WhatsApp', registration.phone],
-    ['Lokasi', registration.isNewMarket ? `${registration.marketName}, ${registration.customMarketCity} (belum terdaftar)` : registration.marketName],
-    ['Patokan / nomor lapak', registration.stall ?? 'Tidak diisi'],
-    ['Jenis dagangan', GOODS_LABELS[registration.goodsCategory]],
-    ['Kode referral', registration.referralCode ?? 'Tidak ada'],
-    ['Waktu daftar', formatTime(registration.createdAt)],
-  ];
-
-  const location = registration.location;
-  const osmUrl = location
-    ? `https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}#map=18/${location.latitude}/${location.longitude}`
-    : null;
   const photoUrl = `/api/v1/admin/merchant-registrations/${id}/photo`;
 
-  const waDigits = registration.phone.replace(/\D/g, '');
-  const waNumber = waDigits.startsWith('0') ? `62${waDigits.slice(1)}` : waDigits;
+  function pickReason(value: string) {
+    setReason(value);
+    setFieldError(undefined);
+  }
 
   return (
     <PreviewDrawer
@@ -166,89 +137,19 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
       title={storeName}
       subtitle={`Pendaftar: ${registration.name} (${registration.phone})`}
       footer={
-        status === 'menunggu_verifikasi' ? (
-          rejecting ? (
-            <div className="grid w-full grid-cols-2 gap-2.5">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => switchTo(false)}>
-                Batal
-              </Button>
-              <Button type="submit" form={formId} variant="destructive" loading={busy}>
-                Kirim penolakan
-              </Button>
-            </div>
-          ) : (
-            <div className="grid w-full grid-cols-2 gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => switchTo(true)}
-                className="border-border text-destructive hover:bg-primary-soft/40"
-              >
-                Tolak
-              </Button>
-              <Button type="submit" form={formId} variant="success" loading={busy}>
-                Setujui lapak
-              </Button>
-            </div>
-          )
-        ) : status === 'menunggu_otp' ? (
-          rejecting ? (
-            <div className="grid w-full grid-cols-2 gap-2.5">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => switchTo(false)}>
-                Kembali
-              </Button>
-              <Button type="submit" form={formId} variant="destructive" loading={busy}>
-                Batalkan pendaftaran
-              </Button>
-            </div>
-          ) : (
-            <div className="grid w-full grid-cols-2 gap-2.5">
-              <Button type="button" variant="outline" onClick={onClose}>
-                Tutup
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => switchTo(true)}
-                className="border-border text-destructive hover:bg-primary-soft/40"
-              >
-                Batalkan
-              </Button>
-            </div>
-          )
-        ) : (
-          <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onClose}>
-            Tutup
-          </Button>
-        )
+        <RegistrationSheetFooter
+          status={status}
+          rejecting={rejecting}
+          busy={busy}
+          formId={formId}
+          onClose={onClose}
+          onSwitch={switchTo}
+        />
       }
     >
       <div className="space-y-5">
         {/* Hero Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-surface p-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-extrabold text-primary-strong"
-            >
-              {initials(storeName)}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate font-extrabold text-foreground">{storeName}</p>
-              <Badge tone={status === 'menunggu_verifikasi' ? 'warning' : status === 'disetujui' ? 'success' : 'neutral'} className="mt-1">
-                {STATUS_LABELS[status]}
-              </Badge>
-            </div>
-          </div>
-
-          <Button asChild variant="outline" className="gap-1.5 text-xs">
-            <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noreferrer">
-              <MessageCircle aria-hidden className="size-4 text-success-strong" />
-              Chat WA
-            </a>
-          </Button>
-        </div>
+        <RegistrationHero registration={registration} />
 
         {status === 'menunggu_otp' && !rejecting && (
           <div role="note" className="space-y-1 rounded-2xl border border-border bg-surface p-4 text-sm">
@@ -262,56 +163,9 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
 
         <RegistrationWarnings warnings={registration.warnings} />
 
-        <dl className="divide-y rounded-2xl border bg-card px-4">
-          {details.map(([label, value]) => (
-            <div key={label} className="flex items-start justify-between gap-4 py-3">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-right text-sm font-semibold break-words">{value}</dd>
-            </div>
-          ))}
-          <div className="flex items-center justify-between gap-4 py-2">
-            <dt className="text-sm text-muted-foreground">Titik di peta</dt>
-            <dd className="text-right text-sm font-semibold">
-              {osmUrl ? (
-                <a
-                  href={osmUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-12 items-center gap-1.5 text-primary-strong underline underline-offset-4"
-                >
-                  Lihat di peta
-                  <ExternalLink aria-hidden className="size-4" />
-                </a>
-              ) : (
-                <span className="inline-flex min-h-12 items-center text-muted-foreground">Tanpa lokasi</span>
-              )}
-            </dd>
-          </div>
-        </dl>
+        <RegistrationDetails registration={registration} />
 
-        <div className="space-y-2 rounded-2xl border bg-card p-4">
-          <p className="text-sm font-semibold text-foreground">Foto lapak</p>
-          {registration.hasPhoto ? (
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={() => setPhotoOpen(true)}
-                aria-label="Perbesar foto lapak"
-                className="block min-h-12 w-full max-w-xs cursor-zoom-in overflow-hidden rounded-xl border border-border bg-surface text-left focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- a private photo from our own API; next/image cannot fetch it */}
-                <img
-                  src={photoUrl}
-                  alt="Foto lapak"
-                  className="max-h-56 w-full object-contain"
-                />
-              </button>
-              <p className="text-xs text-muted-foreground">Ketuk foto untuk memperbesar.</p>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Tidak ada foto</p>
-          )}
-        </div>
+        <RegistrationPhotoCard hasPhoto={registration.hasPhoto} photoUrl={photoUrl} onOpen={() => setPhotoOpen(true)} />
 
         {status === 'menunggu_verifikasi' && !rejecting && (() => {
           const otherSuggestions = suggestions.filter((item) => item !== slug);
@@ -357,115 +211,36 @@ export function RegistrationSheet({ registration, onClose, onDecided, onAccessLo
         })()}
 
         {status === 'menunggu_otp' && rejecting && (
-          <form id={formId} onSubmit={cancel} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
-            <div className="space-y-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alasan cepat</span>
-              <div className="flex flex-wrap gap-1.5">
-                {CANCEL_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setReason(preset);
-                      setFieldError(undefined);
-                    }}
-                    className={
-                      reason === preset
-                        ? 'min-h-12 cursor-pointer rounded-full border border-primary bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-strong'
-                        : 'min-h-12 cursor-pointer rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-surface'
-                    }
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <TextAreaField
-              label="Alasan pembatalan"
-              hint="Hanya dicatat di catatan audit. Pendaftar tidak dikirimi pesan."
-              maxLength={300}
-              autoFocus
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              error={fieldError}
-            />
-            <FormError message={error} />
-          </form>
+          <RegistrationReasonForm
+            formId={formId}
+            onSubmit={cancel}
+            presets={CANCEL_PRESETS}
+            label="Alasan pembatalan"
+            hint="Hanya dicatat di catatan audit. Pendaftar tidak dikirimi pesan."
+            reason={reason}
+            onReason={pickReason}
+            fieldError={fieldError}
+            error={error}
+          />
         )}
 
         {status === 'menunggu_verifikasi' && rejecting && (
-          <form id={formId} onSubmit={reject} noValidate className="flex flex-col gap-3 rounded-2xl border bg-surface/50 p-4">
-            <div className="space-y-1.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alasan cepat</span>
-              <div className="flex flex-wrap gap-1.5">
-                {REJECT_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setReason(preset);
-                      setFieldError(undefined);
-                    }}
-                    className={
-                      reason === preset
-                        ? 'min-h-12 cursor-pointer rounded-full border border-primary bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-strong'
-                        : 'min-h-12 cursor-pointer rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-surface'
-                    }
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <TextAreaField
-              label="Alasan penolakan"
-              hint="Dikirim ke pendaftar lewat WhatsApp."
-              maxLength={300}
-              autoFocus
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              error={fieldError}
-            />
-            <FormError message={error} />
-          </form>
+          <RegistrationReasonForm
+            formId={formId}
+            onSubmit={reject}
+            presets={REJECT_PRESETS}
+            label="Alasan penolakan"
+            hint="Dikirim ke pendaftar lewat WhatsApp."
+            reason={reason}
+            onReason={pickReason}
+            fieldError={fieldError}
+            error={error}
+          />
         )}
       </div>
 
       {registration.hasPhoto && (
-        <dialog
-          ref={photoDialogRef}
-          aria-label="Foto lapak diperbesar"
-          onCancel={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            setPhotoOpen(false);
-          }}
-          // React lets a nested dialog's close event reach the sheet around it, which would close the sheet too.
-          onClose={(event) => {
-            event.stopPropagation();
-            setPhotoOpen(false);
-          }}
-          onClick={(event) => event.target === event.currentTarget && setPhotoOpen(false)}
-          className="m-auto max-h-[90dvh] max-w-2xl overflow-hidden rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-2xl backdrop:bg-foreground/70"
-        >
-          <div className="flex items-center justify-between gap-2 pb-2">
-            <p className="text-sm font-bold">Foto lapak — {storeName}</p>
-            <button
-              type="button"
-              onClick={() => setPhotoOpen(false)}
-              aria-label="Tutup foto lapak"
-              className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <X aria-hidden className="size-5" />
-            </button>
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a private photo from our own API; next/image cannot fetch it */}
-          <img
-            src={photoUrl}
-            alt="Foto lapak"
-            className="max-h-[75dvh] w-full rounded-xl bg-surface object-contain"
-          />
-        </dialog>
+        <RegistrationPhotoDialog open={photoOpen} onOpenChange={setPhotoOpen} storeName={storeName} photoUrl={photoUrl} />
       )}
     </PreviewDrawer>
   );
