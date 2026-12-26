@@ -1,46 +1,28 @@
 'use client';
 
 import { GOODS_CATEGORIES } from '@bakulanku/shared';
-import {
-  ChevronDown,
-  ChevronUp,
-  Crosshair,
-  ExternalLink,
-  MapPin,
-  RotateCcw,
-  Save,
-  Store,
-  Trash2,
-  User,
-} from 'lucide-react';
-import dynamic from 'next/dynamic';
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { MerchantStoreProvider, useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
-import { ProfileSection } from '@/components/profile/profile-section';
 import { SignedInDevices } from '@/components/profile/signed-in-devices';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { SearchDropdown } from '@/components/ui/search-dropdown';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { api, errorMessage, type ResponseOf } from '@/lib/api';
-import { GOODS_LABELS } from '@/lib/goods';
 import { storeNameErrorMessage } from '@/lib/registration-form';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
-
-const LocationPickerMap = dynamic(
-  () => import('@/components/profile/location-picker-map').then((m) => m.LocationPickerMap),
-  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-xl border bg-surface sm:h-72" /> },
-);
+import { ProfileMobileTabs, type MobileTab } from './profile-mobile-tabs';
+import { StoreInactiveNotice } from './profile-store-inactive-notice';
+import { StoreInfoSection } from './profile-store-info-section';
+import { StoreLocationSection } from './profile-store-location-section';
 
 type GoodsCategory = (typeof GOODS_CATEGORIES)[number];
 type StoreProfileData = ResponseOf<'getStoreProfile'>;
-type MobileTab = 'user' | 'store';
 
 /** Merchant profile page: Settings Rows on desktop, focused pill tabs on mobile/tablet. */
 export function MerchantProfileScreen() {
@@ -71,7 +53,6 @@ function MerchantProfileInner() {
   const [goodsCategory, setGoodsCategory] = useState<GoodsCategory>('sayur_buah');
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
-  const [showManualCoords, setShowManualCoords] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>('user');
   const [locating, setLocating] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
@@ -195,7 +176,6 @@ function MerchantProfileInner() {
     }
   }
 
-  const hasCoords = latitude !== null && longitude !== null;
 
   return (
     <main className="w-full space-y-6 pb-24 lg:pb-4">
@@ -226,42 +206,7 @@ function MerchantProfileInner() {
         <div className="space-y-8">
           {/* Mobile & Tablet Tab Switcher */}
           {canEditStore && (
-            <div
-              role="tablist"
-              aria-label="Bagian profil"
-              className="flex w-full items-center gap-1 rounded-xl border border-border bg-card p-1 lg:hidden"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === 'user'}
-                onClick={() => setMobileTab('user')}
-                className={cn(
-                  'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm',
-                  mobileTab === 'user'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:bg-surface hover:text-foreground',
-                )}
-              >
-                <User aria-hidden className="size-4 shrink-0" />
-                <span>Data Diri</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === 'store'}
-                onClick={() => setMobileTab('store')}
-                className={cn(
-                  'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm',
-                  mobileTab === 'store'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:bg-surface hover:text-foreground',
-                )}
-              >
-                <Store aria-hidden className="size-4 shrink-0" />
-                <span>Lapak &amp; Lokasi</span>
-              </button>
-            </div>
+            <ProfileMobileTabs value={mobileTab} onChange={setMobileTab} />
           )}
 
           {/* Section 1: Identitas Akun */}
@@ -288,204 +233,60 @@ function MerchantProfileInner() {
               ) : (
                 <div className="space-y-8 border-t pt-8">
                   {savedStore.status === 'nonaktif' && (
-                    <StatusBlock
-                      kind="error"
-                      title={savedStore.deactivatedBy === 'sistem' ? 'Toko Anda nonaktif otomatis' : 'Toko Anda dinonaktifkan oleh admin'}
-                      description={
-                        savedStore.deactivatedBy === 'sistem'
-                          ? `Toko tidak muncul di pencarian pembeli sampai Anda aktifkan lagi. Alasan: ${savedStore.deactivationReason ?? 'tidak ada transaksi 90 hari terakhir'}.`
-                          : `Toko tidak muncul di pencarian pembeli. Alasan: ${savedStore.deactivationReason ?? '-'}. Hubungi kami lewat WhatsApp bantuan untuk mengaktifkannya kembali.`
-                      }
-                      action={savedStore.deactivatedBy === 'sistem' ? (
-                        <div className="space-y-2">
-                          <Button type="button" loading={reactivating} onClick={handleReactivate}>Aktifkan toko saya</Button>
-                          {reactivateError && <p className="text-sm text-destructive">{reactivateError}</p>}
-                        </div>
-                      ) : undefined}
+                    <StoreInactiveNotice
+                      store={savedStore}
+                      reactivating={reactivating}
+                      reactivateError={reactivateError}
+                      onReactivate={handleReactivate}
                     />
                   )}
                   <form onSubmit={saveStore} className="space-y-8">
-                  <ProfileSection
-                    title="Informasi Lapak"
-                    description="Nama toko, lokasi, patokan lapak, dan kategori utama yang tampil di halaman publik lapak dan hasil pencarian."
-                    meta={(
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-muted-foreground border">
-                        /{savedStore.slug}
-                      </span>
-                    )}
-                  >
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <TextField
-                          label="Nama lapak"
-                          value={storeName}
-                          maxLength={60}
-                          onChange={(e) => {
-                            setStoreName(e.target.value);
-                            if (storeNameError) setStoreNameError(undefined);
-                          }}
-                          error={storeNameError}
-                          required
-                        />
-                        <div className="space-y-1.5">
-                          <label htmlFor="store-category" className="block text-sm font-semibold text-foreground">
-                            Kategori dagangan utama
-                          </label>
-                          <select
-                            id="store-category"
-                            value={goodsCategory}
-                            onChange={(e) => setGoodsCategory(e.target.value as GoodsCategory)}
-                            className="h-12 w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                          >
-                            {GOODS_CATEGORIES.map((key) => (
-                              <option key={key} value={key}>{GOODS_LABELS[key]}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <SearchDropdown
-                          label="Lokasi"
-                          value={marketId}
-                          onChange={setMarketId}
-                          placeholder={markets.data ? 'Pilih lokasi…' : 'Memuat lokasi…'}
-                          searchPlaceholder="Cari nama lokasi atau kota…"
-                          options={(markets.data?.items ?? []).map((m) => ({ value: m.id, label: `${m.name}, ${m.city}` }))}
-                        />
-                        <TextField
-                          label="Patokan / nomor lapak / alamat"
-                          value={stall}
-                          maxLength={40}
-                          placeholder="Contoh: Blok B No. 12"
-                          onChange={(e) => setStall(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  </ProfileSection>
+                  <StoreInfoSection
+                    savedStore={savedStore}
+                    storeName={storeName}
+                    storeNameError={storeNameError}
+                    onNameChange={(value) => {
+                      setStoreName(value);
+                      if (storeNameError) setStoreNameError(undefined);
+                    }}
+                    goodsCategory={goodsCategory}
+                    onCategoryChange={setGoodsCategory}
+                    marketId={marketId}
+                    onMarketChange={setMarketId}
+                    markets={markets.data}
+                    stall={stall}
+                    onStallChange={setStall}
+                  />
 
                   <div className="border-t pt-8">
-                    <ProfileSection
-                      title="Lokasi & Titik Peta"
-                      description="Tandai lokasi lapak di Google Maps agar pembeli mudah menemukan lapak Anda pada mode peta Cari Lapak."
-                      meta={(
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold',
-                            hasCoords ? 'bg-success-soft text-success-strong' : 'bg-chip text-foreground',
-                          )}
-                        >
-                          <MapPin aria-hidden className="size-3.5" />
-                          {hasCoords ? 'Titik peta sudah ditandai' : 'Belum ada titik peta'}
-                        </span>
-                      )}
-                    >
-                      <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            loading={locating}
-                            onClick={handleLocateMe}
-                            className="w-full gap-2 border border-border bg-card text-sm text-foreground hover:bg-surface sm:w-auto"
-                          >
-                            <Crosshair aria-hidden className="size-4 text-primary-strong" />
-                            Gunakan lokasi saat ini
-                          </Button>
-                          {hasCoords && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() => {
-                                setLatitude(null);
-                                setLongitude(null);
-                                setLocationAccuracy(null);
-                              }}
-                              className="w-full gap-1.5 text-sm text-destructive hover:bg-primary-soft/40 sm:w-auto"
-                            >
-                              <Trash2 aria-hidden className="size-4" />
-                              Hapus titik
-                            </Button>
-                          )}
-                        </div>
-
-                        <LocationPickerMap
-                          latitude={latitude}
-                          longitude={longitude}
-                          accuracyMeters={locationAccuracy}
-                          onChange={(lat, lng) => {
-                            setLatitude(lat);
-                            setLongitude(lng);
-                            setLocationAccuracy(null);
-                          }}
-                        />
-                        {locationAccuracy !== null && locationAccuracy > 20 && (
-                          <p className="text-sm text-muted-foreground">
-                            GPS memperkirakan lokasi Anda meleset sampai {Math.round(locationAccuracy)} meter (lingkaran di peta). Geser pin ke titik lapak yang sebenarnya.
-                          </p>
-                        )}
-
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => setShowManualCoords((prev) => !prev)}
-                            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 text-xs font-bold text-primary-strong underline-offset-4 hover:underline"
-                          >
-                            <span>{showManualCoords ? 'Sembunyikan koordinat manual' : 'Atur koordinat manual'}</span>
-                            {showManualCoords
-                              ? <ChevronUp aria-hidden className="size-3.5" />
-                              : <ChevronDown aria-hidden className="size-3.5" />}
-                          </button>
-
-                          {showManualCoords && (
-                            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                              <TextField
-                                label="Lintang (Latitude)"
-                                type="number"
-                                step="0.000001"
-                                placeholder="-7.257500"
-                                value={latitude ?? ''}
-                                onChange={(e) => {
-                                  const raw = e.target.value.trim();
-                                  setLatitude(raw === '' ? null : Number(raw));
-                                  setLocationAccuracy(null);
-                                }}
-                              />
-                              <TextField
-                                label="Bujur (Longitude)"
-                                type="number"
-                                step="0.000001"
-                                placeholder="112.752100"
-                                value={longitude ?? ''}
-                                onChange={(e) => {
-                                  const raw = e.target.value.trim();
-                                  setLongitude(raw === '' ? null : Number(raw));
-                                  setLocationAccuracy(null);
-                                }}
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-                          {isStoreDirty && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={resetStoreForm}
-                              className="w-full gap-1.5 border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
-                            >
-                              <RotateCcw aria-hidden className="size-4" />
-                              Reset
-                            </Button>
-                          )}
-                          <Button type="submit" loading={savingStore} disabled={!isStoreDirty} className="w-full gap-2 sm:w-auto">
-                            <Save aria-hidden className="size-4" />
-                            Simpan Perubahan Lapak
-                          </Button>
-                        </div>
-                      </div>
-                    </ProfileSection>
+                    <StoreLocationSection
+                      latitude={latitude}
+                      longitude={longitude}
+                      accuracy={locationAccuracy}
+                      locating={locating}
+                      isDirty={isStoreDirty}
+                      saving={savingStore}
+                      onLocate={handleLocateMe}
+                      onClear={() => {
+                        setLatitude(null);
+                        setLongitude(null);
+                        setLocationAccuracy(null);
+                      }}
+                      onPick={(lat, lng) => {
+                        setLatitude(lat);
+                        setLongitude(lng);
+                        setLocationAccuracy(null);
+                      }}
+                      onLatitude={(value) => {
+                        setLatitude(value);
+                        setLocationAccuracy(null);
+                      }}
+                      onLongitude={(value) => {
+                        setLongitude(value);
+                        setLocationAccuracy(null);
+                      }}
+                      onReset={resetStoreForm}
+                    />
                   </div>
                   </form>
                 </div>
