@@ -34,17 +34,6 @@ function png(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** The size of a JPEG, read from its start-of-frame marker. */
-function jpegSize(bytes: Buffer): { width: number; height: number } {
-  for (let i = 2; i < bytes.length - 9;) {
-    if (bytes[i] !== 0xff) { i += 1; continue; }
-    const marker = bytes[i + 1]!;
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
-    i += 2 + bytes.readUInt16BE(i + 2);
-  }
-  throw new Error('no frame in the JPEG');
-}
-
 const PHOTO_ID = '00000000-0000-4000-8000-0000000000f1';
 const CREATED_ID = '00000000-0000-4000-8000-000000000999';
 const created = (body: { name: string; price: number; unit: string; kind: string }) => ({
@@ -92,7 +81,7 @@ test.describe('the photo of a product', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
-  test('is shrunk on the phone before it is sent, as a JPEG under the server\'s limit, and the product is saved first', async ({ page }) => {
+  test('is shrunk on the phone before it is sent, as a small WebP, and the product is saved first', async ({ page }) => {
     const calls = await mockApi(page, merchantRoutes({
       [`POST ${storePath('/products')}`]: (r) => created(r.postDataJSON() as never),
       [`PUT ${storePath(`/products/${CREATED_ID}/photo`)}`]: () => ({ photoId: PHOTO_ID }),
@@ -113,11 +102,16 @@ test.describe('the photo of a product', () => {
     const sent = calls.filter((c) => c.method === 'POST' || c.method === 'PUT').map((c) => c.method);
     expect(sent).toEqual(['POST', 'PUT']);
     const body = calls.find((c) => c.method === 'PUT')!.body as { contentType: string; data: string };
-    expect(body.contentType).toBe('image/jpeg');
+    expect(body.contentType).toBe('image/webp');
     const bytes = Buffer.from(body.data, 'base64');
-    expect(bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
-    expect(bytes.length).toBeLessThanOrEqual(400 * 1024);
-    expect(jpegSize(bytes)).toEqual({ width: 800, height: 533 });
+    expect(bytes.toString('latin1', 0, 4)).toBe('RIFF');
+    expect(bytes.toString('latin1', 8, 12)).toBe('WEBP');
+    expect(bytes.length).toBeLessThanOrEqual(150 * 1024);
+    const size = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/webp' }));
+      return { width: bitmap.width, height: bitmap.height };
+    }, body.data);
+    expect(size).toEqual({ width: 800, height: 533 });
   });
 
   test('can be taken back before saving, and a file that is not a picture is refused in words', async ({ page }) => {

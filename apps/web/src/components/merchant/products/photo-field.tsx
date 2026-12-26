@@ -60,19 +60,21 @@ export function PhotoField({ currentUrl, draft, onChange, disabled }: {
           type="button"
           disabled={disabled || working}
           onClick={() => inputRef.current?.click()}
-          aria-label={shown ? 'Ganti foto barang' : 'Pilih foto barang'}
           className={cn(
             'group flex size-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-card transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
             shown ? 'border border-border' : 'border border-dashed border-border hover:border-primary/60 hover:bg-surface',
           )}
         >
           {shown ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the picture comes from our own API (or a local preview), at a fixed small size
-            <img src={shown} alt="Foto barang" width={96} height={96} className="size-full object-cover" />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- the picture comes from our own API (or a local preview), at a fixed small size */}
+              <img src={shown} alt="Foto barang" width={96} height={96} className="size-full object-cover" />
+              <span className="sr-only">Ganti foto barang</span>
+            </>
           ) : (
-            <div aria-hidden className="flex flex-col items-center gap-1 text-muted-foreground group-hover:text-primary-strong">
+            <div className="flex flex-col items-center gap-1 text-muted-foreground group-hover:text-primary-strong">
               <ImageIcon aria-hidden className="size-7" />
-              <span className="text-[11px] font-medium">Ketuk pilih</span>
+              <span className="text-[11px] font-medium">Pilih foto barang</span>
             </div>
           )}
         </button>
