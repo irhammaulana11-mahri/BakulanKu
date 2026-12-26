@@ -30,11 +30,27 @@ export function TeamScreen() {
       ) : (
         <div className="flex flex-col gap-4">
           {!writable ? <UpgradeHint feature="workforce" title="Tim dan absensi">Catat pekerja dan absensi mereka.</UpgradeHint> : null}
-          <div role="tablist" aria-label="Bagian tim" className="grid grid-cols-4 gap-1 rounded-2xl border bg-surface/60 p-1">
+          <div
+            role="tablist"
+            aria-label="Bagian tim"
+            className="flex w-full items-center gap-1 overflow-x-auto rounded-t-2xl border-b border-border bg-card px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {TABS.map(({ id, label }) => (
-              <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} onClick={() => setTab(id)}
-                className={cn('min-h-12 cursor-pointer rounded-xl px-1 text-sm font-bold focus-visible:outline-2 focus-visible:outline-ring',
-                  tab === id ? 'bg-card text-primary-strong shadow-card' : 'text-muted-foreground hover:text-foreground')}>
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls={`panel-${id}`}
+                onClick={() => setTab(id)}
+                className={cn(
+                  'min-h-12 shrink-0 cursor-pointer border-b-2 px-3.5 py-2 text-xs whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:text-sm',
+                  tab === id
+                    ? 'border-primary font-extrabold text-primary-strong'
+                    : 'border-transparent font-semibold text-muted-foreground hover:text-foreground',
+                )}
+              >
                 {label}
               </button>
             ))}
