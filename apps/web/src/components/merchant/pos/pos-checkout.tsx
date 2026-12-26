@@ -1,7 +1,6 @@
 'use client';
 
-import { formatQuantity, formatRupiah } from '@bakulanku/shared';
-import { ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
+import { formatRupiah } from '@bakulanku/shared';
 import { useRef, useState } from 'react';
 import { parsePieceCount } from '@/lib/laundry';
 import { useLoad } from '@/lib/use-load';
@@ -13,14 +12,14 @@ import { ReceiptPrintActions } from '@/components/merchant/thermal-receipt';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
-import { buildSaleBody, hasTobacco, isWeighed, type PaymentChannel, type PricedLine, type SaleLine } from '@/lib/pos/sale';
-import { stepQuantity } from '@/lib/quantity-step';
+import { buildSaleBody, type PaymentChannel, type PricedLine, type SaleLine } from '@/lib/pos/sale';
+import { PosCheckoutLines } from './pos-checkout-lines';
+import { PosCheckoutSummary } from './pos-checkout-summary';
+import { PosPieceCountField } from './pos-piece-count-field';
 import { PosPaymentFields, PosPaymentReceipt, usePosPayment } from './pos-payment';
 
 type Receipt = ResponseOf<'createPosSale'>;
 
-const stepOf = (line: PricedLine) => (isWeighed(line.product, line.unit) ? '0.1' : '1');
-const stepButton = 'inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
 
 /** The sale so far, how it is paid, and the receipt once the server has booked it. */
 export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, canCredit, lines, total, onChange, onDone }: {
@@ -60,11 +59,6 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
   const parsedPieceCount = parsePieceCount(pieceCountText);
 
   const signature = JSON.stringify([channel, customerId, parsedPieceCount, lines.map((l) => [l.line.productId, l.line.unitId, l.line.quantity])]);
-
-  const setQuantity = (target: PricedLine, direction: 'up' | 'down') => {
-    const next = stepQuantity(target.line.quantity, direction, { step: stepOf(target), min: '0', max: '999999' });
-    onChange(lines.map((l) => (l === target ? { ...l.line, quantity: next } : l.line)).filter((l) => /[1-9]/.test(l.quantity)));
-  };
 
   async function finish() {
     setFailure(null);
@@ -155,80 +149,13 @@ export function PosCheckout({ open, onOpenChange, storeId, storeName, canVoid, c
         )
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface/80 px-4 py-4">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
-              <p className="mt-0.5 text-3xl font-extrabold tracking-tight tabular-nums text-foreground">{formatRupiah(total)}</p>
-            </div>
-            <span className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-bold text-foreground">
-              {lines.length} {say('barang')}
-            </span>
-          </div>
-
-          {hasTobacco(lines) && (
-            <p className="rounded-xl bg-primary-soft p-3 text-sm font-semibold text-primary-strong">
-              Ada rokok di penjualan ini. Pastikan pembeli sudah berumur 21 tahun atau lebih.
-            </p>
-          )}
+          <PosCheckoutSummary lines={lines} total={total} />
 
           <PosPaymentFields canCredit={canCredit} total={total} payment={payment} />
 
-          <div className="space-y-1.5 rounded-xl border border-border bg-surface/50 p-3">
-            <label htmlFor="pos-piece-count" className="block text-xs font-semibold text-foreground">
-              Jumlah potong (opsional)
-            </label>
-            <input
-              id="pos-piece-count"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={9999}
-              step={1}
-              value={pieceCountText}
-              onChange={(e) => setPieceCountText(e.target.value)}
-              placeholder="Contoh: 14 (untuk laundry)"
-              className="min-h-12 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            />
-          </div>
+          <PosPieceCountField value={pieceCountText} onChange={setPieceCountText} />
 
-          <details className="group rounded-xl border border-border bg-card">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">
-              <span>{say(`Rincian ${lines.length} jenis barang`)}</span>
-              <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <ul className="divide-y border-t">
-              {lines.map((priced) => (
-                <li key={`${priced.line.productId}:${priced.line.unitId}`} className="flex flex-col gap-2.5 p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-bold break-words text-foreground">{priced.product.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatRupiah(priced.unitPrice)} / {priced.unit.name}{priced.wholesale ? ' · harga grosir' : ''}
-                      </p>
-                    </div>
-                    <p className="shrink-0 font-extrabold tabular-nums text-foreground">{formatRupiah(priced.subtotal)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button type="button" className={stepButton} aria-label={`Kurangi ${priced.product.name}`} onClick={() => setQuantity(priced, 'down')}>
-                      <Minus aria-hidden className="size-4" />
-                    </button>
-                    <p className="min-w-0 flex-1 text-center text-base font-bold tabular-nums">{formatQuantity(priced.line.quantity, priced.unit.name)}</p>
-                    <button type="button" className={stepButton} aria-label={`Tambah ${priced.product.name}`} onClick={() => setQuantity(priced, 'up')}>
-                      <Plus aria-hidden className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      className={stepButton}
-                      aria-label={`Hapus ${priced.product.name}`}
-                      onClick={() => onChange(lines.filter((l) => l !== priced).map((l) => l.line))}
-                    >
-                      <Trash2 aria-hidden className="size-4 text-destructive" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <PosCheckoutLines lines={lines} onChange={onChange} />
         </div>
       )}
     </PreviewDrawer>
