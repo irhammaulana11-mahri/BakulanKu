@@ -740,7 +740,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
         <div className="fixed inset-x-0 bottom-16 z-30 flex flex-col gap-2 border-t bg-card/95 px-4 py-3 shadow-card backdrop-blur lg:hidden">
           {hasErrors && <FieldError>Periksa lagi isian yang ditandai.</FieldError>}
           {saveError !== null && <FieldError>{errorMessage(saveError)}</FieldError>}
-          <div className={editing ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 gap-2.5'}>
+          <div className="grid grid-cols-2 gap-2.5">
             <Button type="button" variant="outline" asChild disabled={saving !== null}>
               <Link href="/pedagang/produk">Batal</Link>
             </Button>

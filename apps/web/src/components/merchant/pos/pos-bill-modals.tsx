@@ -470,6 +470,7 @@ export function PosBillCatalogSheet({
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
+            aria-label={say("Cari nama barang")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={say("Cari nama barang…")}
@@ -565,7 +566,7 @@ export function PosBillCatalogSheet({
                   </div>
 
                   {units.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div role="group" aria-label={`Pilih satuan ${product.name}`} className="flex flex-wrap gap-1.5">
                       {units.map((u) => {
                         const selected = activeUnit.id === u.id;
                         const content = formatUnitContent(u.content, baseUnitName);
@@ -573,6 +574,7 @@ export function PosBillCatalogSheet({
                           <button
                             key={u.id}
                             type="button"
+                            aria-pressed={selected}
                             onClick={() => setSelectedUnits((prev) => ({ ...prev, [product.id]: u.id }))}
                             className={cn(
                               'inline-flex min-h-12 cursor-pointer items-center gap-1 rounded-xl border px-3 text-xs font-bold transition-colors',

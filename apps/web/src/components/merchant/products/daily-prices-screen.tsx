@@ -215,14 +215,14 @@ export function DailyPricesScreen() {
                 placeholder="Cari nama barang atau satuan…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
                   aria-label="Hapus pencarian"
-                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
+                  className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
                   <X aria-hidden className="size-4" />
                 </button>
@@ -278,7 +278,7 @@ export function DailyPricesScreen() {
                                   value={formatRupiahInput(draft.price)}
                                   placeholder="0"
                                   onChange={(event) => update((d) => setDraftPrice(d, item.productId, parseRupiahInput(event.target.value)))}
-                                  className="min-h-10 w-full rounded-xl border border-border bg-card pr-3 pl-8 text-sm font-extrabold tabular-nums focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring"
+                                  className="min-h-12 w-full rounded-xl border border-border bg-card pr-3 pl-8 text-sm font-extrabold tabular-nums focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring"
                                 />
                               </div>
                               <div className="flex items-center gap-1">
@@ -291,7 +291,7 @@ export function DailyPricesScreen() {
                                       aria-label={`${stepLabel(delta)}: ${delta > 0 ? 'naikkan' : 'turunkan'} harga ${item.name} ${formatRupiah(Math.abs(delta))}`}
                                       aria-disabled={disabled || undefined}
                                       onClick={() => !disabled && update((d) => stepDraft(d, item.productId, delta))}
-                                      className="min-h-9 cursor-pointer rounded-lg border border-border bg-surface/60 px-2 text-xs font-bold tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
+                                      className="min-h-12 min-w-12 cursor-pointer rounded-lg border border-border bg-surface/60 px-2 text-xs font-bold tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
                                     >
                                       {stepLabel(delta)}
                                     </button>

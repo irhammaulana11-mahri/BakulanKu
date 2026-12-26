@@ -233,7 +233,7 @@ export function PosScreen() {
 
     body = (
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-8 xl:col-span-8">
+        <div className="flex flex-col gap-4 lg:col-span-8">
           <div className="rounded-2xl border bg-card p-4 shadow-card">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
               <div className="relative min-w-0 flex-1">
@@ -308,7 +308,6 @@ export function PosScreen() {
                     type="button"
                     role="radio"
                     aria-checked={viewMode === 'grid'}
-                    aria-label="Tampilan kartu"
                     onClick={() => setViewMode('grid')}
                     className={cn(
                       'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors',
@@ -316,13 +315,12 @@ export function PosScreen() {
                     )}
                   >
                     <LayoutGrid className="size-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Grid</span>
+                    <span className="sr-only sm:not-sr-only">Grid</span>
                   </button>
                   <button
                     type="button"
                     role="radio"
                     aria-checked={viewMode === 'list'}
-                    aria-label="Tampilan daftar"
                     onClick={() => setViewMode('list')}
                     className={cn(
                       'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs font-bold transition-colors',
@@ -330,7 +328,7 @@ export function PosScreen() {
                     )}
                   >
                     <List className="size-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Daftar</span>
+                    <span className="sr-only sm:not-sr-only">Daftar</span>
                   </button>
                 </div>
 
@@ -682,7 +680,7 @@ export function PosScreen() {
           )}
         </div>
 
-        <aside aria-label="Keranjang kasir" className="hidden lg:sticky lg:top-6 lg:col-span-4 lg:block xl:col-span-4">
+        <aside aria-label="Keranjang kasir" className="hidden lg:sticky lg:top-6 lg:col-span-4 lg:block">
           <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
             <div className="space-y-2 border-b bg-surface/80 px-4 py-3">
               <div className="flex items-center justify-between gap-2">
@@ -741,7 +739,7 @@ export function PosScreen() {
                   <button
                     type="button"
                     onClick={() => setSelectedBillId(activeBill.id)}
-                    className="shrink-0 cursor-pointer font-bold text-primary-strong hover:underline"
+                    className="inline-flex min-h-12 shrink-0 cursor-pointer items-center px-1 font-bold text-primary-strong hover:underline"
                   >
                     Detail / Cetak
                   </button>
@@ -756,7 +754,7 @@ export function PosScreen() {
                     <button
                       type="button"
                       onClick={() => setLines([])}
-                      className="cursor-pointer font-bold text-muted-foreground transition-colors hover:text-destructive"
+                      className="inline-flex min-h-12 cursor-pointer items-center px-1 font-bold text-muted-foreground transition-colors hover:text-destructive"
                     >
                       Kosongkan
                     </button>

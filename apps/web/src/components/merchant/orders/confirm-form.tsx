@@ -167,7 +167,7 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
         </div>
       </div>
 
-      <aside className="sticky bottom-16 -mx-4 flex flex-col gap-3 border-t bg-card/95 px-4 py-3.5 shadow-md backdrop-blur-xs lg:static lg:sticky lg:top-6 lg:col-span-5 lg:mx-0 lg:gap-4 lg:rounded-2xl lg:border lg:bg-card lg:p-5 lg:shadow-card">
+      <aside className="sticky bottom-16 -mx-4 flex flex-col gap-3 border-t bg-card/95 px-4 py-3.5 shadow-md backdrop-blur-xs lg:sticky lg:top-6 lg:col-span-5 lg:mx-0 lg:gap-4 lg:rounded-2xl lg:border lg:bg-card lg:p-5 lg:shadow-card">
         <div className="hidden items-center justify-between gap-2 border-b pb-3 lg:flex">
           <div className="flex items-center gap-2">
             <CreditCard aria-hidden className="size-4 text-primary-strong" />

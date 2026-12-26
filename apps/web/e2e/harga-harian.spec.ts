@@ -86,3 +86,11 @@ test('with no weighed or counted goods it explains and leads to adding one', asy
   await expect(page.getByText('Belum ada barang timbang atau satuan')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Tambah barang' })).toBeVisible();
 });
+
+test('the clear button of the search is a full-size tap target once something is typed', async ({ page }) => {
+  await mockApi(page, merchantRoutes());
+  await page.goto('/pedagang/produk/harga');
+  await page.getByLabel('Cari barang').fill('cabai');
+  await expect(page.getByRole('button', { name: 'Hapus pencarian' })).toBeVisible();
+  expect(await smallTargets(page, 'body')).toEqual([]);
+});

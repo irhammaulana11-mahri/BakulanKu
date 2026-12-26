@@ -328,7 +328,10 @@ function OrderRow({ order, onChanged, onPreview }: {
         <td className="px-4 py-3">
           <button
             type="button"
-            onClick={() => onPreview(order)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPreview(order);
+            }}
             className="flex cursor-pointer items-center gap-3 rounded-lg text-left font-bold focus-visible:outline-2 focus-visible:outline-ring"
           >
             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary-strong">

@@ -680,7 +680,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     const canPrintReceipt = order.status === 'siap_diambil' || order.status === 'selesai';
                     return (
                       <div className="space-y-2 border-t pt-3">
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
                           <Button
                             type="button"
                             variant="outline"
