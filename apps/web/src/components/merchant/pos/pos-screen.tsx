@@ -1,7 +1,6 @@
 'use client';
 
 import { canUse } from '@bakulanku/shared';
-import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { NoticeBadge } from '@/components/ui/notice-badge';
@@ -25,12 +24,11 @@ import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
 import { PosMobileBillSwitcher } from './pos-mobile-bill-switcher';
 import { PosMobileCartBar } from './pos-mobile-cart-bar';
-import { PosPagination } from './pos-pagination';
-import { PosProductCard } from './pos-product-card';
-import { PosProductRow } from './pos-product-row';
 import { PosTabs, type PosTab } from './pos-tabs';
 import { LiveStoreClock } from './pos-store-clock';
 import { ShiftCard } from './shift-card';
+import { PosProductList } from './pos-product-list';
+import { PosAddedToast } from './pos-added-toast';
 
 type BillCatalogMode = null | { kind: 'new-bill' } | { kind: 'add-to-bill'; bill: PosBill };
 
@@ -220,41 +218,21 @@ export function PosScreen() {
             onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
           />
 
-          {shown.length === 0 ? (
-            <StatusBlock kind="empty" title={say("Tidak ada barang yang cocok")} description="Coba kata lain atau pilih kategori Semua." />
-          ) : (
-            <>
-              {viewMode === 'list' ? (
-                <ul className="divide-y rounded-2xl border bg-card shadow-card">
-                  {visibleProducts.map((product) => (
-                    <PosProductRow key={product.id} {...productProps(product)} />
-                  ))}
-                </ul>
-              ) : (
-                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {visibleProducts.map((product) => (
-                    <PosProductCard
-                      key={product.id}
-                      {...productProps(product)}
-                      onAdd={(unitId, quantity) => add(product, unitId, quantity)}
-                      onSetAmount={(unit, quantity) => setLines((current) => {
-                        const without = current.filter((l) => !(l.productId === product.id && l.unitId === unit.id));
-                        return addToSale(without, product, unit, quantity);
-                      })}
-                    />
-                  ))}
-                </ul>
-              )}
-              {totalPages > 1 && (
-                <PosPagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPrevious={() => setPage((p) => Math.max(1, p - 1))}
-                  onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-                />
-              )}
-            </>
-          )}
+          <PosProductList
+            empty={shown.length === 0}
+            viewMode={viewMode}
+            visibleProducts={visibleProducts}
+            productProps={productProps}
+            onAdd={add}
+            onSetAmount={(product, unit, quantity) => setLines((current) => {
+              const without = current.filter((l) => !(l.productId === product.id && l.unitId === unit.id));
+              return addToSale(without, product, unit, quantity);
+            })}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPrevious={() => setPage((p) => Math.max(1, p - 1))}
+            onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+          />
         </div>
 
         <PosCartPanel
@@ -319,16 +297,7 @@ export function PosScreen() {
             onOpenBill={setSelectedBillId}
           />
 
-          {added && (
-            <div
-              key={added.at}
-              role="status"
-              className="mb-4 flex items-center gap-2 rounded-xl border border-success/30 bg-success-soft px-4 py-2.5 text-sm font-bold text-success-strong"
-            >
-              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-              <span>{added.name} ditambahkan ke {activeBill ? `bill ${activeBill.buyerName}` : 'keranjang'}</span>
-            </div>
-          )}
+          {added && <PosAddedToast key={added.at} added={added} billName={activeBill?.buyerName} />}
 
           {body}
 
