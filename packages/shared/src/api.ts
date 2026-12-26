@@ -125,6 +125,8 @@ export const meResponse = z.object({
     parentStoreId: id.nullable().optional(),
     /** A further stall whose main stall is no longer on Juragan: read-only. */
     asleep: z.boolean().optional(),
+    /** What the stall sells; the screens call a laundry's goods "layanan". Optional so an older client or fixture without it still works. */
+    goodsCategory: z.enum(GOODS_CATEGORIES).optional(),
   })),
 });
 
@@ -469,6 +471,8 @@ export const publicStore = z.object({
   delivery: storeDeliveryInfo,
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
+  /** What the stall sells; a laundry's goods are called "layanan". Optional so an older client or fixture without it still works. */
+  goodsCategory: z.enum(GOODS_CATEGORIES).optional(),
 });
 /** A public review: the buyer's own display name, never a phone number. */
 export const storeReview = z.object({ id, rating: starRating, comment: reviewComment, buyerName: z.string(), createdAt: dateTime });

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, isLoginRequired } from '@/lib/api';
 import { merchantAccess, pickMerchantStore, workingStores, type MeStore, type MerchantAccess } from '@/lib/merchant/access';
+import { wordsFor } from '@/lib/terms';
 import { useLoad } from '@/lib/use-load';
 
 interface MerchantStoreValue {
@@ -33,6 +34,12 @@ export function useMerchantStore(): MerchantStoreValue {
   const value = useContext(MerchantStoreContext);
   if (!value) throw new Error('useMerchantStore needs <MerchantStoreProvider>');
   return value;
+}
+
+/** Says a screen text in the words of the stall at work: a laundry's goods are "layanan". */
+export function useSay(): (text: string) => string {
+  const { store } = useMerchantStore();
+  return useMemo(() => wordsFor(store.goodsCategory), [store.goodsCategory]);
 }
 
 function Frame({ children }: { children: ReactNode }) {

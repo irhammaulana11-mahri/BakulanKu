@@ -39,7 +39,7 @@ import { deliveryMapUrl, nextAction, orderChip, sourceLabel, type Order, type Or
 import { pickupHref } from '@/lib/orders/pickup';
 import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
-import { useMerchantStore } from '../merchant-store';
+import { useMerchantStore, useSay } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { PrinterStatusBar, ReceiptPrintActions, ThermalReceiptCard } from '../thermal-receipt';
 import { BlockNumberButton } from './block-number-button';
@@ -61,12 +61,12 @@ const historyTime = new Intl.DateTimeFormat('id-ID', {
   minute: '2-digit',
 });
 
-function stepContext(order: Order, status: Order['status']): string | null {
+function stepContext(order: Order, status: Order['status'], say: (text: string) => string): string | null {
   if (status === 'baru') {
-    return `Masuk via ${sourceLabel(order.source)} · ${order.items.length} barang · Perkiraan ${formatRupiah(order.estimatedTotal)}`;
+    return say(`Masuk via ${sourceLabel(order.source)} · ${order.items.length} barang · Perkiraan ${formatRupiah(order.estimatedTotal)}`);
   }
   if (status === 'konfirmasi_harga') {
-    return 'Menunggu persetujuan perubahan atau pengganti barang dari pembeli.';
+    return say('Menunggu persetujuan perubahan atau pengganti barang dari pembeli.');
   }
   if (status === 'bayar_saat_ambil' || status === 'menunggu_bayar') {
     const total = order.finalTotal ?? order.estimatedTotal;
@@ -90,8 +90,9 @@ function stepContext(order: Order, status: Order['status']): string | null {
 }
 
 function OrderProgressStepper({ order }: { order: Order }) {
+  const say = useSay();
   if (order.status === 'dibatalkan') {
-    const cancelDetail = stepContext(order, 'dibatalkan');
+    const cancelDetail = stepContext(order, 'dibatalkan', say);
     return (
       <section aria-label="Status pesanan dibatalkan" className="flex items-start gap-3 rounded-2xl border border-destructive/30 bg-surface px-5 py-4 shadow-card">
         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-destructive">
@@ -174,6 +175,7 @@ function StepIcon({ status }: { status: Order['status'] }) {
 }
 
 function OrderHistoryCard({ order }: { order: Order }) {
+  const say = useSay();
   const steps = order.history.length > 0
     ? [...order.history].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
     : [{ status: order.status, at: order.createdAt }];
@@ -193,7 +195,7 @@ function OrderHistoryCard({ order }: { order: Order }) {
           const isLast = idx === steps.length - 1;
           const isCancelled = step.status === 'dibatalkan';
           const isDone = step.status === 'selesai';
-          const detail = stepContext(order, step.status);
+          const detail = stepContext(order, step.status, say);
 
           return (
             <li key={`${step.status}-${step.at}-${idx}`} className="relative flex gap-3.5">
@@ -314,6 +316,7 @@ function Lines({ order, onWithdraw, sending }: {
 }
 
 export function OrderDetail({ orderId }: { orderId: string }) {
+  const say = useSay();
   const { store } = useMerchantStore();
   const params = { storeId: store.storeId, orderId };
   const loaded = useLoad((signal) => api.request('getMerchantOrder', { params, signal }), orderId);
@@ -471,9 +474,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
               {/* Left: Order Items & History */}
               <div className="space-y-5 lg:col-span-7">
-                <section aria-label="Daftar barang pesanan" className="overflow-hidden rounded-2xl border bg-card shadow-card">
+                <section aria-label={say("Daftar barang pesanan")} className="overflow-hidden rounded-2xl border bg-card shadow-card">
                   <div className="flex items-center justify-between gap-2 border-b bg-card px-5 py-4">
-                    <h2 className="text-base font-extrabold">Rincian Barang ({order.items.length})</h2>
+                    <h2 className="text-base font-extrabold">{say('Rincian Barang')} ({order.items.length})</h2>
                     <Badge tone={chip.tone}>{chip.label}</Badge>
                   </div>
                   <Lines
@@ -631,8 +634,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   {order.status === 'siap_diambil' && (
                     <p className="rounded-xl bg-primary-soft/70 px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
                       {isDelivery
-                        ? 'Minta kode 4 angka dari pembeli saat kurir menyerahkan barang.'
-                        : 'Minta kode ambil 4 angka dari pembeli saat barang diambil.'}
+                        ? say('Minta kode 4 angka dari pembeli saat kurir menyerahkan barang.')
+                        : say('Minta kode ambil 4 angka dari pembeli saat barang diambil.')}
                     </p>
                   )}
 
@@ -657,7 +660,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                           onClick={() => setAdjusting(true)}
                           className="w-full border border-border bg-card text-foreground hover:bg-surface"
                         >
-                          Ada barang habis? Ubah dulu
+                          {say('Ada barang habis? Ubah dulu')}
                         </Button>
                       )}
                       {canCancel && (

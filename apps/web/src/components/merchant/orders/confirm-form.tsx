@@ -14,6 +14,7 @@ import {
 import { formatStockAmount, type Product } from '@/lib/products/list';
 import { formatAmountInput } from '@/lib/quantity-input';
 import { SubstituteSheet } from './substitute-sheet';
+import { useSay } from '@/components/merchant/merchant-store';
 
 function ConfirmLine({ line, choice, products, onChange, onReplace }: {
   line: OrderLine;
@@ -22,6 +23,7 @@ function ConfirmLine({ line, choice, products, onChange, onReplace }: {
   onChange: (choice: Choice) => void;
   onReplace: () => void;
 }) {
+  const say = useSay();
   const headingId = useId();
   const preview = linePreview(line, choice, products);
   const substitute = choice.status === 'diganti' ? products.find((p) => p.id === choice.productId) : null;
@@ -53,7 +55,7 @@ function ConfirmLine({ line, choice, products, onChange, onReplace }: {
       </div>
       {substitute && <Button variant="outline" onClick={onReplace}>Ubah pengganti</Button>}
       <ChoiceChips
-        legend="Barang"
+        legend={say("Barang")}
         name={`status-${line.id}`}
         options={options}
         value={choice.status}
@@ -85,6 +87,7 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
   onSend: (body: ConfirmBody) => void;
   onCancel?: () => void;
 }) {
+  const say = useSay();
   const lines = askedLines(order);
   const [choices, setChoices] = useState(() => initialChoices(order));
   const [replacing, setReplacing] = useState<OrderLine | null>(null);
@@ -137,8 +140,8 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
 
         <dl className="hidden divide-y text-sm lg:block">
           <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
-            <dt className="text-muted-foreground">Status barang</dt>
-            <dd className="font-semibold text-foreground">{statusSummary || `${lines.length} barang`}</dd>
+            <dt className="text-muted-foreground">{say('Status barang')}</dt>
+            <dd className="font-semibold text-foreground">{statusSummary || say(`${lines.length} barang`)}</dd>
           </div>
           <div className="flex items-center justify-between gap-3 py-2">
             <dt className="text-muted-foreground">Cara bayar</dt>
@@ -219,7 +222,7 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
       <Sheet
         open={warning}
         onOpenChange={setWarning}
-        title="Semua barang habis?"
+        title={say("Semua barang habis?")}
         description={`Pesanan akan dibatalkan dan ${order.buyerName} diberi tahu lewat WhatsApp.`}
         footer={(
           <Button variant="destructive" onClick={() => {
@@ -228,7 +231,7 @@ export function ConfirmForm({ order, products, sending, onSend, onCancel }: {
           }}>Ya, batalkan pesanan</Button>
         )}
       >
-        <p className="text-sm text-muted-foreground">Kalau masih ada barang yang bisa dijual, tutup lalu tandai Ada.</p>
+        <p className="text-sm text-muted-foreground">{say('Kalau masih ada barang yang bisa dijual, tutup lalu tandai Ada.')}</p>
       </Sheet>
     </div>
   );

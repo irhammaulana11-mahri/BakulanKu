@@ -28,7 +28,7 @@ import { PageHeader } from '../page-header';
 import { noPhotoChange, PhotoField, type PhotoDraft } from './photo-field';
 import { QrScanDrawer } from './qr-scan-drawer';
 import { RecipeSection } from './recipe-section';
-import { useMerchantStore } from '../merchant-store';
+import { useMerchantStore, useSay } from '../merchant-store';
 import { UpgradeHint } from '../upgrade-hint';
 
 const KINDS: { value: ProductKind; title: string; text: string; icon: typeof Scale }[] = [
@@ -39,9 +39,10 @@ const KINDS: { value: ProductKind; title: string; text: string; icon: typeof Sca
 const OTHER = 'lainnya';
 
 function KindChoice({ value, onChange, error }: { value: ProductKind | null; onChange: (kind: ProductKind) => void; error?: string }) {
+  const say = useSay();
   return (
     <fieldset className="flex flex-col gap-2.5">
-      <legend className="mb-1 text-base font-extrabold sm:text-lg">Jenis barang</legend>
+      <legend className="mb-1 text-base font-extrabold sm:text-lg">{say('Jenis barang')}</legend>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {KINDS.map(({ value: kind, title, text, icon: Icon }) => (
           <label
@@ -268,6 +269,7 @@ function ExtraUnits({ form, ctx, errors, setForm }: {
 }
 
 function Editor({ categories, product }: { categories: Category[]; product: Product | null }) {
+  const say = useSay();
   const { store, access } = useMerchantStore();
   const router = useRouter();
   const [form, setFormState] = useState<ProductForm>(() => (product ? formFromProduct(product) : emptyForm(null)));
@@ -366,14 +368,14 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
         ) : (
           <Button asChild size="lg"><Link href={`/pedagang/produk/${photoFailed.id}/ubah`}>Pasang foto lagi</Link></Button>
         )}
-        <Button asChild variant="outline"><Link href="/pedagang/produk">Ke daftar barang</Link></Button>
+        <Button asChild variant="outline"><Link href="/pedagang/produk">{say('Ke daftar barang')}</Link></Button>
       </section>
     );
   }
 
   return (
     <form noValidate onSubmit={(event) => void submit(event, nextMode)} className="space-y-5">
-      <NoticeBadge message={savedName ? `${savedName} tersimpan. Silakan tambah barang berikutnya.` : undefined} />
+      <NoticeBadge message={savedName ? say(`${savedName} tersimpan. Silakan tambah barang berikutnya.`) : undefined} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Left Column: Primary Info, Pricing & Stock */}
@@ -394,7 +396,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               <>
                 <TextField
                   subtle
-                  label="Nama barang"
+                  label={say("Nama barang")}
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   error={errors.name}
@@ -465,7 +467,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
 
               {form.kind !== 'kemasan' && !form.isIngredient && (
                 <SwitchField
-                  label="Catat stok barang ini"
+                  label={say("Catat stok barang ini")}
                   description="Boleh perkiraan. Stok berkurang sendiri saat pesanan selesai."
                   checked={form.tracksStock}
                   onChange={(tracksStock) => setForm((f) => ({ ...f, tracksStock }))}
@@ -581,7 +583,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                 <ExtraUnits form={form} ctx={ctx} errors={errors} setForm={setForm} />
               ) : (
                 <UpgradeHint feature="multi_unit" title="Jual per renceng atau dus, dan harga grosir">
-                  Satu barang bisa dijual dalam beberapa satuan dengan harga masing-masing.
+                  {say('Satu barang bisa dijual dalam beberapa satuan dengan harga masing-masing.')}
                 </UpgradeHint>
               )}
             </section>
@@ -596,10 +598,10 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
             <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-card">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-extrabold">Langkah 1 dari 2</h2>
-                <Badge tone="outline">Pilih jenis barang</Badge>
+                <Badge tone="outline">{say('Pilih jenis barang')}</Badge>
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Pilih salah satu jenis barang di sebelah kiri untuk membuka isian nama, satuan, harga, dan stok.
+                {say('Pilih salah satu jenis barang di sebelah kiri untuk membuka isian nama, satuan, harga, dan stok.')}
               </p>
               <ul className="space-y-2.5 text-xs leading-relaxed text-muted-foreground">
                 <li className="rounded-xl bg-surface p-3">
@@ -624,7 +626,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               </div>
               <div className="rounded-xl border bg-surface/80 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-bold text-muted-foreground">Nama barang Anda</p>
+                  <p className="font-bold text-muted-foreground">{say('Nama barang Anda')}</p>
                   <Badge tone="outline">Jenis</Badge>
                 </div>
                 <p className="mt-2 text-base font-extrabold tabular-nums text-muted-foreground">
@@ -686,7 +688,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               </div>
               <div className="rounded-xl border bg-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-extrabold">{form.name.trim() || 'Nama barang Anda'}</p>
+                  <p className="font-extrabold">{form.name.trim() || say('Nama barang Anda')}</p>
                   <Badge tone={tobacco ? 'warning' : 'success'}>
                     {tobacco ? 'Hanya kasir' : form.kind === 'kemasan' ? 'Kemasan' : 'Harian'}
                   </Badge>
@@ -710,7 +712,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                   <Link href="/pedagang/produk">Batal</Link>
                 </Button>
                 <Button type="submit" loading={saving === 'simpan'} disabled={saving !== null} onClick={() => setNextMode('simpan')}>
-                  Simpan barang
+                  {say('Simpan barang')}
                 </Button>
               </div>
             </section>
@@ -727,7 +729,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
               <Link href="/pedagang/produk">Batal</Link>
             </Button>
             <Button type="submit" loading={saving === 'simpan'} disabled={saving !== null} onClick={() => setNextMode('simpan')}>
-              Simpan barang
+              {say('Simpan barang')}
             </Button>
           </div>
         </div>
@@ -735,8 +737,8 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
 
       <ConfirmDialog
         open={confirmSave}
-        title="Simpan perubahan barang?"
-        description={`Perubahan data ${form.name.trim() || product?.name || 'barang ini'} akan langsung diperbarui di katalog.`}
+        title={say("Simpan perubahan barang?")}
+        description={say(`Perubahan data ${form.name.trim() || product?.name || say('barang ini')} akan langsung diperbarui di katalog.`)}
         confirmLabel="Ya, simpan"
         cancelLabel="Periksa lagi"
         loading={saving !== null}
@@ -755,6 +757,7 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
 
 /** Add (no productId) or edit a product. */
 export function ProductEditor({ productId }: { productId?: string }) {
+  const say = useSay();
   const { store } = useMerchantStore();
   const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal), store.storeId);
   const product = productId ? catalog.data?.products.find((p) => p.id === productId) ?? null : null;
@@ -763,14 +766,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
   let body;
   if (catalog.error) body = <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />;
   else if (!catalog.data) body = <StatusBlock kind="loading" title="Memuat…" />;
-  else if (productId && !product) body = <StatusBlock kind="error" title="Barang tidak ditemukan" description="Mungkin sudah dihapus dari daftar." />;
+  else if (productId && !product) body = <StatusBlock kind="error" title={say("Barang tidak ditemukan")} description="Mungkin sudah dihapus dari daftar." />;
   else body = <Editor categories={catalog.data.categories} product={product} />;
 
   return (
     <main className="w-full pb-28 lg:pb-4">
       <PageHeader
-        title={productId ? 'Ubah barang' : 'Tambah barang'}
-        subtitle={productId ? `Perbarui informasi, harga, dan satuan ${product?.name ?? 'barang'}.` : 'Tambahkan barang baru ke katalog lapak Anda.'}
+        title={productId ? say('Ubah barang') : say('Tambah barang')}
+        subtitle={productId ? say(`Perbarui informasi, harga, dan satuan ${product?.name ?? say('barang')}.`) : say('Tambahkan barang baru ke katalog lapak Anda.')}
         backHref={back}
       />
       {body}

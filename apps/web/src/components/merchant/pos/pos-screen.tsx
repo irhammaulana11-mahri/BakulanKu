@@ -20,7 +20,7 @@ import { photoUrl } from '@/lib/products/photo';
 import { stepQuantity } from '@/lib/quantity-step';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
-import { useMerchantStore } from '../merchant-store';
+import { useMerchantStore, useSay } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { BarcodeScanner } from './barcode-scanner';
 import { PosBillDetail } from './pos-bill-detail';
@@ -89,6 +89,7 @@ function LiveStoreClock({ storeName }: { storeName: string }) {
 
 /** Kasir: the buyer is standing at the stall. Tap goods, take the money, done. Needs a connection: there is no offline sale. */
 export function PosScreen() {
+  const say = useSay();
   const { store } = useMerchantStore();
   const catalog = useLoad((signal) => fetchCatalog(store.storeId, signal, 'sale'), store.storeId);
   const [tab, setTab] = useState<PosTab>('kasir');
@@ -158,7 +159,7 @@ export function PosScreen() {
       });
       draftBillKey.current = null;
       setBillDraftLines([]);
-      setBillNotice(`Barang ditambahkan ke bill ${updated.buyerName} (#${updated.number}).`);
+      setBillNotice(say(`Barang ditambahkan ke bill ${updated.buyerName} (#${updated.number}).`));
       bills.reload();
       catalog.reload();
     } catch (failure) {
@@ -189,7 +190,7 @@ export function PosScreen() {
   /** A scanned or typed barcode: the goods go in the sale, or the person is told there are none with that code. */
   function scanned(code: string) {
     const product = findByBarcode(products, code);
-    if (!product) { setScanNote(`Tidak ada barang dengan barcode ${code.trim()}.`); return; }
+    if (!product) { setScanNote(say(`Tidak ada barang dengan barcode ${code.trim()}.`)); return; }
     const reason = unsellableReason(product);
     if (reason) { setScanNote(`${product.name}: ${reason.toLocaleLowerCase('id')}.`); return; }
     setScanNote(null);
@@ -212,9 +213,9 @@ export function PosScreen() {
 
   let body;
   if (catalog.error) body = <ErrorBlock error={catalog.error} onRetry={catalog.reload} retrying={catalog.loading} />;
-  else if (!catalog.data) body = <StatusBlock kind="loading" title="Memuat barang…" />;
+  else if (!catalog.data) body = <StatusBlock kind="loading" title={say("Memuat barang…")} />;
   else if (products.length === 0) {
-    body = <StatusBlock kind="empty" title="Belum ada barang" description="Tambahkan barang dulu di menu Produk, lalu kembali ke Kasir." />;
+    body = <StatusBlock kind="empty" title={say("Belum ada barang")} description={say("Tambahkan barang dulu di menu Produk, lalu kembali ke Kasir.")} />;
   } else {
     const { categories } = catalog.data;
     const used = categories.filter((c) => products.some((p) => p.categoryId === c.id));
@@ -236,18 +237,18 @@ export function PosScreen() {
           <div className="rounded-2xl border bg-card p-4 shadow-card">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
               <div className="relative min-w-0 flex-1">
-                <label htmlFor="pos-product-search" className="sr-only">Cari barang atau scan barcode</label>
+                <label htmlFor="pos-product-search" className="sr-only">{say('Cari barang atau scan barcode')}</label>
                 <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   id="pos-product-search"
                   type="search"
                   autoComplete="off"
                   value={q}
-                  title="Cari barang atau scan barcode"
+                  title={say("Cari barang atau scan barcode")}
                   onChange={(event) => { setQ(event.target.value); setPage(1); setScanNote(null); }}
                   // A barcode scanner types the code and presses Enter.
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (/^\d{4,}$/.test(q.trim())) scanned(q); } }}
-                  placeholder="Cari barang atau scan barcode…"
+                  placeholder={say("Cari barang atau scan barcode…")}
                   className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
                 {q && (
@@ -268,7 +269,7 @@ export function PosScreen() {
             {scanNote && <p role="status" className="mt-2 text-sm font-semibold text-primary-strong">{scanNote}</p>}
 
             {filters.length > 2 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto border-t pt-3 pb-0.5" role="radiogroup" aria-label="Kategori barang">
+              <div className="mt-3 flex gap-2 overflow-x-auto border-t pt-3 pb-0.5" role="radiogroup" aria-label={say("Kategori barang")}>
                 {filters.map((filter) => {
                   const selected = categoryId === filter.value;
                   return (
@@ -295,11 +296,11 @@ export function PosScreen() {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
               <span className="tabular-nums">
                 {totalItems === 0
-                  ? '0 barang'
-                  : `Menampilkan ${startIndex + 1}–${Math.min(startIndex + perPage, totalItems)} dari ${totalItems} barang`}
+                  ? say('0 barang')
+                  : say(`Menampilkan ${startIndex + 1}–${Math.min(startIndex + perPage, totalItems)} dari ${totalItems} barang`)}
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-border bg-surface/60 p-0.5" role="radiogroup" aria-label="Tampilan daftar barang">
+                <div className="inline-flex rounded-xl border border-border bg-surface/60 p-0.5" role="radiogroup" aria-label={say("Tampilan daftar barang")}>
                   <button
                     type="button"
                     role="radio"
@@ -332,7 +333,7 @@ export function PosScreen() {
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-semibold">Tampilkan:</span>
-                  <div className="inline-flex rounded-xl border border-border bg-surface/60 p-0.5" role="radiogroup" aria-label="Jumlah barang per halaman">
+                  <div className="inline-flex rounded-xl border border-border bg-surface/60 p-0.5" role="radiogroup" aria-label={say("Jumlah barang per halaman")}>
                     {PAGE_SIZE_OPTIONS.map((option) => {
                       const active = pageSize === option.value;
                       return (
@@ -358,7 +359,7 @@ export function PosScreen() {
           </div>
 
           {shown.length === 0 ? (
-            <StatusBlock kind="empty" title="Tidak ada barang yang cocok" description="Coba kata lain atau pilih kategori Semua." />
+            <StatusBlock kind="empty" title={say("Tidak ada barang yang cocok")} description="Coba kata lain atau pilih kategori Semua." />
           ) : (
             <>
               {viewMode === 'list' ? (
@@ -641,7 +642,7 @@ export function PosScreen() {
               </ul>
               )}
               {totalPages > 1 && (
-                <nav aria-label="Halaman daftar barang" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
+                <nav aria-label={say("Halaman daftar barang")} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card">
                   <Button
                     type="button"
                     variant="outline"
@@ -739,7 +740,7 @@ export function PosScreen() {
                 <>
                   <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground">
                     <ShoppingBasket className="size-3.5 shrink-0 text-primary-strong" aria-hidden="true" />
-                    <span>{count > 0 ? `${count} jenis barang` : 'Penjualan langsung'}</span>
+                    <span>{count > 0 ? say(`${count} jenis barang`) : 'Penjualan langsung'}</span>
                   </span>
                   {count > 0 && (
                     <button
@@ -862,7 +863,7 @@ export function PosScreen() {
               <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
                 <ShoppingBasket className="size-8 text-muted-foreground/50" aria-hidden="true" />
                 <p className="text-sm font-bold text-foreground">Keranjang masih kosong</p>
-                <p className="text-xs text-muted-foreground">Ketuk barang di sebelah kiri untuk mulai mencatat penjualan.</p>
+                <p className="text-xs text-muted-foreground">{say('Ketuk barang di sebelah kiri untuk mulai mencatat penjualan.')}</p>
               </div>
             ) : (
               <>

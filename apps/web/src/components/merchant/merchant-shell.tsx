@@ -31,6 +31,7 @@ import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { api, isLoginRequired, type ResponseOf } from '@/lib/api';
 import { forgetSignedIn } from '@/lib/signed-in';
+import { isServiceStore } from '@/lib/terms';
 import { MerchantSessionContext } from './merchant-store';
 
 const PRIMARY_ITEMS: NavItem[] = [
@@ -74,6 +75,9 @@ export function MerchantShell({
   const [me, setMe] = useState<ResponseOf<'getMe'>>();
   const [meFailed, setMeFailed] = useState(initialSessionMissing);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
+  const [goodsCategory, setGoodsCategory] = useState<string>();
+  // A laundry sells services, so its list of goods is called "Layanan".
+  const primaryItems = PRIMARY_ITEMS.map((item) => (item.href === '/pedagang/produk' && isServiceStore(goodsCategory) ? { ...item, label: 'Layanan' } : item));
   const menusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -89,6 +93,7 @@ export function MerchantShell({
       let chosenId: string | null = null;
       try { chosenId = window.localStorage.getItem('bk_lapak'); } catch { /* ignore */ }
       const activeStore = data.stores.find((s) => s.storeId === chosenId) ?? data.stores[0];
+      setGoodsCategory(activeStore?.goodsCategory);
       if (activeStore && activeStore.permissions.includes('pesanan.lihat')) {
         api.request('listMerchantOrders', {
           params: { storeId: activeStore.storeId },
@@ -121,7 +126,7 @@ export function MerchantShell({
 
   const currentTitle = pathname.startsWith('/pedagang/profil')
     ? 'Profil Saya'
-    : [...PRIMARY_ITEMS, ...QUICK_LINKS].find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.label ?? 'Portal Pedagang';
+    : [...primaryItems, ...QUICK_LINKS].find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.label ?? 'Portal Pedagang';
 
   let activeStoreId: string | null = null;
   try { activeStoreId = typeof window !== 'undefined' ? window.localStorage.getItem('bk_lapak') : null; } catch { /* ignore */ }
@@ -168,7 +173,7 @@ export function MerchantShell({
           Menu Utama
         </p>
         <nav aria-label="Menu pedagang" className="flex flex-col gap-1">
-          {PRIMARY_ITEMS.map(({ href, label, icon: Icon }) => {
+          {primaryItems.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link
@@ -450,7 +455,7 @@ export function MerchantShell({
       {/* Mobile & Tablet BottomNav */}
       {showChrome && (
         <div className="lg:hidden">
-          <BottomNav items={PRIMARY_ITEMS} />
+          <BottomNav items={primaryItems} />
         </div>
       )}
 

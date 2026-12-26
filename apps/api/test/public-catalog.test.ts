@@ -65,7 +65,7 @@ describe('store profile', () => {
       phone: expect.any(String), openingHours: { open: '05:00', close: '12:00', days: [1, 2, 3, 4, 5, 6] },
       isAcceptingOrders: true, acceptsPrepay: true, rating: { average: null, count: 0 },
       delivery: { enabled: false, radiusKm: null, fee: 0 },
-      latitude: null, longitude: null,
+      latitude: null, longitude: null, goodsCategory: 'sayur_buah',
     });
   });
 
