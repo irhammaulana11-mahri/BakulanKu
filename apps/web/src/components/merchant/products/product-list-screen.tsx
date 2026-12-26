@@ -1,111 +1,26 @@
 'use client';
 
-import { formatDurationHours, formatRupiah } from '@bakulanku/shared';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  Package,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  Tag,
-  Tags,
-  X,
-} from 'lucide-react';
+import { Plus, RefreshCw, Tags } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
-import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
 import { ErrorBlock } from '@/components/error-block';
-import { FormError } from '@/components/form-error';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage } from '@/lib/api';
 import { fetchCatalog } from '@/lib/products/fetch';
-import { photoUrl } from '@/lib/products/photo';
 import {
-  KIND_LABELS, RECIPE_GOODS, filterProducts, formatStockAmount, priceLabel, stockLevel, type Category, type CategoryFilter, type Product, type TypeFilter,
+  RECIPE_GOODS, filterProducts, stockLevel, type Category, type CategoryFilter, type TypeFilter,
 } from '@/lib/products/list';
 import { useLoad } from '@/lib/use-load';
-import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { useMerchantStore, useSay } from '../merchant-store';
-import { ProductThumbnail } from './product-thumbnail';
-
-const STOCK_BADGES = {
-  habis: { label: 'Stok habis', tone: 'warning' },
-  menipis: { label: 'Stok menipis', tone: 'warning' },
-} as const;
-
-function ProductCard({ product, categoryName, lowStockAlert, storeId, onPreview }: {
-  product: Product;
-  storeId: string;
-  categoryName?: string;
-  lowStockAlert: boolean;
-  onPreview: (product: Product) => void;
-}) {
-  const level = stockLevel(product, { lowStockAlert });
-  const stockTone = level && level !== 'aman' ? 'warning' : 'success';
-  return (
-    <li className="min-w-0">
-      <button
-        type="button"
-        onClick={() => onPreview(product)}
-        className={cn(
-          'flex min-h-24 w-full cursor-pointer items-start gap-3.5 rounded-2xl border border-border bg-card p-4 text-left shadow-card transition-[border-color,box-shadow,background-color] hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5',
-          !product.isActive && 'bg-muted/60 text-muted-foreground',
-        )}
-      >
-        <ProductThumbnail
-          url={product.photoId ? photoUrl(storeId, product.id, product.photoId) : null}
-          name={product.name}
-          muted={!product.isActive}
-          className="size-16 rounded-xl text-base"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className={cn('text-base font-extrabold leading-snug break-words', product.isActive ? 'text-foreground' : 'text-muted-foreground')}>
-                {product.name}
-              </p>
-              {categoryName && (
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">{categoryName}</p>
-              )}
-            </div>
-            <ChevronRight aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          </div>
-
-          <p className={cn('mt-2 text-lg font-extrabold tabular-nums tracking-tight', product.isActive ? 'text-primary-strong' : 'text-muted-foreground')}>
-            {priceLabel(product)}
-          </p>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <Badge tone="outline">{KIND_LABELS[product.kind]}</Badge>
-            {product.stock !== null && (
-              <Badge tone={stockTone}>Stok {formatStockAmount(product.stock, product.unit)}</Badge>
-            )}
-            {level && level !== 'aman' && <Badge tone={STOCK_BADGES[level].tone}>{STOCK_BADGES[level].label}</Badge>}
-            {!product.isActive && <Badge>Nonaktif</Badge>}
-            {!product.inStock && !product.tracksStock && <Badge tone="warning">Kosong</Badge>}
-            {product.isIngredient && <Badge tone="success">Bahan baku</Badge>}
-            {product.recipeCount > 0 && <Badge tone="success">Resep · {product.recipeCount} bahan</Badge>}
-            {product.serviceDurationHours !== null && (
-              <Badge tone="outline">Estimasi {formatDurationHours(product.serviceDurationHours)}</Badge>
-            )}
-          </div>
-        </div>
-      </button>
-    </li>
-  );
-}
+import { ProductCard } from './product-card';
+import { ProductListFilters } from './product-list-filters';
+import { ProductPreviewDrawer } from './product-preview-drawer';
+import { ProductStatCards, type StockFilter } from './product-stat-cards';
 
 export function ProductListScreen({ initialStockFilter = 'semua' }: { initialStockFilter?: 'semua' | 'perhatian' }) {
   const say = useSay();
@@ -144,7 +59,7 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
   const canAdd = access.canEditProducts && !atLimit;
   const hasDailyPrices = products.some((p) => p.isActive && !p.isIngredient && p.kind !== 'kemasan');
 
-  const [stockFilter, setStockFilter] = useState<'semua' | 'aktif' | 'perhatian'>(initialStockFilter);
+  const [stockFilter, setStockFilter] = useState<StockFilter>(initialStockFilter);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('semua');
   const profile = useLoad((signal) => api.request('getStoreProfile', { params: { storeId: store.storeId }, signal }), access.canEditProducts ? store.storeId : null);
   const recipeStore = profile.data != null && RECIPE_GOODS.includes(profile.data.goodsCategory ?? '');
@@ -220,37 +135,17 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
       />
 
       {catalog.data && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-          <AdminStatCard
-            icon={Package}
-            label="Total produk"
-            value={products.length}
-            hint={access.productLimit !== null ? `Batas paket: ${access.productLimit} aktif` : 'Semua kategori lapak'}
-            tone="primary"
-            active={stockFilter === 'semua'}
-            onClick={() => { setStockFilter('semua'); paged.setPage(1); }}
-          />
-          <AdminStatCard
-            icon={CheckCircle2}
-            label="Produk aktif"
-            value={activeCount}
-            hint={atLimit ? 'Batas paket Pemula penuh' : 'Siap dijual di katalog'}
-            tone={atLimit ? 'warning' : 'success'}
-            active={stockFilter === 'aktif'}
-            onClick={() => { setStockFilter('aktif'); paged.setPage(1); }}
-          />
-          <AdminStatCard
-            icon={AlertTriangle}
-            label="Perlu perhatian stok"
-            value={lowOrEmptyCount}
-            hint="Stok menipis, habis, atau kosong"
-            tone={lowOrEmptyCount > 0 ? 'warning' : 'neutral'}
-            className="col-span-2 sm:col-span-1"
-            active={stockFilter === 'perhatian'}
-            onClick={() => { setStockFilter('perhatian'); paged.setPage(1); }}
-          />
-        </div>
+        <ProductStatCards
+          totalCount={products.length}
+          activeCount={activeCount}
+          lowOrEmptyCount={lowOrEmptyCount}
+          atLimit={atLimit}
+          productLimit={access.productLimit}
+          stockFilter={stockFilter}
+          onFilter={(filter) => { setStockFilter(filter); paged.setPage(1); }}
+        />
       )}
+
 
       <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
@@ -277,77 +172,18 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
         />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-sm">
-              <label htmlFor="product-search" className="sr-only">{say('Cari barang')}</label>
-              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                id="product-search"
-                type="search"
-                autoComplete="off"
-                title={say("Cari barang atau kategori")}
-                value={q}
-                onChange={(event) => {
-                  setQ(event.target.value);
-                  paged.setPage(1);
-                }}
-                placeholder={say("Cari barang atau kategori…")}
-                className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-              />
-              {q && (
-                <button
-                  type="button"
-                  onClick={() => { setQ(''); paged.setPage(1); }}
-                  aria-label="Hapus pencarian"
-                  className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground"
-                >
-                  <X aria-hidden className="size-4" />
-                </button>
-              )}
-            </div>
+          <ProductListFilters
+            q={q}
+            onQChange={(next) => { setQ(next); paged.setPage(1); }}
+            categoryId={categoryId}
+            onCategoryChange={(next) => { setCategoryId(next); paged.setPage(1); }}
+            typeFilter={typeFilter}
+            onTypeChange={(next) => { setTypeFilter(next); paged.setPage(1); }}
+            usedCategories={usedCategories}
+            hasUncategorized={hasUncategorized}
+            showTypeFilter={showTypeFilter}
+          />
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="w-full sm:w-auto sm:min-w-48">
-                <label htmlFor="product-category-filter" className="sr-only">{say('Filter kategori barang')}</label>
-                <select
-                  id="product-category-filter"
-                  title={say("Filter berdasarkan kategori barang")}
-                  value={categoryId}
-                  onChange={(event) => {
-                    setCategoryId(event.target.value as CategoryFilter);
-                    paged.setPage(1);
-                  }}
-                  className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
-                >
-                  <option value="semua">Semua kategori</option>
-                  {usedCategories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                  {hasUncategorized && <option value="tanpa">Tanpa kategori</option>}
-                </select>
-              </div>
-
-              {showTypeFilter && (
-                <div className="w-full sm:w-auto sm:min-w-44">
-                  <label htmlFor="product-type-filter" className="sr-only">{say('Filter jenis barang')}</label>
-                  <select
-                    id="product-type-filter"
-                    title={say("Tampilkan barang dijual atau bahan baku")}
-                    value={typeFilter}
-                    onChange={(event) => {
-                      setTypeFilter(event.target.value as TypeFilter);
-                      paged.setPage(1);
-                    }}
-                    className="h-12 w-full rounded-xl border border-border bg-surface/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
-                  >
-                    <option value="semua">Semua jenis</option>
-                    <option value="dijual">Produk dijual</option>
-                    <option value="bahan">Bahan baku</option>
-                  </select>
-                </div>
-              )}
-            </div>
-          </div>
 
           {filtered.length === 0 ? (
             <div className="rounded-2xl border bg-card p-6 shadow-card">
@@ -389,133 +225,13 @@ export function ProductListScreen({ initialStockFilter = 'semua' }: { initialSto
         </div>
       )}
 
-      {/* Product Preview Drawer */}
-      <PreviewDrawer
-        open={previewProduct !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewId(null);
-        }}
-        title={previewProduct?.name ?? ''}
-        subtitle={previewProduct ? `${KIND_LABELS[previewProduct.kind]} · ${previewProduct.categoryId ? (categoryMap.get(previewProduct.categoryId)?.name ?? 'Tanpa kategori') : 'Tanpa kategori'}` : undefined}
-        footer={
-          previewProduct ? (
-            <div className="flex w-full flex-col gap-2">
-              <div className={access.canEditProducts ? 'grid grid-cols-2 gap-2.5' : 'flex justify-end'}>
-                <Button asChild variant="outline" className="gap-1.5">
-                  <Link href={`/pedagang/produk/${previewProduct.id}`}>
-                    <Package aria-hidden className="size-4" />
-                    Detail &amp; stok
-                  </Link>
-                </Button>
-                {access.canEditProducts && (
-                  <Button asChild className="gap-1.5">
-                    <Link href={`/pedagang/produk/${previewProduct.id}/ubah`}>
-                      <Pencil aria-hidden className="size-4" />
-                      {say('Ubah barang')}
-                    </Link>
-                  </Button>
-                )}
-              </div>
-              {access.canEditProducts && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setConfirmToggle(true)}
-                  className={
-                    previewProduct.isActive
-                      ? 'w-full gap-2 text-destructive hover:bg-primary-soft/40'
-                      : 'w-full gap-2 text-success-strong hover:bg-success-soft/50'
-                  }
-                >
-                  {previewProduct.isActive ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
-                  {previewProduct.isActive ? say('Nonaktifkan barang') : 'Aktifkan kembali'}
-                </Button>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        {previewProduct && (
-          <div className="space-y-5">
-            <FormError message={toggleError} />
-
-            <div className="flex flex-wrap gap-1.5">
-              <Badge tone="outline">{KIND_LABELS[previewProduct.kind]}</Badge>
-              {previewProduct.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
-              {!previewProduct.inStock && !previewProduct.tracksStock && <Badge tone="warning">Kosong</Badge>}
-              {previewProduct.isTobacco && <Badge tone="warning">Hanya kasir</Badge>}
-              {previewProduct.isIngredient && <Badge tone="outline">Bahan baku</Badge>}
-              {previewProduct.recipeCount > 0 && <Badge tone="outline">Resep · {previewProduct.recipeCount} bahan</Badge>}
-            </div>
-
-            <section className="rounded-2xl border bg-surface p-4">
-              <dl className="divide-y">
-                <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                  <dt className="text-sm text-muted-foreground">Harga</dt>
-                  <dd className="text-base font-extrabold tabular-nums text-primary-strong">{priceLabel(previewProduct)}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2">
-                  <dt className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Tag aria-hidden className="size-3.5" />
-                    Kategori
-                  </dt>
-                  <dd className="text-sm font-semibold">
-                    {previewProduct.categoryId ? (categoryMap.get(previewProduct.categoryId)?.name ?? 'Tanpa kategori') : 'Tanpa kategori'}
-                  </dd>
-                </div>
-                {previewProduct.units.filter((u) => !u.isBase && u.isActive).map((u) => (
-                  <div key={u.id} className="flex items-center justify-between gap-3 py-2 last:pb-0">
-                    <dt className="text-sm text-muted-foreground">Per {u.name}</dt>
-                    <dd className="text-sm font-semibold tabular-nums">
-                      {u.price === null ? '-' : formatRupiah(u.price)} · isi {u.content.replace('.', ',')} {previewProduct.unit}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <section aria-labelledby="preview-stok" className="rounded-2xl border bg-card p-4">
-              <div className="mb-3 flex items-center justify-between gap-2 border-b pb-2.5">
-                <h3 id="preview-stok" className="text-sm font-extrabold">Status Stok</h3>
-                {previewProduct.tracksStock ? (() => {
-                  const level = stockLevel(previewProduct, access);
-                  const badge = level && level !== 'aman' ? STOCK_BADGES[level] : null;
-                  return (
-                    <Badge tone={badge ? badge.tone : 'success'}>
-                      {badge ? badge.label : 'Stok aman'}
-                    </Badge>
-                  );
-                })() : (
-                  <Badge tone={previewProduct.inStock ? 'success' : 'warning'}>
-                    {previewProduct.inStock ? 'Tersedia' : 'Kosong'}
-                  </Badge>
-                )}
-              </div>
-              <dl className="divide-y text-sm">
-                <div className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                  <dt className="text-muted-foreground">Pencatatan stok</dt>
-                  <dd className="font-bold tabular-nums">
-                    {previewProduct.tracksStock
-                      ? formatStockAmount(previewProduct.stock ?? '0', previewProduct.unit)
-                      : 'Tidak dicatat (manual)'}
-                  </dd>
-                </div>
-                {previewProduct.tracksStock && previewProduct.minStock !== null && (
-                  <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
-                    <dt className="text-muted-foreground">Batas stok menipis</dt>
-                    <dd className="font-semibold tabular-nums">
-                      {formatStockAmount(previewProduct.minStock, previewProduct.unit)}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-              <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-xs text-muted-foreground">
-                Untuk mencatat barang masuk, rusak, atau hitung ulang, buka halaman <strong>Detail &amp; stok</strong>.
-              </p>
-            </section>
-          </div>
-        )}
-      </PreviewDrawer>
+      <ProductPreviewDrawer
+        product={previewProduct}
+        categoryMap={categoryMap}
+        toggleError={toggleError}
+        onClose={() => setPreviewId(null)}
+        onAskToggle={() => setConfirmToggle(true)}
+      />
 
       <ConfirmDialog
         open={confirmToggle && previewProduct !== null}
