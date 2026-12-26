@@ -358,12 +358,12 @@ export function PosBillDetail({
           </div>
         ) : step === 'pay' && activeBill ? (
           <div className="flex flex-col gap-5">
-            <div className="flex items-center justify-between rounded-2xl border border-border bg-surface/70 px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface/80 px-4 py-4">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
-                <p className="text-2xl font-bold tabular-nums text-foreground">{formatRupiah(total)}</p>
+                <p className="mt-0.5 text-3xl font-extrabold tracking-tight tabular-nums text-foreground">{formatRupiah(total)}</p>
               </div>
-              <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground">
+              <span className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-bold text-foreground">
                 {activeBill.buyerName}
               </span>
             </div>

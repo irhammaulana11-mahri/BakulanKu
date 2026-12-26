@@ -31,37 +31,37 @@ export function PosReceipt({ orderId }: { orderId: string }) {
     const paidAt = order.history.find((h) => h.status === 'selesai')?.at ?? order.createdAt;
     const footer = loadPrinterSettings(store.storeId).footerNote.trim();
     body = (
-      <article aria-label={`Struk penjualan ${order.number}`} className="mx-auto w-full max-w-[80mm] rounded-xl border bg-card p-4 text-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black">
-        <div className="text-center">
-          <p className="text-base font-extrabold">{store.name}</p>
+      <article aria-label={`Struk penjualan ${order.number}`} className="mx-auto w-full max-w-[80mm] rounded-2xl border border-border bg-card p-5 text-sm shadow-card print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black print:shadow-none">
+        <div className="space-y-1 text-center">
+          <p className="text-lg font-extrabold tracking-tight text-foreground">{store.name}</p>
           <p className="text-xs text-muted-foreground print:text-black">{when.format(new Date(paidAt))} WIB</p>
-          <p className="text-xs text-muted-foreground print:text-black">Penjualan #{order.number}</p>
+          <p className="text-xs font-semibold text-muted-foreground print:text-black">Penjualan #{order.number}</p>
           {order.buyerName && order.buyerName !== 'Pembeli di lapak' && (
-            <p className="text-xs font-semibold text-foreground print:text-black">Pemesan: {order.buyerName}</p>
+            <p className="text-xs font-bold text-foreground print:text-black">Pemesan: {order.buyerName}</p>
           )}
           {order.itemPieceCount != null && (
-            <p className="text-xs font-semibold text-foreground print:text-black">Jumlah potong: {order.itemPieceCount} potong</p>
+            <p className="text-xs font-bold text-foreground print:text-black">Jumlah potong: {order.itemPieceCount} potong</p>
           )}
           {order.pickupAt && (
             <p className="text-xs text-muted-foreground print:text-black">Estimasi selesai: {when.format(new Date(order.pickupAt))} WIB</p>
           )}
-          {order.status === 'dibatalkan' && <p className="mt-1 font-extrabold uppercase">Dibatalkan</p>}
+          {order.status === 'dibatalkan' && <p className="mt-1 font-extrabold uppercase text-destructive">Dibatalkan</p>}
         </div>
-        <ul className="mt-3 flex flex-col gap-1.5 border-y border-dashed py-3">
+        <ul className="mt-4 flex flex-col gap-2 border-y border-dashed border-border py-3.5">
           {lines.map((item) => (
-            <li key={item.id}>
-              <p className="font-semibold break-words">{item.productName}</p>
-              <p className="flex justify-between gap-2 tabular-nums">
+            <li key={item.id} className="space-y-0.5">
+              <p className="font-bold break-words text-foreground">{item.productName}</p>
+              <p className="flex justify-between gap-2 text-xs text-muted-foreground tabular-nums print:text-black">
                 <span>{formatQuantity(item.finalQuantity ?? item.requestedQuantity, item.unit)} × {formatRupiah(item.unitPrice)}</span>
-                <span>{formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}</span>
+                <span className="font-bold text-foreground print:text-black">{formatRupiah(item.finalSubtotal ?? item.estimatedSubtotal)}</span>
               </p>
             </li>
           ))}
         </ul>
-        <p className="mt-3 flex justify-between gap-2 text-base font-extrabold tabular-nums">
+        <p className="mt-4 flex items-center justify-between gap-2 text-lg font-extrabold tabular-nums text-foreground">
           <span>Total</span><span>{formatRupiah(order.finalTotal ?? order.estimatedTotal)}</span>
         </p>
-        {footer && <p className="mt-4 whitespace-pre-line pb-8 text-center text-xs">{footer}</p>}
+        {footer && <p className="mt-4 whitespace-pre-line pb-8 text-center text-xs text-muted-foreground print:text-black">{footer}</p>}
       </article>
     );
   }

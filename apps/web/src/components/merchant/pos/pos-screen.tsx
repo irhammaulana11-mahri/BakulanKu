@@ -248,8 +248,11 @@ export function PosScreen() {
                   onChange={(event) => { setQ(event.target.value); setPage(1); setScanNote(null); }}
                   // A barcode scanner types the code and presses Enter.
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (/^\d{4,}$/.test(q.trim())) scanned(q); } }}
-                  placeholder={say("Cari barang atau scan barcode…")}
-                  className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                  placeholder={say("Cari barang / barcode…")}
+                  className={cn(
+                    'h-12 w-full rounded-xl border border-border bg-surface/70 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none',
+                    q ? 'pr-12' : 'pr-4',
+                  )}
                 />
                 {q && (
                   <button
@@ -510,8 +513,15 @@ export function PosScreen() {
                           )}
                           <div className="min-w-0 space-y-1">
                             <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">{product.name}</p>
-                            <p className="text-sm font-extrabold tabular-nums text-primary-strong">
-                              {activeUnit && activePrice !== null ? `${formatRupiah(activePrice)} / ${activeUnit.name}` : priceLabel(product)}
+                            <p className="text-base font-extrabold tabular-nums text-primary-strong">
+                              {activeUnit && activePrice !== null ? (
+                                <>
+                                  {formatRupiah(activePrice)}{' '}
+                                  <span className="text-xs font-semibold text-muted-foreground">/ {activeUnit.name}</span>
+                                </>
+                              ) : (
+                                priceLabel(product)
+                              )}
                             </p>
                           </div>
                         </div>
@@ -692,7 +702,7 @@ export function PosScreen() {
                     setActiveBillId(nextId);
                     setBillDraftLines([]);
                   }}
-                  className="min-h-11 min-w-0 flex-1 cursor-pointer rounded-xl border border-border bg-card px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="min-h-12 min-w-0 flex-1 cursor-pointer rounded-xl border border-border bg-card px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <option value="">
                     Transaksi Baru{saleLines.length > 0 ? ` (${saleLines.length} item)` : ''}
@@ -708,7 +718,7 @@ export function PosScreen() {
                   disabled={openBills.length >= maxBills}
                   title={openBills.length >= maxBills ? `Maksimal ${maxBills} bill terbuka` : 'Buat bill terbuka baru'}
                   onClick={() => setBillCatalogMode({ kind: 'new-bill' })}
-                  className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-bold text-primary-strong transition-colors hover:bg-primary-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-bold text-primary-strong transition-colors hover:bg-primary-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Plus aria-hidden className="size-3.5" />
                   <span>Bill ({openBills.length}/{maxBills})</span>
@@ -793,7 +803,7 @@ export function PosScreen() {
                             type="button"
                             aria-label={`Kurangi ${line.product.name}`}
                             onClick={() => stepLine(line, 'down')}
-                            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card hover:bg-surface"
+                            className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card hover:bg-surface"
                           >
                             <Minus className="size-4" aria-hidden="true" />
                           </button>
@@ -804,7 +814,7 @@ export function PosScreen() {
                             type="button"
                             aria-label={`Tambah ${line.product.name}`}
                             onClick={() => stepLine(line, 'up')}
-                            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card hover:bg-surface"
+                            className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card hover:bg-surface"
                           >
                             <Plus className="size-4" aria-hidden="true" />
                           </button>
@@ -813,7 +823,7 @@ export function PosScreen() {
                           type="button"
                           aria-label={`Hapus ${line.product.name}`}
                           onClick={() => setLines(priced.lines.filter((l) => l !== line).map((l) => l.line))}
-                          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-destructive hover:bg-surface"
+                          className="inline-flex size-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-destructive hover:bg-surface"
                         >
                           <Trash2 className="size-4" aria-hidden="true" />
                         </button>
@@ -917,13 +927,13 @@ export function PosScreen() {
                 </ul>
 
                 <div className="space-y-3 border-t bg-surface/60 p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-muted-foreground">Total</span>
-                    <span className="text-xl font-extrabold tabular-nums text-foreground">{formatRupiah(priced.total)}</span>
+                    <span className="text-2xl font-extrabold tracking-tight tabular-nums text-foreground">{formatRupiah(priced.total)}</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2">
                     <Button size="lg" className="w-full" onClick={() => setPaying(true)}>
-                      Lanjut bayar
+                      Bayar · {formatRupiah(priced.total)}
                     </Button>
                     <Button
                       type="button"
@@ -1019,7 +1029,7 @@ export function PosScreen() {
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <select
                 aria-label="Pilih transaksi atau bill aktif"
                 value={activeBillId ?? ''}
@@ -1028,7 +1038,7 @@ export function PosScreen() {
                   setActiveBillId(nextId);
                   setBillDraftLines([]);
                 }}
-                className="min-h-12 min-w-0 flex-1 cursor-pointer rounded-xl border border-border bg-surface/60 px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-h-12 w-full min-w-0 cursor-pointer rounded-xl border border-border bg-surface/60 px-3 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex-1"
               >
                 <option value="">
                   Transaksi Baru{saleLines.length > 0 ? ` (${saleLines.length} item)` : ''}
@@ -1044,7 +1054,7 @@ export function PosScreen() {
                 disabled={openBills.length >= maxBills}
                 title={openBills.length >= maxBills ? `Maksimal ${maxBills} bill terbuka` : 'Buat bill terbuka baru'}
                 onClick={() => setBillCatalogMode({ kind: 'new-bill' })}
-                className="inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-bold text-primary-strong transition-colors hover:bg-primary-soft/50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-bold text-primary-strong transition-colors hover:bg-primary-soft/50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 <Plus aria-hidden className="size-3.5" />
                 <span>Bill ({openBills.length}/{maxBills})</span>
@@ -1068,15 +1078,26 @@ export function PosScreen() {
             </div>
           )}
 
+          {body}
+
+          {/* Mobile & Tablet Sticky Bottom Cart Bar */}
           {activeBill ? (
-            <div className="sticky top-2 z-10 mb-4 flex gap-2 lg:hidden">
+            <div className="sticky bottom-16 z-10 mt-4 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur lg:hidden">
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <span className="truncate text-xs font-semibold text-muted-foreground">
+                  Bill {activeBill.buyerName} (#{activeBill.number})
+                </span>
+                <span className="shrink-0 text-xl font-extrabold tracking-tight tabular-nums text-foreground">
+                  {formatRupiah(billDisplayTotal(activeBill) + priced.total)}
+                </span>
+              </div>
               {count > 0 ? (
                 <Button
                   size="lg"
                   loading={savingBillDraft}
                   disabled={savingBillDraft}
                   onClick={() => void saveBillDraftAdditions()}
-                  className="flex-1 justify-between shadow-md"
+                  className="w-full justify-between rounded-xl px-4 shadow-sm"
                 >
                   <span>Simpan tambahan ke {activeBill.buyerName}</span>
                   <span className="tabular-nums">{count} item</span>
@@ -1085,33 +1106,52 @@ export function PosScreen() {
                 <Button
                   size="lg"
                   onClick={() => setSelectedBillId(activeBill.id)}
-                  className="flex-1 justify-between shadow-md"
+                  className="w-full justify-between rounded-xl px-4 shadow-sm"
                 >
-                  <span className="inline-flex items-center gap-2"><ReceiptText aria-hidden className="size-4" />{activeBill.buyerName}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <ReceiptText aria-hidden className="size-4" />
+                    <span>{activeBill.buyerName}</span>
+                  </span>
                   <span className="tabular-nums">Bayar · {formatRupiah(billDisplayTotal(activeBill))}</span>
                 </Button>
               )}
             </div>
           ) : count > 0 ? (
-            <div className="sticky top-2 z-10 mb-4 flex gap-2 lg:hidden">
-              <Button size="lg" className="flex-1 justify-between shadow-lg" onClick={() => setPaying(true)}>
-                <span className="inline-flex items-center gap-2"><ShoppingBasket aria-hidden />{count} jenis</span>
-                <span className="tabular-nums">{formatRupiah(priced.total)}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                onClick={() => setSavingToBillOpen(true)}
-                className="shrink-0 gap-1.5 border border-border bg-card text-foreground shadow-lg hover:bg-surface"
-              >
-                <ReceiptText aria-hidden className="size-4 text-primary-strong" />
-                Bill
-              </Button>
+            <div className="sticky bottom-16 z-10 mt-4 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur lg:hidden">
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <span className="text-xs font-semibold text-muted-foreground">{say(`${count} jenis barang`)}</span>
+                <span className="text-xl font-extrabold tracking-tight tabular-nums text-foreground">
+                  {formatRupiah(priced.total)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="lg"
+                  className="min-h-14 flex-1 justify-between gap-2 rounded-xl px-4 shadow-sm"
+                  onClick={() => setPaying(true)}
+                >
+                  <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-bold">
+                    <ShoppingBasket aria-hidden className="size-4 shrink-0" />
+                    <span>Bayar</span>
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-base font-extrabold tabular-nums">
+                    {formatRupiah(priced.total)}
+                  </span>
+                  <span className="sr-only">, {count} jenis</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setSavingToBillOpen(true)}
+                  className="min-h-14 shrink-0 gap-1.5 rounded-xl border border-border bg-card px-3.5 text-sm font-bold text-foreground hover:bg-surface"
+                >
+                  <ReceiptText aria-hidden className="size-4 text-primary-strong" />
+                  Bill
+                </Button>
+              </div>
             </div>
           ) : null}
-
-          {body}
         </>
       )}
 
