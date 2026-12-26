@@ -303,11 +303,11 @@ function Lines({ order, onWithdraw, sending }: {
           );
         })}
       </ul>
-      <div className="flex items-center justify-between gap-3 border-t bg-surface/50 px-5 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-t bg-surface/60 px-5 py-4">
         <span className="text-sm font-bold text-muted-foreground">
           {order.status === 'dibatalkan' ? 'Total pesanan (dibatalkan)' : order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}
         </span>
-        <span className="text-lg font-extrabold tabular-nums text-foreground">
+        <span className="text-xl font-extrabold tabular-nums text-primary-strong">
           {formatRupiah(order.status === 'dibatalkan' ? order.estimatedTotal : order.finalTotal ?? order.estimatedTotal)}
         </span>
       </div>
@@ -623,9 +623,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         </dd>
                       </div>
                     )}
-                    <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
+                    <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
                       <dt className="font-bold text-foreground">{order.status === 'dibatalkan' ? 'Total pesanan (dibatalkan)' : order.finalTotal === null ? 'Perkiraan total' : 'Total bayar'}</dt>
-                      <dd className="text-xl font-extrabold tabular-nums text-primary-strong">
+                      <dd className="text-2xl font-extrabold tabular-nums text-primary-strong">
                         {formatRupiah(order.status === 'dibatalkan' ? order.estimatedTotal : order.finalTotal ?? order.estimatedTotal)}
                       </dd>
                     </div>
