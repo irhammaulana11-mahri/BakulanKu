@@ -1,19 +1,18 @@
 'use client';
 
-import { Clock, MapPin, RotateCcw, Save, Truck } from 'lucide-react';
-import Link from 'next/link';
+import { Clock, RotateCcw, Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { Button } from '@/components/ui/button';
-import { SwitchField } from '@/components/ui/form-controls';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { TextField } from '@/components/ui/text-field';
 import { ApiError, api, errorMessage, type ResponseOf } from '@/lib/api';
-import { DAYS, settingsBody, settingsForm, type Settings, type SettingsForm as Form } from '@/lib/store/settings';
+import { settingsBody, settingsForm, type Settings, type SettingsForm as Form } from '@/lib/store/settings';
 import { useLoad } from '@/lib/use-load';
-import { cn } from '@/lib/utils';
 import { useMerchantStore } from '../merchant-store';
+import { DeliverySection } from './settings-delivery';
+import { OpeningHoursSection } from './settings-opening-hours';
+import { OrderAcceptanceSection } from './settings-order-acceptance';
 
 type StoreProfileData = ResponseOf<'getStoreProfile'>;
 
@@ -162,179 +161,16 @@ function Fields({ settings, storeProfile }: { settings: Settings; storeProfile: 
         </div>
       </div>
 
-      {/* 1. Penerimaan Pesanan */}
-      <div className="space-y-3">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-          Penerimaan Pesanan
-        </p>
-        <SwitchField
-          label="Terima pesanan online"
-          description="Matikan saat libur. Halaman toko tetap bisa dilihat."
-          checked={form.acceptsOnlineOrders}
-          onChange={(acceptsOnlineOrders) => change({ acceptsOnlineOrders })}
-        />
-        <SwitchField
-          label="Terima otomatis"
-          description="Pesanan barang kemasan yang stoknya cukup langsung diterima."
-          checked={form.autoAccept}
-          onChange={(autoAccept) => change({ autoAccept })}
-        />
-        <SwitchField
-          label="Tampil di pencarian lapak"
-          description="Pembeli bisa menemukan toko Anda lewat menu Cari lapak. Bila dimatikan, toko tetap bisa dibuka lewat link."
-          checked={form.searchable}
-          onChange={(searchable) => change({ searchable })}
-        />
-        <SwitchField
-          label="Ringkasan stok lewat WhatsApp"
-          description="Sekali sehari, mulai pukul 08.00, kami kabari Anda barang yang habis atau hampir habis. Tidak dikirim bila semua stok aman."
-          checked={form.lowStockDigest}
-          onChange={(lowStockDigest) => change({ lowStockDigest })}
-        />
-      </div>
+      <OrderAcceptanceSection form={form} change={change} />
 
-      {/* 2. Pengiriman Kurir Toko */}
-      <div className="space-y-3 border-t pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Truck aria-hidden className="size-4 text-primary-strong" />
-            <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-              Pengiriman Kurir Toko
-            </p>
-          </div>
-          <span
-            className={cn(
-              'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-              deliveryEnabled ? 'bg-success-soft text-success-strong' : 'bg-chip text-foreground',
-            )}
-          >
-            {deliveryEnabled ? 'Bisa kirim' : 'Ambil di lapak saja'}
-          </span>
-        </div>
+      <DeliverySection
+        enabled={deliveryEnabled} hasCoords={hasCoords} radiusKm={deliveryRadiusKm} fee={deliveryFee}
+        onEnabledChange={(checked) => { setDeliveryEnabled(checked); setFeedback(null); }}
+        onRadiusChange={(value) => { setDeliveryRadiusKm(value); setFeedback(null); }}
+        onFeeChange={(value) => { setDeliveryFee(value); setFeedback(null); }}
+      />
 
-        {!hasCoords && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface/70 px-3.5 py-2.5 text-xs">
-            <span className="text-muted-foreground">
-              Tandai titik koordinat lapak terlebih dahulu untuk mengaktifkan kirim pesanan.
-            </span>
-            <Link
-              href="/pedagang/profil"
-              className="inline-flex min-h-12 items-center gap-1 font-bold text-primary-strong underline-offset-4 hover:underline"
-            >
-              <MapPin aria-hidden className="size-3.5" />
-              Atur di Profil Saya
-            </Link>
-          </div>
-        )}
-
-        <SwitchField
-          label="Terima pesanan kirim"
-          description="Pembeli dalam radius bisa memilih antar ke lokasi oleh kurir toko Anda."
-          checked={deliveryEnabled}
-          disabled={!hasCoords}
-          onChange={(checked) => {
-            setDeliveryEnabled(checked);
-            setFeedback(null);
-          }}
-        />
-
-        {deliveryEnabled && hasCoords && (
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface/50 p-4 sm:grid-cols-2">
-            <TextField
-              subtle
-              label="Radius maksimal (km)"
-              type="number"
-              step="0.5"
-              min="0.5"
-              max="50"
-              placeholder="Contoh: 3"
-              value={deliveryRadiusKm}
-              onChange={(e) => {
-                setDeliveryRadiusKm(e.target.value);
-                setFeedback(null);
-              }}
-              required
-            />
-            <TextField
-              subtle
-              label="Biaya kirim tetap (Rp, 0 = gratis)"
-              type="number"
-              step="500"
-              min="0"
-              placeholder="0"
-              value={deliveryFee}
-              onChange={(e) => {
-                setDeliveryFee(e.target.value);
-                setFeedback(null);
-              }}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* 3. Jadwal Buka Lapak */}
-      <div className="space-y-3 border-t pt-5">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-          Jadwal Buka Lapak
-        </p>
-        <SwitchField
-          label="Tampilkan jam buka"
-          checked={form.showHours}
-          onChange={(showHours) => change({ showHours })}
-        />
-
-        {form.showHours && (
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface/50 p-4">
-            <fieldset>
-              <legend className="mb-2 text-sm font-bold text-foreground">Hari buka</legend>
-              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 sm:gap-2">
-                {DAYS.map((name, index) => {
-                  const day = index + 1;
-                  const on = form.days.includes(day);
-                  return (
-                    <label
-                      key={name}
-                      className={cn(
-                        'relative flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-xl border text-xs font-bold transition-colors sm:text-sm',
-                        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
-                        on
-                          ? 'border-primary bg-primary-soft/80 text-primary-strong shadow-xs'
-                          : 'border-border bg-card text-foreground hover:bg-surface',
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        aria-label={name}
-                        checked={on}
-                        onChange={() => change({ days: on ? form.days.filter((d) => d !== day) : [...form.days, day] })}
-                        className="absolute -inset-px cursor-pointer appearance-none rounded-xl opacity-0"
-                      />
-                      {name}
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextField
-                subtle
-                type="time"
-                label="Buka jam"
-                value={form.open}
-                onChange={(event) => change({ open: event.target.value })}
-              />
-              <TextField
-                subtle
-                type="time"
-                label="Tutup jam"
-                value={form.close}
-                onChange={(event) => change({ close: event.target.value })}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+      <OpeningHoursSection form={form} change={change} />
 
       <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
         {isDirty && (
