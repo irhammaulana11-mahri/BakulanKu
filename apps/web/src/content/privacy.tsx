@@ -52,7 +52,7 @@ export const privacyPage: InfoPageContent = {
           <Sub>Kalau Anda memesan</Sub>
           <List>
             <Item>Nama dan nomor WhatsApp. Anda bisa memesan tanpa akun; cukup dua data ini.</Item>
-            <Item>Isi pesanan: barang, jumlah atau berat, harga, total, catatan, waktu ambil, dan apakah barang boleh diganti.</Item>
+            <Item>Isi pesanan: barang atau layanan, jumlah atau berat, harga, total, catatan, waktu ambil, dan apakah barang boleh diganti.</Item>
             <Item>Cara bayar, status pembayaran, kode ambil, dan bukti bayar (foto atau PDF) bila Anda membayar di muka. Berkas bukti hanya bisa dibuka oleh Anda dan pedagang.</Item>
             <Item>
               Bila Anda memilih kirim: alamat pengantaran, titik lokasi yang Anda pilih di peta (koordinat), jarak ke toko,
