@@ -45,6 +45,22 @@ test('shows the sections in the order of PRD section 6, ending with the footer',
   await page.screenshot({ path: `${SCREENSHOTS}/landing-atas-360.png` });
 });
 
+test('the features are grouped, cover the cashier, stock, team and stalls, and claim nothing that is not built', async ({ page }) => {
+  await mockApi(page, markets);
+  await page.goto('/');
+  const features = page.locator('#fitur');
+  await expect(features.getByRole('heading', { level: 3 })).toHaveText(['Pesanan online', 'Kasir dan uang', 'Stok dan modal', 'Tim dan banyak lapak']);
+  await expect(features.getByRole('heading', { level: 4 })).toHaveText([
+    'Link toko sendiri', 'Konfirmasi harga final', 'Kabar lewat WhatsApp', 'Bayar saat ambil atau di muka',
+    'Kasir di lapak', 'Buku kas dan untung rugi', 'Bon pelanggan', 'Tutup shift kasir',
+    'Barang dan stok', 'Kulakan dan modal', 'Resep dan bahan baku', 'Barang terlaris',
+    'Karyawan dan absensi', 'Sampai 3 lapak', 'Pindah stok antar lapak',
+  ]);
+  // Rule 16: nothing the Product Owner has not approved as active, and no offline claim.
+  for (const claim of [/laundry/i, /offline/i, /otomatis lewat/i, /transaksi tanpa internet/i]) await expect(features).not.toContainText(claim);
+  await expect(page.locator('#tanya-jawab')).toContainText('jualan langsung di lapak');
+});
+
 test('"Daftar Gratis" opens the sign-up page, which has the form', async ({ page }) => {
   await mockApi(page, markets);
   await page.goto('/');

@@ -1,6 +1,7 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import {
-  ArrowRight, Bell, Check, ClipboardList, Link2, Package, Scale, Search, ShieldCheck, Smartphone, Wallet, type LucideIcon,
+  ArrowRight, ArrowLeftRight, Banknote, Bell, Calculator, ChefHat, Check, ClipboardCheck, Link2, NotebookPen, Package,
+  ReceiptText, Scale, Search, ShieldCheck, Smartphone, Store, Trophy, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -27,18 +28,51 @@ const PROBLEMS: [problem: string, solution: string][] = [
 ];
 
 
-const FEATURES: [icon: LucideIcon, title: string, text: string][] = [
-  [Link2, 'Link toko sendiri', 'Pelanggan memesan dari HP tanpa membuat akun.'],
-  [Scale, 'Konfirmasi harga final', 'Sesuaikan berat dan harga hari ini sebelum pembeli membayar.'],
-  [Bell, 'Kabar lewat WhatsApp', 'Pembeli diberi tahu saat pesanan siap, lengkap dengan kode ambil.'],
-  [ClipboardList, 'Bayar saat ambil', 'Tidak perlu alat tambahan untuk mulai.'],
-  [Package, 'Barang dan stok', 'Barang timbang, satuan, dan kemasan dalam satu daftar.'],
-  [Wallet, 'Buku kas', 'Uang masuk dan uang keluar lapak tercatat rapi.'],
+type Feature = [icon: LucideIcon, title: string, text: string];
+
+// Only what works today (rule 16). Plan limits are said where they apply: Excel and the extra stalls are Juragan, payroll starts at Pedagang.
+const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
+  {
+    title: 'Pesanan online',
+    items: [
+      [Link2, 'Link toko sendiri', 'Pelanggan memesan dari HP tanpa membuat akun.'],
+      [Scale, 'Konfirmasi harga final', 'Sesuaikan berat dan harga hari ini sebelum pembeli membayar.'],
+      [Bell, 'Kabar lewat WhatsApp', 'Pembeli diberi tahu saat pesanan siap, lengkap dengan kode ambil.'],
+      [ClipboardCheck, 'Bayar saat ambil atau di muka', 'Bayar di muka lewat QRIS atau transfer ke Anda, dengan bukti bayar yang Anda cek. Tanpa biaya admin.'],
+    ],
+  },
+  {
+    title: 'Kasir dan uang',
+    items: [
+      [Calculator, 'Kasir di lapak', 'Catat penjualan langsung: tunai, QRIS milik Anda, atau bon.'],
+      [Wallet, 'Buku kas dan untung rugi', 'Uang masuk dan keluar tercatat rapi, lengkap dengan laporan untung rugi. Unduh Excel di paket Juragan.'],
+      [NotebookPen, 'Bon pelanggan', 'Catat utang pelanggan dan kirim pengingat lewat WhatsApp.'],
+      [Banknote, 'Tutup shift kasir', 'Hitung uang di laci, lihat selisihnya atas nama kasir.'],
+    ],
+  },
+  {
+    title: 'Stok dan modal',
+    items: [
+      [Package, 'Barang dan stok', 'Barang timbang, satuan, dan kemasan dalam satu daftar.'],
+      [ReceiptText, 'Kulakan dan modal', 'Catat belanja stok. Modal rata-rata dihitung sendiri, dan stok opname mencocokkan stok di rak.'],
+      [ChefHat, 'Resep dan bahan baku', 'Untuk makanan dan minuman: satu menu terjual, stok bahannya ikut berkurang.'],
+      [Trophy, 'Barang terlaris', 'Lihat barang apa yang paling laku dan paling menguntungkan.'],
+    ],
+  },
+  {
+    title: 'Tim dan banyak lapak',
+    items: [
+      [Users, 'Karyawan dan absensi', 'Atur izin karyawan. Catat kehadiran, lalu hitung gaji harian, mingguan, bulanan, atau bagi hasil. Mulai paket Pedagang.'],
+      [Store, 'Sampai 3 lapak', 'Satu langganan Juragan untuk tiga lapak, dengan laporan kas gabungan.'],
+      [ArrowLeftRight, 'Pindah stok antar lapak', 'Pindahkan stok dari satu lapak ke lapak Anda yang lain, tercatat rapi. Paket Juragan.'],
+    ],
+  },
 ];
 
 const QUESTIONS: [string, ReactNode][] = [
   ['Apakah benar gratis?', `Paket ${PLAN_LABELS.pemula} gratis selamanya. Pedagang baru juga mendapat uji coba paket ${PLAN_LABELS.pedagang} selama ${TRIAL_DAYS} hari.`],
   ['Apa saja yang perlu disiapkan?', 'Cukup HP dengan WhatsApp, nama toko, dan lokasi tempat Anda berjualan.'],
+  ['Apakah bisa dipakai untuk jualan langsung di lapak?', 'Bisa. Kasir mencatat penjualan tunai, QRIS milik Anda, atau bon, dan stok ikut berkurang.'],
   ['Apakah pembeli harus memasang aplikasi?', 'Tidak. Pembeli cukup membuka link toko Anda.'],
   ['Berapa lama sampai bisa dipakai?', 'Pendaftaran diperiksa admin paling lama 1 × 24 jam.'],
 ];
@@ -221,30 +255,37 @@ export default function LandingPage() {
         <SectionBand
           id="fitur"
           title="Fitur"
-          subtitle="Semua yang dibutuhkan untuk merapikan pesanan dan catatan kas harian lapak Anda."
+          subtitle="Dari pesanan online sampai kasir, stok, dan catatan uang harian lapak Anda."
           surface="card"
         >
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-            {FEATURES.map(([Icon, title, text], index) => (
-              <li key={title}>
-                <Card className="flex h-full flex-col gap-3 rounded-2xl bg-surface p-5">
-                  <span
-                    className={`flex size-11 items-center justify-center rounded-xl ${
-                      index % 2 === 0
-                        ? 'bg-primary-soft text-primary-strong'
-                        : 'bg-success-soft text-success-strong'
-                    }`}
-                  >
-                    <Icon aria-hidden className="size-6" />
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-bold">{title}</h3>
-                    <p className="mt-1 text-muted-foreground">{text}</p>
-                  </div>
-                </Card>
-              </li>
+          <div className="space-y-8 lg:space-y-10">
+            {FEATURE_GROUPS.map(({ title: groupTitle, items }, groupIndex) => (
+              <div key={groupTitle}>
+                <h3 className="mb-3 text-lg font-extrabold text-primary-strong lg:text-xl">{groupTitle}</h3>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+                  {items.map(([Icon, title, text], index) => (
+                    <li key={title}>
+                      <Card className="flex h-full gap-3 rounded-2xl bg-surface p-4 sm:flex-col">
+                        <span
+                          className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${
+                            (groupIndex + index) % 2 === 0
+                              ? 'bg-primary-soft text-primary-strong'
+                              : 'bg-success-soft text-success-strong'
+                          }`}
+                        >
+                          <Icon aria-hidden className="size-6" />
+                        </span>
+                        <div>
+                          <h4 className="text-base font-bold">{title}</h4>
+                          <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+                        </div>
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </SectionBand>
 
         <SectionBand

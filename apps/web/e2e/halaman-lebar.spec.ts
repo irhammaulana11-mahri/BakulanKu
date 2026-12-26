@@ -24,9 +24,9 @@ for (const [name, width, height] of SIZES) {
     }
     // The Q&A splits in two columns only on a laptop and wider.
     const questions = page.locator('#tanya-jawab details');
-    const [first, third] = [await questions.nth(0).boundingBox(), await questions.nth(2).boundingBox()];
-    if (width >= 1024) expect(third!.x).toBeGreaterThan(first!.x + first!.width);
-    else expect(Math.abs(third!.x - first!.x)).toBeLessThanOrEqual(1);
+    const [first, last] = [await questions.first().boundingBox(), await questions.last().boundingBox()];
+    if (width >= 1024) expect(last!.x).toBeGreaterThan(first!.x + first!.width);
+    else expect(Math.abs(last!.x - first!.x)).toBeLessThanOrEqual(1);
     expect(await pageWidth(page)).toBeLessThanOrEqual(width);
   });
 
