@@ -51,3 +51,21 @@ Semua pemeriksaan berikut dijalankan **setelah edit terakhir** pada `feat/ui-pol
 1. Kepatuhan token semantik di `apps/web/src/app/globals.css` (tanpa hex literal) dan sapaan **"Anda"** di seluruh teks baru.
 2. Target ketuk minimum `48×48 px` (`min-h-12` / `size-12`) serta tampilan tanpa *horizontal overflow* di `360px` dan tablet `768px`.
 3. Periksa `git diff main...HEAD` untuk memastikan tidak ada perubahan di luar ruang lingkup UI (`apps/web`).
+
+---
+
+## 4. Tindak Lanjut Review (`ce8c84b`)
+
+Seluruh temuan pada `docs/review/UI-POLISH-TAHAP1-3-REVIEW.md` telah ditindaklanjuti setelah rebase ke `main`:
+
+1. **Stepper pesanan jujur (`lib/buyer/order-status.ts`, `components/buyer/order-status-view.tsx`, `test/buyer-order-stage.test.ts`):**
+   - `menunggu_bayar` dan `bayar_saat_ambil` tetap berada di tahap 0 (*Pesanan Masuk*) dengan keterangan `Menunggu pembayaran` / `Menunggu disiapkan`.
+   - Diekstrak ke komponen `BuyerOrderProgress` dengan `aria-current="step"` pada tahap aktif, tanpa IIFE di JSX, dan teks pembatalan diringkas agar tidak berulang.
+2. **Label zona waktu dinamis (`components/merchant/team/my-attendance.tsx`):**
+   - Menghapus `WIB` statis dan memakai `timeZoneName: 'short'` pada `Intl.DateTimeFormat('id-ID', ...)` sesuai `data.timeZone`.
+3. **Penyelesaian 3 konflik rebase ke `main`:**
+   - Hero dipindahkan ke `components/landing/landing-hero.tsx` (4 pil kategori diseragamkan gayanya sebagai penanda non-interaktif).
+   - Quick Actions dashboard dipisahkan ke `components/merchant/dashboard/dashboard-quick-actions.tsx` dan tiap tombol dijaga izin masing-masing (`kasir.transaksi`, `pesanan.lihat`, `produk.ubah`, `pesanan.proses`).
+   - Target sentuh tombol hapus cari (`pr-12`, `size-12`) dipindahkan ke `components/merchant/stock-report/stock-report-toolbar.tsx`.
+4. **Rail kategori produk (`components/merchant/products/product-list-filters.tsx`):**
+   - Menggunakan `role="radiogroup"` / `role="radio"` / `aria-checked` dan ditampilkan di `sm+` sementara dropdown tetap aktif di mobile.

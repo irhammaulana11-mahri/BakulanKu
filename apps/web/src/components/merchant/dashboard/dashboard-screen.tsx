@@ -11,6 +11,7 @@ import { todayIsoDate } from '@/lib/merchant/cash';
 import { useMerchantStore } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { KpiCards } from './dashboard-kpi-cards';
+import { DashboardQuickActions } from './dashboard-quick-actions';
 import type { CashSummary, OrderItem } from './dashboard-shared';
 import { LowStockCard } from './low-stock-card';
 import { OrderStatusChart } from './order-status-chart';
@@ -101,6 +102,8 @@ export function MerchantDashboard() {
           {/* KPI Cards */}
           <KpiCards activeCount={activeOrders.length} readyCount={readyOrders.length} productCount={data.productCount}
             canSeeCash={canSeeCash} cashSummary={data.cashSummary} plan={store.plan} />
+
+          <DashboardQuickActions />
 
           {/* Charts & Cash / Shortcuts Row */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">

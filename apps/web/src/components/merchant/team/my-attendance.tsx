@@ -58,6 +58,7 @@ export function MyAttendance() {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: data.timeZone,
+    timeZoneName: 'short',
   }).format(now);
 
   return (
@@ -80,7 +81,7 @@ export function MyAttendance() {
               Waktu lapak saat ini
             </p>
             <p suppressHydrationWarning className="mt-1 text-3xl font-extrabold tracking-tight tabular-nums text-foreground">
-              {liveClock} WIB
+              {liveClock}
             </p>
             {today ? (
               <p className="mt-1 text-xs font-semibold text-muted-foreground">

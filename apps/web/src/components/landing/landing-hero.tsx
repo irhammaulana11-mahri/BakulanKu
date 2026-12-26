@@ -8,12 +8,19 @@ import { STATS } from './landing-content';
 /** The first screen: promise, sign-up buttons, store search and the four numbers. */
 export function LandingHero() {
   return (
-    <section className="overflow-hidden bg-background py-10 md:py-16 lg:py-24">
+    <section className="overflow-hidden bg-background py-8 md:py-14 lg:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-6">
-            <p className="inline-block rounded-full bg-primary-soft px-3.5 py-1.5 text-xs font-bold text-primary-strong sm:text-sm">
-              Untuk lapak pasar, kelontong, warung &amp; jasa laundry
+          <div className="lg:col-span-5">
+            <p className="flex flex-wrap items-center gap-1.5" aria-label="Jenis usaha yang didukung">
+              {(['Kelontong', 'Sayur & Pasar', 'Kuliner', 'Jasa Laundry'] as const).map((label) => (
+                <span
+                  key={label}
+                  className="inline-block rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary-strong"
+                >
+                  {label}
+                </span>
+              ))}
             </p>
             <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
               Terima pesanan online,{' '}
@@ -71,7 +78,7 @@ export function LandingHero() {
             </form>
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-7">
             <MarketIllustration />
           </div>
         </div>

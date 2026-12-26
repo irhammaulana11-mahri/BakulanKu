@@ -91,8 +91,8 @@ export function ProductListFilters({ q, onQChange, categoryId, onCategoryChange,
 
       {categoryTabs.length > 2 && (
         <div
-          className="flex gap-1 overflow-x-auto border-t border-border px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          role="tablist"
+          className="hidden gap-1 overflow-x-auto border-t border-border px-4 sm:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="radiogroup"
           aria-label={say('Kategori barang')}
         >
           {categoryTabs.map((tab) => {
@@ -101,8 +101,8 @@ export function ProductListFilters({ q, onQChange, categoryId, onCategoryChange,
               <button
                 key={tab.value}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                role="radio"
+                aria-checked={active}
                 onClick={() => onCategoryChange(tab.value)}
                 className={cn(
                   'min-h-12 shrink-0 cursor-pointer border-b-2 px-3.5 text-xs font-bold whitespace-nowrap transition-colors sm:text-sm',

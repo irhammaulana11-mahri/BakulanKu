@@ -58,6 +58,35 @@ export function canBuyerCancelOrder(status: OrderStatus): boolean {
   return canTransition(status, 'dibatalkan', 'pembeli');
 }
 
+export interface BuyerOrderStage {
+  index: 0 | 1 | 2 | 3;
+  currentLabel: string;
+}
+
+/** Maps order status to the 4-stage buyer progress stepper without claiming preparation before it starts. */
+export function buyerOrderStage(status: OrderStatus): BuyerOrderStage | null {
+  switch (status) {
+    case 'dibatalkan':
+      return null;
+    case 'baru':
+      return { index: 0, currentLabel: 'Menunggu pedagang' };
+    case 'konfirmasi_harga':
+      return { index: 0, currentLabel: 'Menunggu konfirmasi' };
+    case 'menunggu_bayar':
+      return { index: 0, currentLabel: 'Menunggu pembayaran' };
+    case 'bayar_saat_ambil':
+      return { index: 0, currentLabel: 'Menunggu disiapkan' };
+    case 'disiapkan':
+      return { index: 1, currentLabel: 'Tahap saat ini' };
+    case 'siap_diambil':
+      return { index: 2, currentLabel: 'Tahap saat ini' };
+    case 'selesai':
+      return { index: 3, currentLabel: 'Selesai' };
+    case 'bill_terbuka':
+      return { index: 0, currentLabel: 'Tahap saat ini' };
+  }
+}
+
 /**
  * The API stores finalQuantity: "0" when an item is out of stock, replaced, or rejected as a
  * substitute. Show the requested quantity in those cases so the buyer sees what was ordered.
