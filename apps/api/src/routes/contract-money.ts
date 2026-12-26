@@ -1,0 +1,62 @@
+/** Plan requests, expenses and the cash book, suppliers and purchases. */
+import { apiSchema as s } from '@bakulanku/shared';
+import { type RouteContract, ok, created, M } from './contract-base';
+
+export const moneyRoutes: RouteContract[] = [
+  /* plan requests (PO decision, 12 Des 2026): the owner asks and uploads proof of the transfer, an admin approves or refuses, and only
+     an approval changes the plan. Nothing is paid in the app (rule 16). */
+  { method: 'GET', url: `${M}/billing/requests`, tag: 'Pengaturan toko', summary: 'Permohonan paket, harga yang bisa dipilih, dan rekening tujuan transfer', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storeId, success: ok(s.planRequestList) },
+  { method: 'POST', url: `${M}/billing/requests`, tag: 'Pengaturan toko', summary: 'Ajukan paket (harga dikunci dari harga platform; satu permohonan terbuka per toko)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storeId, body: s.planRequestCreateBody, success: created(s.planRequest), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/billing/requests/:requestId/proof`, tag: 'Pengaturan toko', summary: 'Unggah bukti transfer (foto atau PDF, maksimal 5 MB, sampai 5 berkas)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanRequest, body: s.proofBody, success: created(s.proofSaved),
+    bodyLimit: 7 * 1024 * 1024, rateLimit: { max: 30, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/billing/requests/:requestId/submit`, tag: 'Pengaturan toko', summary: 'Kirim permohonan ke admin untuk diperiksa (perlu minimal satu bukti)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanRequest, success: ok(s.planRequest), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'POST', url: `${M}/billing/requests/:requestId/cancel`, tag: 'Pengaturan toko', summary: 'Batalkan permohonan yang masih terbuka', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanRequest, success: ok(s.planRequest), rateLimit: { max: 20, timeWindow: '10 minutes' } },
+  { method: 'GET', url: `${M}/billing/requests/:requestId/proof/:proofId`, tag: 'Pengaturan toko', summary: 'Bukti transfer (hanya pemilik toko; tidak pernah publik)', auth: 'session',
+    permission: 'langganan.kelola', params: s.params.storePlanProof, success: { status: 200 as const, file: { contentType: 'image/jpeg' } } },
+  { method: 'GET', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Harga hari ini dan kemarin', auth: 'session',
+    permission: 'produk.lihat', params: s.params.storeId, query: s.dateQuery, success: ok(s.dailyPriceList) },
+  { method: 'PUT', url: `${M}/daily-prices`, tag: 'Harga harian', summary: 'Simpan harga hari ini (banyak sekaligus)', auth: 'session',
+    permission: 'produk.ubah', params: s.params.storeId, body: s.dailyPriceBody, success: ok(s.dailyPriceList) },
+
+  /* expenses and cash book */
+  { method: 'GET', url: `${M}/expenses`, tag: 'Pengeluaran & kas', summary: 'Daftar pengeluaran', auth: 'session',
+    permission: 'pengeluaran.catat', feature: 'cashbook', params: s.params.storeId, query: s.dateRangeQuery, success: ok(s.expenseList) },
+  { method: 'POST', url: `${M}/expenses`, tag: 'Pengeluaran & kas', summary: 'Catat pengeluaran (otomatis masuk kas)', auth: 'session',
+    permission: 'pengeluaran.catat', feature: 'cashbook', params: s.params.storeId, headers: s.headers.idempotency,
+    body: s.expenseBody, success: created(s.expense) },
+  { method: 'GET', url: `${M}/shifts/current`, tag: 'Kasir', summary: 'Shift kasir yang sedang buka (kalau ada) dan saran modal awal dari shift terakhir',
+    auth: 'session', permission: 'kasir.transaksi', feature: 'pos', params: s.params.storeId, success: ok(s.currentShift) },
+  { method: 'GET', url: `${M}/shifts`, tag: 'Kasir', summary: 'Riwayat semua shift kasir lapak: modal awal, uang seharusnya, uang dihitung, selisih',
+    auth: 'session', permission: 'kas.lihat_laporan', feature: 'pos', params: s.params.storeId, query: s.shiftListQuery, success: ok(s.shiftList) },
+  { method: 'POST', url: `${M}/shifts`, tag: 'Kasir', summary: 'Buka shift kasir dengan modal awal laci (satu shift terbuka per lapak; diaudit)', auth: 'session',
+    permission: 'kasir.transaksi', feature: 'pos', params: s.params.storeId, headers: s.headers.idempotency, body: s.shiftOpenBody, success: created(s.shift) },
+  { method: 'POST', url: `${M}/shifts/:shiftId/close`, tag: 'Kasir', summary: 'Tutup shift dengan uang tunai yang dihitung; selisih wajib dijelaskan, tidak menulis buku kas (diaudit)',
+    auth: 'session', permission: 'kasir.transaksi', feature: 'pos', params: s.params.storeShift, body: s.shiftCloseBody, success: ok(s.shift) },
+  { method: 'POST', url: `${M}/expenses/:expenseId/void`, tag: 'Pengeluaran & kas', summary: 'Batalkan pengeluaran dengan transaksi pembalik (diaudit)',
+    auth: 'session', permission: 'kas.koreksi', feature: 'cashbook', params: s.params.storeExpense, body: s.reasonBody, success: ok(s.expense) },
+  { method: 'GET', url: `${M}/cash/entries`, tag: 'Pengeluaran & kas', summary: 'Buku kas', auth: 'session',
+    permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.dateRangeQuery, success: ok(s.cashEntryList) },
+  { method: 'GET', url: `${M}/cash/summary`, tag: 'Pengeluaran & kas', summary: 'Uang masuk dan keluar per hari', auth: 'session',
+    permission: 'kas.lihat_laporan', feature: 'cashbook', params: s.params.storeId, query: s.dateQuery, success: ok(s.cashSummary) },
+  /* suppliers and purchases (feature 4) */
+  { method: 'GET', url: `${M}/suppliers`, tag: 'Kulakan', summary: 'Daftar pemasok', auth: 'session', permission: 'kulakan.catat',
+    feature: 'purchasing', params: s.params.storeId, query: s.supplierQuery, success: ok(s.supplierList) },
+  { method: 'POST', url: `${M}/suppliers`, tag: 'Kulakan', summary: 'Tambah pemasok', auth: 'session', permission: 'kulakan.catat',
+    feature: 'purchasing', params: s.params.storeId, body: s.supplierBody, success: created(s.supplier) },
+  { method: 'PATCH', url: `${M}/suppliers/:supplierId`, tag: 'Kulakan', summary: 'Ubah atau nonaktifkan pemasok', auth: 'session',
+    permission: 'kulakan.catat', feature: 'purchasing', params: s.params.storeSupplier, body: s.supplierPatchBody, success: ok(s.supplier) },
+  { method: 'GET', url: `${M}/purchases`, tag: 'Kulakan', summary: 'Daftar kulakan', auth: 'session', permission: 'kulakan.catat',
+    feature: 'purchasing', params: s.params.storeId, query: s.dateRangeQuery, success: ok(s.purchaseList) },
+  { method: 'POST', url: `${M}/purchases`, tag: 'Kulakan', summary: 'Catat kulakan: stok masuk dengan modalnya, pengeluaran, dan kas dalam satu transaksi',
+    auth: 'session', permission: 'kulakan.catat', feature: 'purchasing', params: s.params.storeId, headers: s.headers.idempotency,
+    body: s.purchaseBody, success: created(s.purchase) },
+  { method: 'GET', url: `${M}/purchases/:purchaseId`, tag: 'Kulakan', summary: 'Rincian kulakan', auth: 'session', permission: 'kulakan.catat',
+    feature: 'purchasing', params: s.params.storePurchase, success: ok(s.purchase) },
+  { method: 'POST', url: `${M}/purchases/:purchaseId/void`, tag: 'Kulakan', summary: 'Batalkan kulakan: stok, pengeluaran, dan kas dibalik (diaudit)',
+    auth: 'session', permission: 'kulakan.batalkan', feature: 'purchasing', params: s.params.storePurchase, body: s.reasonBody, success: ok(s.purchase) },
+];
