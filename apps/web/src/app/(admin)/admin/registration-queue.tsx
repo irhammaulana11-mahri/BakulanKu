@@ -1,38 +1,22 @@
 'use client';
 
-import type { REGISTRATION_STATUSES } from '@bakulanku/shared';
-import {
-  CheckCircle2,
-  ChevronRight,
-  KeyRound,
-  Search,
-  UserCheck,
-  X,
-  XCircle,
-} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAdminRefresh } from '@/components/admin/admin-shell';
 import { RegistrationTable } from '@/components/admin/registration-table';
-import { RegistrationWarnings } from '@/components/admin/registration-warnings';
-import { AdminStatCard } from '@/components/admin/stat-card';
 import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
-import { AdminTabs } from '@/components/admin/tabs';
 import { useWide } from '@/components/admin/use-wide';
-import { ErrorBlock } from '@/components/error-block';
-import { Badge } from '@/components/ui/badge';
 import { NoticeBadge } from '@/components/ui/notice-badge';
-import { StatusBlock } from '@/components/ui/status-block';
-import { api, type ResponseOf } from '@/lib/api';
-import { GOODS_LABELS } from '@/lib/goods';
+import { api } from '@/lib/api';
 import { isAccessLost } from './access';
 import { STATUS_LABELS, formatTime } from './labels';
+import { RegistrationFilters } from './registration-filters';
+import { RegistrationListStatus } from './registration-list-status';
+import { RegistrationMobileList } from './registration-mobile-list';
+import type { Registration, Status, SummaryData } from './registration-queue-shared';
 import { RegistrationSheet } from './registration-sheet';
+import { RegistrationStatCards } from './registration-stat-cards';
 
-export type Registration = ResponseOf<'listRegistrations'>['items'][number];
-type Status = (typeof REGISTRATION_STATUSES)[number];
-type SummaryData = ResponseOf<'getAdminSummary'>;
-
-const FILTERS: Status[] = ['menunggu_verifikasi', 'menunggu_otp', 'disetujui', 'ditolak'];
+export type { Registration } from './registration-queue-shared';
 
 export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
   const [status, setStatus] = useState<Status>('menunggu_verifikasi');
@@ -123,47 +107,11 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
   }, [items, search, goodsFilter]);
   const paged = useClientPagination(filteredItems, 10);
 
-  const filterBadge = (filter: Status): number | undefined => {
-    if (!stats) return undefined;
-    if (filter === 'menunggu_verifikasi') return stats.waiting;
-    if (filter === 'menunggu_otp') return stats.waitingForCode;
-    return undefined;
-  };
-
   return (
     <div className="space-y-6">
       {/* 4 KPI Metric Widgets */}
       {stats && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminStatCard
-            icon={UserCheck}
-            label="Perlu diperiksa"
-            value={stats.waiting}
-            hint={stats.oldestWaitingAt ? `Tertua ${formatTime(stats.oldestWaitingAt)}` : 'Antrean kosong'}
-            tone={stats.waiting > 0 ? 'warning' : 'success'}
-          />
-          <AdminStatCard
-            icon={KeyRound}
-            label="Belum isi kode"
-            value={stats.waitingForCode}
-            hint="Menunggu verifikasi WhatsApp"
-            tone="neutral"
-          />
-          <AdminStatCard
-            icon={CheckCircle2}
-            label="Disetujui hari ini"
-            value={stats.decidedToday.approved}
-            hint="Lapak siap berjualan"
-            tone="success"
-          />
-          <AdminStatCard
-            icon={XCircle}
-            label="Ditolak hari ini"
-            value={stats.decidedToday.rejected}
-            hint="Tidak memenuhi syarat"
-            tone="primary"
-          />
-        </div>
+        <RegistrationStatCards stats={stats} />
       )}
 
       {/* Unified Queue Card */}
@@ -172,89 +120,19 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
 
         {(() => {
           const tableHeader = (
-            <div className="flex flex-col gap-3 border-b bg-card p-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:min-w-0 lg:flex-1">
-                <div className="relative w-full sm:max-w-sm">
-                  <label htmlFor="registration-search" className="sr-only">Cari pendaftaran</label>
-                  <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    id="registration-search"
-                    type="search"
-                    autoComplete="off"
-                    placeholder="Cari toko, pendaftar, lokasi…"
-                    title="Cari pendaftaran berdasarkan nama toko, nama pendaftar, lokasi, atau patokan lapak"
-                    value={search}
-                    onChange={(event) => {
-                      setSearch(event.target.value);
-                      paged.setPage(1);
-                    }}
-                    className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-10 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearch('');
-                        paged.setPage(1);
-                      }}
-                      aria-label="Hapus pencarian"
-                      className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground"
-                    >
-                      <X aria-hidden className="size-4" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="sm:w-48">
-                  <label htmlFor="registration-goods-filter" className="sr-only">Kategori dagangan</label>
-                  <select
-                    id="registration-goods-filter"
-                    title="Saring pendaftaran berdasarkan kategori dagangan"
-                    value={goodsFilter}
-                    onChange={(event) => {
-                      setGoodsFilter(event.target.value);
-                      paged.setPage(1);
-                    }}
-                    className="h-12 w-full cursor-pointer rounded-xl border border-border bg-surface/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                  >
-                    <option value="semua">Semua dagangan</option>
-                    {Object.entries(GOODS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto pb-1 lg:pb-0">
-                <AdminTabs
-                  ariaLabel="Saring menurut status"
-                  value={status}
-                  onChange={(next) => {
-                    setNotice('');
-                    setStatus(next);
-                    paged.setPage(1);
-                  }}
-                  items={FILTERS.map((filter) => ({
-                    id: filter,
-                    label: STATUS_LABELS[filter],
-                    badge: filterBadge(filter),
-                  }))}
-                />
-              </div>
-            </div>
+            <RegistrationFilters
+              search={search} onSearchChange={(value) => { setSearch(value); paged.setPage(1); }}
+              goodsFilter={goodsFilter} onGoodsChange={(value) => { setGoodsFilter(value); paged.setPage(1); }}
+              status={status} onStatusChange={(next) => { setNotice(''); setStatus(next); paged.setPage(1); }}
+              stats={stats}
+            />
           );
 
           const statusBlocks = (
-            <>
-              {loading && items.length === 0 && <div className="p-4"><StatusBlock kind="loading" title="Memuat pendaftaran…" /></div>}
-              {!loading && error === undefined && items.length === 0 && !cursor && (
-                <div className="p-4"><StatusBlock kind="empty" title="Belum ada pendaftaran di sini." /></div>
-              )}
-              {!loading && error === undefined && items.length > 0 && filteredItems.length === 0 && (
-                <div className="p-4"><StatusBlock kind="empty" title="Pendaftaran tidak ditemukan" description="Coba kata pencarian yang lain." /></div>
-              )}
-              {error !== undefined && <div className="p-4"><ErrorBlock error={error} onRetry={() => load(status, cursor ?? undefined)} /></div>}
-            </>
+            <RegistrationListStatus
+              loading={loading} error={error} itemCount={items.length} filteredCount={filteredItems.length} hasMore={Boolean(cursor)}
+              onRetry={() => load(status, cursor ?? undefined)}
+            />
           );
 
           const pagination = (
@@ -299,36 +177,7 @@ export function RegistrationQueue({ onAccessLost }: { onAccessLost: (error: unkn
             <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
               {tableHeader}
               {paged.pageItems.length > 0 && (
-                <ul className="divide-y">
-                  {paged.pageItems.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNotice('');
-                          setSelected(item);
-                        }}
-                        className="flex min-h-14 w-full cursor-pointer items-center gap-3 p-4 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-2">
-                            <span className="truncate font-bold">{item.storeName}</span>
-                            <Badge tone={item.status === 'disetujui' ? 'success' : item.status === 'menunggu_verifikasi' ? 'warning' : 'neutral'}>
-                              {STATUS_LABELS[item.status]}
-                            </Badge>
-                            {item.isNewMarket && <Badge tone="outline">Lokasi baru</Badge>}
-                          </span>
-                          <span className="block truncate text-sm text-muted-foreground">
-                            {item.name} · {item.marketName}{item.stall ? ` · ${item.stall}` : ''}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">Daftar {formatTime(item.createdAt)}</span>
-                          <RegistrationWarnings warnings={item.warnings} className="mt-2" />
-                        </span>
-                        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <RegistrationMobileList items={paged.pageItems} onSelect={(item) => { setNotice(''); setSelected(item); }} />
               )}
               {statusBlocks}
               {pagination}
