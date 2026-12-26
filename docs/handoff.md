@@ -1164,7 +1164,9 @@ Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, m
 - Inisial produk disatukan di `apps/web/src/lib/products/initials.ts` (`88afd7f`). Perubahan tampilan kecil: Kasir kini menampilkan dua huruf untuk nama satu kata ("KA" untuk Kangkung), sama seperti daftar produk.
 - `pos-screen.tsx` dipecah dari 1.219 ke 418 baris (`1b77d4f`): toolbar katalog, baris dan kartu produk, paginasi, panel keranjang, pemilih bill dan bilah keranjang HP, tab, dan jam toko.
 - `order-detail.tsx` dipecah dari 874 ke 285 baris (`14c8634`): progres dan histori, daftar barang, kartu samping, kartu pembayaran, laci struk, dan bilah aksi HP.
-- `product-editor.tsx` (±800 baris) sengaja belum dipecah: satu formulir dengan state yang saling terkait, jarang berubah; kerjakan bersamaan dengan fitur berikutnya yang menyentuhnya.
+- `product-editor.tsx` dipecah dari 798 ke 233 baris (`611b1a0`, gerbang `611b1a034170`) atas permintaan PO. Berkas baru di `merchant/products/`: `product-form-parts` (pilihan jenis dan satuan dasar, tipe `SetProductForm`), `product-info-section` (nama, barcode, foto, satuan), `product-price-stock-section`, `product-unit-fields` (grosir dan satuan lain), `service-duration-field` (durasi laundry) dan `product-editor-aside` (panduan, kategori dan status, pratinjau, tombol simpan, bilah simpan HP). State, `executeSubmit`, validasi, dan alur foto tetap di `product-editor.tsx`. Tanpa perubahan perilaku.
+- Dua tes e2e di `produk.spec.ts` ("sends only what changed" dan satu lagi) tetap `test.fixme` sejak sebelum pemecahan: tombol `PhotoField` gagal axe `label-content-name-mismatch` (`aria-label` tidak memuat teks yang terlihat). Perlu PR kecil sendiri.
+- Gerbang pertama untuk pemecahan ini gagal di `langganan.spec.ts` "copies the account number and says so" (baca clipboard); tidak terkait, lulus 40 dari 40 bila dijalankan sendiri dan gerbang ulang lulus 4/4. Diduga tidak stabil saat mesin sibuk, belum terbukti.
 
 ### Masih terbuka (menunggu PO)
 - Uji tampilan baru (Kasir dan Pemesanan) di HP Android sungguhan; semua pemeriksaan visual sejauh ini lewat tangkapan layar e2e 360px.
