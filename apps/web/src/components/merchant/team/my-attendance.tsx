@@ -1,12 +1,13 @@
 'use client';
 
-import { LogIn, LogOut } from 'lucide-react';
+import { Clock, LogIn, LogOut } from 'lucide-react';
 import { formatRupiah } from '@bakulanku/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { PageHeader } from '@/components/merchant/page-header';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { api, ApiError, errorMessage, type ResponseOf } from '@/lib/api';
 import { periodLabel } from '@/lib/payroll';
@@ -24,6 +25,12 @@ export function MyAttendance() {
   const [record, setRecord] = useState<Day | null | undefined>(undefined);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const header = <PageHeader title="Absen" subtitle="Catat jam masuk dan pulang Anda di lapak ini." backHref="/pedagang/lainnya" />;
   if (load.error) {
@@ -47,22 +54,45 @@ export function MyAttendance() {
     }
   }
 
+  const liveClock = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: data.timeZone,
+  }).format(now);
+
   return (
     <main className="w-full pb-24 lg:pb-4">
       {header}
       <div className="flex flex-col gap-4">
-        <section aria-label="Absen hari ini" className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-card">
-          <div>
-            <p className="text-base font-extrabold">{data.name}</p>
-            <p className="text-sm text-muted-foreground">{data.task}</p>
+        <section aria-label="Absen hari ini" className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-base font-extrabold">{data.name}</p>
+              <p className="text-sm text-muted-foreground">{data.task}</p>
+            </div>
+            <Badge tone={today?.status === 'hadir' ? 'success' : 'neutral'}>
+              {today ? STATUS_LABEL[today.status] : 'Belum absen'}
+            </Badge>
           </div>
-          {today ? (
-            <p className="text-sm font-semibold">
-              {STATUS_LABEL[today.status]}{today.clockIn ? ` · Masuk ${formatClock(today.clockIn, data.timeZone)}` : ''}{today.clockOut ? ` · Pulang ${formatClock(today.clockOut, data.timeZone)}` : ''}
+          <div className="rounded-xl border border-border bg-surface/70 px-4 py-3 text-center">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <Clock aria-hidden className="size-3.5 text-primary-strong" />
+              Waktu lapak saat ini
             </p>
-          ) : <p className="text-sm text-muted-foreground">Anda belum absen hari ini.</p>}
-          {!today ? <Button size="lg" loading={busy} onClick={() => tap('clockIn')}><LogIn aria-hidden />Masuk</Button> : null}
-          {today && today.status === 'hadir' && today.clockIn && !today.clockOut ? <Button size="lg" variant="outline" loading={busy} onClick={() => tap('clockOut')}><LogOut aria-hidden />Pulang</Button> : null}
+            <p suppressHydrationWarning className="mt-1 text-3xl font-extrabold tracking-tight tabular-nums text-foreground">
+              {liveClock} WIB
+            </p>
+            {today ? (
+              <p className="mt-1 text-xs font-semibold text-muted-foreground">
+                {today.clockIn ? `Masuk ${formatClock(today.clockIn, data.timeZone)}` : ''}
+                {today.clockOut ? ` · Pulang ${formatClock(today.clockOut, data.timeZone)}` : ''}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Anda belum absen hari ini.</p>
+            )}
+          </div>
+          {!today ? <Button size="lg" className="w-full" loading={busy} onClick={() => tap('clockIn')}><LogIn aria-hidden />Masuk</Button> : null}
+          {today && today.status === 'hadir' && today.clockIn && !today.clockOut ? <Button size="lg" variant="outline" className="w-full" loading={busy} onClick={() => tap('clockOut')}><LogOut aria-hidden />Pulang</Button> : null}
           {failure ? <FormError message={failure} /> : null}
         </section>
         {days.length > 0 ? (
