@@ -56,8 +56,8 @@ test('the features are grouped, cover the cashier, stock, team and stalls, and c
     'Barang dan stok', 'Kulakan dan modal', 'Resep dan bahan baku', 'Barang terlaris',
     'Karyawan dan absensi', 'Sampai 3 lapak', 'Pindah stok antar lapak',
   ]);
-  // Rule 16: nothing the Product Owner has not approved as active, and no offline claim.
-  for (const claim of [/laundry/i, /offline/i, /otomatis lewat/i, /transaksi tanpa internet/i]) await expect(features).not.toContainText(claim);
+  // Rule 16: nothing the Product Owner has not approved as active, and no offline claim (laundry approved 26 Dec 2026).
+  for (const claim of [/offline/i, /otomatis lewat/i, /transaksi tanpa internet/i]) await expect(features).not.toContainText(claim);
   await expect(page.locator('#tanya-jawab')).toContainText('jualan langsung di lapak');
 });
 

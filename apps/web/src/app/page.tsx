@@ -1,12 +1,13 @@
 import { PLAN_LABELS, TRIAL_DAYS } from '@bakulanku/shared';
 import {
   ArrowRight, ArrowLeftRight, Banknote, Bell, Calculator, ChefHat, Check, ClipboardCheck, Link2, NotebookPen, Package,
-  ReceiptText, Scale, Search, ShieldCheck, Smartphone, Store, Trophy, Users, Wallet, type LucideIcon,
+  ReceiptText, Scale, Search, Store, Trophy, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Faq } from '@/components/info/faq';
 import { InDevelopment } from '@/components/info/in-development';
+import { FeatureShowcases } from '@/components/landing/feature-showcases';
 import { InstalledAppEntry } from '@/components/landing/installed-app-entry';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { MarketIllustration } from '@/components/landing/market-illustration';
@@ -77,10 +78,11 @@ const QUESTIONS: [string, ReactNode][] = [
   ['Berapa lama sampai bisa dipakai?', 'Pendaftaran diperiksa admin paling lama 1 × 24 jam.'],
 ];
 
-const HIGHLIGHTS: [icon: LucideIcon, title: string, text: string][] = [
-  [Wallet, `Paket ${PLAN_LABELS.pemula} gratis`, 'Mulai jualan tanpa biaya langganan bulanan.'],
-  [Smartphone, 'Pembeli tanpa aplikasi', 'Pelanggan cukup buka link toko dari WhatsApp.'],
-  [ShieldCheck, 'Verifikasi cepat', 'Pendaftaran diperiksa admin maksimal 1 × 24 jam.'],
+const STATS: [value: string, label: string, detail: string][] = [
+  ['Rp 0', `Paket ${PLAN_LABELS.pemula} gratis`, 'Mulai jualan tanpa biaya langganan bulanan.'],
+  [`${TRIAL_DAYS} hari`, `Uji coba ${PLAN_LABELS.pedagang}`, 'Coba fitur tanpa batas transaksi sebelum berlangganan.'],
+  ['2 menit', 'Daftar lewat WhatsApp', 'Pembeli cukup buka link toko, tanpa pasang aplikasi.'],
+  ['3 lapak', `Satu akun ${PLAN_LABELS.juragan}`, 'Pantau kas dan stok beberapa cabang sekaligus.'],
 ];
 
 function SectionBand({
@@ -99,12 +101,12 @@ function SectionBand({
   return (
     <section
       id={id}
-      className={`scroll-mt-20 border-t py-12 md:py-16 lg:py-24 ${surface === 'card' ? 'bg-card' : 'bg-background'}`}
+      className={`scroll-mt-20 border-t py-14 md:py-20 lg:py-24 ${surface === 'card' ? 'bg-card' : 'bg-background'}`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-        <div className="mb-8 max-w-2xl md:mx-auto md:text-center lg:mb-12 lg:max-w-3xl">
-          <h2 className="text-2xl font-extrabold md:text-3xl lg:text-4xl">{title}</h2>
-          {subtitle && <p className="mt-2 text-muted-foreground">{subtitle}</p>}
+        <div className="mb-10 max-w-2xl md:mx-auto md:text-center lg:mb-14 lg:max-w-3xl">
+          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl lg:text-4xl">{title}</h2>
+          {subtitle && <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{subtitle}</p>}
         </div>
         {children}
       </div>
@@ -119,21 +121,21 @@ export default function LandingPage() {
       <LandingHeader />
 
       <main>
-        <section className="overflow-hidden bg-background py-10 md:py-16 lg:py-20">
+        <section className="overflow-hidden bg-background py-10 md:py-16 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
-                <p className="text-sm font-semibold text-primary-strong">
-                  Untuk lapak dan toko kecil di Indonesia
+                <p className="inline-block rounded-full bg-primary-soft px-3.5 py-1.5 text-xs font-bold text-primary-strong sm:text-sm">
+                  Untuk lapak pasar, kelontong, warung &amp; jasa laundry
                 </p>
-                <h1 className="mt-3 text-balance text-3xl font-bold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
+                <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
                   Terima pesanan online,{' '}
                   <span className="text-primary-strong">uang lapak tercatat rapi</span>
                 </h1>
                 <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
                   Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya langsung masuk buku kas.
                 </p>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Button asChild size="lg" className="w-full sm:w-auto">
                     <Link href="/daftar">
                       Daftar Gratis
@@ -150,14 +152,14 @@ export default function LandingPage() {
                   </Button>
                 </div>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Paket {PLAN_LABELS.pemula} gratis selamanya · Pembeli cukup buka link toko
+                  Paket {PLAN_LABELS.pemula} gratis selamanya · Verifikasi admin maksimal 1 × 24 jam
                 </p>
 
-                <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-6 max-w-xl space-y-2">
+                <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-7 max-w-xl space-y-2">
                   <label htmlFor="cari-lapak" className="block text-xs font-bold text-muted-foreground">
                     Pembeli? Cari lapak langganan Anda:
                   </label>
-                  <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:flex-row sm:items-center">
+                  <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-card sm:flex-row sm:items-center">
                     <div className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5">
                       <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                       <input
@@ -187,16 +189,14 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <ul className="mt-10 grid grid-cols-1 divide-y rounded-2xl border bg-card shadow-card sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:mt-14">
-              {HIGHLIGHTS.map(([Icon, title, text]) => (
-                <li key={title} className="flex items-start gap-3.5 p-4 lg:p-5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
-                    <Icon aria-hidden className="size-5" />
-                  </span>
-                  <div>
-                    <p className="font-bold text-foreground">{title}</p>
-                    <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{text}</p>
-                  </div>
+            <ul className="mt-12 grid grid-cols-1 divide-y rounded-3xl border bg-card shadow-card sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:mt-16 lg:grid-cols-4">
+              {STATS.map(([value, label, detail]) => (
+                <li key={label} className="p-5 lg:p-6">
+                  <p className="text-3xl font-extrabold tracking-tight tabular-nums text-primary-strong sm:text-4xl">
+                    {value}
+                  </p>
+                  <p className="mt-1.5 font-bold text-foreground">{label}</p>
+                  <p className="mt-1 text-sm leading-snug text-muted-foreground">{detail}</p>
                 </li>
               ))}
             </ul>
@@ -208,21 +208,21 @@ export default function LandingPage() {
           subtitle="Dibuat khusus untuk alur jualan lapak yang serba cepat dan harganya dinamis."
           surface="card"
         >
-          <ul className="grid gap-4 md:grid-cols-3 lg:gap-6">
+          <ul className="grid gap-5 md:grid-cols-3 lg:gap-6">
             {PROBLEMS.map(([problem, solution]) => (
               <li key={problem}>
-                <Card className="flex h-full flex-col justify-between gap-4 rounded-2xl bg-surface p-5">
+                <Card className="flex h-full flex-col justify-between gap-5 rounded-3xl bg-surface p-6">
                   <div>
-                    <span className="inline-block rounded-full bg-chip px-2.5 py-0.5 text-xs font-bold text-foreground">
+                    <span className="inline-block rounded-full bg-chip px-3 py-1 text-xs font-bold text-foreground">
                       Masalah
                     </span>
-                    <p className="mt-2 text-muted-foreground">{problem}</p>
+                    <p className="mt-3 text-base leading-relaxed text-muted-foreground">{problem}</p>
                   </div>
-                  <div className="border-t pt-3">
-                    <span className="inline-block rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-bold text-success-strong">
+                  <div className="border-t pt-4">
+                    <span className="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
                       Dengan BakulanKu
                     </span>
-                    <p className="mt-2 font-medium">{solution}</p>
+                    <p className="mt-3 text-base font-semibold leading-relaxed text-foreground">{solution}</p>
                   </div>
                 </Card>
               </li>
@@ -235,16 +235,16 @@ export default function LandingPage() {
           title="3 langkah mulai"
           subtitle="Tidak perlu alat tambahan. Cukup HP dengan WhatsApp yang sudah Anda pakai sehari-hari."
         >
-          <ol className="grid gap-4 md:grid-cols-3 lg:gap-6">
+          <ol className="grid gap-5 md:grid-cols-3 lg:gap-6">
             {SIGNUP_STEPS.map(([title, text], index) => (
               <li key={title}>
-                <Card className="flex h-full gap-4 rounded-2xl p-5 md:flex-col">
-                  <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-extrabold text-primary-foreground">
+                <Card className="flex h-full gap-4 rounded-3xl p-6 md:flex-col">
+                  <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-extrabold text-primary-foreground">
                     {index + 1}
                   </span>
                   <div>
-                    <h3 className="text-lg font-bold">{title}</h3>
-                    <p className="mt-1.5 text-muted-foreground">{text}</p>
+                    <h3 className="text-lg font-extrabold">{title}</h3>
+                    <p className="mt-2 leading-relaxed text-muted-foreground">{text}</p>
                   </div>
                 </Card>
               </li>
@@ -258,14 +258,16 @@ export default function LandingPage() {
           subtitle="Dari pesanan online sampai kasir, stok, dan catatan uang harian lapak Anda."
           surface="card"
         >
-          <div className="space-y-8 lg:space-y-10">
+          <FeatureShowcases />
+
+          <div className="space-y-8 border-t pt-12 lg:space-y-10 lg:pt-14">
             {FEATURE_GROUPS.map(({ title: groupTitle, items }, groupIndex) => (
               <div key={groupTitle}>
-                <h3 className="mb-3 text-lg font-extrabold text-primary-strong lg:text-xl">{groupTitle}</h3>
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+                <h3 className="mb-4 text-lg font-extrabold text-primary-strong lg:text-xl">{groupTitle}</h3>
+                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {items.map(([Icon, title, text], index) => (
                     <li key={title}>
-                      <Card className="flex h-full gap-3 rounded-2xl bg-surface p-4 sm:flex-col">
+                      <Card className="flex h-full gap-3.5 rounded-2xl bg-surface p-5 sm:flex-col">
                         <span
                           className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${
                             (groupIndex + index) % 2 === 0
@@ -277,7 +279,7 @@ export default function LandingPage() {
                         </span>
                         <div>
                           <h4 className="text-base font-bold">{title}</h4>
-                          <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+                          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p>
                         </div>
                       </Card>
                     </li>
@@ -300,23 +302,23 @@ export default function LandingPage() {
               return (
                 <Card
                   key={plan}
-                  className={`flex h-full flex-col justify-between rounded-2xl p-5 ${
+                  className={`flex h-full flex-col justify-between rounded-3xl p-6 ${
                     featured ? 'border-2 border-primary shadow-sm' : ''
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <CardTitle>{PLAN_LABELS[plan]}</CardTitle>
+                      <CardTitle className="text-xl font-extrabold">{PLAN_LABELS[plan]}</CardTitle>
                       {featured && (
-                        <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary-strong">
+                        <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary-strong">
                           Uji coba {TRIAL_DAYS} hari
                         </span>
                       )}
                     </div>
-                    <PlanPrice plan={plan} className="mt-2" />
-                    <ul className="mt-4 space-y-2">
+                    <PlanPrice plan={plan} className="mt-3" />
+                    <ul className="mt-5 space-y-2.5">
                       {points.map((point) => (
-                        <li key={point} className="flex items-start gap-2 text-sm">
+                        <li key={point} className="flex items-start gap-2.5 text-sm">
                           <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success-strong" />
                           <span>{point}</span>
                         </li>
@@ -342,13 +344,13 @@ export default function LandingPage() {
 
         <SectionBand id="daftar" title="Daftarkan lapak Anda" surface="card">
           {/* Full width: the text on the left and the buttons on the right from a laptop up; stacked below that. */}
-          <div className="grid items-center gap-6 rounded-2xl border bg-surface p-6 sm:p-8 lg:grid-cols-12 lg:gap-12 lg:p-12">
+          <div className="grid items-center gap-6 rounded-3xl border bg-surface p-6 sm:p-10 lg:grid-cols-12 lg:gap-12 lg:p-14">
             <div className="space-y-4 lg:col-span-7">
-              <p className="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">
+              <p className="inline-block rounded-full bg-success-soft px-3.5 py-1 text-xs font-bold text-success-strong">
                 Pendaftaran 2 menit
               </p>
-              <h3 className="text-xl font-extrabold lg:text-3xl">Siap rapikan pesanan dan buku kas lapak Anda?</h3>
-              <p className="text-muted-foreground lg:text-lg">
+              <h3 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Siap rapikan pesanan dan buku kas lapak Anda?</h3>
+              <p className="text-base leading-relaxed text-muted-foreground lg:text-lg">
                 Isi data lapak, lalu masukkan kode verifikasi yang dikirim ke WhatsApp Anda. Admin memeriksa paling lama 1 × 24 jam.
               </p>
             </div>
