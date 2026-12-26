@@ -1165,7 +1165,7 @@ Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, m
 - `pos-screen.tsx` dipecah dari 1.219 ke 418 baris (`1b77d4f`): toolbar katalog, baris dan kartu produk, paginasi, panel keranjang, pemilih bill dan bilah keranjang HP, tab, dan jam toko.
 - `order-detail.tsx` dipecah dari 874 ke 285 baris (`14c8634`): progres dan histori, daftar barang, kartu samping, kartu pembayaran, laci struk, dan bilah aksi HP.
 - `product-editor.tsx` dipecah dari 798 ke 233 baris (`611b1a0`, gerbang `611b1a034170`) atas permintaan PO. Berkas baru di `merchant/products/`: `product-form-parts` (pilihan jenis dan satuan dasar, tipe `SetProductForm`), `product-info-section` (nama, barcode, foto, satuan), `product-price-stock-section`, `product-unit-fields` (grosir dan satuan lain), `service-duration-field` (durasi laundry) dan `product-editor-aside` (panduan, kategori dan status, pratinjau, tombol simpan, bilah simpan HP). State, `executeSubmit`, validasi, dan alur foto tetap di `product-editor.tsx`. Tanpa perubahan perilaku.
-- Dua tes e2e di `produk.spec.ts` ("sends only what changed" dan satu lagi) tetap `test.fixme` sejak sebelum pemecahan: tombol `PhotoField` gagal axe `label-content-name-mismatch` (`aria-label` tidak memuat teks yang terlihat). Perlu PR kecil sendiri.
+- Dua tes e2e di `produk.spec.ts` yang sempat `test.fixme` (tombol `PhotoField` gagal axe `label-content-name-mismatch`) sudah diaktifkan lagi dan lulus; lihat bagian foto di bawah.
 - Gerbang pertama untuk pemecahan ini gagal di `langganan.spec.ts` "copies the account number and says so" (baca clipboard); tidak terkait, lulus 40 dari 40 bila dijalankan sendiri dan gerbang ulang lulus 4/4. Diduga tidak stabil saat mesin sibuk, belum terbukti.
 
 ### Masih terbuka (menunggu PO)
@@ -1173,3 +1173,10 @@ Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, m
 - Verifikasi server setelah migrasi 0069 sampai 0072 (`deploy/check.sh`).
 - Uji pemberitahuan perangkat baru lewat gateway WhatsApp, dan uji satu sesi di tablet kasir (dari bagian sesi per perangkat).
 - Opsional: beri tahu pemilik saat sesinya diakhiri dari perangkat lain.
+
+### Tombol foto dan kompresi foto (26 Des 2026, branch `fix/photo-field-axe-compress`)
+- **Tombol `PhotoField`** (`cebd4b9`): `aria-label` dihapus. Tanpa foto, teks yang terlihat "Pilih foto barang" menjadi namanya; dengan foto, namanya dari `alt` gambar ditambah teks `sr-only` "Ganti foto barang". Dua tes `test.fixme` di `produk.spec.ts` aktif lagi.
+- **Kompresi di perangkat** (`apps/web/src/lib/products/photo.ts`, fungsi `encodeSmall`): WebP lebih dulu, JPEG bila browser tidak bisa membuat WebP. Sisi terpanjang tetap 800 px. Kualitas turun dari 0,85 sampai 0,45 hanya sampai file di bawah target 150 KB (`PHOTO_TARGET_BYTES`, sebelumnya ±380 KB). Bila target tidak tercapai, file terkecil yang masih di bawah batas 380 KB (`PHOTO_LIMIT_BYTES`) diterima; di atas itu ditolak dengan kata-kata. `photoBody` memberi tahu server jenis yang sebenarnya.
+- **Server dan kontrak tidak berubah:** `productPhotoBody` dan `photo-storage` sudah menerima `image/webp` dan mencocokkan jenis yang dinyatakan dengan isi file. Foto yang sudah tersimpan tidak diubah.
+- **Tes:** 7 tes unit baru (`product-photo.test.ts`); tes e2e foto kini memeriksa WebP, ≤150 KB, dan lebar 800 px. Gerbang `cebd4b98ea4c` lulus 4/4.
+- **Belum diuji:** WebP di browser HP Android sungguhan dan kualitas visual foto nyata (barang di bawah lampu pasar). Teks "Foto dikecilkan otomatis" di formulir tidak menyebut format; tidak perlu diubah.
