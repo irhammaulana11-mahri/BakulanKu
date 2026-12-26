@@ -262,19 +262,22 @@ export function PosScreen() {
   }
 
   return (
-    <main className="w-full pb-28 lg:pb-6">
+    <main className="w-full space-y-4 pb-28 lg:pb-6">
       <PageHeader
         title="Kasir"
         subtitle="Penjualan langsung di lapak"
-        action={<LiveStoreClock storeName={store.name} />}
-      />
-
-      <PosTabs
-        tab={tab}
-        openBillCount={openBills.length}
-        maxBills={maxBills}
-        todaySalesCount={todaySalesCount}
-        onTabChange={setTab}
+        action={
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+            <LiveStoreClock storeName={store.name} />
+            <PosTabs
+              tab={tab}
+              openBillCount={openBills.length}
+              maxBills={maxBills}
+              todaySalesCount={todaySalesCount}
+              onTabChange={setTab}
+            />
+          </div>
+        }
       />
 
       <ShiftCard />

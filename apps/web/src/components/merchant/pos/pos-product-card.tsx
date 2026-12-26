@@ -164,7 +164,7 @@ export function PosProductCard({
               </button>
             </div>
             {weighed && (
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-surface/50">
                 {WEIGHED_QUICK_AMOUNTS.map((preset) => {
                   const isCurrent = parseQuantity(inlineLine.line.quantity) === parseQuantity(preset.value);
                   return (
@@ -174,10 +174,10 @@ export function PosProductCard({
                       aria-pressed={isCurrent}
                       onClick={() => onSetAmount(activeUnit, preset.value)}
                       className={cn(
-                        'min-h-12 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
+                        'min-h-12 cursor-pointer px-1.5 text-xs font-bold transition-colors',
                         isCurrent
-                          ? 'border-primary bg-primary-soft/80 text-primary-strong'
-                          : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                          ? 'bg-primary-soft text-primary-strong'
+                          : 'text-foreground hover:bg-surface',
                       )}
                     >
                       {preset.label} {activeUnit.name}
@@ -188,17 +188,19 @@ export function PosProductCard({
             )}
           </div>
         ) : weighed ? (
-          <div className="grid grid-cols-3 gap-1.5 border-t pt-2.5">
-            {WEIGHED_QUICK_AMOUNTS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => onAdd(activeUnit.id, preset.value)}
-                className="min-h-12 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong"
-              >
-                + {preset.label} {activeUnit.name}
-              </button>
-            ))}
+          <div className="border-t pt-2.5">
+            <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-surface/50">
+              {WEIGHED_QUICK_AMOUNTS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  onClick={() => onAdd(activeUnit.id, preset.value)}
+                  className="min-h-12 cursor-pointer px-1.5 text-xs font-bold text-foreground transition-colors hover:bg-primary-soft/60 hover:text-primary-strong"
+                >
+                  + {preset.label} {activeUnit.name}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <Button

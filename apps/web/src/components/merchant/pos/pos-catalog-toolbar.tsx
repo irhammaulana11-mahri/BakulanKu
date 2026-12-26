@@ -75,7 +75,7 @@ export function PosCatalogToolbar({
       {scanNote && <p role="status" className="mt-2 text-sm font-semibold text-primary-strong">{scanNote}</p>}
 
       {filters.length > 2 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto border-t pt-3 pb-0.5" role="radiogroup" aria-label={say("Kategori barang")}>
+        <div className="mt-3 flex gap-2 overflow-x-auto border-t pt-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label={say("Kategori barang")}>
           {filters.map((filter) => {
             const selected = categoryId === filter.value;
             return (
@@ -86,10 +86,10 @@ export function PosCatalogToolbar({
                 aria-checked={selected}
                 onClick={() => onCategoryChange(filter.value)}
                 className={cn(
-                  'inline-flex min-h-12 shrink-0 cursor-pointer items-center rounded-full border px-4 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  'inline-flex min-h-12 shrink-0 cursor-pointer items-center rounded-xl border px-4 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   selected
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                    ? 'border-foreground bg-foreground text-background shadow-xs'
+                    : 'border-border bg-card text-foreground hover:bg-surface',
                 )}
               >
                 {filter.label}

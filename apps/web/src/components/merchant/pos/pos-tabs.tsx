@@ -19,7 +19,7 @@ export function PosTabs({
     <div
       role="tablist"
       aria-label="Menu kasir"
-      className="mb-4 flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
+      className="flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-chip/70 p-1 sm:w-auto"
     >
       {([
         { id: 'kasir', label: 'Kasir', icon: Calculator, badge: openBillCount > 0 ? `${openBillCount}/${maxBills} bill` : undefined },
@@ -34,11 +34,11 @@ export function PosTabs({
             aria-selected={active}
             onClick={() => onTabChange(id)}
             className={cn(
-              'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors sm:flex-initial sm:text-sm',
+              'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs transition-colors sm:flex-initial sm:text-sm',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               active
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'text-muted-foreground hover:bg-surface hover:text-foreground',
+                ? 'bg-card font-extrabold text-foreground shadow-xs'
+                : 'font-semibold text-muted-foreground hover:text-foreground',
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -47,7 +47,7 @@ export function PosTabs({
               <span
                 className={cn(
                   'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums',
-                  active ? 'bg-primary-foreground text-primary-strong' : 'bg-chip text-foreground',
+                  active ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground',
                 )}
               >
                 {badge}

@@ -176,7 +176,7 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
             </div>
 
             {weighed && (
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-surface/50">
                 {WEIGHED_QUICK_AMOUNTS.map((preset) => {
                   const isCurrent = parseQuantity(currentQty) === parseQuantity(preset.value);
                   return (
@@ -186,11 +186,11 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
                       aria-pressed={isCurrent}
                       onClick={() => onSetQuantity(product, selectedUnit.id, preset.value)}
                       className={cn(
-                        'min-h-12 min-w-12 cursor-pointer rounded-lg border px-2 text-xs font-bold transition-colors',
+                        'min-h-12 min-w-12 cursor-pointer px-1.5 text-xs font-bold transition-colors',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                         isCurrent
-                          ? 'border-primary bg-primary-soft/80 text-primary-strong'
-                          : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                          ? 'bg-primary-soft text-primary-strong'
+                          : 'text-foreground hover:bg-surface',
                       )}
                     >
                       {preset.label} {selectedUnit.name}
@@ -201,13 +201,13 @@ export function ProductCard({ product, cartByLine, acceptingOrders, slug, onSetQ
             )}
           </div>
         ) : weighed ? (
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-surface/50">
             {WEIGHED_QUICK_AMOUNTS.map((preset) => (
               <button
                 key={preset.value}
                 type="button"
                 onClick={() => onSetQuantity(product, selectedUnit.id, preset.value)}
-                className="min-h-12 min-w-12 cursor-pointer rounded-xl border border-border bg-surface/60 px-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-strong focus-visible:outline-2 focus-visible:outline-ring"
+                className="min-h-12 min-w-12 cursor-pointer px-1.5 text-xs font-bold text-foreground transition-colors hover:bg-primary-soft/60 hover:text-primary-strong focus-visible:outline-2 focus-visible:outline-ring"
               >
                 + {preset.label} {selectedUnit.name}
               </button>

@@ -30,8 +30,8 @@ export function AdminTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex w-full max-w-full items-center gap-1 rounded-xl border border-border bg-card p-1 sm:inline-flex sm:w-auto sm:flex-wrap ${
-        wrap ? 'flex-wrap' : 'flex-nowrap overflow-x-auto'
+      className={`flex w-full max-w-full items-center gap-1 rounded-xl border border-border bg-chip/70 p-1 sm:inline-flex sm:w-auto sm:flex-wrap ${
+        wrap ? 'flex-wrap' : 'flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       }`}
     >
       {items.map(({ id, label, icon: Icon, badge }) => {
@@ -43,10 +43,10 @@ export function AdminTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(id)}
-            className={`inline-flex min-h-12 ${wrap ? 'grow sm:grow-0' : 'shrink-0'} cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
+            className={`inline-flex min-h-12 ${wrap ? 'grow sm:grow-0' : 'shrink-0'} cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs whitespace-nowrap transition-colors sm:text-sm ${
               active
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'text-muted-foreground hover:bg-surface hover:text-foreground'
+                ? 'bg-card font-extrabold text-foreground shadow-xs'
+                : 'font-semibold text-muted-foreground hover:text-foreground'
             }`}
           >
             {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
@@ -54,7 +54,7 @@ export function AdminTabs<T extends string>({
             {badge !== undefined && (
               <span
                 className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                  active ? 'bg-primary-foreground text-primary-strong' : 'bg-chip text-foreground'
+                  active ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground'
                 }`}
               >
                 {badge}

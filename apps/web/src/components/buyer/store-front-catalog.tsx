@@ -75,11 +75,11 @@ export function StoreFrontCatalog({
                   aria-pressed={active}
                   onClick={() => onCategory(cat.value)}
                   className={cn(
-                    'inline-flex min-h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-colors',
+                    'inline-flex min-h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors',
                     'focus-visible:outline-2 focus-visible:outline-ring',
                     active
-                      ? 'border-primary bg-primary-soft/80 text-primary-strong'
-                      : 'border-border bg-surface/60 text-foreground hover:bg-surface',
+                      ? 'bg-primary-soft text-primary-strong ring-1 ring-primary/35'
+                      : 'bg-chip/80 text-muted-foreground hover:bg-chip hover:text-foreground',
                   )}
                 >
                   {cat.label}
