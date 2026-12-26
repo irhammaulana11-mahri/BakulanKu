@@ -4,8 +4,8 @@ import { formatRupiah } from '@bakulanku/shared';
 import { Eye, EyeOff, Package, Pencil, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ProductPhoto } from '@/components/product-photo';
 import { photoUrl } from '@/lib/products/photo';
+import { ProductThumbnail } from './product-thumbnail';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
@@ -135,10 +135,11 @@ export function ProductDetailScreen({ productId }: { productId: string }) {
             {/* Hero Summary Card */}
             <section className="rounded-2xl border bg-card p-5 shadow-card">
               <div className="flex items-start gap-4">
-                <ProductPhoto
+                <ProductThumbnail
                   url={product.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null}
                   name={product.name}
-                  className="size-24 shrink-0 rounded-2xl border sm:size-28"
+                  muted={!product.isActive}
+                  className="size-24 rounded-2xl text-2xl sm:size-28"
                 />
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap gap-1.5">
