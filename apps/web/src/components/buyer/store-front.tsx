@@ -1,17 +1,15 @@
 'use client';
 
-import { formatQuantity, formatRupiah, type Quantity } from '@bakulanku/shared';
-import { ArrowLeft, Clock, MapPin, MessageCircle, Search, ShoppingBag, Store } from 'lucide-react';
+import { type Quantity } from '@bakulanku/shared';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { BrandIcon } from '@/components/brand-logo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { SiteFooter } from '@/components/site-footer';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
-import { cn } from '@/lib/utils';
 import { api, ApiError, type ResponseOf } from '@/lib/api';
 import {
   cartLineKey,
@@ -35,8 +33,12 @@ import {
 import { wordsFor } from '@/lib/terms';
 import { useLoad } from '@/lib/use-load';
 import { CartSheet } from './cart-sheet';
-import { ProductCard } from './product-card';
-import { RatingBadge, StoreReviews } from './store-reviews';
+import { StoreFrontCartAside } from './store-front-cart-aside';
+import { StoreFrontCartBar } from './store-front-cart-bar';
+import { StoreFrontCatalog } from './store-front-catalog';
+import { StoreFrontHeader } from './store-front-header';
+import { StoreFrontTabs } from './store-front-tabs';
+import { StoreReviews } from './store-reviews';
 
 interface LoadedStore {
   store: ResponseOf<'getStore'>;
@@ -224,224 +226,38 @@ export function StoreFront({
             <span>Cari lapak lain</span>
           </Link>
         </div>
-        {/* Store Header */}
-        <header className="rounded-2xl border bg-card p-5 shadow-card sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3.5">
-              <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
-                <Store aria-hidden className="size-6" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">{store.name}</h1>
-                  <Badge tone={store.isAcceptingOrders ? 'success' : 'warning'}>
-                    {store.isAcceptingOrders ? 'Terima pesanan' : 'Tutup online'}
-                  </Badge>
-                </div>
-                <div className="mt-1.5">
-                  <RatingBadge average={store.rating.average} count={store.rating.count} />
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
-                  {location && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin aria-hidden className="size-3.5 shrink-0" />
-                      <span>{location}</span>
-                    </span>
-                  )}
-                  {hours && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock aria-hidden className="size-3.5 shrink-0" />
-                      <span>{hours}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {!store.isAcceptingOrders && (
-              <Button asChild variant="ghost" className="gap-2 border border-border bg-card text-foreground hover:bg-surface">
-                <a href={waUrl} target="_blank" rel="noreferrer">
-                  <MessageCircle aria-hidden className="size-4 text-primary-strong" />
-                  Hubungi lewat WhatsApp
-                </a>
-              </Button>
-            )}
-          </div>
-
-          {!store.isAcceptingOrders && (
-            <p className="mt-3 rounded-xl bg-primary-soft/70 px-3.5 py-2.5 text-xs font-semibold text-primary-strong">
-              {say('Sedang tidak menerima pesanan online. Anda tetap bisa melihat daftar barang atau menghubungi pedagang langsung lewat WhatsApp.')}
-            </p>
-          )}
-        </header>
+        <StoreFrontHeader store={store} location={location} hours={hours} waUrl={waUrl} say={say} />
 
         {/* E-Commerce 2-Column Workspace */}
         <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left: Tabs (Catalog / Reviews) */}
           <div className="space-y-4 lg:col-span-8">
-            <div
-              role="tablist"
-              aria-label="Tampilan toko"
-              className="flex w-full items-center gap-1 rounded-xl border border-border bg-card p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'katalog'}
-                onClick={() => setActiveTab('katalog')}
-                className={
-                  activeTab === 'katalog'
-                    ? 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
-                    : 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
-                }
-              >
-                <span>{say('Daftar Barang')}</span>
-                <span
-                  className={
-                    activeTab === 'katalog'
-                      ? 'rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums'
-                      : 'rounded-full bg-surface px-2 py-0.5 text-[11px] font-extrabold text-muted-foreground tabular-nums'
-                  }
-                >
-                  {allProducts.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'ulasan'}
-                onClick={() => setActiveTab('ulasan')}
-                className={
-                  activeTab === 'ulasan'
-                    ? 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-colors'
-                    : 'inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground'
-                }
-              >
-                <span>Rating & Ulasan</span>
-                {store.rating.count > 0 && store.rating.average !== null && (
-                  <span
-                    className={
-                      activeTab === 'ulasan'
-                        ? 'rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums'
-                        : 'rounded-full bg-surface px-2 py-0.5 text-[11px] font-extrabold text-muted-foreground tabular-nums'
-                    }
-                  >
-                    ★ {store.rating.average.toFixed(1)} ({store.rating.count})
-                  </span>
-                )}
-              </button>
-            </div>
+            <StoreFrontTabs activeTab={activeTab} productCount={allProducts.length} rating={store.rating} say={say} onTab={setActiveTab} />
 
             {activeTab === 'katalog' ? (
-              <section aria-labelledby="catalog-heading" className="space-y-4">
-                <div className="rounded-2xl border bg-card p-4 shadow-card">
-                  <div className="flex items-center justify-between gap-2 pb-3">
-                    <h2 id="catalog-heading" className="text-base font-extrabold sm:text-lg">{say('Daftar barang')}</h2>
-                    <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                      {say(`${filteredProducts.length} barang`)}
-                    </span>
-                  </div>
-
-              <div className="relative">
-                <Search
-                  aria-hidden
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <input
-                  type="search"
-                  aria-label={say("Cari barang")}
-                  placeholder="Cari cabai, kopi, beras..."
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="min-h-12 w-full rounded-xl border border-border bg-surface/50 pr-3.5 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
-                />
-              </div>
-
-              {categories.length > 0 && (
-                <div
-                  className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                  role="group"
-                  aria-label="Filter kategori"
-                >
-                  {categoryOptions.map((cat) => {
-                    const active = categoryId === cat.value;
-                    return (
-                      <button
-                        key={cat.value}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setCategoryId(cat.value)}
-                        className={cn(
-                          'inline-flex min-h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-colors',
-                          'focus-visible:outline-2 focus-visible:outline-ring',
-                          active
-                            ? 'border-primary bg-primary-soft/80 text-primary-strong'
-                            : 'border-border bg-surface/60 text-foreground hover:bg-surface',
-                        )}
-                      >
-                        {cat.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {allProducts.length === 0 ? (
-              <StatusBlock
-                kind="empty"
-                title={say("Belum ada barang yang dijual")}
-                description={say("Pedagang belum menambahkan daftar barang hari ini.")}
+              <StoreFrontCatalog
+                slug={slug}
+                acceptingOrders={store.isAcceptingOrders}
+                say={say}
+                totalCount={allProducts.length}
+                filteredProducts={filteredProducts}
+                categories={categories}
+                categoryOptions={categoryOptions}
+                categoryId={categoryId}
+                search={search}
+                cartByLine={cartByLine}
+                hasMore={Boolean(nextCursor)}
+                loadMoreError={loadMoreError}
+                loadingMore={loadingMore}
+                onSearch={setSearch}
+                onCategory={setCategoryId}
+                onReset={() => {
+                  setSearch('');
+                  setCategoryId('semua');
+                }}
+                onSetQuantity={handleProductQuantity}
+                onLoadMore={handleLoadMore}
               />
-            ) : filteredProducts.length === 0 ? (
-              <StatusBlock
-                kind="empty"
-                title={say("Tidak ada barang yang cocok")}
-                description="Coba kata kunci lain atau pilih kategori Semua."
-                action={(
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="border border-border bg-card text-foreground hover:bg-surface"
-                    onClick={() => {
-                      setSearch('');
-                      setCategoryId('semua');
-                    }}
-                  >
-                    {say('Tampilkan semua barang')}
-                  </Button>
-                )}
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {filteredProducts.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    cartByLine={cartByLine}
-                    acceptingOrders={store.isAcceptingOrders}
-                    slug={slug}
-                    onSetQuantity={handleProductQuantity}
-                  />
-                ))}
-              </div>
-            )}
-
-              {nextCursor && (
-                <div className="flex flex-col gap-2">
-                  {loadMoreError ? <ErrorBlock error={loadMoreError} onRetry={handleLoadMore} retrying={loadingMore} /> : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    loading={loadingMore}
-                    onClick={handleLoadMore}
-                    className="border border-border bg-card text-foreground hover:bg-surface"
-                  >
-                    {say('Muat barang lainnya')}
-                  </Button>
-                </div>
-              )}
-            </section>
             ) : (
               <section aria-labelledby="reviews-heading" className="space-y-3 rounded-2xl border bg-card p-4 shadow-card sm:p-5">
                 <h2 id="reviews-heading" className="text-base font-extrabold sm:text-lg">Rating & ulasan pembeli</h2>
@@ -451,55 +267,7 @@ export function StoreFront({
           </div>
 
           {/* Right: Desktop Sticky Cart Summary */}
-          <aside aria-label="Ringkasan keranjang" className="hidden lg:sticky lg:top-6 lg:col-span-4 lg:block">
-            <div className="rounded-2xl border bg-card p-5 shadow-card">
-              <div className="flex items-center justify-between gap-2 border-b pb-3">
-                <h2 className="text-base font-extrabold">Keranjang Belanja</h2>
-                <Badge tone={summary.lineCount > 0 ? 'success' : 'neutral'}>
-                  {say(`${summary.lineCount} barang`)}
-                </Badge>
-              </div>
-
-              {hydratedLines.length === 0 ? (
-                <div className="py-6 text-center">
-                  <ShoppingBag aria-hidden className="mx-auto size-8 text-muted-foreground/60" />
-                  <p className="mt-2 text-sm font-semibold text-foreground">Keranjang masih kosong</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {say('Pilih barang di sebelah kiri untuk mulai memesan.')}
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-3 space-y-4">
-                  <ul className="divide-y">
-                    {hydratedLines.map((line) => (
-                      <li key={cartLineKey(line.productId, line.unitId)} className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-foreground">{line.productName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatQuantity(line.quantity, line.unitName)}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-sm font-extrabold tabular-nums">
-                          {formatRupiah(line.subtotal)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="flex items-center justify-between border-t pt-3">
-                    <span className="text-sm font-semibold text-muted-foreground">Perkiraan total</span>
-                    <span className="text-lg font-extrabold tabular-nums text-primary-strong">
-                      {formatRupiah(summary.estimatedTotal)}
-                    </span>
-                  </div>
-
-                  <Button type="button" size="lg" className="w-full" onClick={() => setCartOpen(true)}>
-                    Lanjut ke Pemesanan
-                  </Button>
-                </div>
-              )}
-            </div>
-          </aside>
+          <StoreFrontCartAside lines={hydratedLines} summary={summary} say={say} onOpenCart={() => setCartOpen(true)} />
         </div>
 
         <footer className="mt-10 flex items-center justify-center gap-2 border-t pt-5 text-xs text-muted-foreground">
@@ -513,23 +281,7 @@ export function StoreFront({
         </footer>
 
         {/* Mobile & Tablet Sticky Cart Bar */}
-        {summary.lineCount > 0 && (
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur lg:hidden">
-            <div className="mx-auto max-w-2xl">
-              <Button
-                type="button"
-                className="min-h-12 w-full justify-between gap-3 rounded-xl px-4 text-sm font-bold shadow-xs"
-                onClick={() => setCartOpen(true)}
-              >
-                <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                  <ShoppingBag aria-hidden className="size-4 shrink-0" />
-                  <span>{say(`Keranjang · ${summary.lineCount} barang`)}</span>
-                </span>
-                <span className="shrink-0 font-extrabold tabular-nums">{formatRupiah(summary.estimatedTotal)}</span>
-              </Button>
-            </div>
-          </div>
-        )}
+        {summary.lineCount > 0 && <StoreFrontCartBar summary={summary} say={say} onOpen={() => setCartOpen(true)} />}
       </main>
 
       <CartSheet
