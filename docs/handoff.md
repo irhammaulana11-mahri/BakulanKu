@@ -1191,3 +1191,10 @@ Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, m
 - **Server dan kontrak tidak berubah:** `productPhotoBody` dan `photo-storage` sudah menerima `image/webp` dan mencocokkan jenis yang dinyatakan dengan isi file. Foto yang sudah tersimpan tidak diubah.
 - **Tes:** 7 tes unit baru (`product-photo.test.ts`); tes e2e foto kini memeriksa WebP, ≤150 KB, dan lebar 800 px. Gerbang `cebd4b98ea4c` lulus 4/4.
 - **Belum diuji:** WebP di browser HP Android sungguhan dan kualitas visual foto nyata (barang di bawah lampu pasar). Teks "Foto dikecilkan otomatis" di formulir tidak menyebut format; tidak perlu diubah.
+
+### Review lintas agen `feat/ui-polish-tahap1` (27 Des 2026)
+- Branch `feat/ui-polish-tahap1` (Antigravity, `BK-FE`; commit `801c03f`, `e188550`, `2fcf9f0`; hanya `apps/web` dan satu dokumen) direview Claude Code secara read-only. Catatan lengkap: `docs/review/UI-POLISH-TAHAP1-3-REVIEW.md`.
+- **Verdict: belum boleh digabung.** Dua temuan penting: stepper progres pesanan pembeli menaruh `menunggu_bayar` dan `bayar_saat_ambil` di tahap "Disiapkan" padahal pedagang belum mulai menyiapkan (aturan 16), dan label jam absen "WIB" tertulis tetap padahal zona waktu mengikuti lapak.
+- Branch berangkat dari `60fb567`, tertinggal dari `main`. Simulasi merge menunjukkan 3 konflik karena berkas sudah dipecah: `app/page.tsx` (hero pindah ke `components/landing/landing-hero.tsx`), `dashboard-screen.tsx`, dan `stock-report-screen.tsx` (tombol hapus pencarian pindah ke `stock-report-toolbar.tsx`).
+- Yang diperiksa hanya diff dan simulasi merge; tes, build, dan e2e tidak dijalankan ulang, dan gerbang lokal belum dijalankan untuk branch ini.
+- **Langkah berikutnya:** pembuat branch memperbaiki temuan, rebase ke `main`, gerbang lokal lulus dan tercatat, review ulang oleh Claude Code, lalu gabung atas persetujuan PO. Branch belum diubah, digabung, atau di-push oleh reviewer.
