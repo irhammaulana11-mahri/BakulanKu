@@ -218,3 +218,17 @@ Rancangan: `docs/superpowers/specs/2026-12-24-produk-komposit-resep-design.md` (
 | RSP-3C | Tutup shift kasir dan kanal pengeluaran | Selesai dan sudah di `main` (25 Des 2026, migrasi 0067) |
 
 Urutan usulan: TIM-1 digabung dulu, lalu RSP-1 dan TIM-2 (keduanya sentuh pengeluaran dan HPP, jangan paralel pada berkas yang sama), kemudian TIM-3 dan RSP-2/3.
+
+## K. UMKM laundry (25-26 Des 2026, arah Opsi A disetujui PO)
+
+Rancangan: `docs/superpowers/specs/2026-12-25-umkm-laundry-design.md`. Rencana kerja: `docs/superpowers/plans/2026-12-25-umkm-laundry.md`.
+
+| ID | Tugas | Status |
+|---|---|---|
+| LDR-1 | Jenis usaha `jasa_laundry`, durasi layanan per produk (`produk.estimasi_jam`, 1 sampai 720 jam), jumlah potong per pesanan (`pesanan.jumlah_potong`, 1 sampai 9999), estimasi selesai otomatis dari durasi terpanjang, dan cetak label keranjang. Migrasi `0071_umkm_laundry` | Selesai dan sudah di `main` (26 Des 2026, direbase dari cabang `feat/umkm-laundry`; gerbang lokal 4 dari 4 pada `a7d6429`, catatan `docs/audit/ci/local-runs/a7d642973e67.md`). Migrasi **belum dijalankan di server** |
+| LDR-2 | Estimasi selesai mengikuti isi pesanan: bill Kasir dihitung ulang saat barang ditambah, dibatalkan, atau dibayar; pesanan online dihitung ulang dari jawaban pedagang. Waktu yang diminta pembeli tidak pernah ditimpa. Migrasi `0072_waktu_ambil_otomatis` (temuan DA-BE-002) | Selesai dan sudah di `main` (26 Des 2026, commit `0f5a823`; gerbang lokal 4 dari 4 pada `1688bc5`). Migrasi **belum dijalankan di server** |
+| AUD-1 | Perbaikan temuan audit lanjutan DA-BE-001: error laporan barang terlaris semua lapak menjadi 5xx, bukan request menggantung. Tanpa migrasi | Selesai dan sudah di `main` (26 Des 2026, commit `369847c`; gerbang lokal 4 dari 4) |
+| AUD-2 | Laporan audit lanjutan 26 Des 2026 (Antigravity dan audit bandingan) dengan catatan koreksi: `docs/audit/follow-up-2026-12-26/` dan `docs/audit/follow-up-2026-12-26-claude/` | Selesai dan sudah di `main` (commit `7fd9704`) |
+| DEP-1 🔒 | Deploy migrasi 0069 (hapus koordinator), 0070 (sesi perangkat), 0071 (laundry), 0072 (waktu ambil otomatis) ke server. Langkah di `docs/deploy-migrasi-0069-0072.md` | **Menunggu persetujuan PO.** Pra-periksa 0069: `SELECT count(*) FROM pasar WHERE koordinator_user_id IS NOT NULL` harus 0 |
+
+Terbuka untuk PO: laundry belum ada di daftar fitur yang boleh tampil pada aturan 16 `CLAUDE.md` (perubahan hanya atas arahan PO, lalu `pnpm sync:agents`); uji pemberitahuan perangkat baru dengan gateway WhatsApp sungguhan dan uji satu sesi di tablet kasir (pilot).
