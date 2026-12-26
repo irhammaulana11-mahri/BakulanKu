@@ -26,6 +26,7 @@ import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '../page-header';
 import { noPhotoChange, PhotoField, type PhotoDraft } from './photo-field';
+import { ProductThumbnail } from './product-thumbnail';
 import { QrScanDrawer } from './qr-scan-drawer';
 import { RecipeSection } from './recipe-section';
 import { useMerchantStore, useSay } from '../merchant-store';
@@ -378,9 +379,9 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
       <NoticeBadge message={savedName ? say(`${savedName} tersimpan. Silakan tambah barang berikutnya.`) : undefined} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Left Column: Primary Info, Pricing & Stock */}
+        {/* Left Column: Carded Form Sections */}
         <div className="space-y-5 lg:col-span-7">
-          <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-card">
+          <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-card">
             <KindChoice
               value={form.kind}
               error={errors.kind}
@@ -391,63 +392,70 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                 tracksStock: kind === 'kemasan' ? true : editing ? f.tracksStock : false,
               }))}
             />
-
-            {form.kind && (
-              <>
-                <TextField
-                  subtle
-                  label={say("Nama barang")}
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  error={errors.name}
-                  placeholder="Misal: Sabun Lifebuoy 85 g"
-                />
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1">
-                      <TextField
-                        subtle
-                        label="Kode Barcode / QR"
-                        optional
-                        value={form.barcode}
-                        onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))}
-                        error={errors.barcode}
-                        placeholder="Ketik atau pindai kode kemasan"
-                        maxLength={64}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setScanningQr(true)}
-                      className="shrink-0 gap-1.5"
-                    >
-                      <QrCode aria-hidden className="size-4" />
-                      Scan QR
-                    </Button>
-                  </div>
-                </div>
-                <PhotoField
-                  currentUrl={product?.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null}
-                  draft={photo}
-                  onChange={setPhoto}
-                  disabled={saving !== null}
-                />
-                {editing ? (
-                  <p className="rounded-xl bg-surface p-3 text-sm">
-                    <span className="font-semibold">Dijual per {form.unit}.</span>{' '}
-                    <span className="text-muted-foreground">Satuan dasar tidak bisa diubah karena stok dihitung dengannya.</span>
-                  </p>
-                ) : (
-                  <UnitPicker form={form} tobacco={tobacco} onUnit={(unit) => setForm((f) => ({ ...f, unit }))} error={errors.unit} />
-                )}
-              </>
-            )}
           </section>
 
           {form.kind && (
             <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-card">
-              <h2 className="text-base font-extrabold sm:text-lg">Harga &amp; Stok</h2>
+              <div className="flex items-center gap-2 border-b pb-3">
+                <Package aria-hidden className="size-4 text-primary-strong" />
+                <h2 className="text-base font-extrabold sm:text-lg">{say('Informasi & Foto Barang')}</h2>
+              </div>
+              <TextField
+                subtle
+                label={say("Nama barang")}
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                error={errors.name}
+                placeholder="Misal: Sabun Lifebuoy 85 g"
+              />
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <TextField
+                      subtle
+                      label="Kode Barcode / QR"
+                      optional
+                      value={form.barcode}
+                      onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))}
+                      error={errors.barcode}
+                      placeholder="Ketik atau pindai kode kemasan"
+                      maxLength={64}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setScanningQr(true)}
+                    className="shrink-0 gap-1.5"
+                  >
+                    <QrCode aria-hidden className="size-4" />
+                    Scan QR
+                  </Button>
+                </div>
+              </div>
+              <PhotoField
+                currentUrl={product?.photoId ? photoUrl(store.storeId, product.id, product.photoId) : null}
+                draft={photo}
+                onChange={setPhoto}
+                disabled={saving !== null}
+              />
+              {editing ? (
+                <p className="rounded-xl bg-surface p-3 text-sm">
+                  <span className="font-semibold">Dijual per {form.unit}.</span>{' '}
+                  <span className="text-muted-foreground">Satuan dasar tidak bisa diubah karena stok dihitung dengannya.</span>
+                </p>
+              ) : (
+                <UnitPicker form={form} tobacco={tobacco} onUnit={(unit) => setForm((f) => ({ ...f, unit }))} error={errors.unit} />
+              )}
+            </section>
+          )}
+
+          {form.kind && (
+            <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-card">
+              <div className="flex items-center gap-2 border-b pb-3">
+                <Tag aria-hidden className="size-4 text-primary-strong" />
+                <h2 className="text-base font-extrabold sm:text-lg">Harga &amp; Stok</h2>
+              </div>
               <SwitchField
                 label="Tandai sebagai bahan baku (tidak dijual)"
                 description={product && product.recipeCount > 0
@@ -686,20 +694,28 @@ function Editor({ categories, product }: { categories: Category[]; product: Prod
                 <Eye aria-hidden className="size-4 text-primary-strong" />
                 <h2 className="text-base font-extrabold">Pratinjau di Katalog</h2>
               </div>
-              <div className="rounded-xl border bg-surface p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-extrabold">{form.name.trim() || say('Nama barang Anda')}</p>
-                  <Badge tone={tobacco ? 'warning' : 'success'}>
-                    {tobacco ? 'Hanya kasir' : form.kind === 'kemasan' ? 'Kemasan' : 'Harian'}
-                  </Badge>
+              <div className="flex items-start gap-3 rounded-xl border bg-surface p-4">
+                <ProductThumbnail
+                  url={null}
+                  name={form.name.trim() || say('Nama barang Anda')}
+                  muted={!form.isActive}
+                  className="size-12 rounded-xl text-sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-extrabold break-words">{form.name.trim() || say('Nama barang Anda')}</p>
+                    <Badge tone={tobacco ? 'warning' : 'success'}>
+                      {tobacco ? 'Hanya kasir' : form.kind === 'kemasan' ? 'Kemasan' : 'Harian'}
+                    </Badge>
+                  </div>
+                  {selectedCategoryName && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">{selectedCategoryName}</p>
+                  )}
+                  <p className="mt-2 text-lg font-extrabold tabular-nums text-primary-strong">
+                    {form.price !== null ? formatRupiah(form.price) : 'Rp 0'}{' '}
+                    <span className="text-xs font-normal text-muted-foreground">/ {form.unit || 'satuan'}</span>
+                  </p>
                 </div>
-                {selectedCategoryName && (
-                  <p className="mt-1 text-xs text-muted-foreground">{selectedCategoryName}</p>
-                )}
-                <p className="mt-2 text-lg font-extrabold tabular-nums text-primary-strong">
-                  {form.price !== null ? formatRupiah(form.price) : 'Rp 0'}{' '}
-                  <span className="text-xs font-normal text-muted-foreground">/ {form.unit || 'satuan'}</span>
-                </p>
               </div>
             </section>
 
