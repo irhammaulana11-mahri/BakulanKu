@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
+import { getProductInitials } from '@/lib/products/initials';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { formatUnitContent, WEIGHED_QUICK_AMOUNTS } from '@/lib/buyer/catalog';
 import { storePlan } from '@/lib/merchant/access';
@@ -34,15 +35,6 @@ function priceLabel(product: Product) {
   const base = units.find((u) => u.isBase) ?? units[0];
   if (!base) return 'Belum ada harga';
   return `${formatRupiah(unitPrice(product, base)!)} / ${base.name}`;
-}
-
-function productInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('') || '?';
 }
 
 type PageSize = 12 | 24 | 48 | 'semua';
@@ -384,7 +376,7 @@ export function PosScreen() {
                             <ProductPhoto url={photoUrl(store.storeId, product.id, product.photoId)} name={product.name} className="size-11 rounded-xl" />
                           ) : (
                             <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface text-xs font-extrabold text-primary-strong">
-                              {productInitials(product.name)}
+                              {getProductInitials(product.name)}
                             </span>
                           )}
                           <div className="min-w-0 flex-1">
@@ -506,7 +498,7 @@ export function PosScreen() {
                               aria-hidden="true"
                               className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface text-xs font-extrabold text-primary-strong"
                             >
-                              {productInitials(product.name)}
+                              {getProductInitials(product.name)}
                             </span>
                           )}
                           <div className="min-w-0 space-y-1">

@@ -23,6 +23,14 @@ const customers = apiSchema.customerList.parse({
 const route = (handler: (request: import('@playwright/test').Request) => unknown) => ({ [`POST ${storePath('/pos-sales')}`]: handler });
 
 test.describe('Kasir', () => {
+  test('a product without a photo shows the same two-letter tile as in the product list', async ({ page }) => {
+    await mockApi(page, merchantRoutes());
+    await page.goto('/pedagang/kasir');
+    await expect(page.getByRole('heading', { level: 1, name: 'Kasir' })).toBeVisible();
+    await expect(page.getByText('KA', { exact: true }).first()).toBeVisible(); // Kangkung, one word
+    await expect(page.getByText('CR', { exact: true }).first()).toBeVisible(); // Cabai rawit, two words
+  });
+
   test('sells with a tap, takes cash, shows the change, and sends no price', async ({ page }) => {
     const calls = await mockApi(page, merchantRoutes(route((r) => sale(r.postDataJSON(), 1500))));
     await page.goto('/pedagang/kasir');
