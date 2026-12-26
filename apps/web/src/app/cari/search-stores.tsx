@@ -179,7 +179,7 @@ export function SearchStores() {
                 type="search"
                 value={typed}
                 maxLength={60}
-                placeholder="Cari nama lapak, lokasi, atau barang…"
+                placeholder="Cari nama lapak, lokasi, atau barang/layanan…"
                 onChange={(e) => setTyped(e.target.value)}
                 className="h-12 w-full rounded-xl border border-border bg-surface/70 pr-12 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
@@ -283,7 +283,7 @@ export function SearchStores() {
               value={typed}
               maxLength={60}
               autoComplete="off"
-              placeholder="Cari lapak, lokasi, atau barang…"
+              placeholder="Cari lapak, lokasi, atau barang/layanan…"
               onChange={(e) => {
                 setTyped(e.target.value);
                 if (!e.target.value.trim()) setQ('');

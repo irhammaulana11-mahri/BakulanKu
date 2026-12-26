@@ -21,7 +21,7 @@ export const helpPage: InfoPageContent = {
             [
               'Bagaimana cara memesan?',
               <P key="a">
-                Buka link toko yang dibagikan pedagang, biasanya lewat WhatsApp. Pilih barang dan jumlahnya, isi nama dan nomor
+                Buka link toko yang dibagikan pedagang, biasanya lewat WhatsApp. Pilih barang atau layanan dan jumlahnya, isi nama dan nomor
                 WhatsApp, lalu kirim pesanan. Tidak perlu membuat akun.
               </P>,
             ],

@@ -37,9 +37,9 @@ export const termsPage: InfoPageContent = {
       title: 'BakulanKu bukan penjual',
       body: (
         <List>
-          <Item>BakulanKu bukan penjual. Kami tidak memiliki, menyimpan, atau menyerahkan barang.</Item>
+          <Item>BakulanKu bukan penjual. Kami tidak memiliki, menyimpan, atau menyerahkan barang atau layanan.</Item>
           <Item>Jual beli terjadi antara pembeli dan pedagang.</Item>
-          <Item>Pedagang yang menentukan harga final, berat, ketersediaan, dan mutu barang.</Item>
+          <Item>Pedagang yang menentukan harga final, berat, ketersediaan, dan mutu barang atau layanan.</Item>
           <Item>BakulanKu tidak menampung uang pembayaran.</Item>
           <Item>Pesanan diambil sendiri di lapak. BakulanKu tidak menyediakan layanan antar.</Item>
         </List>
@@ -160,8 +160,8 @@ export const termsPage: InfoPageContent = {
         <>
           <List>
             <Item>Mengisi data pendaftaran dengan benar. Pendaftaran diperiksa admin, paling lama 1 × 24 jam.</Item>
-            <Item>Menjual barang yang sah, dengan harga, berat, dan timbangan yang jujur.</Item>
-            <Item>Mengirim total final yang sesuai dengan barang yang diserahkan.</Item>
+            <Item>Menjual barang atau layanan yang sah, dengan harga, berat, dan timbangan yang jujur.</Item>
+            <Item>Mengirim total final yang sesuai dengan barang atau layanan yang diserahkan.</Item>
             <Item>Memakai data pembeli hanya untuk melayani pesanan, dan menjaganya sesuai UU PDP.</Item>
             <Item>Mengatur izin karyawan dan bertanggung jawab atas apa yang dilakukan karyawan di tokonya.</Item>
             <Item>Menjaga rekening pencairan tetap benar. Ganti rekening wajib memakai kode ke WhatsApp pemilik.</Item>
@@ -200,7 +200,7 @@ export const termsPage: InfoPageContent = {
           <Item>Mencoba membuka data toko atau pengguna lain.</Item>
           <Item>Mengakali sistem, misalnya menebak kode atau mengirim permintaan berlebihan.</Item>
           <Item>Memakai nomor WhatsApp orang lain tanpa izin.</Item>
-          <Item>Menjual barang yang dilarang hukum, atau menipu pembeli.</Item>
+          <Item>Menjual barang atau layanan yang dilarang hukum, atau menipu pembeli.</Item>
         </List>
       ),
     },
@@ -226,7 +226,7 @@ export const termsPage: InfoPageContent = {
       title: 'Batas tanggung jawab',
       body: (
         <List>
-          <Item>Mutu, berat, harga, dan ketersediaan barang adalah tanggung jawab pedagang.</Item>
+          <Item>Mutu, berat, harga, dan ketersediaan barang atau layanan adalah tanggung jawab pedagang.</Item>
           <Item>
             Pesan WhatsApp bisa terlambat atau gagal karena gangguan jaringan atau layanan WhatsApp. Status terbaru selalu ada
             di link pesanan.
