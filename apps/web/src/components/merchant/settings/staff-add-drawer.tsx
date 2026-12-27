@@ -97,7 +97,7 @@ export function AddStaffDrawer({
           autoComplete="off"
           value={form.phone}
           error={errors.phone}
-          hint="Karyawan masuk dengan nomor ini. Kami kirim pesan pemberitahuan ke nomor itu."
+          hint="Karyawan masuk dengan nomor ini, memakai kode yang dikirim lewat WhatsApp. Kami kirim pesan undangan ke nomor itu."
           onChange={(event) => {
             setForm({ ...form, phone: event.target.value });
             setErrors({});
