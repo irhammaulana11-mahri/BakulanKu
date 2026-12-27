@@ -139,8 +139,10 @@ describe('GET /v1/admin/audit', () => {
     expect(raw).not.toContain('"detail"');
     expect(raw).not.toContain(sri.owner.phone);
     expect(raw).not.toContain(sri.owner.phone.slice(3));
-    expect(raw).not.toContain('50000');
-    expect(raw).not.toContain('1234');
+    // The ids are random UUIDs: any four digits can turn up in one by chance, so the digits are looked for outside them.
+    const withoutIds = raw.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '');
+    expect(withoutIds).not.toContain('50000');
+    expect(withoutIds).not.toContain('1234');
     expect(raw).not.toMatch(/phone|"phone"|no_wa/i);
   });
 
