@@ -1,40 +1,23 @@
 'use client';
 
-import { type Quantity } from '@bakulanku/shared';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { BrandIcon } from '@/components/brand-logo';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, ApiError, type ResponseOf } from '@/lib/api';
-import {
-  cartLineKey,
-  clearStoredCart,
-  hydrateCart,
-  readStoredCart,
-  removeCartItem,
-  setCartAllowSubstitute,
-  setCartQuantity,
-  summarizeCart,
-  upsertCartItem,
-  writeStoredCart,
-  type CartItem,
-  type PublicProduct,
-} from '@/lib/buyer/cart';
-import {
-  filterPublicProducts,
-  formatOpeningHours,
-  whatsappStoreUrl,
-} from '@/lib/buyer/catalog';
+import { type PublicProduct } from '@/lib/buyer/cart';
+import { filterPublicProducts, formatOpeningHours, whatsappStoreUrl } from '@/lib/buyer/catalog';
 import { wordsFor } from '@/lib/terms';
 import { useLoad } from '@/lib/use-load';
 import { CartSheet } from './cart-sheet';
 import { StoreFrontCartAside } from './store-front-cart-aside';
 import { StoreFrontCartBar } from './store-front-cart-bar';
+import { useStoreCart } from './use-store-cart';
 import { StoreFrontCatalog } from './store-front-catalog';
 import { StoreFrontHeader } from './store-front-header';
 import { StoreFrontTabs } from './store-front-tabs';
@@ -73,8 +56,6 @@ export function StoreFront({
 
   const [categoryId, setCategoryId] = useState('semua');
   const [search, setSearch] = useState('');
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [cartLoaded, setCartLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState<'katalog' | 'ulasan'>('katalog');
   const [cartOpen, setCartOpen] = useState(false);
   // "Tambah barang" from an order page brings the order here as ?tambah=<id>#t=<token>.
@@ -93,17 +74,6 @@ export function StoreFront({
     setLoadMoreError(null);
   }, [data]);
 
-  // Restore saved cart for this store after mount so SSR and first paint always match.
-  useEffect(() => {
-    setCart(readStoredCart(slug));
-    setCartLoaded(true);
-  }, [slug]);
-
-  useEffect(() => {
-    if (!cartLoaded) return;
-    writeStoredCart(slug, cart);
-  }, [slug, cart, cartLoaded]);
-
   const allProducts = useMemo(
     () => (data ? [...data.catalog.items, ...extraItems] : []),
     [data, extraItems],
@@ -115,44 +85,10 @@ export function StoreFront({
     [allProducts, categoryId, search],
   );
 
-  const cartByLine = useMemo(() => {
-    const map = new Map<string, CartItem>();
-    for (const item of cart) map.set(cartLineKey(item.productId, item.unitId), item);
-    return map;
-  }, [cart]);
-
-  const hydratedLines = useMemo(() => hydrateCart(cart, allProducts), [cart, allProducts]);
-  const summary = useMemo(() => summarizeCart(hydratedLines), [hydratedLines]);
-
-  const handleProductQuantity = useCallback((product: PublicProduct, unitId: string, quantity: Quantity) => {
-    const unit = product.units.find((u) => u.id === unitId);
-    setCart((prev) =>
-      upsertCartItem(prev, {
-        productId: product.id,
-        unitId,
-        quantity,
-        fallbackName: product.name,
-        fallbackUnit: unit?.name,
-      }),
-    );
-  }, []);
-
-  const handleCartQuantity = useCallback((productId: string, unitId: string, quantity: Quantity) => {
-    setCart((prev) => setCartQuantity(prev, productId, unitId, quantity));
-  }, []);
-
-  const handleCartRemove = useCallback((productId: string, unitId: string) => {
-    setCart((prev) => removeCartItem(prev, productId, unitId));
-  }, []);
-
-  const handleToggleSubstitute = useCallback((productId: string, unitId: string, allow: boolean) => {
-    setCart((prev) => setCartAllowSubstitute(prev, productId, unitId, allow));
-  }, []);
-
-  const handleOrderCreated = useCallback(() => {
-    setCart([]);
-    clearStoredCart(slug);
-  }, [slug]);
+  const {
+    cartByLine, hydratedLines, summary,
+    handleProductQuantity, handleCartQuantity, handleCartRemove, handleToggleSubstitute, handleOrderCreated,
+  } = useStoreCart(slug, allProducts);
 
   async function handleLoadMore() {
     if (!nextCursor || loadingMore) return;
