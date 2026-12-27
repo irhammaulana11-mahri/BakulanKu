@@ -21,7 +21,7 @@ export const orderRoutes: RouteContract[] = [
     body: s.orderLookupBody, success: ok(s.orderLookup), rateLimit: { max: 30, timeWindow: '10 minutes' } },
   { method: 'POST', url: '/v1/orders/find/request', tag: 'Pesanan pembeli', summary: 'Kirim kode WhatsApp untuk mencari pesanan; jawabannya sama untuk nomor yang tidak punya pesanan', auth: 'public',
     body: s.findOrdersBody, success: ok(s.otpSent), rateLimit: otpLimit },
-  { method: 'POST', url: '/v1/orders/find/verify', tag: 'Pesanan pembeli', summary: 'Tukar kode WhatsApp dengan daftar pesanan berjalan dan link-nya (tanpa sesi)', auth: 'public',
+  { method: 'POST', url: '/v1/orders/find/verify', tag: 'Pesanan pembeli', summary: 'Tukar kode WhatsApp dengan daftar pesanan (berjalan dan 30 hari terakhir) beserta link-nya (tanpa sesi)', auth: 'public',
     body: s.findOrdersVerifyBody, success: ok(s.foundOrders), rateLimit: verifyLimit },
   { method: 'GET', url: '/v1/orders/:orderId', tag: 'Pesanan pembeli', summary: 'Status, total final, dan kode ambil', auth: 'orderToken',
     params: s.params.orderId, success: ok(s.order) },

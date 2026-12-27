@@ -67,11 +67,14 @@ test.describe('Lacak pesanan', () => {
     await checkScreen(page);
   });
 
-  test('finds the running orders with a WhatsApp code when the buyer lost the code', async ({ page }) => {
+  test('finds the running and the last 30 days of finished orders with a WhatsApp code when the buyer lost the code', async ({ page }) => {
     const calls = await mockApi(page, {
       'POST /v1/orders/find/request': () => ok(apiSchema.otpSent, { resendAfterSeconds: 60, expiresInSeconds: 300 }),
       'POST /v1/orders/find/verify': () => ok(apiSchema.foundOrders, {
-        orders: [{ orderId: ORDER_ID, trackingToken: 'tok', code: 'BK-7K3M9Q', storeName: 'Lapak Bu Siti', status: 'disiapkan', total: 39_000, createdAt: '2026-12-08T01:00:00.000Z' }],
+        orders: [
+          { orderId: ORDER_ID, trackingToken: 'tok', code: 'BK-7K3M9Q', storeName: 'Lapak Bu Siti', storeSlug: 'lapak-bu-siti', status: 'disiapkan', total: 39_000, createdAt: '2026-12-08T01:00:00.000Z' },
+          { orderId: '7d0f2f3e-3a3c-4e7a-9a47-0d6f0c1b2a11', trackingToken: 'tok2', code: 'BK-2B4N8P', storeName: 'Lapak Pak Dedi', storeSlug: 'lapak-pak-dedi', status: 'selesai', total: 21_000, createdAt: '2026-12-01T01:00:00.000Z' },
+        ],
       }),
     });
     await page.goto('/lacak');
@@ -82,6 +85,11 @@ test.describe('Lacak pesanan', () => {
     await card.getByLabel('Kode 6 angka').fill('123456');
     await card.getByRole('button', { name: 'Lihat pesanan' }).click();
     await expect(card).toContainText('Lapak Bu Siti · BK-7K3M9Q');
+    await expect(card.getByRole('region', { name: 'Sedang berjalan' })).toContainText('BK-7K3M9Q');
+    const history = card.getByRole('region', { name: 'Riwayat 30 hari terakhir' });
+    await expect(history).toContainText('Lapak Pak Dedi · BK-2B4N8P');
+    await expect(history.getByRole('link', { name: 'Pesan lagi' })).toHaveAttribute('href', '/lapak-pak-dedi');
+    await expect(card.getByRole('link', { name: 'Pesan lagi' })).toHaveCount(1);
     expect(calls.filter((c) => c.key.includes('/find/'))).toHaveLength(2);
   });
 });

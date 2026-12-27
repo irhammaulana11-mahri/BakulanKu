@@ -512,6 +512,13 @@
       "when": 1799159821972,
       "tag": "0072_waktu_ambil_otomatis",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1799159822972,
+      "tag": "0073_riwayat_pesanan_pembeli",
+      "breakpoints": true
     }
   ]
 }

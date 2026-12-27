@@ -127,16 +127,16 @@ export const orderLookupBody = z.strictObject({ code: z.string().trim().min(6).m
 
 export const orderLookup = z.object({ orderId: id, trackingToken: z.string() });
 
-/** "Cari pesanan saya": the number, then the code that WhatsApp sent to it. No session is made; the answer is the running orders and their links. */
+/** "Cari pesanan saya": the number, then the code that WhatsApp sent to it. No session is made; the answer is the running orders, the finished and cancelled ones of the last 30 days, and their links. */
 export const findOrdersBody = z.strictObject({ phone: phoneSchema });
 
 export const findOrdersVerifyBody = z.strictObject({ phone: phoneSchema, code: otpCode });
 
 export const foundOrders = z.object({
   orders: z.array(z.object({
-    orderId: id, trackingToken: z.string(), code: z.string(), storeName: z.string(), status: z.enum(ORDER_STATUSES),
+    orderId: id, trackingToken: z.string(), code: z.string(), storeName: z.string(), storeSlug: z.string(), status: z.enum(ORDER_STATUSES),
     total: rupiahSchema, createdAt: z.string(),
-  })).max(10),
+  })).max(30),
 });
 
 export const confirmationResent = z.object({ resendAfterSeconds: z.int(), remaining: z.int() });

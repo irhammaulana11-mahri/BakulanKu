@@ -33,8 +33,8 @@ export function lookupOrderHandlers({ db, gate, otp }: BuyerOrderDeps): Record<s
       return { orderId: found.id, trackingToken: token };
     },
 
-    // "Cari pesanan saya": the buyer proves the number with a WhatsApp code and gets the running orders of that number. No session is made.
-    // A number with no running order goes through the same limits and answers the same, but is sent nothing.
+    // "Cari pesanan saya": the buyer proves the number with a WhatsApp code and gets the orders of that number: the running ones and the finished or
+    // cancelled ones of the last 30 days. No session is made. A number with no such order goes through the same limits and answers the same, but is sent nothing.
     'POST /v1/orders/find/request': async (request, reply) => {
       const { phone } = request.body as z.infer<typeof apiSchema.findOrdersBody>;
       const rows = await withContext(db, {}, async (tx) => (await tx.execute(sql`select 1 from cari_pesanan_nomor(${phone}) limit 1`)).rows);
@@ -53,14 +53,14 @@ export function lookupOrderHandlers({ db, gate, otp }: BuyerOrderDeps): Record<s
       const check = await otp.verify('cari_pesanan', phone, code);
       if (!check.ok) return codeRefused(reply, check);
       const rows = await withContext(db, {}, async (tx) => (await tx.execute<{
-        id: string; toko_id: string; idempotency_key: string | null; token_lacak_hash: string; kode: string; nama_toko: string;
+        id: string; toko_id: string; idempotency_key: string | null; token_lacak_hash: string; kode: string; nama_toko: string; slug_toko: string;
         status: OrderStatus; total: string | number; dibuat_pada: Date | string;
       }>(sql`select * from cari_pesanan_nomor(${phone})`)).rows);
       // Each link is made again from the order's key; one that does not match what is stored is not given out.
       const orders = rows.flatMap((row) => {
         const token = row.idempotency_key ? gate.tokenFor(row.toko_id, row.idempotency_key) : null;
         if (!token || hashToken(token) !== row.token_lacak_hash) return [];
-        return [{ orderId: row.id, trackingToken: token, code: row.kode, storeName: row.nama_toko, status: row.status,
+        return [{ orderId: row.id, trackingToken: token, code: row.kode, storeName: row.nama_toko, storeSlug: row.slug_toko, status: row.status,
           total: Number(row.total), createdAt: new Date(row.dibuat_pada).toISOString() }];
       });
       return { orders };

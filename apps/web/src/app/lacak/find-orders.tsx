@@ -1,20 +1,17 @@
 'use client';
 
-import { formatRupiah, ORDER_STATUS_LABELS, phoneSchema, type OrderStatus } from '@bakulanku/shared';
-import { ChevronRight, MessageCircle, ShieldCheck } from 'lucide-react';
+import { phoneSchema } from '@bakulanku/shared';
+import { MessageCircle, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { OtpStep } from '@/components/auth/otp-step';
 import { FormError } from '@/components/form-error';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Sheet } from '@/components/ui/sheet';
-import { StatusBlock } from '@/components/ui/status-block';
 import { PhoneField } from '@/components/ui/text-field';
-import { api, errorMessage, type ResponseOf } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
-
-type Found = ResponseOf<'verifyFindOrders'>['orders'][number];
+import { FoundOrderList, type FoundOrder } from './found-order-list';
 
 const STEPS = [
   { id: 'phone', label: '1. Nomor WA' },
@@ -22,20 +19,14 @@ const STEPS = [
   { id: 'list', label: '3. Daftar pesanan' },
 ] as const;
 
-function statusTone(status: OrderStatus): 'neutral' | 'warning' | 'success' {
-  if (status === 'siap_diambil' || status === 'selesai') return 'success';
-  if (status === 'konfirmasi_harga' || status === 'dibatalkan' || status === 'menunggu_bayar') return 'warning';
-  return 'neutral';
-}
-
-/** For a buyer who lost the code: a WhatsApp code to the number that ordered, then the orders still running. No sign-in. */
+/** For a buyer who lost the code: a WhatsApp code to the number that ordered, then the orders still running and those of the last 30 days. No sign-in. */
 export function FindOrders({ onOpen }: { onOpen: (order: { orderId: string; trackingToken: string }) => void }) {
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'phone' | 'list'>('phone');
   const [otpOpen, setOtpOpen] = useState(false);
   const [otpKey, setOtpKey] = useState(0);
   const [wait, setWait] = useState(0);
-  const [orders, setOrders] = useState<Found[]>([]);
+  const [orders, setOrders] = useState<FoundOrder[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -75,7 +66,7 @@ export function FindOrders({ onOpen }: { onOpen: (order: { orderId: string; trac
         <div className="min-w-0">
           <h2 className="text-base font-extrabold text-foreground">Lupa kode pesanan?</h2>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            Kami kirim kode ke WhatsApp Anda untuk melihat pesanan yang masih berjalan.
+            Kami kirim kode ke WhatsApp Anda untuk melihat pesanan yang berjalan dan riwayat 30 hari terakhir.
           </p>
         </div>
       </div>
@@ -128,7 +119,7 @@ export function FindOrders({ onOpen }: { onOpen: (order: { orderId: string; trac
           if (!next) setOtpOpen(false);
         }}
         title="Verifikasi WhatsApp"
-        description="Masukkan kode 6 angka untuk melihat pesanan yang sedang berjalan."
+        description="Masukkan kode 6 angka untuk melihat pesanan Anda."
       >
         <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/70 px-3.5 py-2.5">
           <span className="inline-flex items-center gap-2 text-xs font-bold text-foreground">
@@ -157,38 +148,7 @@ export function FindOrders({ onOpen }: { onOpen: (order: { orderId: string; trac
 
       {step === 'list' && (
         <div className="space-y-4">
-          {orders.length === 0 ? (
-            <StatusBlock
-              kind="empty"
-              title="Belum ada pesanan berjalan"
-              description="Tidak ada pesanan yang sedang berjalan untuk nomor ini. Pesanan yang sudah selesai atau dibatalkan tidak muncul di sini."
-            />
-          ) : (
-            <ul className="divide-y rounded-2xl border bg-surface/40">
-              {orders.map((order) => (
-                <li key={order.orderId} className="flex items-center justify-between gap-3 p-3.5 sm:px-4">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="truncate font-bold text-foreground">
-                      {order.storeName} · <span className="tabular-nums">{order.code}</span>
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <Badge tone={statusTone(order.status)}>{ORDER_STATUS_LABELS[order.status]}</Badge>
-                      <span className="font-extrabold tabular-nums text-foreground">{formatRupiah(order.total)}</span>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => onOpen({ orderId: order.orderId, trackingToken: order.trackingToken })}
-                    className="shrink-0 gap-1"
-                  >
-                    Buka
-                    <ChevronRight aria-hidden className="size-4" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <FoundOrderList orders={orders} onOpen={onOpen} />
           <FormError message={error || undefined} />
           <Button type="button" variant="ghost" onClick={resetToPhone} className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto">
             Cari dengan nomor lain

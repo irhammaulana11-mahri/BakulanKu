@@ -1,4 +1,4 @@
-/** "Cari pesanan saya": a buyer who lost the link proves the number with a WhatsApp code and gets the running orders. */
+/** "Cari pesanan saya": a buyer who lost the link proves the number with a WhatsApp code and gets the running orders and the last 30 days of finished ones. */
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contract } from '../src/routes/contract';
@@ -49,10 +49,28 @@ describe('finding orders with a code', () => {
     expect(found.headers['set-cookie']).toBeUndefined();
   });
 
-  it('leaves out finished and cancelled orders, add-ons, and Kasir sales', async () => {
+  it('lists finished and cancelled orders of the last 30 days after the running ones, with the store to order from again', async () => {
     const phone = nextPhone();
-    const done = await place('cari-a', A, phone);
-    await h.t.owner.db.update(h.s.orders).set({ status: 'dibatalkan', cancelledBy: 'pembeli' }).where(eq(h.s.orders.id, done.order.id));
+    const cancelled = await place('cari-a', A, phone);
+    await h.t.owner.db.update(h.s.orders).set({ status: 'dibatalkan', cancelledBy: 'pembeli', createdAt: new Date(Date.now() - 3 * 86_400_000) }).where(eq(h.s.orders.id, cancelled.order.id));
+    const finished = await place('cari-b', B, phone);
+    // The app's clock is fixed in these tests, so the times that decide the order are set here, on the database's clock.
+    await h.t.owner.db.update(h.s.orders).set({ status: 'selesai', finalTotal: 3500, createdAt: new Date(Date.now() - 86_400_000) }).where(eq(h.s.orders.id, finished.order.id));
+    const old = await place('cari-a', A, phone);
+    await h.t.owner.db.update(h.s.orders).set({ status: 'selesai', finalTotal: 3500, createdAt: new Date(Date.now() - 31 * 86_400_000) }).where(eq(h.s.orders.id, old.order.id));
+    const running = await place('cari-a', A, phone);
+    await post('/v1/orders/find/request', { phone });
+    const found = await post('/v1/orders/find/verify', { phone, code: codeFor(phone) });
+    expect(found.statusCode, found.body).toBe(200);
+    const orders = found.json().orders as { code: string; status: string; storeSlug: string }[];
+    // The running order comes first; the 31-day-old one is left out.
+    expect(orders.map((o) => o.code)).toEqual([running.order.code, finished.order.code, cancelled.order.code]);
+    expect(orders.map((o) => o.storeSlug)).toEqual(['cari-a', 'cari-b', 'cari-a']);
+    expect(orders.map((o) => o.status)).toEqual(['baru', 'selesai', 'dibatalkan']);
+  });
+
+  it('still leaves out add-ons and Kasir sales', async () => {
+    const phone = nextPhone();
     const running = await place('cari-a', A, phone);
     await h.confirmNumber(running.order.id);
     const product = (await h.t.owner.db.select().from(h.s.orderItems).where(eq(h.s.orderItems.orderId, running.order.id)))[0]!;
@@ -61,9 +79,21 @@ describe('finding orders with a code', () => {
       payload: { items: [{ productId: product.productId, unitId: product.unitId, quantity: '1' }] },
     });
     expect(extra.statusCode, extra.body).toBe(201);
+    await h.t.owner.db.insert(h.s.orders).values({
+      storeId: A.storeId, buyerName: 'Rina', buyerPhone: phone, source: 'kasir', status: 'selesai', estimatedTotal: 1, finalTotal: 1, trackingTokenHash: crypto.randomUUID(),
+    });
     await post('/v1/orders/find/request', { phone });
     const found = await post('/v1/orders/find/verify', { phone, code: codeFor(phone) });
     expect(found.json().orders.map((o: { code: string }) => o.code)).toEqual([running.order.code]);
+  });
+
+  it('sends a code to a number that has only finished orders', async () => {
+    const phone = nextPhone();
+    const done = await place('cari-a', A, phone);
+    await h.t.owner.db.update(h.s.orders).set({ status: 'selesai', finalTotal: 3500 }).where(eq(h.s.orders.id, done.order.id));
+    h.otpSent.length = 0;
+    expect((await post('/v1/orders/find/request', { phone })).statusCode).toBe(200);
+    expect(h.otpSent.map((m) => m.to)).toEqual([phone]);
   });
 
   it('answers the same for a number with no order, and sends it nothing', async () => {

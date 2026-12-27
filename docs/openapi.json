@@ -28336,7 +28336,7 @@
     },
     "/v1/orders/find/verify": {
       "post": {
-        "summary": "Tukar kode WhatsApp dengan daftar pesanan berjalan dan link-nya (tanpa sesi)",
+        "summary": "Tukar kode WhatsApp dengan daftar pesanan (berjalan dan 30 hari terakhir) beserta link-nya (tanpa sesi)",
         "tags": [
           "Pesanan pembeli"
         ],
@@ -28375,7 +28375,7 @@
                   "type": "object",
                   "properties": {
                     "orders": {
-                      "maxItems": 10,
+                      "maxItems": 30,
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -28392,6 +28392,9 @@
                             "type": "string"
                           },
                           "storeName": {
+                            "type": "string"
+                          },
+                          "storeSlug": {
                             "type": "string"
                           },
                           "status": {
@@ -28422,6 +28425,7 @@
                           "trackingToken",
                           "code",
                           "storeName",
+                          "storeSlug",
                           "status",
                           "total",
                           "createdAt"
