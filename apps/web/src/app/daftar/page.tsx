@@ -30,7 +30,7 @@ export default function Page() {
       <LandingHeader activePath="/daftar" />
 
       <main className="bg-background">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
+        <div className="mx-auto max-w-[90rem] px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-x-14 lg:gap-y-8">
             <div className="space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-1">
               <p className="inline-flex items-center gap-2 rounded-full bg-success-soft px-3 py-1 text-xs font-bold text-success-strong">

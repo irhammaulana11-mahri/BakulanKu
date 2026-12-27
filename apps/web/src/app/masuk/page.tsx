@@ -23,7 +23,7 @@ export default function LoginPage() {
   return (
     <>
       <LandingHeader activePath="/masuk" />
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
+      <main className="mx-auto max-w-[90rem] px-4 py-8 sm:px-6 md:py-12 lg:px-10 lg:py-20">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-14">
           <div className="space-y-6 lg:col-span-6">
             <div className="space-y-3">
