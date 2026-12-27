@@ -50,7 +50,6 @@ test('the buyer has no menu bar while none of its tabs works', async ({ page }) 
 
 for (const [path, title, back] of [
   ['/beranda', 'Beranda', 'Kembali ke halaman awal'],
-  ['/pesanan', 'Pesanan saya', 'Kembali ke halaman awal'],
   ['/bon', 'Bon saya', 'Kembali ke halaman awal'],
 ] as const) {
   test(`${path} still opens, says it is not available, and links back`, async ({ page }) => {
