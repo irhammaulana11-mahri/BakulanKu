@@ -41,9 +41,7 @@ async function member(name: string, storeId: string, role: 'karyawan' | 'pembeli
 beforeAll(async () => {
   t = await createTestDatabase();
   const otp = createOtpService({ redis: r.redis, secret: 'test-secret-that-is-long-enough-123456', deliver: async () => {} });
-  // The per-IP limits of single routes are not what this suite is about: a route called often here would answer 429, which is no guard refusal.
-  app = await buildApp({ services: { db: t.app.db, otp }, allowedOrigins: [WEB],
-    routes: [...contract, PAID].map(({ rateLimit: _limit, ...route }) => route), globalRateLimit: 100_000 });
+  app = await buildApp({ services: { db: t.app.db, otp }, allowedOrigins: [WEB], routes: [...contract, PAID], globalRateLimit: 100_000 });
   await app.ready();
   const [market] = await t.owner.db.insert(s.markets).values({ name: 'Pasar', city: 'Kota' }).returning();
   A = await createStoreWithData(t.owner.db, 'jaga-a', market!.id);
