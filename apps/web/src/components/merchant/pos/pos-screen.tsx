@@ -1,36 +1,33 @@
 'use client';
 
 import { canUse } from '@bakulanku/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { api, newIdempotencyKey } from '@/lib/api';
+import { api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
-import { billErrorMessage, type PosBill } from '@/lib/pos/bill';
-import { addToSale, findByBarcode, isWeighed, priceSale, sellableUnits, unsellableReason, type PricedLine, type SaleLine } from '@/lib/pos/sale';
+import { billErrorMessage } from '@/lib/pos/bill';
+import { addToSale, priceSale, type PricedLine, type SaleLine } from '@/lib/pos/sale';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { filterProducts, type CategoryFilter, type Product } from '@/lib/products/list';
-import { stepQuantity } from '@/lib/quantity-step';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore, useSay } from '../merchant-store';
 import { PageHeader } from '../page-header';
-import { PosBillDetail } from './pos-bill-detail';
-import { PosBillCatalogSheet } from './pos-bill-catalog-sheet';
-import { PosSaveToBillSheet } from './pos-save-to-bill-sheet';
+import { PosBillSheets, type BillCatalogMode } from './pos-bill-sheets';
 import { PosCartPanel } from './pos-cart-panel';
 import { PosCatalogToolbar, type PageSize, type ViewMode } from './pos-catalog-toolbar';
 import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
 import { PosMobileBillSwitcher } from './pos-mobile-bill-switcher';
 import { PosMobileCartBar } from './pos-mobile-cart-bar';
-import { PosTabs, type PosTab } from './pos-tabs';
-import { LiveStoreClock } from './pos-store-clock';
+import { PosHeaderAction } from './pos-header-action';
+import type { PosTab } from './pos-tabs';
+import { usePosSale } from './use-pos-sale';
+import { useSaveBillDraft } from './use-bill-draft-save';
 import { ShiftCard } from './shift-card';
 import { PosProductList } from './pos-product-list';
 import { PosAddedToast } from './pos-added-toast';
-
-type BillCatalogMode = null | { kind: 'new-bill' } | { kind: 'add-to-bill'; bill: PosBill };
 
 /** Kasir: the buyer is standing at the stall. Tap goods, take the money, done. Needs a connection: there is no offline sale. */
 export function PosScreen() {
@@ -54,27 +51,18 @@ export function PosScreen() {
   const [saleLines, setSaleLines] = useState<SaleLine[]>([]);
   const [billDraftLines, setBillDraftLines] = useState<SaleLine[]>([]);
   const [activeBillId, setActiveBillId] = useState<string | null>(null);
-  const [savingBillDraft, setSavingBillDraft] = useState(false);
   const [savingToBillOpen, setSavingToBillOpen] = useState(false);
   const [billCatalogMode, setBillCatalogMode] = useState<BillCatalogMode>(null);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
   const [billNotice, setBillNotice] = useState('');
-  const draftBillKey = useRef<{ for: string; value: string } | null>(null);
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState<CategoryFilter>('semua');
   const [pageSize, setPageSize] = useState<PageSize>(12);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [selectedUnits, setSelectedUnits] = useState<Record<string, string>>({});
   const [paying, setPaying] = useState(false);
-  const [added, setAdded] = useState<{ name: string; at: number } | null>(null);
   const [scanNote, setScanNote] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!added) return;
-    const timer = setTimeout(() => setAdded(null), 2200);
-    return () => clearTimeout(timer);
-  }, [added]);
 
   const products = catalog.data?.products ?? [];
   const activeBill = openBills.find((b) => b.id === activeBillId) ?? null;
@@ -83,79 +71,24 @@ export function PosScreen() {
   const priced = useMemo(() => priceSale(lines, products), [lines, products]);
   const count = priced.lines.length;
   const selectedBill = openBills.find((b) => b.id === selectedBillId) ?? null;
+  const canCredit = store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store));
+  const reloadBills = () => { bills.reload(); catalog.reload(); };
 
-  async function saveBillDraftAdditions() {
-    if (!activeBill || priced.lines.length === 0 || savingBillDraft) return;
-    const items = priced.lines.map((l) => ({
-      productId: l.line.productId,
-      unitId: l.line.unitId,
-      quantity: l.line.quantity,
-    }));
-    const signature = JSON.stringify(['add', activeBill.id, items]);
-    if (draftBillKey.current?.for !== signature) {
-      draftBillKey.current = { for: signature, value: newIdempotencyKey() };
-    }
-    setSavingBillDraft(true);
-    try {
-      const updated = await api.request('addPosBillItems', {
-        params: { storeId: store.storeId, orderId: activeBill.id },
-        body: { items },
-        idempotencyKey: draftBillKey.current.value,
-      });
-      draftBillKey.current = null;
+  const { activeUnitFor, add, tap, scanned, stepLine, added, setAdded, setSelectedUnits } = usePosSale({
+    products, setLines, priced, say, setScanNote, setQ,
+  });
+  const { saving: savingBillDraft, save: saveBillDraftAdditions } = useSaveBillDraft({
+    storeId: store.storeId,
+    activeBill,
+    lines: priced.lines,
+    onAdded: (updated) => {
       setBillDraftLines([]);
       setBillNotice(say(`Barang ditambahkan ke bill ${updated.buyerName} (#${updated.number}).`));
       bills.reload();
       catalog.reload();
-    } catch (failure) {
-      setBillNotice(billErrorMessage(failure));
-    } finally {
-      setSavingBillDraft(false);
-    }
-  }
-
-  function activeUnitFor(product: Product) {
-    const units = sellableUnits(product);
-    const chosenId = selectedUnits[product.id];
-    return units.find((u) => u.id === chosenId) ?? units.find((u) => u.isBase) ?? units[0];
-  }
-
-  function add(product: Product, unitId: string, quantity: string) {
-    const unit = product.units.find((u) => u.id === unitId)!;
-    setLines((current) => addToSale(current, product, unit, quantity));
-    setAdded({ name: product.name, at: Date.now() });
-  }
-
-  function tap(product: Product) {
-    const unit = activeUnitFor(product);
-    if (!unit) return;
-    add(product, unit.id, '1');
-  }
-
-  /** A scanned or typed barcode: the goods go in the sale, or the person is told there are none with that code. */
-  function scanned(code: string) {
-    const product = findByBarcode(products, code);
-    if (!product) { setScanNote(say(`Tidak ada barang dengan barcode ${code.trim()}.`)); return; }
-    const reason = unsellableReason(product);
-    if (reason) { setScanNote(`${product.name}: ${reason.toLocaleLowerCase('id')}.`); return; }
-    setScanNote(null);
-    setQ('');
-    tap(product);
-  }
-
-  function stepLine(target: PricedLine, direction: 'up' | 'down') {
-    const step = isWeighed(target.product, target.unit) ? '0.1' : '1';
-    const next = stepQuantity(target.line.quantity, direction, { step, min: '0', max: '999999' });
-    setLines(
-      priced.lines
-        .map((l) => (l === target ? { ...l.line, quantity: next } : l.line))
-        .filter((l) => /[1-9]/.test(l.quantity)),
-    );
-    if (direction === 'up') {
-      setAdded({ name: target.product.name, at: Date.now() });
-    }
-  }
-
+    },
+    onFailed: (failure) => setBillNotice(billErrorMessage(failure)),
+  });
 
   const selectBill = (billId: string | null) => {
     setActiveBillId(billId);
@@ -267,16 +200,14 @@ export function PosScreen() {
         title="Kasir"
         subtitle="Penjualan langsung di lapak"
         action={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
-            <LiveStoreClock storeName={store.name} />
-            <PosTabs
-              tab={tab}
-              openBillCount={openBills.length}
-              maxBills={maxBills}
-              todaySalesCount={todaySalesCount}
-              onTabChange={setTab}
-            />
-          </div>
+          <PosHeaderAction
+            storeName={store.name}
+            tab={tab}
+            openBillCount={openBills.length}
+            maxBills={maxBills}
+            todaySalesCount={todaySalesCount}
+            onTabChange={setTab}
+          />
         }
       />
 
@@ -323,68 +254,50 @@ export function PosScreen() {
         storeId={store.storeId}
         storeName={store.name}
         canVoid={store.permissions.includes('pesanan.batalkan')}
-        canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
+        canCredit={canCredit}
         lines={priced.lines}
         total={priced.total}
         onChange={(next) => { setLines(next); if (next.length === 0) setPaying(false); }}
         onDone={() => { setLines([]); setPaying(false); setAdded(null); catalog.reload(); }}
       />
 
-      <PosSaveToBillSheet
-        open={savingToBillOpen}
-        onOpenChange={setSavingToBillOpen}
+      <PosBillSheets
         storeId={store.storeId}
+        storeName={store.name}
+        canCredit={canCredit}
+        products={products}
         lines={priced.lines}
         total={priced.total}
         openBills={openBills}
         maxBills={maxBills}
-        onDone={(message) => {
+        savingToBillOpen={savingToBillOpen}
+        onSavingToBillOpenChange={setSavingToBillOpen}
+        billCatalogMode={billCatalogMode}
+        onBillCatalogModeChange={setBillCatalogMode}
+        selectedBill={selectedBill}
+        selectedBillOpen={selectedBillId !== null}
+        onSelectedBillIdChange={setSelectedBillId}
+        onSavedToBill={(message) => {
           setSavingToBillOpen(false);
           setLines([]);
           setAdded(null);
           setBillNotice(message);
-          bills.reload();
-          catalog.reload();
+          reloadBills();
         }}
-        onReloadBills={() => { bills.reload(); catalog.reload(); }}
-      />
-
-      <PosBillCatalogSheet
-        mode={billCatalogMode}
-        onClose={() => setBillCatalogMode(null)}
-        storeId={store.storeId}
-        products={products}
-        onSaved={(message, reopenBillId) => {
+        onBillCatalogSaved={(message, reopenBillId) => {
           setBillCatalogMode(null);
           setBillNotice(message);
-          bills.reload();
-          catalog.reload();
+          reloadBills();
           if (reopenBillId) setSelectedBillId(reopenBillId);
         }}
-        onReloadBills={() => { bills.reload(); catalog.reload(); }}
-      />
-
-      <PosBillDetail
-        bill={selectedBill}
-        open={selectedBillId !== null}
-        onOpenChange={(open) => { if (!open) setSelectedBillId(null); }}
-        storeId={store.storeId}
-        storeName={store.name}
-        canCredit={store.permissions.includes('bon.kelola') && canUse('customer_credit', storePlan(store))}
-        onAddItems={(bill) => {
-          setSelectedBillId(null);
-          setBillCatalogMode({ kind: 'add-to-bill', bill });
-        }}
-        onBillUpdated={() => { bills.reload(); catalog.reload(); }}
         onBillClosed={(message) => {
           setSelectedBillId(null);
           setActiveBillId(null);
           setBillDraftLines([]);
           setBillNotice(message);
-          bills.reload();
-          catalog.reload();
+          reloadBills();
         }}
-        onReloadBills={() => { bills.reload(); catalog.reload(); }}
+        onReload={reloadBills}
       />
     </main>
   );
