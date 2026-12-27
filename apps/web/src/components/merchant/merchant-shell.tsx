@@ -10,6 +10,7 @@ import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { api, isLoginRequired, type ResponseOf } from '@/lib/api';
 import { forgetSignedIn } from '@/lib/signed-in';
+import { visibleNavItems } from '@/lib/merchant/nav-access';
 import { isServiceStore } from '@/lib/terms';
 import { MerchantSessionContext } from './merchant-store';
 import { MerchantSidebar, PRIMARY_ITEMS, QUICK_LINKS } from './merchant-sidebar';
@@ -93,6 +94,9 @@ export function MerchantShell({
   let activeStoreId: string | null = null;
   try { activeStoreId = typeof window !== 'undefined' ? window.localStorage.getItem('bk_lapak') : null; } catch { /* ignore */ }
   const activeStore = me?.stores.find((s) => s.storeId === activeStoreId) ?? me?.stores[0];
+  // Until /me is back everything shows (the owner is the common case); then entries this person cannot use go away.
+  const permissions = activeStore?.permissions;
+  const menuItems = permissions ? visibleNavItems(primaryItems, permissions) : primaryItems;
   const userName = me?.user.name ?? 'Akun Pedagang';
   const userInitial = userName.trim().charAt(0).toUpperCase() || 'P';
   const roleLabel = activeStore?.role === 'pemilik' ? 'Pemilik' : activeStore?.role === 'karyawan' ? 'Karyawan' : 'Pedagang';
@@ -116,7 +120,7 @@ export function MerchantShell({
   }
 
   const sidebarContent = (onNavigate?: () => void) => (
-    <MerchantSidebar pathname={pathname} primaryItems={primaryItems} onNavigate={onNavigate} />
+    <MerchantSidebar pathname={pathname} primaryItems={menuItems} permissions={permissions} onNavigate={onNavigate} />
   );
 
 
@@ -238,7 +242,7 @@ export function MerchantShell({
       {/* Mobile & Tablet BottomNav */}
       {showChrome && (
         <div className="lg:hidden">
-          <BottomNav items={primaryItems} />
+          <BottomNav items={menuItems} />
         </div>
       )}
 

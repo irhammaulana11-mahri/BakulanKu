@@ -2,8 +2,10 @@
 
 import { BookOpen, Calculator, ClipboardCheck, ClipboardList, LayoutDashboard, Menu, Package, PackageSearch, ReceiptText, Scale, ShoppingBag, Truck, User, Wallet } from 'lucide-react';
 import Link from 'next/link';
+import type { Permission } from '@bakulanku/shared';
 import { type NavItem } from '@/components/bottom-nav';
 import { BrandLogo } from '@/components/brand-logo';
+import { visibleNavItems } from '@/lib/merchant/nav-access';
 
 export const PRIMARY_ITEMS: NavItem[] = [
   { href: '/pedagang/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -27,9 +29,11 @@ export const QUICK_LINKS = [
 
 
 /** The espresso sidebar: brand, primary menu and quick links; shown on desktop and inside the mobile drawer. */
-export function MerchantSidebar({ pathname, primaryItems, onNavigate }: {
+export function MerchantSidebar({ pathname, primaryItems, permissions, onNavigate }: {
   pathname: string;
   primaryItems: NavItem[];
+  /** What the signed-in person may do; the shortcuts they cannot use are left out. Unknown yet: all of them show. */
+  permissions?: readonly Permission[];
   onNavigate?: () => void;
 }) {
   return (
@@ -79,7 +83,7 @@ export function MerchantSidebar({ pathname, primaryItems, onNavigate }: {
         Submenu &amp; Pintasan
       </p>
       <nav aria-label="Submenu pedagang" className="flex flex-col gap-1">
-        {QUICK_LINKS.map(({ href, label, icon: Icon }) => {
+        {(permissions ? visibleNavItems(QUICK_LINKS, permissions) : QUICK_LINKS).map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
