@@ -1,26 +1,14 @@
 'use client';
 
-import { sumRupiah, formatRupiah, type Quantity } from '@bakulanku/shared';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { sumRupiah, type Quantity } from '@bakulanku/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { FormError } from '@/components/form-error';
-import { Button } from '@/components/ui/button';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
-import { api, errorMessage, newIdempotencyKey, type ResponseOf } from '@/lib/api';
+import { api, newIdempotencyKey, type ResponseOf } from '@/lib/api';
 import type { CartSummary, HydratedCartLine } from '@/lib/buyer/cart';
-import { buildOrderStatusHref } from '@/lib/buyer/order-status';
-import {
-  buildCreateOrderBody,
-  EMPTY_FORM,
-  previewDeliveryFee,
-  validateCheckout,
-  type CheckoutErrors,
-  type CheckoutFormValues,
-  type PublicStore,
-} from '@/lib/buyer/catalog';
+import { buildCreateOrderBody, EMPTY_FORM, previewDeliveryFee, validateCheckout, type CheckoutErrors, type CheckoutFormValues, type PublicStore } from '@/lib/buyer/catalog';
 import { wordsFor } from '@/lib/terms';
 import { useHydrated } from '@/lib/use-hydrated';
+import { CartSheetFooter } from './cart-sheet-footer';
 import { CartSheetCartStep } from './cart-sheet-cart-step';
 import { CartSheetCheckoutForm } from './cart-sheet-checkout-form';
 import { CartSheetDoneStep } from './cart-sheet-done-step';
@@ -196,74 +184,26 @@ export function CartSheet({
       title={title}
       subtitle={subtitle}
       footer={
-        step === 'cart' ? (
-          <div className="w-full space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-muted-foreground">
-                {summary.hasWeighedItems ? 'Perkiraan total' : 'Total belanja'}
-              </span>
-              <span className="text-lg font-extrabold tabular-nums text-primary-strong">
-                {formatRupiah(summary.estimatedTotal)}
-              </span>
-            </div>
-            {submitError ? <FormError message={errorMessage(submitError)} /> : null}
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              loading={submitting}
-              disabled={!canCheckout}
-              onClick={() => {
-                if (addTo) { void sendAddOn(); return; }
-                idempotencyKeyRef.current = null;
-                setSubmitError(null);
-                setErrors({});
-                setStep('checkout');
-              }}
-            >
-              {addTo ? `Tambahkan ke pesanan ${addTo.code}` : 'Lanjut isi data pemesan'}
-            </Button>
-          </div>
-        ) : step === 'checkout' ? (
-          <div className="grid w-full grid-cols-2 gap-2.5">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={submitting}
-              onClick={() => setStep('cart')}
-              className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface"
-            >
-              <ArrowLeft aria-hidden className="size-4" />
-              Kembali
-            </Button>
-            <Button
-              type="submit"
-              form="buyer-checkout-form"
-              loading={submitting}
-              disabled={!hydrated || !canCheckout || outOfRange}
-            >
-              Kirim pesanan
-            </Button>
-          </div>
-        ) : (
-          <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => handleClose(false)}
-              className="border border-border bg-card text-foreground hover:bg-surface"
-            >
-              Kembali ke toko
-            </Button>
-            {createdOrder && (
-              <Button asChild>
-                <Link href={buildOrderStatusHref(createdOrder.order.id, createdOrder.trackingToken)}>
-                  Lihat status pesanan
-                </Link>
-              </Button>
-            )}
-          </div>
-        )
+        <CartSheetFooter
+          step={step}
+          summary={summary}
+          submitError={submitError}
+          submitting={submitting}
+          canCheckout={canCheckout}
+          addTo={addTo}
+          hydrated={hydrated}
+          outOfRange={outOfRange}
+          createdOrder={createdOrder}
+          onContinue={() => {
+            if (addTo) { void sendAddOn(); return; }
+            idempotencyKeyRef.current = null;
+            setSubmitError(null);
+            setErrors({});
+            setStep('checkout');
+          }}
+          onBack={() => setStep('cart')}
+          onClose={() => handleClose(false)}
+        />
       }
     >
       {step === 'cart' && (
