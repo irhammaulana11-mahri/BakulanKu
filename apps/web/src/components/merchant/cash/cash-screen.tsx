@@ -2,8 +2,8 @@
 
 import { formatRupiah } from '@bakulanku/shared';
 import { BookOpen, Plus, Receipt } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { TablePagination, useClientPagination } from '@/components/admin/table-pagination';
+import { useState } from 'react';
+import { TablePagination } from '@/components/admin/table-pagination';
 import { useWide } from '@/components/admin/use-wide';
 import { ErrorBlock } from '@/components/error-block';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
@@ -12,16 +12,8 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { ApiError, api } from '@/lib/api';
-import {
-  CASH_SOURCE_LABELS,
-  expenseCategoryLabel,
-  reversedEntryIds,
-  todayIsoDate,
-  type CashEntry,
-  type CashSummary,
-  type Expense,
-} from '@/lib/merchant/cash';
-import { useLoad } from '@/lib/use-load';
+import { CASH_SOURCE_LABELS, expenseCategoryLabel, todayIsoDate, type CashEntry, type Expense } from '@/lib/merchant/cash';
+import { useCashDay } from './use-cash-day';
 import { CashEntryCards, CashEntryTable } from './cash-entry-list';
 import { CashExpenseCards, CashExpenseTable } from './cash-expense-list';
 import { CashSubnav } from './cash-subnav';
@@ -29,15 +21,6 @@ import { CashSummaryCards } from './cash-summary-cards';
 import { CashToolbar, type CashTab } from './cash-toolbar';
 import { ExpenseSheet } from './expense-sheet';
 import { ReasonSheet } from './reason-sheet';
-
-interface LoadedCashDay {
-  key: string;
-  summary: CashSummary | null;
-  entries: CashEntry[];
-  entriesCursor: string | null;
-  expenses: Expense[];
-  expensesCursor: string | null;
-}
 
 export function CashScreen() {
   const { store } = useMerchantStore();
@@ -50,72 +33,16 @@ export function CashScreen() {
   const [preferredTab, setPreferredTab] = useState<CashTab>('kas');
   const activeTab: CashTab = canSeeCash && (preferredTab === 'kas' || !canRecordExpense) ? 'kas' : 'pengeluaran';
 
-  const loadKey = canSeeCash || canRecordExpense ? `${store.storeId}:${date}:${canSeeCash}:${canRecordExpense}` : null;
-  const loaded = useLoad<LoadedCashDay>(
-    async (signal) => {
-      const [summaryRes, entriesRes, expensesRes] = await Promise.all([
-        canSeeCash
-          ? api.request('getCashSummary', { params: { storeId: store.storeId }, query: { date }, signal })
-          : Promise.resolve(null),
-        canSeeCash
-          ? api.request('listCashEntries', {
-              params: { storeId: store.storeId },
-              query: { from: date, to: date, limit: 100 },
-              signal,
-            })
-          : Promise.resolve(null),
-        canRecordExpense
-          ? api.request('listExpenses', {
-              params: { storeId: store.storeId },
-              query: { from: date, to: date, limit: 100 },
-              signal,
-            })
-          : Promise.resolve(null),
-      ]);
-      return {
-        key: loadKey!,
-        summary: summaryRes,
-        entries: entriesRes?.items ?? [],
-        entriesCursor: entriesRes?.nextCursor ?? null,
-        expenses: expensesRes?.items ?? [],
-        expensesCursor: expensesRes?.nextCursor ?? null,
-      };
-    },
-    loadKey,
-  );
-
-  const [extraEntries, setExtraEntries] = useState<CashEntry[]>([]);
-  const [extraEntriesCursor, setExtraEntriesCursor] = useState<string | null | undefined>(undefined);
-  const [loadingMoreEntries, setLoadingMoreEntries] = useState(false);
-
-  const [extraExpenses, setExtraExpenses] = useState<Expense[]>([]);
-  const [extraExpensesCursor, setExtraExpensesCursor] = useState<string | null | undefined>(undefined);
-  const [loadingMoreExpenses, setLoadingMoreExpenses] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<unknown>(null);
+  const {
+    loaded, currentData, summary, entries, expenses, entriesCursor, expensesCursor, reversedIds, pagedEntries, pagedExpenses,
+    loadingMoreEntries, loadingMoreExpenses, loadMoreError, handleLoadMoreEntries, handleLoadMoreExpenses,
+  } = useCashDay({ storeId: store.storeId, date, canSeeCash, canRecordExpense });
 
   const wide = useWide();
   const [expenseSheetOpen, setExpenseSheetOpen] = useState(false);
   const [reversingEntry, setReversingEntry] = useState<CashEntry | null>(null);
   const [voidingExpense, setVoidingExpense] = useState<Expense | null>(null);
   const [notice, setNotice] = useState('');
-
-  useEffect(() => {
-    setExtraEntries([]);
-    setExtraEntriesCursor(undefined);
-    setExtraExpenses([]);
-    setExtraExpensesCursor(undefined);
-    setLoadMoreError(null);
-  }, [loaded.data, date]);
-
-  const currentData = loaded.data?.key === loadKey ? loaded.data : undefined;
-  const summary = currentData?.summary ?? null;
-  const entries = useMemo(() => (currentData ? [...currentData.entries, ...extraEntries] : []), [currentData, extraEntries]);
-  const expenses = useMemo(() => (currentData ? [...currentData.expenses, ...extraExpenses] : []), [currentData, extraExpenses]);
-  const entriesCursor = extraEntriesCursor === undefined ? (currentData?.entriesCursor ?? null) : extraEntriesCursor;
-  const expensesCursor = extraExpensesCursor === undefined ? (currentData?.expensesCursor ?? null) : extraExpensesCursor;
-  const reversedIds = useMemo(() => reversedEntryIds(entries), [entries]);
-  const pagedEntries = useClientPagination(entries, 10);
-  const pagedExpenses = useClientPagination(expenses, 10);
 
   if (!canSeeCash && !canRecordExpense) {
     return (
@@ -128,42 +55,6 @@ export function CashScreen() {
         />
       </main>
     );
-  }
-
-  async function handleLoadMoreEntries() {
-    if (!entriesCursor || loadingMoreEntries) return;
-    setLoadingMoreEntries(true);
-    setLoadMoreError(null);
-    try {
-      const page = await api.request('listCashEntries', {
-        params: { storeId: store.storeId },
-        query: { from: date, to: date, limit: 100, cursor: entriesCursor },
-      });
-      setExtraEntries((prev) => [...prev, ...page.items]);
-      setExtraEntriesCursor(page.nextCursor);
-    } catch (error) {
-      setLoadMoreError(error);
-    } finally {
-      setLoadingMoreEntries(false);
-    }
-  }
-
-  async function handleLoadMoreExpenses() {
-    if (!expensesCursor || loadingMoreExpenses) return;
-    setLoadingMoreExpenses(true);
-    setLoadMoreError(null);
-    try {
-      const page = await api.request('listExpenses', {
-        params: { storeId: store.storeId },
-        query: { from: date, to: date, limit: 100, cursor: expensesCursor },
-      });
-      setExtraExpenses((prev) => [...prev, ...page.items]);
-      setExtraExpensesCursor(page.nextCursor);
-    } catch (error) {
-      setLoadMoreError(error);
-    } finally {
-      setLoadingMoreExpenses(false);
-    }
   }
 
   const tabItems = [
