@@ -21,6 +21,8 @@ function routes(overrides: Routes = {}): Routes {
     [`GET ${storePath('/settings')}`]: () => SETTINGS,
     [`GET ${storePath('/bank-account')}`]: () => apiSchema.bankAccount.parse({ configured: false, bankName: null, accountNumberMasked: null, accountHolder: null, updatedAt: null }),
     [`GET ${storePath('/orders')}`]: () => ({ items: [], nextCursor: null }),
+    // A store's own WhatsApp session is a Juragan feature.
+    'GET /v1/me': () => me({ plan: 'juragan' }),
     ...overrides,
   });
 }
@@ -153,7 +155,7 @@ test('releasing asks first, then goes back to BakulanKu\'s own WhatsApp', async 
 
 test('shows the session but no way to change it to someone without the change permission, and nothing to staff', async ({ page }) => {
   await mockApi(page, routes({
-    'GET /v1/me': () => me({ permissions: ['pesanan.lihat', 'produk.lihat', 'toko.pengaturan'] }),
+    'GET /v1/me': () => me({ plan: 'juragan', permissions: ['pesanan.lihat', 'produk.lihat', 'toko.pengaturan'] }),
     [`GET ${URL()}`]: () => reply(CONNECTED),
   }));
   await openWaTab(page);
@@ -163,6 +165,26 @@ test('shows the session but no way to change it to someone without the change pe
   await expect(section(page).getByRole('button', { name: 'Ganti sesi' })).toHaveCount(0);
   await expect(section(page).getByRole('button', { name: 'Lepas sesi' })).toHaveCount(0);
 
+});
+
+test('a Pedagang store is told this is Juragan and has nothing to set', async ({ page }) => {
+  await mockApi(page, routes({ 'GET /v1/me': () => me({ plan: 'pedagang' }), [`GET ${URL()}`]: () => reply(NONE) }));
+  await openWaTab(page);
+  await expect(section(page).getByText('WhatsApp lapak sendiri')).toBeVisible();
+  await expect(section(page).getByText(/paket Juragan/)).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Pasang WhatsApp lapak' })).toHaveCount(0);
+  expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
+  await checkA11y(page);
+});
+
+test('a store that left Juragan with a session set can still release it, but not change or test it', async ({ page }) => {
+  await mockApi(page, routes({ 'GET /v1/me': () => me({ plan: 'pedagang' }), [`GET ${URL()}`]: () => reply(CONNECTED) }));
+  await openWaTab(page);
+  await expect(section(page).getByText('lapak_bu-sri')).toBeVisible();
+  await expect(section(page).getByText(/paket Juragan/)).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Lepas sesi' })).toBeVisible();
+  await expect(section(page).getByRole('button', { name: 'Ganti sesi' })).toHaveCount(0);
+  await expect(section(page).getByRole('button', { name: 'Uji kirim ke nomor saya' })).toHaveCount(0);
 });
 
 test('staff do not see the section at all, and the app does not ask for it', async ({ page }) => {

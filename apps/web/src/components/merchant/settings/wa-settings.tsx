@@ -1,5 +1,6 @@
 'use client';
 
+import { canUse } from '@bakulanku/shared';
 import { MessageSquare, Send, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
@@ -10,15 +11,18 @@ import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage } from '@/lib/api';
+import { storePlan } from '@/lib/merchant/access';
 import { testFinished, WA_STATUS_LABEL, type WaSettings } from '@/lib/store/wa-settings';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore } from '../merchant-store';
+import { UpgradeHint } from '../upgrade-hint';
 import { POLL_MS, POLL_TRIES, type Test } from './wa-settings-shared';
 import { Editor } from './wa-settings-editor';
 import { WaStatusDetails } from './wa-settings-status-details';
 import { WaTestResult } from './wa-settings-test-result';
 
-function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest: boolean; canChange: boolean }) {
+/** `canSet`: pasang or replace the session, which the plan gives; `canChange`: the permission, which also covers letting go of it. */
+function Summary({ initial, canTest, canSet, canChange }: { initial: WaSettings; canTest: boolean; canSet: boolean; canChange: boolean }) {
   const { store } = useMerchantStore();
   const [data, setData] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -86,7 +90,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
     setReleasing(false);
   }
 
-  if (editing && canChange) {
+  if (editing && canSet) {
     const close = () => { leftEditor.current = true; setEditing(false); };
     return (
       <Editor
@@ -135,7 +139,7 @@ function Summary({ initial, canTest, canChange }: { initial: WaSettings; canTest
               Uji kirim ke nomor saya
             </Button>
           )}
-          {canChange && (
+          {canSet && (
             <Button
               type="button"
               variant={data.configured ? 'outline' : 'default'}
@@ -190,7 +194,28 @@ export function WaSettingsSection() {
   const { store } = useMerchantStore();
   const settings = useLoad((signal) => api.request('getWaSettings', { params: { storeId: store.storeId }, signal }), store.storeId);
   if (settings.data) {
-    return <Summary key={store.storeId} initial={settings.data} canTest={store.permissions.includes('toko.pengaturan')} canChange={store.permissions.includes('wa.ubah')} />;
+    // Juragan only. A store that left Juragan keeps what it set: it is told so, and can still let go of it.
+    const planAllowed = canUse('multi_stall', storePlan(store));
+    const hint = (
+      <UpgradeHint feature="multi_stall" title="WhatsApp lapak sendiri">
+        {settings.data.configured
+          ? 'Sesi ini masih dipakai, tapi tidak bisa diganti atau diuji di paket Anda. Anda tetap bisa melepasnya.'
+          : 'Pesan lapak ini dikirim lewat WhatsApp BakulanKu.'}
+      </UpgradeHint>
+    );
+    if (!planAllowed && !settings.data.configured) return hint;
+    return (
+      <div className="space-y-4">
+        {!planAllowed && hint}
+        <Summary
+          key={store.storeId}
+          initial={settings.data}
+          canTest={planAllowed && store.permissions.includes('toko.pengaturan')}
+          canSet={planAllowed && store.permissions.includes('wa.ubah')}
+          canChange={store.permissions.includes('wa.ubah')}
+        />
+      </div>
+    );
   }
   if (settings.error) return <ErrorBlock error={settings.error} onRetry={settings.reload} retrying={settings.loading} />;
   return <StatusBlock kind="loading" title="Memuat WhatsApp lapak…" />;

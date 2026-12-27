@@ -23,17 +23,41 @@ beforeAll(async () => {
   // test client would trip it.
   h = await createHarness({ waSeal: { publicKey: keys.publicKey, version: 1 }, routes: contract.map(({ rateLimit: _limit, ...route }) => route) });
   bare = await createHarness();
-  A = await h.store('wa-a');
-  B = await h.store('wa-b');
+  A = await juragan(h, 'wa-a');
+  B = await juragan(h, 'wa-b');
 });
 afterAll(async () => { await h?.close(); await bare?.close(); });
 
 const put = (payload: object, store = A, target = A) => h.request('PUT', U(target.storeId), store.cookie, payload);
 const get = (store = A, target = A) => h.request('GET', U(target.storeId), store.cookie);
 const del = (store = A, target = A) => h.request('DELETE', U(target.storeId), store.cookie);
+// The stores of this suite are Juragan: a store's own WhatsApp session is a Juragan feature (PO decision, 27 Des 2026).
+async function juragan(harness: Harness, slug: string) {
+  const store = await harness.store(slug);
+  await harness.t.owner.db.update(harness.s.subscriptions).set({ plan: 'juragan' }).where(eq(harness.s.subscriptions.storeId, store.storeId));
+  return store;
+}
 const row = async (store = A) => (await h.t.owner.db.select().from(h.s.storeWaSettings).where(eq(h.s.storeWaSettings.storeId, store.storeId)))[0];
 const audits = (store = A) => h.t.owner.db.select().from(h.s.auditLogs)
   .where(and(eq(h.s.auditLogs.storeId, store.storeId), eq(h.s.auditLogs.category, 'pengaturan')));
+
+describe('the plan', () => {
+  it('keeps the session to Juragan: a Pedagang store can read its settings and release a session, but not set or test one', async () => {
+    const P = await h.store('wa-plan');
+    expect((await get(P, P)).statusCode).toBe(200);
+    const set = await put(body, P, P);
+    expect(set.statusCode).toBe(403);
+    expect(set.json().error.code).toBe('fitur_paket');
+    expect(await row(P)).toBeUndefined();
+    expect((await h.request('POST', `${U(P.storeId)}/test`, P.cookie)).json().error.code).toBe('fitur_paket');
+    // A store that had one before it left Juragan can still let go of it.
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'juragan' }).where(eq(h.s.subscriptions.storeId, P.storeId));
+    expect((await put(body, P, P)).statusCode).toBe(200);
+    await h.t.owner.db.update(h.s.subscriptions).set({ plan: 'pedagang' }).where(eq(h.s.subscriptions.storeId, P.storeId));
+    expect((await del(P, P)).statusCode).toBe(200);
+    expect(await row(P)).toBeUndefined();
+  });
+});
 
 describe('GET', () => {
   it('says nothing is set for a store that has not set a session', async () => {
@@ -65,7 +89,7 @@ describe('PUT', () => {
   });
 
   it('starts over at untested when the session is changed, even if it had been tested', async () => {
-    const C = await h.store('wa-c');
+    const C = await juragan(h, 'wa-c');
     await put(body, C, C);
     const stamp = (await row(C))!.updatedAt;
     await h.t.worker.pool.query("select wa_toko_tandai($1, 'terhubung', $2)", [C.storeId, stamp]);
@@ -75,7 +99,7 @@ describe('PUT', () => {
   });
 
   it('is refused with 503 on a server that has no sealing key, and stores nothing', async () => {
-    const C = await bare.store('wa-d');
+    const C = await juragan(bare, 'wa-d');
     const res = await bare.request('PUT', U(C.storeId), C.cookie, body);
     expect(res.statusCode).toBe(503);
     expect(res.json().error.code).toBe('wa_lapak_belum_aktif');
@@ -91,7 +115,7 @@ describe('PUT', () => {
     ['an address on the machine itself', { ...body, baseUrl: 'https://localhost/x' }],
     ['no key', { sessionId: 'abc' }],
   ])('refuses %s and changes nothing', async (_name, payload) => {
-    const C = await h.store(`wa-bad-${++n}`);
+    const C = await juragan(h, `wa-bad-${++n}`);
     const res = await put(payload, C, C);
     expect(res.statusCode).toBe(400);
     expect(await row(C)).toBeUndefined();
@@ -99,7 +123,7 @@ describe('PUT', () => {
 
   it('keeps one row when two changes arrive together, and the audit says which was the first time', async () => {
     for (let round = 0; round < 3; round++) {
-      const C = await h.store(`wa-race-${round}`);
+      const C = await juragan(h, `wa-race-${round}`);
       const results = await Promise.all([put({ ...body, sessionId: 'sesi-1' }, C, C), put({ ...body, sessionId: 'sesi-2' }, C, C)]);
       expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
       expect(await h.t.owner.db.select().from(h.s.storeWaSettings).where(eq(h.s.storeWaSettings.storeId, C.storeId))).toHaveLength(1);
@@ -111,7 +135,7 @@ describe('PUT', () => {
 
 describe('a change is a sensitive action (rule 4)', () => {
   it('is audited without the key, a session id or an earlier value', async () => {
-    const C = await h.store('wa-e');
+    const C = await juragan(h, 'wa-e');
     await put({ sessionId: 'rahasia-sesi-xyz', apiKey: KEY }, C, C);
     const entry = (await audits(C)).find((a) => a.action === 'wa.dipasang')!;
     expect(entry).toMatchObject({ category: 'pengaturan', result: 'berhasil', objectType: 'wa_toko', actorUserId: C.owner.id, actorRole: 'pemilik' });
@@ -121,7 +145,7 @@ describe('a change is a sensitive action (rule 4)', () => {
   });
 
   it('asks for the WhatsApp code first: without it nothing changes and there is no success row', async () => {
-    const C = await h.store('wa-f');
+    const C = await juragan(h, 'wa-f');
     const unconfirmed = `__Host-bk_session=${(await createSession(h.t.app.db, C.owner.id, h.clock.now)).token}`;
     for (const method of ['PUT', 'DELETE'] as const) {
       const res = await h.app.inject({ method, url: U(C.storeId), payload: method === 'PUT' ? body : undefined, headers: { cookie: unconfirmed, origin: WEB } });
@@ -133,7 +157,7 @@ describe('a change is a sensitive action (rule 4)', () => {
   });
 
   it('refuses an employee, even with a forged grant, and records the attempt as refused under pengaturan', async () => {
-    const C = await h.store('wa-g');
+    const C = await juragan(h, 'wa-g');
     await put(body, C, C);
     const staff = await h.member(C.storeId, 'karyawan', { 'wa.ubah': true, 'toko.pengaturan': true });
     const before = await row(C);
@@ -154,7 +178,7 @@ describe('a change is a sensitive action (rule 4)', () => {
   });
 
   it('does not end the owner\'s other sessions', async () => {
-    const C = await h.store('wa-h');
+    const C = await juragan(h, 'wa-h');
     const other = (await createSession(h.t.app.db, C.owner.id, h.clock.now)).token;
     await put(body, C, C);
     await del(C, C);
@@ -165,7 +189,7 @@ describe('a change is a sensitive action (rule 4)', () => {
 
 describe('DELETE', () => {
   it('releases the session, audits it, and answers as if none were set', async () => {
-    const C = await h.store('wa-i');
+    const C = await juragan(h, 'wa-i');
     await put(body, C, C);
     const res = await del(C, C);
     expect(res.statusCode).toBe(200);
@@ -175,7 +199,7 @@ describe('DELETE', () => {
   });
 
   it('answers the same when nothing is set, and writes no audit row', async () => {
-    const C = await h.store('wa-j');
+    const C = await juragan(h, 'wa-j');
     expect((await del(C, C)).statusCode).toBe(200);
     expect(await audits(C)).toEqual([]);
   });
@@ -185,7 +209,7 @@ describe('POST test', () => {
   const test = (store = A, target = A) => h.request('POST', `${U(target.storeId)}/test`, store.cookie);
 
   it('queues one test for the store, to the signed-in owner\'s own number, and answers 202', async () => {
-    const C = await h.store('wa-t1');
+    const C = await juragan(h, 'wa-t1');
     await put(body, C, C);
     h.waTests.length = 0;
     const res = await test(C, C);
@@ -195,7 +219,7 @@ describe('POST test', () => {
   });
 
   it('takes no number from the request: a body naming one changes nothing', async () => {
-    const C = await h.store('wa-t2');
+    const C = await juragan(h, 'wa-t2');
     await put(body, C, C);
     h.waTests.length = 0;
     await h.request('POST', `${U(C.storeId)}/test`, C.cookie, { to: '+6281999999999' });
@@ -203,7 +227,7 @@ describe('POST test', () => {
   });
 
   it('asks the owner to set a session first, and queues nothing', async () => {
-    const C = await h.store('wa-t3');
+    const C = await juragan(h, 'wa-t3');
     h.waTests.length = 0;
     const res = await test(C, C);
     expect(res.statusCode).toBe(409);
@@ -212,8 +236,8 @@ describe('POST test', () => {
   });
 
   it('allows one test a minute per store, and another store is not held back', async () => {
-    const C = await h.store('wa-t4');
-    const D = await h.store('wa-t5');
+    const C = await juragan(h, 'wa-t4');
+    const D = await juragan(h, 'wa-t5');
     await put(body, C, C);
     await put(body, D, D);
     h.waTests.length = 0;
@@ -228,7 +252,7 @@ describe('POST test', () => {
   });
 
   it('is refused to an employee and cannot reach another store', async () => {
-    const C = await h.store('wa-t6');
+    const C = await juragan(h, 'wa-t6');
     await put(body, C, C);
     const staff = await h.member(C.storeId, 'karyawan', { 'toko.pengaturan': true });
     h.waTests.length = 0;
@@ -240,7 +264,7 @@ describe('POST test', () => {
   it('answers 503 on a server with no test queue', async () => {
     const bare2 = await createHarness({ waSeal: { publicKey: keys.publicKey, version: 1 }, waTest: false });
     try {
-      const C = await bare2.store('wa-t7');
+      const C = await juragan(bare2, 'wa-t7');
       expect((await bare2.request('POST', `${U(C.storeId)}/test`, C.cookie)).statusCode).toBe(503);
     } finally {
       await bare2.close();
@@ -250,7 +274,7 @@ describe('POST test', () => {
 
 describe('a session on Fonnte or WatZap', () => {
   it('keeps a Fonnte session without a session id', async () => {
-    const C = await h.store('wa-fonnte');
+    const C = await juragan(h, 'wa-fonnte');
     const res = await put({ provider: 'fonnte', apiKey: KEY }, C, C);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ configured: true, provider: 'fonnte', sessionId: null, baseUrl: null });
@@ -259,7 +283,7 @@ describe('a session on Fonnte or WatZap', () => {
   });
 
   it('keeps a WatZap session only with its number key, and seals the account key', async () => {
-    const C = await h.store('wa-watzap');
+    const C = await juragan(h, 'wa-watzap');
     expect((await put({ provider: 'watzap', apiKey: KEY }, C, C)).statusCode).toBe(400);
     const res = await put({ provider: 'watzap', apiKey: KEY, sessionId: 'NUMBERKEY1' }, C, C);
     expect(res.statusCode).toBe(200);
@@ -274,7 +298,7 @@ describe('a session on StarSender, or on an address of the owner\'s own', () => 
   const star = { provider: 'starsender', apiKey: KEY };
 
   it('keeps a StarSender session without a session id, with the key sealed and nothing secret in the settings', async () => {
-    const C = await h.store('wa-star');
+    const C = await juragan(h, 'wa-star');
     const res = await put({ ...star, baseUrl: 'https://api.starsender.online/api', timeoutMs: 20000 }, C, C);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ configured: true, provider: 'starsender', sessionId: null, baseUrl: 'https://api.starsender.online/api', timeoutMs: 20000, status: 'belum_diuji', testedAt: null });
@@ -286,13 +310,13 @@ describe('a session on StarSender, or on an address of the owner\'s own', () => 
   });
 
   it('answers with no address when none was given', async () => {
-    const C = await h.store('wa-star2');
+    const C = await juragan(h, 'wa-star2');
     expect((await put(star, C, C)).json()).toMatchObject({ provider: 'starsender', baseUrl: null, timeoutMs: null });
     expect((await row(C))!.config).toEqual({});
   });
 
   it('starts over at untested when the gateway or the address changes, even if it had been tested', async () => {
-    const C = await h.store('wa-star3');
+    const C = await juragan(h, 'wa-star3');
     await put(star, C, C);
     await h.t.worker.pool.query("select wa_toko_tandai($1, 'terhubung', $2)", [C.storeId, (await row(C))!.updatedAt]);
     expect((await get(C, C)).json().status).toBe('terhubung');
@@ -318,13 +342,13 @@ describe('a session on StarSender, or on an address of the owner\'s own', () => 
     ['a time limit that is too long', { ...star, timeoutMs: 600000 }],
     ['a field the request does not have', { ...star, config: { apiKey: KEY } }],
   ])('refuses %s and stores nothing', async (_name, payload) => {
-    const C = await h.store(`wa-bad-${++n}`);
+    const C = await juragan(h, `wa-bad-${++n}`);
     expect((await put(payload, C, C)).statusCode).toBe(400);
     expect(await row(C)).toBeUndefined();
   });
 
   it('audits the gateway and whether an own address was given, never the address or the key', async () => {
-    const C = await h.store('wa-star4');
+    const C = await juragan(h, 'wa-star4');
     await put({ ...star, baseUrl: 'https://api.rahasia-host.example/api' }, C, C);
     const entry = (await audits(C)).find((a) => a.action === 'wa.dipasang')!;
     expect(entry.detail).toEqual({ firstTime: true, keyVersion: 1, provider: 'starsender', ownAddress: true });

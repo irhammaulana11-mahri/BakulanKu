@@ -65783,11 +65783,11 @@
         }
       },
       "put": {
-        "summary": "Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji",
+        "summary": "Pasang atau ganti sesi WhatsApp lapak (paket Juragan). Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji",
         "tags": [
           "Pengaturan toko"
         ],
-        "description": "Izin: `wa.ubah`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`).",
+        "description": "Izin: `wa.ubah`. Aksi sensitif: tanpa konfirmasi kode WhatsApp yang masih segar dijawab `403 reauth_required` (lihat `/auth/reauth/*`). Fitur paket: `multi_stall`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -66577,11 +66577,11 @@
     },
     "/v1/merchant/stores/{storeId}/wa-settings/test": {
       "post": {
-        "summary": "Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya",
+        "summary": "Kirim satu pesan uji ke nomor pemilik lewat sesi lapak (paket Juragan). Berjalan di worker: jawab 202, lalu baca statusnya",
         "tags": [
           "Pengaturan toko"
         ],
-        "description": "Izin: `toko.pengaturan`.",
+        "description": "Izin: `toko.pengaturan`. Fitur paket: `multi_stall`.",
         "parameters": [
           {
             "schema": {

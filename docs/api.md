@@ -179,9 +179,9 @@
 | `PUT /v1/merchant/stores/{storeId}/qris` | Simpan QRIS statis toko. Aksi sensitif: autentikasi ulang dan diaudit. Kode dinamis atau bernominal ditolak | `rekening.ubah` |
 | `DELETE /v1/merchant/stores/{storeId}/qris` | Hapus QRIS toko (aksi sensitif, diaudit). Ditolak (409) bila masih ada pesanan bayar di muka yang belum selesai, atau pengiriman menyala dan toko belum punya rekening | `rekening.ubah` |
 | `GET /v1/merchant/stores/{storeId}/wa-settings` | WhatsApp lapak: sesi sendiri dan hasil uji terakhir (kunci tidak pernah ditampilkan) | `toko.pengaturan` |
-| `PUT /v1/merchant/stores/{storeId}/wa-settings` | Pasang atau ganti sesi WhatsApp lapak. Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji | `wa.ubah` |
+| `PUT /v1/merchant/stores/{storeId}/wa-settings` | Pasang atau ganti sesi WhatsApp lapak (paket Juragan). Aksi sensitif: wajib kode WhatsApp dan diaudit. Status kembali ke belum_diuji | `wa.ubah` |
 | `DELETE /v1/merchant/stores/{storeId}/wa-settings` | Lepas sesi WhatsApp lapak (pesan kembali lewat sesi platform). Aksi sensitif: wajib kode WhatsApp dan diaudit | `wa.ubah` |
-| `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak. Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
+| `POST /v1/merchant/stores/{storeId}/wa-settings/test` | Kirim satu pesan uji ke nomor pemilik lewat sesi lapak (paket Juragan). Berjalan di worker: jawab 202, lalu baca statusnya | `toko.pengaturan` |
 | `GET /v1/merchant/stores/{storeId}/billing` | Paket, tagihan, dan rekening tujuan transfer (hanya saat ada tagihan belum dibayar) | `langganan.kelola` |
 | `GET /v1/merchant/stores/{storeId}/billing/requests` | Permohonan paket, harga yang bisa dipilih, dan rekening tujuan transfer | `langganan.kelola` |
 | `POST /v1/merchant/stores/{storeId}/billing/requests` | Ajukan paket (harga dikunci dari harga platform; satu permohonan terbuka per toko) | `langganan.kelola` |
