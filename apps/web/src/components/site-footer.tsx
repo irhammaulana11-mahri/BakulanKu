@@ -35,7 +35,7 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
 export function SiteFooter({ current }: { current?: string }) {
   return (
     <footer className="bg-foreground text-background">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
+      <div className="mx-auto max-w-[90rem] px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.25fr_1.15fr_0.8fr_1.2fr] lg:gap-10 xl:gap-12">
           <div>
             <Link href="/" className="inline-flex min-h-12 items-center gap-2.5 text-2xl font-extrabold tracking-tight">

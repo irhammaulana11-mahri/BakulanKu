@@ -9,47 +9,49 @@ import { STATS } from './landing-content';
 export function LandingHero() {
   return (
     <section className="overflow-hidden bg-background py-8 md:py-14 lg:py-16">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-5">
-            <p className="flex flex-wrap items-center gap-1.5" aria-label="Jenis usaha yang didukung">
-              {(['Kelontong', 'Sayur & Pasar', 'Kuliner', 'Jasa Laundry'] as const).map((label) => (
-                <span
-                  key={label}
-                  className="inline-block rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary-strong"
+      <div className="mx-auto max-w-[90rem] px-4 sm:px-6 lg:px-10">
+        <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
+          <div className="flex flex-col justify-between lg:col-span-6">
+            <div>
+              <p className="flex flex-wrap items-center gap-1.5" aria-label="Jenis usaha yang didukung">
+                {(['Kelontong', 'Sayur & Pasar', 'Kuliner', 'Jasa Laundry'] as const).map((label) => (
+                  <span
+                    key={label}
+                    className="inline-block rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary-strong"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </p>
+              <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
+                Terima pesanan online,{' '}
+                <span className="text-primary-strong">uang lapak tercatat rapi</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya langsung masuk buku kas.
+              </p>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Button asChild size="lg" className="w-full whitespace-nowrap px-6 sm:w-auto">
+                  <Link href="/daftar">
+                    Daftar Gratis
+                    <ArrowRight aria-hidden className="size-4 shrink-0" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="lg"
+                  className="w-full whitespace-nowrap border border-border bg-card px-6 text-foreground hover:bg-surface sm:w-auto"
                 >
-                  {label}
-                </span>
-              ))}
-            </p>
-            <h1 className="mt-4 text-balance text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
-              Terima pesanan online,{' '}
-              <span className="text-primary-strong">uang lapak tercatat rapi</span>
-            </h1>
-            <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Pelanggan memesan lewat link toko Anda. Anda pastikan harganya, siapkan barangnya, dan penjualannya langsung masuk buku kas.
-            </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button asChild size="lg" className="w-full sm:w-auto">
-                <Link href="/daftar">
-                  Daftar Gratis
-                  <ArrowRight aria-hidden className="size-4" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="ghost"
-                size="lg"
-                className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto"
-              >
-                <Link href="/masuk" prefetch={false}>Sudah punya toko? Masuk</Link>
-              </Button>
+                  <Link href="/masuk" prefetch={false}>Sudah punya toko? Masuk</Link>
+                </Button>
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Paket {PLAN_LABELS.pemula} gratis selamanya · Verifikasi admin maksimal 1 × 24 jam
+              </p>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Paket {PLAN_LABELS.pemula} gratis selamanya · Verifikasi admin maksimal 1 × 24 jam
-            </p>
 
-            <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-7 max-w-xl space-y-2">
+            <form action="/cari" method="get" role="search" aria-label="Cari lapak" className="mt-8 w-full space-y-2">
               <label htmlFor="cari-lapak" className="block text-xs font-bold text-muted-foreground">
                 Pembeli? Cari lapak langganan Anda:
               </label>
@@ -70,7 +72,7 @@ export function LandingHero() {
                   type="submit"
                   size="lg"
                   variant="outline"
-                  className="w-full shrink-0 border border-border bg-surface/70 text-foreground hover:bg-surface sm:w-auto"
+                  className="w-full shrink-0 whitespace-nowrap border border-border bg-surface/70 px-6 text-foreground hover:bg-surface sm:w-auto"
                 >
                   Cari lapak
                 </Button>
@@ -78,7 +80,7 @@ export function LandingHero() {
             </form>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="flex lg:col-span-6">
             <MarketIllustration />
           </div>
         </div>

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 export function LandingHeader({ activePath }: { activePath?: string }) {
   return (
     <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-xs">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-10">
+      <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-10">
         <Link
           href="/"
           aria-label="BakulanKu — Beranda"

@@ -81,7 +81,7 @@ export function MarketIllustration() {
     <div
       role="region"
       aria-label="Simulasi alur lapak"
-      className="relative mx-auto w-full max-w-lg lg:max-w-none"
+      className="relative mx-auto flex w-full max-w-lg flex-col lg:max-w-none"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -93,7 +93,7 @@ export function MarketIllustration() {
         className="pointer-events-none absolute -inset-3 -z-10 rounded-3xl bg-primary-soft/45 blur-2xl"
       />
 
-      <div className="overflow-hidden rounded-3xl border bg-card shadow-card">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border bg-card shadow-card">
         {/* Mini App Header Bar */}
         <div className="flex items-center justify-between gap-2 border-b bg-surface/70 px-4 py-3 text-xs">
           <div className="flex min-w-0 items-center gap-2">
@@ -106,7 +106,8 @@ export function MarketIllustration() {
           </span>
         </div>
 
-        <div className="p-4 sm:p-6">
+        <div className="flex flex-1 flex-col justify-between p-4 sm:p-6">
+          <div>
           {/* Step selector pills */}
           <div role="group" aria-label="Simulasi alur BakulanKu" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-surface p-1.5">
             {STEPS.map((item, idx) => {
@@ -198,6 +199,7 @@ export function MarketIllustration() {
               <span>{step.footerText}</span>
             </span>
           </div>
+        </div>
         </div>
 
         {/* Bottom reassurance bar */}
