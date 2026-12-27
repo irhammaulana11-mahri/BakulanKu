@@ -1198,3 +1198,12 @@ Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, m
 - Branch berangkat dari `60fb567`, tertinggal dari `main`. Simulasi merge menunjukkan 3 konflik karena berkas sudah dipecah: `app/page.tsx` (hero pindah ke `components/landing/landing-hero.tsx`), `dashboard-screen.tsx`, dan `stock-report-screen.tsx` (tombol hapus pencarian pindah ke `stock-report-toolbar.tsx`).
 - Yang diperiksa hanya diff dan simulasi merge; tes, build, dan e2e tidak dijalankan ulang, dan gerbang lokal belum dijalankan untuk branch ini.
 - **Langkah berikutnya:** pembuat branch memperbaiki temuan, rebase ke `main`, gerbang lokal lulus dan tercatat, review ulang oleh Claude Code, lalu gabung atas persetujuan PO. Branch belum diubah, digabung, atau di-push oleh reviewer.
+
+### `feat/ui-polish-tahap1` digabung ke `main` (27 Des 2026)
+- Pembaruan atas entri review di atas: kedua temuan penting sudah diperbaiki Antigravity (`BK-FE`) di commit `8bd5c75`, lalu direview ulang Claude Code (read-only) dan dinyatakan siap.
+  - Stepper pesanan pembeli kini lewat `buyerOrderStage` (`lib/buyer/order-status.ts`): `baru`, `konfirmasi_harga`, `menunggu_bayar`, dan `bayar_saat_ambil` tetap di tahap "Pesanan Masuk" dengan keterangan menunggu; tahap "Disiapkan" hanya untuk status `disiapkan`. Ada tes `buyer-order-stage.test.ts`, `aria-current="step"`, dan komponen `BuyerOrderProgress`.
+  - Jam absen memakai `timeZoneName: 'short'`, jadi singkatan zona mengikuti lapak (label "WIB" tetap dihapus).
+  - Tiga konflik merge diselesaikan ke berkas hasil pecahan: `landing-hero.tsx`, `dashboard-quick-actions.tsx` (baru, tombol dibatasi izin `kasir.transaksi`, `pesanan.lihat`, `produk.ubah`, `pesanan.proses`), dan `stock-report-toolbar.tsx`.
+- Gerbang lokal `8bd5c75666ad` lulus 4/4 (`pnpm-check`, `pnpm-audit`, `e2e-360px`, `e2e-penuh`), dijalankan reviewer atas permintaan PO; catatan di `docs/audit/ci/local-runs/8bd5c75666ad.md`. Digabung fast-forward ke `main` (`b783d88`), branch dan worktree dihapus.
+- Sisa catatan kecil (tidak menghalangi): rail kategori produk kini hanya tampil di layar `sm` ke atas, sedangkan dropdown kategori tetap tampil di semua ukuran, jadi di tablet dan desktop kategori punya dua kontrol. Uji tampilan di HP Android sungguhan belum dilakukan.
+- Proses: pengiriman tugas gerbang ke Antigravity lewat `agy-task` dengan izin terminal luas ditolak auto mode, jadi gerbang dijalankan reviewer atas persetujuan PO. Untuk tugas berikutnya yang butuh terminal, gunakan daftar izin sempit atau sesi Antigravity yang terbuka.
