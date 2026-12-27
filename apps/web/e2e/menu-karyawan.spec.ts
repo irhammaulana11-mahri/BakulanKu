@@ -8,14 +8,14 @@ const bar = (page: import('@playwright/test').Page) => page.getByRole('navigatio
 test('an everyday employee has no Kas tab, and the owner keeps it', async ({ page, browser }) => {
   await mockApi(page, merchantRoutes({ 'GET /v1/me': () => staff([...EVERYDAY]) }));
   await page.goto('/pedagang/dashboard');
-  await expect(bar(page).getByRole('link', { name: 'Pesanan' })).toBeVisible();
-  await expect(bar(page).getByRole('link', { name: 'Kas' })).toHaveCount(0);
+  await expect(bar(page).getByRole('link', { name: 'Pesanan', exact: true })).toBeVisible();
+  await expect(bar(page).getByRole('link', { name: 'Kas', exact: true })).toHaveCount(0);
   await expect(bar(page).getByRole('link')).toHaveCount(6);
 
   const owner = await browser.newPage({ viewport: { width: 360, height: 740 } });
   await mockApi(owner, merchantRoutes());
   await owner.goto('/pedagang/dashboard');
-  await expect(bar(owner).getByRole('link', { name: 'Kas' })).toBeVisible();
+  await expect(bar(owner).getByRole('link', { name: 'Kas', exact: true })).toBeVisible();
   await expect(bar(owner).getByRole('link')).toHaveCount(7);
   await owner.close();
 });
@@ -23,8 +23,8 @@ test('an everyday employee has no Kas tab, and the owner keeps it', async ({ pag
 test('an employee allowed to record spending keeps Kas; one without Kasir loses Kasir', async ({ page }) => {
   await mockApi(page, merchantRoutes({ 'GET /v1/me': () => staff(['pesanan.lihat', 'produk.lihat', 'pengeluaran.catat']) }));
   await page.goto('/pedagang/dashboard');
-  await expect(bar(page).getByRole('link', { name: 'Kas' })).toBeVisible();
-  await expect(bar(page).getByRole('link', { name: 'Kasir' })).toHaveCount(0);
+  await expect(bar(page).getByRole('link', { name: 'Kas', exact: true })).toBeVisible();
+  await expect(bar(page).getByRole('link', { name: 'Kasir', exact: true })).toHaveCount(0);
 });
 
 test('the drawer leaves out shortcuts an employee cannot use', async ({ page }) => {
