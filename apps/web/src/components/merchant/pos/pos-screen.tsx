@@ -9,7 +9,6 @@ import { api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { billErrorMessage } from '@/lib/pos/bill';
 import { addToSale, priceSale, type PricedLine, type SaleLine } from '@/lib/pos/sale';
-import { viewSaleCatalog } from '@/lib/pos/catalog-view';
 import { fetchCatalog } from '@/lib/products/fetch';
 import { type CategoryFilter, type Product } from '@/lib/products/list';
 import { useLoad } from '@/lib/use-load';
@@ -17,7 +16,8 @@ import { useMerchantStore, useSay } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { PosBillSheets, type BillCatalogMode } from './pos-bill-sheets';
 import { PosCartPanel } from './pos-cart-panel';
-import { PosCatalogToolbar, type PageSize, type ViewMode } from './pos-catalog-toolbar';
+import { PosCatalogColumn } from './pos-catalog-column';
+import type { PageSize, ViewMode } from './pos-catalog-toolbar';
 import { PosCheckout } from './pos-checkout';
 import { PosHistory } from './pos-history';
 import { PosMobileBillSwitcher } from './pos-mobile-bill-switcher';
@@ -27,7 +27,6 @@ import type { PosTab } from './pos-tabs';
 import { usePosSale } from './use-pos-sale';
 import { useSaveBillDraft } from './use-bill-draft-save';
 import { ShiftCard } from './shift-card';
-import { PosProductList } from './pos-product-list';
 import { PosAddedToast } from './pos-added-toast';
 
 /** Kasir: the buyer is standing at the stall. Tap goods, take the money, done. Needs a connection: there is no offline sale. */
@@ -107,10 +106,6 @@ export function PosScreen() {
   else if (products.length === 0) {
     body = <StatusBlock kind="empty" title={say("Belum ada barang")} description={say("Tambahkan barang dulu di menu Produk, lalu kembali ke Kasir.")} />;
   } else {
-    const { filters, shown, totalItems, perPage, totalPages, currentPage, startIndex, visibleProducts } = viewSaleCatalog(
-      products, catalog.data.categories, { q, categoryId, pageSize, page },
-    );
-
     /** What each product row or card needs from the sale; the unit it sells in is the one chosen, or the base one. */
     const productProps = (product: Product) => ({
       product,
@@ -124,40 +119,29 @@ export function PosScreen() {
 
     body = (
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-8">
-          <PosCatalogToolbar
-            q={q}
-            scanNote={scanNote}
-            filters={filters}
-            categoryId={categoryId}
-            totalItems={totalItems}
-            startIndex={startIndex}
-            perPage={perPage}
-            viewMode={viewMode}
-            pageSize={pageSize}
-            onSearchChange={(value) => { setQ(value); setPage(1); setScanNote(null); }}
-            onScan={scanned}
-            onCategoryChange={(value) => { setCategoryId(value); setPage(1); }}
-            onViewModeChange={setViewMode}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-          />
-
-          <PosProductList
-            empty={shown.length === 0}
-            viewMode={viewMode}
-            visibleProducts={visibleProducts}
-            productProps={productProps}
-            onAdd={add}
-            onSetAmount={(product, unit, quantity) => setLines((current) => {
-              const without = current.filter((l) => !(l.productId === product.id && l.unitId === unit.id));
-              return addToSale(without, product, unit, quantity);
-            })}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPrevious={() => setPage((p) => Math.max(1, p - 1))}
-            onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-          />
-        </div>
+        <PosCatalogColumn
+          products={products}
+          categories={catalog.data.categories}
+          q={q}
+          scanNote={scanNote}
+          categoryId={categoryId}
+          pageSize={pageSize}
+          page={page}
+          viewMode={viewMode}
+          setQ={setQ}
+          setScanNote={setScanNote}
+          setCategoryId={setCategoryId}
+          setPageSize={setPageSize}
+          setPage={setPage}
+          setViewMode={setViewMode}
+          productProps={productProps}
+          onAdd={add}
+          onScan={scanned}
+          onSetAmount={(product, unit, quantity) => setLines((current) => {
+            const without = current.filter((l) => !(l.productId === product.id && l.unitId === unit.id));
+            return addToSale(without, product, unit, quantity);
+          })}
+        />
 
         <PosCartPanel
           openBills={openBills}

@@ -1,72 +1,15 @@
 'use client';
 
-import { CircleCheck, Clock, Info } from 'lucide-react';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { OtpStep } from '@/components/auth/otp-step';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { ApiError, api, errorMessage, type ResponseOf } from '@/lib/api';
+import { ApiError, api, errorMessage } from '@/lib/api';
 import { EMPTY_FORM, type RegistrationBody } from '@/lib/registration-form';
 import { RegistrationForm } from './registration-form';
+import { StatusResult, TakenResult, type Heading } from './sign-up-results';
+import { STEPS, stored, waitFromRateLimit, type Status, type View } from './sign-up-session';
 import { StallPhotoStep } from './stall-photo-step';
-
-/**
- * Only the random registration id is kept, and only for this tab: a cheap phone may reload the page
- * while the person reads the code in WhatsApp. No name, number or code is stored.
- */
-const KEY = 'bakulanku:pendaftaran';
-const stored = {
-  get: () => {
-    try { return sessionStorage.getItem(KEY); } catch { return null; }
-  },
-  set: (id: string) => {
-    try { sessionStorage.setItem(KEY, id); } catch { /* private mode: only the reload recovery is lost */ }
-  },
-  clear: () => {
-    try { sessionStorage.removeItem(KEY); } catch { /* see above */ }
-  },
-};
-
-type Status = ResponseOf<'getRegistration'>;
-type View =
-  | { step: 'form' }
-  | { step: 'photo'; id: string; phone?: string; error?: string }
-  | { step: 'code'; id: string; wait: number; phone?: string; error?: string }
-  | { step: 'status'; id: string; registration: Status }
-  | { step: 'taken'; message: string }
-  | { step: 'failed'; id: string; error: unknown };
-
-function waitFromRateLimit(error: ApiError): number {
-  if (error.retryAfterSeconds && error.retryAfterSeconds > 0) return error.retryAfterSeconds;
-  const match = /(\d+)\s*detik/i.exec(error.message);
-  if (match) {
-    const seconds = Number(match[1]);
-    if (Number.isFinite(seconds) && seconds > 0) return seconds;
-  }
-  return 45;
-}
-
-const STEPS = {
-  form: [1, 'Data lapak'],
-  photo: [2, 'Foto lapak'],
-  code: [3, 'Kode WhatsApp'],
-  status: [4, 'Status pendaftaran'],
-} as const;
-
-type Heading = 'h2' | 'h3';
-
-function Result({ as: Title, icon, title, children }: { as: Heading; icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <Card className="flex flex-col items-center gap-3 py-8 text-center">
-      {icon}
-      <Title className="text-xl font-extrabold">{title}</Title>
-      {children}
-    </Card>
-  );
-}
 
 /** The 4-step merchant sign-up on /daftar. `heading` fits the page outline. */
 export function SignUpFlow({ heading }: { heading: Heading }) {
@@ -250,43 +193,18 @@ export function SignUpFlow({ heading }: { heading: Heading }) {
       </div>
     );
   } else if (view.step === 'failed') content = <ErrorBlock error={view.error} onRetry={() => resume(view.id)} />;
-  else if (view.step === 'taken') {
+  else if (view.step === 'taken') content = <TakenResult heading={heading} message={view.message} onRestart={restart} />;
+  else {
     content = (
-      <Result as={heading} icon={<Info aria-hidden className="size-10 text-primary-strong" />} title="Pendaftaran Anda sedang diperiksa">
-        <p>{view.message}</p>
-        <Button variant="outline" onClick={restart}>Daftar dengan nomor lain</Button>
-      </Result>
+      <StatusResult
+        heading={heading}
+        registration={view.registration}
+        checking={checking}
+        checkError={checkError}
+        onCheck={() => checkStatus(view.id)}
+        onRestart={restart}
+      />
     );
-  } else {
-    const { status, storeName, rejectionReason } = view.registration;
-    if (status === 'disetujui') {
-      content = (
-        <Result as={heading} icon={<CircleCheck aria-hidden className="size-10 text-success" />} title="Lapak Anda sudah disetujui">
-          <p><strong>{storeName}</strong> siap dipakai. Masuk dengan nomor WhatsApp yang Anda daftarkan.</p>
-          <Button asChild size="lg"><Link href="/masuk">Masuk</Link></Button>
-        </Result>
-      );
-    } else if (status === 'ditolak') {
-      content = (
-        <Result as={heading} icon={<Info aria-hidden className="size-10 text-destructive" />} title="Pendaftaran belum disetujui">
-          <p><strong>{storeName}</strong> belum bisa kami setujui.</p>
-          {rejectionReason && <p className="break-words">Alasan: {rejectionReason}</p>}
-          <Button size="lg" onClick={restart}>Daftar lagi</Button>
-        </Result>
-      );
-    } else {
-      content = (
-        <Result as={heading} icon={<Clock aria-hidden className="size-10 text-primary-strong" />} title="Menunggu verifikasi">
-          <p>
-            Terima kasih. Admin memeriksa pendaftaran <strong>{storeName}</strong> paling lama 1&nbsp;×&nbsp;24&nbsp;jam. Kabarnya kami kirim
-            lewat WhatsApp.
-          </p>
-          <p role="alert" className="font-semibold text-destructive empty:hidden">{checkError}</p>
-          <Button variant="outline" loading={checking} onClick={() => checkStatus(view.id)}>Cek status</Button>
-          <Button variant="ghost" onClick={restart}>Daftarkan lapak lain</Button>
-        </Result>
-      );
-    }
   }
 
   const step = view.step === 'form' || view.step === 'photo' || view.step === 'code' || view.step === 'status' ? STEPS[view.step] : undefined;

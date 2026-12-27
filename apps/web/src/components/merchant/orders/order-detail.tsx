@@ -1,12 +1,10 @@
 'use client';
 
 import { canTransition } from '@bakulanku/shared';
-import { Phone, RefreshCw, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { FormError } from '@/components/form-error';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -17,17 +15,18 @@ import {
   type ReceiptStoreMeta,
 } from '@/lib/merchant/printer';
 import { isStep, runAction } from '@/lib/orders/actions';
-import { nextAction, orderChip, sourceLabel, type Order } from '@/lib/orders/board';
+import { nextAction, orderChip, type Order } from '@/lib/orders/board';
 import { fetchAllProducts } from '@/lib/products/fetch';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore, useSay } from '../merchant-store';
 import { PageHeader } from '../page-header';
 import { CancelSheet } from './cancel-sheet';
 import { ConfirmForm } from './confirm-form';
+import { OrderDetailHeader } from './order-detail-header';
 import { OrderLines } from './order-lines';
 import { OrderMobileActionBar } from './order-mobile-action-bar';
 import { OrderPaymentCard } from './order-payment-card';
-import { OrderHistoryCard, OrderProgressStepper, pickupText } from './order-progress';
+import { OrderHistoryCard, OrderProgressStepper } from './order-progress';
 import { OrderReceiptDrawer } from './order-receipt-drawer';
 import { AddOnOrdersCard, BuyerInfoCard, MessageFailedCard, WaitingBuyerCard } from './order-side-cards';
 import { PaymentProofPanel } from './payment-proof-panel';
@@ -118,59 +117,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     <main className="w-full pb-40 lg:pb-6">
       <NoticeBadge message={notice} onDismiss={() => setNotice('')} />
 
-      <PageHeader
-        title={order.buyerName}
-        titleExtra={order.buyerPhone && order.buyerPhone !== '-' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-bold tabular-nums text-foreground sm:text-sm">
-            <Phone aria-hidden className="size-3.5 text-primary-strong" />
-            {order.buyerPhone}
-          </span>
-        ) : undefined}
-        backHref={BACK}
-        subtitle={(
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            <span className="inline-flex items-center rounded-xl border border-primary/20 bg-primary-soft px-3 py-1 text-base font-extrabold tracking-wider tabular-nums text-primary-strong sm:text-lg">
-              {order.code}
-            </span>
-            <span className="text-xs text-muted-foreground sm:text-sm">
-              Pesanan #{order.number} · via {sourceLabel(order.source)} · {pickupText(order)}
-            </span>
-          </div>
-        )}
-        action={(
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              loading={loaded.loading}
-              aria-label="Segarkan pesanan"
-              title="Segarkan"
-              onClick={() => loaded.reload()}
-              className="border border-border bg-card text-foreground hover:bg-surface"
-            >
-              {!loaded.loading && <RefreshCw aria-hidden className="size-4 text-primary-strong" />}
-            </Button>
-            {order.source !== 'kasir' && (
-              <Button
-                asChild
-                variant="ghost"
-                className="gap-2 border border-border bg-card px-3.5 text-foreground hover:bg-surface whitespace-nowrap"
-              >
-                <a
-                  href={`https://wa.me/${order.buyerPhone.replace(/\D/g, '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Chat WhatsApp pembeli"
-                >
-                  <MessageCircle aria-hidden className="size-4 text-success-strong" />
-                  <span>Chat WhatsApp</span>
-                </a>
-              </Button>
-            )}
-          </div>
-        )}
-      />
+      <OrderDetailHeader order={order} backHref={BACK} loading={loaded.loading} onReload={() => loaded.reload()} />
 
       <div className="space-y-4">
         <FormError message={error} />

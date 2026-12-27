@@ -1,19 +1,13 @@
 'use client';
 
-import { Map as MapIcon, RotateCcw } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ErrorBlock } from '@/components/error-block';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { StatusBlock } from '@/components/ui/status-block';
 import { api } from '@/lib/api';
 import { RADIUS_STEPS_KM, RadiusSlider } from '@/components/cari/radius-slider';
 import { type Item } from '@/components/cari/search-stores-shared';
-import { StoreListCard } from '@/components/cari/store-list-card';
 import { StorePreviewPanel } from '@/components/cari/store-preview-panel';
-import { StoresListSearch } from '@/components/cari/stores-list-search';
+import { StoresListView } from '@/components/cari/stores-list-view';
 import { StoresMapBar } from '@/components/cari/stores-map-bar';
 import { StoresResultsPanel } from '@/components/cari/stores-results-panel';
 import { useBuyerLocation } from '@/components/cari/use-buyer-location';
@@ -140,69 +134,24 @@ export function SearchStores() {
 
   if (viewMode === 'list') {
     return (
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Cari lapak</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Daftar lapak aktif yang menerima pesanan lewat BakulanKu.
-            </p>
-          </div>
-          <Button
-            type="button"
-            onClick={() => setViewMode('map')}
-            className="gap-2"
-          >
-            <MapIcon aria-hidden className="size-4" />
-            Lihat Peta
-          </Button>
-        </div>
-
-        <StoresListSearch
-          typed={typed}
-          marketId={marketId}
-          markets={markets.data?.items ?? []}
-          onTyped={setTyped}
-          onClear={() => { setTyped(''); setQ(''); }}
-          onMarket={setMarketId}
-          onSubmit={submit}
-        />
-
-        {slider}
-
-        {found.error ? <ErrorBlock error={found.error} onRetry={found.reload} retrying={found.loading} />
-          : !found.data ? <StatusBlock kind="loading" title="Mencari lapak…" />
-            : items.length === 0 ? (
-              <Card className="rounded-2xl p-6 text-center shadow-card">
-                <p className="font-bold">Lapak tidak ditemukan</p>
-                <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau tampilkan semua lokasi.</p>
-                {hasFilter && (
-                  <div className="mt-4 flex justify-center">
-                    <Button type="button" variant="outline" onClick={resetFilter} className="gap-1.5 border border-border bg-card text-foreground hover:bg-surface">
-                      <RotateCcw className="size-4" aria-hidden="true" />
-                      Reset filter
-                    </Button>
-                  </div>
-                )}
-              </Card>
-            ) : (
-              <ul aria-label="Hasil pencarian lapak" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {items.map((item) => (
-                  <li key={item.slug}>
-                    <StoreListCard item={item} />
-                  </li>
-                ))}
-              </ul>
-            )}
-
-        {cursor && (
-          <div className="flex justify-center">
-            <Button type="button" variant="outline" loading={loadingMore} onClick={() => void loadMore()} className="border border-border bg-card text-foreground hover:bg-surface">
-              Tampilkan lainnya
-            </Button>
-          </div>
-        )}
-      </main>
+      <StoresListView
+        found={found}
+        items={items}
+        markets={markets.data?.items ?? []}
+        typed={typed}
+        marketId={marketId}
+        hasFilter={hasFilter}
+        slider={slider}
+        hasMore={Boolean(cursor)}
+        loadingMore={loadingMore}
+        onTyped={setTyped}
+        onClear={() => { setTyped(''); setQ(''); }}
+        onMarket={setMarketId}
+        onSubmit={submit}
+        onResetFilter={resetFilter}
+        onLoadMore={() => void loadMore()}
+        onShowMap={() => setViewMode('map')}
+      />
     );
   }
 

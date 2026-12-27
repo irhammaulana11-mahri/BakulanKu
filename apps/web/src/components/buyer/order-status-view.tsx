@@ -1,15 +1,11 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ErrorBlock } from '@/components/error-block';
+import { useMemo, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/form-error';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { SiteFooter } from '@/components/site-footer';
-import { Button } from '@/components/ui/button';
-import { StatusBlock } from '@/components/ui/status-block';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { CANCEL_REASON_PRESETS, canBuyerCancelOrder, groupOrderItems, parseOrderTokenFromHash, validateCancelReason, type BuyerOrder } from '@/lib/buyer/order-status';
+import { CANCEL_REASON_PRESETS, canBuyerCancelOrder, groupOrderItems, validateCancelReason } from '@/lib/buyer/order-status';
 import { useHydrated } from '@/lib/use-hydrated';
 import { OrderCancelDrawer } from './order-cancel-drawer';
 import { BuyerOrderProgress } from './order-progress';
@@ -19,6 +15,8 @@ import { OrderStatusHeader } from './order-status-header';
 import { OrderStatusItems } from './order-status-items';
 import { OrderStatusNav } from './order-status-nav';
 import { OTHER_REASON } from './order-status-parts';
+import { OrderStatusLoadFailure, OrderStatusLoading } from './order-status-states';
+import { useBuyerOrder } from './use-buyer-order';
 
 export function OrderStatusView({
   orderId,
@@ -30,16 +28,10 @@ export function OrderStatusView({
   embedded?: boolean;
 }) {
   const hydrated = useHydrated();
-  const [tokenReady, setTokenReady] = useState(Boolean(initialToken));
-  const [orderToken, setOrderToken] = useState<string | undefined>(initialToken);
-
-  const [order, setOrder] = useState<BuyerOrder | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
-  const [actionError, setActionError] = useState<{ itemId: string; error: unknown } | null>(null);
+  const {
+    orderToken, order, setOrder, loading, loadError, refreshing,
+    answering, actionError, fetchOrder, handleAnswerSubstitute,
+  } = useBuyerOrder(orderId, initialToken);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reasonChoice, setReasonChoice] = useState<string>(CANCEL_REASON_PRESETS[0]!);
@@ -48,72 +40,7 @@ export function OrderStatusView({
   const [cancelApiError, setCancelApiError] = useState<unknown>(null);
   const [cancelling, setCancelling] = useState(false);
 
-  // Read the secret token only on the client from the URL fragment (#t=...), unless provided directly.
-  useEffect(() => {
-    if (initialToken) {
-      setOrderToken(initialToken);
-      setTokenReady(true);
-      return;
-    }
-    setOrderToken(parseOrderTokenFromHash(window.location.hash));
-    setTokenReady(true);
-  }, [initialToken]);
-
-  const fetchOrder = useCallback(async (signal?: AbortSignal, isManualRefresh = false) => {
-    if (isManualRefresh) {
-      setRefreshing(true);
-      setActionError(null);
-    } else {
-      setLoading(true);
-    }
-    setLoadError(null);
-
-    try {
-      const data = await api.request('getOrder', {
-        params: { orderId },
-        ...(orderToken ? { orderToken } : {}),
-        signal,
-      });
-      setOrder(data);
-    } catch (error) {
-      if (signal?.aborted) return;
-      setLoadError(error);
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  }, [orderId, orderToken]);
-
-  useEffect(() => {
-    if (!tokenReady) return;
-    const controller = new AbortController();
-    void fetchOrder(controller.signal, false);
-    return () => controller.abort();
-  }, [tokenReady, fetchOrder]);
-
   const grouped = useMemo(() => (order ? groupOrderItems(order.items) : null), [order]);
-
-  async function handleAnswerSubstitute(substituteItemId: string, approve: boolean) {
-    setAnswering({ id: substituteItemId, approve });
-    setActionError(null);
-    try {
-      const updated = await api.request('answerSubstitutions', {
-        params: { orderId },
-        body: { answers: [{ itemId: substituteItemId, approve }] },
-        ...(orderToken ? { orderToken } : {}),
-      });
-      setOrder(updated);
-    } catch (error) {
-      setActionError({ itemId: substituteItemId, error });
-      if (error instanceof ApiError && error.status === 409) {
-        void fetchOrder(undefined, true);
-      }
-    } finally {
-      setAnswering(null);
-    }
-  }
 
   async function handleCancelSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,55 +72,16 @@ export function OrderStatusView({
     }
   }
 
-  if (loading && !order) {
-    if (embedded) {
-      return (
-        <div className="py-2">
-          <StatusBlock kind="loading" title="Memuat status pesanan..." />
-        </div>
-      );
-    }
-    return (
-      <main className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-10">
-        <h1 className="sr-only">Status pesanan</h1>
-        <StatusBlock kind="loading" title="Memuat status pesanan..." />
-      </main>
-    );
-  }
+  if (loading && !order) return <OrderStatusLoading embedded={embedded} />;
 
   if (loadError && !order) {
-    const needsLogin = loadError instanceof ApiError && loadError.status === 401;
-    const notFound = loadError instanceof ApiError && loadError.status === 404;
-    const loginHref = `/masuk?next=${encodeURIComponent(`/pesanan/${orderId}`)}`;
-    const content = needsLogin || notFound ? (
-      <StatusBlock
-        kind={needsLogin ? 'error' : 'empty'}
-        title={needsLogin ? 'Link pesanan diperlukan' : 'Pesanan tidak ditemukan'}
-        description={
-          needsLogin
-            ? 'Buka lagi link pesanan dari WhatsApp. Kalau Anda memesan saat sudah masuk, masuk kembali dengan nomor WhatsApp.'
-            : loadError.message
-        }
-        action={(
-          <Button asChild variant="outline">
-            <Link href={needsLogin ? loginHref : '/'}>
-              {needsLogin ? 'Masuk dengan nomor WhatsApp' : 'Kembali ke beranda'}
-            </Link>
-          </Button>
-        )}
-      />
-    ) : (
-      <ErrorBlock error={loadError} onRetry={() => void fetchOrder(undefined, false)} />
-    );
-
-    if (embedded) {
-      return <div className="flex flex-col gap-4">{content}</div>;
-    }
     return (
-      <main className="mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-6 pb-24 sm:px-6 lg:px-10">
-        <h1 className="sr-only">Status pesanan</h1>
-        {content}
-      </main>
+      <OrderStatusLoadFailure
+        embedded={embedded}
+        orderId={orderId}
+        error={loadError}
+        onRetry={() => void fetchOrder(undefined, false)}
+      />
     );
   }
 

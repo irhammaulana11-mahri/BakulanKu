@@ -5,17 +5,15 @@ import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { api, ApiError, newIdempotencyKey } from '@/lib/api';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
-import { activeBillItems, billDisplayTotal, formatBillAge, isBillFromYesterday, type PosBill } from '@/lib/pos/bill';
+import { activeBillItems, billDisplayTotal, isBillFromYesterday, type PosBill } from '@/lib/pos/bill';
 import { changeDue } from '@/lib/pos/sale';
 import { useLoad } from '@/lib/use-load';
-import { PosBillDetailFooter, PosBillPayFooter, PosBillReceiptFooter } from './pos-bill-footers';
 import { PosBillCancelSheet } from './pos-bill-cancel-sheet';
+import { PosBillDrawerFooter, billDrawerHeading, type PosBillStep } from './pos-bill-drawer-footer';
 import { needsReload } from './pos-bill-errors';
 import { PosBillItems } from './pos-bill-items';
 import { PosBillPayBody, PosBillReceiptBody, type PosBillReceipt } from './pos-bill-steps';
 import { usePosPayment } from './pos-payment';
-
-type Step = 'detail' | 'pay' | 'receipt';
 
 /** Drawer showing an open bill's lines, line cancellation, add items, payment, and full bill cancellation. */
 export function PosBillDetail({
@@ -49,7 +47,7 @@ export function PosBillDetail({
     stall: storeProfile.data?.stall,
   };
 
-  const [step, setStep] = useState<Step>('detail');
+  const [step, setStep] = useState<PosBillStep>('detail');
   const [confirmItemId, setConfirmItemId] = useState<string | null>(null);
   const [cancellingItemId, setCancellingItemId] = useState<string | null>(null);
   const [itemError, setItemError] = useState<unknown>(null);
@@ -177,17 +175,7 @@ export function PosBillDetail({
   const billLabel = activeBill?.buyerName ?? receipt?.order.buyerName ?? '';
   const billNumber = activeBill?.number ?? receipt?.order.number ?? '';
 
-  const drawerTitle =
-    step === 'receipt' && receipt
-      ? `Penjualan #${receipt.order.number} selesai`
-      : step === 'pay'
-        ? `Bayar bill ${billLabel}`
-        : `Bill ${billLabel}`;
-
-  const drawerSubtitle =
-    step === 'receipt' || !activeBill
-      ? undefined
-      : `#${activeBill.number} · Dibuka ${formatBillAge(activeBill.createdAt)}${yesterday ? ' · Dari kemarin' : ''}`;
+  const { title: drawerTitle, subtitle: drawerSubtitle } = billDrawerHeading({ step, receipt, activeBill, billLabel, yesterday });
 
   const closeDrawer = (next: boolean) => {
     if (paying || cancellingItemId !== null) return;
@@ -198,46 +186,33 @@ export function PosBillDetail({
     onOpenChange(next);
   };
 
-  let footer;
-  if (step === 'receipt' && receipt) {
-    footer = (
-      <PosBillReceiptFooter
-        order={receipt.order}
-        storeId={storeId}
-        storeName={storeName}
-        storeMeta={storeMeta}
-        onPrintError={setPrintError}
-        onClose={() => onBillClosed(`Bill ${billLabel} (#${billNumber}) selesai dibayar.`)}
-      />
-    );
-  } else if (step === 'pay') {
-    footer = (
-      <PosBillPayFooter
-        failure={payFailure}
-        needsReload={needsReload(payFailure)}
-        refreshing={refreshingPay}
-        paying={paying}
-        blocked={refreshingPay || paying || activeItems.length === 0 || payment.short || payment.needsCustomer}
-        total={total}
-        onReload={() => { payKey.current = null; onReloadBills(); onOpenChange(false); }}
-        onPay={() => void handlePay()}
-        onBack={() => { setPayFailure(null); setStep('detail'); }}
-      />
-    );
-  } else {
-    footer = (
-      <PosBillDetailFooter
-        busy={cancellingItemId !== null}
-        hasBill={activeBill !== null}
-        activeCount={activeItems.length}
-        total={total}
-        onAddItems={() => activeBill && onAddItems(activeBill)}
-        onPay={() => void enterPayStep()}
-        onCancelBill={() => setCancellingBill(true)}
-      />
-    );
-  }
-
+  const footer = (
+    <PosBillDrawerFooter
+      step={step}
+      receipt={receipt}
+      storeId={storeId}
+      storeName={storeName}
+      storeMeta={storeMeta}
+      billLabel={billLabel}
+      billNumber={billNumber}
+      hasBill={activeBill !== null}
+      activeCount={activeItems.length}
+      total={total}
+      payFailure={payFailure}
+      refreshingPay={refreshingPay}
+      paying={paying}
+      payBlocked={refreshingPay || paying || activeItems.length === 0 || payment.short || payment.needsCustomer}
+      cancellingItem={cancellingItemId !== null}
+      onPrintError={setPrintError}
+      onBillClosed={onBillClosed}
+      onReloadPay={() => { payKey.current = null; onReloadBills(); onOpenChange(false); }}
+      onPay={() => void handlePay()}
+      onBackToDetail={() => { setPayFailure(null); setStep('detail'); }}
+      onAddItems={() => activeBill && onAddItems(activeBill)}
+      onEnterPay={() => void enterPayStep()}
+      onCancelBill={() => setCancellingBill(true)}
+    />
+  );
 
   return (
     <>

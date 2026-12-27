@@ -1,9 +1,8 @@
 'use client';
 
-import { GOODS_CATEGORIES } from '@bakulanku/shared';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { ErrorBlock } from '@/components/error-block';
 import { MerchantStoreProvider, useMerchantStore } from '@/components/merchant/merchant-store';
 import { PageHeader } from '@/components/merchant/page-header';
@@ -12,17 +11,14 @@ import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { Button } from '@/components/ui/button';
 import { NoticeBadge } from '@/components/ui/notice-badge';
 import { StatusBlock } from '@/components/ui/status-block';
-import { api, errorMessage, type ResponseOf } from '@/lib/api';
-import { storeNameErrorMessage } from '@/lib/registration-form';
+import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { cn } from '@/lib/utils';
 import { ProfileMobileTabs, type MobileTab } from './profile-mobile-tabs';
 import { StoreInactiveNotice } from './profile-store-inactive-notice';
 import { StoreInfoSection } from './profile-store-info-section';
 import { StoreLocationSection } from './profile-store-location-section';
-
-type GoodsCategory = (typeof GOODS_CATEGORIES)[number];
-type StoreProfileData = ResponseOf<'getStoreProfile'>;
+import { useStoreProfileForm, type StoreProfileData } from './use-store-profile-form';
 
 /** Merchant profile page: Settings Rows on desktop, focused pill tabs on mobile/tablet. */
 export function MerchantProfileScreen() {
@@ -46,135 +42,20 @@ function MerchantProfileInner() {
     `store-profile-${store.storeId}-${canEditStore}`,
   );
 
-  const [savedStore, setSavedStore] = useState<StoreProfileData | null>(null);
-  const [storeName, setStoreName] = useState('');
-  const [marketId, setMarketId] = useState('');
-  const [stall, setStall] = useState('');
-  const [goodsCategory, setGoodsCategory] = useState<GoodsCategory>('sayur_buah');
-  const [latitude, setLatitude] = useState<number | null>(null);
-  const [longitude, setLongitude] = useState<number | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('user');
-  const [locating, setLocating] = useState(false);
-  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
-  const [savingStore, setSavingStore] = useState(false);
-  const [storeNameError, setStoreNameError] = useState<string>();
-  const [storeFeedback, setStoreFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
-  const [reactivating, setReactivating] = useState(false);
-  const [reactivateError, setReactivateError] = useState<string>();
 
-  useEffect(() => {
-    const p = storeProfile.data;
-    if (!p) return;
-    setSavedStore(p);
-    setStoreName(p.name);
-    setMarketId(p.marketId ?? '');
-    setStall(p.stall ?? '');
-    setGoodsCategory(p.goodsCategory);
-    setLatitude(p.latitude);
-    setLongitude(p.longitude);
-  }, [storeProfile.data]);
-
-  const isStoreDirty = Boolean(savedStore) && (
-    storeName.trim() !== savedStore!.name.trim()
-    || marketId !== (savedStore!.marketId ?? '')
-    || stall.trim() !== (savedStore!.stall ?? '')
-    || goodsCategory !== savedStore!.goodsCategory
-    || latitude !== savedStore!.latitude
-    || longitude !== savedStore!.longitude
-  );
-
-  function resetStoreForm() {
-    if (!savedStore) return;
-    setStoreName(savedStore.name);
-    setMarketId(savedStore.marketId ?? '');
-    setStall(savedStore.stall ?? '');
-    setGoodsCategory(savedStore.goodsCategory);
-    setLatitude(savedStore.latitude);
-    setLongitude(savedStore.longitude);
-    setStoreNameError(undefined);
-  }
-
-  function handleLocateMe() {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setStoreFeedback({ tone: 'error', message: 'Perangkat atau browser Anda tidak mendukung deteksi lokasi.' });
-      return;
-    }
-    setLocating(true);
-    setStoreFeedback(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(Number(pos.coords.latitude.toFixed(6)));
-        setLongitude(Number(pos.coords.longitude.toFixed(6)));
-        setLocationAccuracy(pos.coords.accuracy);
-        setLocating(false);
-      },
-      () => {
-        setStoreFeedback({ tone: 'error', message: 'Gagal mengambil lokasi GPS. Pastikan izin lokasi aktif atau ketuk peta secara manual.' });
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
-  }
-
-  async function saveStore(event: FormEvent) {
-    event.preventDefault();
-    if (!canEditStore) return;
-    const trimmedName = storeName.trim();
-    if (trimmedName.length < 2) {
-      setStoreFeedback({ tone: 'error', message: 'Nama lapak minimal 2 huruf.' });
-      return;
-    }
-    if ((latitude === null) !== (longitude === null)) {
-      setStoreFeedback({ tone: 'error', message: 'Koordinat lintang dan bujur harus diisi keduanya atau dikosongkan keduanya.' });
-      return;
-    }
-    const coordsChanged = latitude !== savedStore?.latitude || longitude !== savedStore?.longitude;
-    setSavingStore(true);
-    setStoreNameError(undefined);
-    setStoreFeedback(null);
-    try {
-      const updated = await api.request('updateStoreProfile', {
-        params: { storeId: store.storeId },
-        body: {
-          name: trimmedName,
-          ...(marketId ? { marketId } : {}),
-          stall: stall.trim() ? stall.trim() : null,
-          goodsCategory,
-          ...(coordsChanged ? { latitude, longitude } : {}),
-        },
-      });
-      setSavedStore(updated);
-      setStoreName(updated.name);
-      setMarketId(updated.marketId ?? '');
-      setStall(updated.stall ?? '');
-      setGoodsCategory(updated.goodsCategory);
-      setLatitude(updated.latitude);
-      setLongitude(updated.longitude);
-      setStoreFeedback({ tone: 'success', message: 'Profil, alamat lapak, dan titik koordinat berhasil disimpan.' });
-    } catch (failure) {
-      const nameError = storeNameErrorMessage(failure);
-      if (nameError) {
-        setStoreNameError(nameError);
-      } else {
-        setStoreFeedback({ tone: 'error', message: errorMessage(failure) });
-      }
-    } finally {
-      setSavingStore(false);
-    }
-  }
-
-  async function handleReactivate() {
-    setReactivating(true);
-    setReactivateError(undefined);
-    try {
-      const updated = await api.request('reactivateStore', { params: { storeId: store.storeId } });
-      setSavedStore(updated);
-    } catch (failure) {
-      setReactivateError(errorMessage(failure));
-    } finally {
-      setReactivating(false);
-    }
-  }
+  const form = useStoreProfileForm({
+    storeId: store.storeId,
+    canEditStore,
+    loaded: storeProfile.data,
+  });
+  const {
+    savedStore, storeName, setStoreName, marketId, setMarketId, stall, setStall,
+    goodsCategory, setGoodsCategory, latitude, setLatitude, longitude, setLongitude,
+    locating, locationAccuracy, setLocationAccuracy, savingStore, storeNameError,
+    setStoreNameError, storeFeedback, setStoreFeedback, reactivating, reactivateError,
+    isStoreDirty, resetStoreForm, handleLocateMe, saveStore, handleReactivate,
+  } = form;
 
 
   return (
