@@ -44,11 +44,13 @@ function OrderRow({ order, history, onOpen }: { order: FoundOrder; history: bool
   );
 }
 
-function Group({ title, orders, history, onOpen }: { title: string; orders: FoundOrder[]; history: boolean; onOpen: (order: FoundOrder) => void }) {
+function Group({ title, orders, history, onOpen, Heading }: {
+  title: string; orders: FoundOrder[]; history: boolean; onOpen: (order: FoundOrder) => void; Heading: 'h2' | 'h3';
+}) {
   if (orders.length === 0) return null;
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="text-sm font-extrabold text-foreground">{title}</h3>
+      <Heading className="text-sm font-extrabold text-foreground">{title}</Heading>
       <ul className="divide-y rounded-2xl border bg-surface/40">
         {orders.map((order) => <OrderRow key={order.orderId} order={order} history={history} onOpen={onOpen} />)}
       </ul>
@@ -57,7 +59,7 @@ function Group({ title, orders, history, onOpen }: { title: string; orders: Foun
 }
 
 /** The result of "Cari pesanan saya": the orders that are still running, then the finished and cancelled ones of the last 30 days. */
-export function FoundOrderList({ orders, onOpen }: { orders: FoundOrder[]; onOpen: (order: FoundOrder) => void }) {
+export function FoundOrderList({ orders, onOpen, headingLevel = 3 }: { orders: FoundOrder[]; onOpen: (order: FoundOrder) => void; headingLevel?: 2 | 3 }) {
   if (orders.length === 0) {
     return (
       <StatusBlock
@@ -68,10 +70,11 @@ export function FoundOrderList({ orders, onOpen }: { orders: FoundOrder[]; onOpe
     );
   }
   const { running, history } = splitFoundOrders(orders);
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <div className="space-y-4">
-      <Group title="Sedang berjalan" orders={running} history={false} onOpen={onOpen} />
-      <Group title="Riwayat 30 hari terakhir" orders={history} history onOpen={onOpen} />
+      <Group title="Sedang berjalan" orders={running} history={false} onOpen={onOpen} Heading={Heading} />
+      <Group title="Riwayat 30 hari terakhir" orders={history} history onOpen={onOpen} Heading={Heading} />
     </div>
   );
 }

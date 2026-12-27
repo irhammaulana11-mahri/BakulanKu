@@ -2,6 +2,7 @@
 
 import { phoneSchema } from '@bakulanku/shared';
 import { MessageCircle, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { OtpStep } from '@/components/auth/otp-step';
 import { FormError } from '@/components/form-error';
@@ -149,6 +150,12 @@ export function FindOrders({ onOpen }: { onOpen: (order: { orderId: string; trac
       {step === 'list' && (
         <div className="space-y-4">
           <FoundOrderList orders={orders} onOpen={onOpen} />
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Sering memesan?{' '}
+            <Link href="/masuk?next=/pesanan" className="font-bold text-primary-strong underline underline-offset-4">
+              Masuk agar tidak perlu kode lagi
+            </Link>
+          </p>
           <FormError message={error || undefined} />
           <Button type="button" variant="ghost" onClick={resetToPhone} className="w-full border border-border bg-card text-foreground hover:bg-surface sm:w-auto">
             Cari dengan nomor lain

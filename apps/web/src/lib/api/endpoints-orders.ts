@@ -64,6 +64,7 @@ export const orderEndpoints = {
   },
   requestFindOrders: { method: 'POST', path: '/v1/orders/find/request', body: s.findOrdersBody, response: s.otpSent },
   verifyFindOrders: { method: 'POST', path: '/v1/orders/find/verify', body: s.findOrdersVerifyBody, response: s.foundOrders },
+  myOrders: { method: 'GET', path: '/v1/me/orders', response: s.foundOrders },
   resendConfirmation: { method: 'POST', path: '/v1/orders/:orderId/resend-confirmation', params: s.params.orderId, response: s.confirmationResent, orderToken: true },
   addOnOrder: { method: 'POST', path: '/v1/orders/:orderId/add-on', params: s.params.orderId, body: s.addOnBody, response: s.orderCreated, orderToken: true },
   confirmPhone: { method: 'POST', path: '/v1/orders/:orderId/confirm-phone', params: s.params.orderId, body: s.confirmPhoneBody, response: s.order, orderToken: true },

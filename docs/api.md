@@ -133,6 +133,7 @@
 | `POST /v1/orders/lookup` | Lacak pesanan dengan kode dan nomor WhatsApp pemesan | publik |
 | `POST /v1/orders/find/request` | Kirim kode WhatsApp untuk mencari pesanan; jawabannya sama untuk nomor yang tidak punya pesanan | publik |
 | `POST /v1/orders/find/verify` | Tukar kode WhatsApp dengan daftar pesanan (berjalan dan 30 hari terakhir) beserta link-nya (tanpa sesi) | publik |
+| `GET /v1/me/orders` | Pesanan saya: daftar pesanan (berjalan dan 30 hari terakhir) untuk nomor yang sedang masuk, beserta link-nya | login |
 | `GET /v1/orders/{orderId}` | Status, total final, dan kode ambil | link pesanan / login |
 | `POST /v1/orders/{orderId}/cancel` | Batalkan sebelum disiapkan | link pesanan / login |
 | `POST /v1/orders/{orderId}/confirm-phone` | Pembeli menekan "Ya, ini pesanan saya": nomor terbukti milik pemesan | link pesanan / login |

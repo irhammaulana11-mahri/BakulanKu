@@ -90,6 +90,8 @@ test.describe('Lacak pesanan', () => {
     await expect(history).toContainText('Lapak Pak Dedi · BK-2B4N8P');
     await expect(history.getByRole('link', { name: 'Pesan lagi' })).toHaveAttribute('href', '/lapak-pak-dedi');
     await expect(card.getByRole('link', { name: 'Pesan lagi' })).toHaveCount(1);
+    // The sign-in is only offered, so the next time the code is not needed; the way without it stays.
+    await expect(card.getByRole('link', { name: 'Masuk agar tidak perlu kode lagi' })).toHaveAttribute('href', '/masuk?next=/pesanan');
     expect(calls.filter((c) => c.key.includes('/find/'))).toHaveLength(2);
   });
 });

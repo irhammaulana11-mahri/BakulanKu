@@ -10,6 +10,23 @@ import { codeNotSentYet, codeRefused } from './otp-replies';
 import { type BuyerOrderDeps, viewOrder } from './buyer-order-support';
 import { buyerContext as buyer, ORDER_NOT_FOUND as notFound } from './buyer-order-support';
 
+type FoundRow = {
+  id: string; toko_id: string; idempotency_key: string | null; token_lacak_hash: string; kode: string; nama_toko: string; slug_toko: string;
+  status: OrderStatus; total: string | number; dibuat_pada: Date | string;
+};
+
+/** The running orders and the last 30 days of finished ones of a number, each with its link. The caller has already proven the number. */
+async function ordersOfNumber(db: BuyerOrderDeps['db'], gate: BuyerOrderDeps['gate'], phone: string) {
+  const rows = await withContext(db, {}, async (tx) => (await tx.execute<FoundRow>(sql`select * from cari_pesanan_nomor(${phone})`)).rows);
+  // Each link is made again from the order's key; one that does not match what is stored is not given out.
+  return rows.flatMap((row) => {
+    const token = row.idempotency_key ? gate.tokenFor(row.toko_id, row.idempotency_key) : null;
+    if (!token || hashToken(token) !== row.token_lacak_hash) return [];
+    return [{ orderId: row.id, trackingToken: token, code: row.kode, storeName: row.nama_toko, storeSlug: row.slug_toko, status: row.status,
+      total: Number(row.total), createdAt: new Date(row.dibuat_pada).toISOString() }];
+  });
+}
+
 /** Finding an order again (by code and number, or by a WhatsApp code) and reading it. */
 export function lookupOrderHandlers({ db, gate, otp }: BuyerOrderDeps): Record<string, Handler> {
   return {
@@ -52,18 +69,13 @@ export function lookupOrderHandlers({ db, gate, otp }: BuyerOrderDeps): Record<s
       const { phone, code } = request.body as z.infer<typeof apiSchema.findOrdersVerifyBody>;
       const check = await otp.verify('cari_pesanan', phone, code);
       if (!check.ok) return codeRefused(reply, check);
-      const rows = await withContext(db, {}, async (tx) => (await tx.execute<{
-        id: string; toko_id: string; idempotency_key: string | null; token_lacak_hash: string; kode: string; nama_toko: string; slug_toko: string;
-        status: OrderStatus; total: string | number; dibuat_pada: Date | string;
-      }>(sql`select * from cari_pesanan_nomor(${phone})`)).rows);
-      // Each link is made again from the order's key; one that does not match what is stored is not given out.
-      const orders = rows.flatMap((row) => {
-        const token = row.idempotency_key ? gate.tokenFor(row.toko_id, row.idempotency_key) : null;
-        if (!token || hashToken(token) !== row.token_lacak_hash) return [];
-        return [{ orderId: row.id, trackingToken: token, code: row.kode, storeName: row.nama_toko, storeSlug: row.slug_toko, status: row.status,
-          total: Number(row.total), createdAt: new Date(row.dibuat_pada).toISOString() }];
-      });
-      return { orders };
+      return { orders: await ordersOfNumber(db, gate, phone) };
+    },
+
+    // "Pesanan saya": the same list for a buyer who is signed in. The number is the one that signed in with its WhatsApp code, never one taken from the request.
+    'GET /v1/me/orders': async (request, reply) => {
+      if (!request.session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+      return { orders: await ordersOfNumber(db, gate, request.session.user.phone) };
     },
 
     'GET /v1/orders/:orderId': async (request, reply) => {
