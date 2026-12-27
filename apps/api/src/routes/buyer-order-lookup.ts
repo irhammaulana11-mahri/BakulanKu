@@ -75,6 +75,8 @@ export function lookupOrderHandlers({ db, gate, otp }: BuyerOrderDeps): Record<s
     // "Pesanan saya": the same list for a buyer who is signed in. The number is the one that signed in with its WhatsApp code, never one taken from the request.
     'GET /v1/me/orders': async (request, reply) => {
       if (!request.session) return fail(reply, 401, 'perlu_masuk', 'Silakan masuk dulu.');
+      // The answer holds a link to each order, so no cache, shared or in the browser, may keep it.
+      reply.header('cache-control', 'private, no-store');
       return { orders: await ordersOfNumber(db, gate, request.session.user.phone) };
     },
 

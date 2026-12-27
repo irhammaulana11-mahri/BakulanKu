@@ -59,6 +59,11 @@ describe('GET /v1/me/orders', () => {
     expect(res.json().orders.map((o: { code: string }) => o.code)).toEqual([running.order.code, done.order.code]);
   });
 
+  it('tells every cache not to keep the answer, since it holds links to orders', async () => {
+    const res = await h.request('GET', '/v1/me/orders', await buyerWith(nextPhone()));
+    expect(res.headers['cache-control']).toBe('private, no-store');
+  });
+
   it('gives an empty list to a number with no order', async () => {
     const res = await h.request('GET', '/v1/me/orders', await buyerWith(nextPhone()));
     expect(res.statusCode).toBe(200);
