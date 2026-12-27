@@ -94,8 +94,10 @@ export function failureReason(error: unknown): string {
 export function createNotificationWorker({ connection, sender, stores, prefix, log = console.error, report }: NotificationWorkerOptions) {
   const worker = new Worker(
     NOTIFICATION_QUEUE,
-    // The job id is stable across retries, so the provider can drop a repeat of a message it already took.
-    (job) => handleNotification(job.data, sender, `bakulanku-notif-${job.id}`, stores),
+    // Stable across retries, so the provider can drop a repeat of a message it already took. The job id alone is not unique:
+    // it restarts at 1 after a flushed Redis, and WAZAP refuses a key it has seen with other content (422 IDEMPOTENCY_CONFLICT).
+    // The time the job was made (also stable across retries) keeps a new job from meeting an old key.
+    (job) => handleNotification(job.data, sender, `bakulanku-notif-${job.id}-${job.timestamp}`, stores),
     {
       connection, prefix, concurrency: 1,
       // A gateway that is down is tried again every minute at most (see NOTIFICATION_POLICY for how long, by kind of message).

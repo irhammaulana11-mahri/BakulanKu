@@ -177,6 +177,17 @@ describe('notification worker', () => {
     expectSafeLogs();
   });
 
+  it('makes a key that a Redis with a fresh job counter cannot repeat', async () => {
+    // WAZAP refuses a key it has seen with other content (422 IDEMPOTENCY_CONFLICT). Job ids restart at 1 after a flushed Redis
+    // or on another install sharing the account, so the id alone is not unique: the key also carries the time the job was made.
+    const keys: (string | undefined)[] = [];
+    start(async ({ idempotencyKey }) => { keys.push(idempotencyKey); return { messageId: 'ok' }; });
+    const job = await queue.add('teks', { to: PHONE, text: TEXT }, FAST);
+    await job.waitUntilFinished(events, 10_000);
+
+    expect(keys[0]).toBe(`bakulanku-notif-${job.id}-${job.timestamp}`);
+  });
+
   it('keeps a job that failed every attempt in the failed list for a while', async () => {
     let calls = 0;
     start(async () => {
