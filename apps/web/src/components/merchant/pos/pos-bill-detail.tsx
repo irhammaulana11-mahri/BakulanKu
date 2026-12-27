@@ -1,21 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ReasonSheet } from '@/components/merchant/cash/reason-sheet';
 import { useMerchantStore } from '@/components/merchant/merchant-store';
 import { PreviewDrawer } from '@/components/ui/preview-drawer';
 import { api, ApiError, newIdempotencyKey } from '@/lib/api';
 import type { ReceiptStoreMeta } from '@/lib/merchant/printer';
-import {
-  activeBillItems,
-  billDisplayTotal,
-  formatBillAge,
-  isBillFromYesterday,
-  type PosBill,
-} from '@/lib/pos/bill';
+import { activeBillItems, billDisplayTotal, formatBillAge, isBillFromYesterday, type PosBill } from '@/lib/pos/bill';
 import { changeDue } from '@/lib/pos/sale';
 import { useLoad } from '@/lib/use-load';
 import { PosBillDetailFooter, PosBillPayFooter, PosBillReceiptFooter } from './pos-bill-footers';
+import { PosBillCancelSheet } from './pos-bill-cancel-sheet';
+import { needsReload } from './pos-bill-errors';
 import { PosBillItems } from './pos-bill-items';
 import { PosBillPayBody, PosBillReceiptBody, type PosBillReceipt } from './pos-bill-steps';
 import { usePosPayment } from './pos-payment';
@@ -103,12 +98,6 @@ export function PosBillDetail({
   const paySignature = activeBill
     ? JSON.stringify([activeBill.id, total, activeItems.length, payment.channel, payment.customerId])
     : '';
-  const needsReload = (err: unknown) =>
-    err instanceof ApiError &&
-    (err.code === 'kunci_dipakai' ||
-      err.code === 'bill_sudah_ditutup' ||
-      err.code === 'baris_sudah_dibatalkan' ||
-      err.code === 'baris_tidak_ada');
 
   async function handleCancelItem(itemId: string) {
     if (!activeBill) return;
@@ -282,21 +271,12 @@ export function PosBillDetail({
       </PreviewDrawer>
 
       {activeBill && (
-        <ReasonSheet
+        <PosBillCancelSheet
+          bill={activeBill}
+          storeId={storeId}
           open={cancellingBill}
           onOpenChange={setCancellingBill}
-          title={`Batalkan bill ${activeBill.buyerName}?`}
-          description="Semua barang di bill ini akan dikembalikan ke stok. Pembatalan bill tercatat di riwayat aktivitas."
-          label="Alasan pembatalan"
-          placeholder="Contoh: Pelanggan batal pesan"
-          submitLabel="Ya, batalkan bill"
-          onSubmitReason={async (reason) => {
-            await api.request('cancelPosBill', {
-              params: { storeId, orderId: activeBill.id },
-              body: { reason },
-            });
-            onBillClosed(`Bill ${activeBill.buyerName} (#${activeBill.number}) dibatalkan.`);
-          }}
+          onCancelled={onBillClosed}
         />
       )}
     </>
