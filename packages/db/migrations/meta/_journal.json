@@ -519,6 +519,13 @@
       "when": 1799159822972,
       "tag": "0073_riwayat_pesanan_pembeli",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1799246222972,
+      "tag": "0074_wa_lapak_paket",
+      "breakpoints": true
     }
   ]
 }

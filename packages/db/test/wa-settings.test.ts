@@ -136,9 +136,28 @@ describe('the worker functions', () => {
   it('give one store its sealed key to the worker login', async () => {
     const r = await t.worker.pool.query('select * from wa_toko_untuk_kirim($1)', [storeA]);
     expect(r.rows).toHaveLength(1);
-    expect(Object.keys(r.rows[0]).sort()).toEqual(['diubah_pada', 'konfigurasi', 'kunci_tersegel', 'penyedia', 'session_id', 'status', 'versi_kunci']);
+    expect(Object.keys(r.rows[0]).sort()).toEqual(['diubah_pada', 'konfigurasi', 'kunci_tersegel', 'paket', 'penyedia', 'periode_berakhir', 'session_id', 'status', 'uji_coba_sampai', 'versi_kunci']);
     expect(Buffer.isBuffer(r.rows[0].kunci_tersegel)).toBe(true);
     expect((await t.worker.pool.query('select * from wa_toko_untuk_kirim($1)', [storeB])).rows).toHaveLength(0);
+  });
+
+  it('say which plan applies to the store, so the worker can leave a session the plan no longer covers', async () => {
+    const ends = new Date('2026-12-31T00:00:00Z');
+    await t.owner.db.update(s.subscriptions).set({ plan: 'juragan', currentPeriodEndsAt: ends }).where(eq(s.subscriptions.storeId, storeA));
+    const own = (await t.worker.pool.query('select paket, uji_coba_sampai, periode_berakhir from wa_toko_untuk_kirim($1)', [storeA])).rows[0];
+    expect(own.paket).toBe('juragan');
+    expect(new Date(own.periode_berakhir).toISOString()).toBe(ends.toISOString());
+    // A further stall has its own session but the plan of its main stall.
+    const [market] = await t.owner.db.select({ id: s.stores.marketId }).from(s.stores).where(eq(s.stores.id, storeA));
+    const [further] = await t.owner.db.insert(s.stores)
+      .values({ slug: 'toko-a-2', name: 'Lapak tambahan A', marketId: market!.id, goodsCategory: 'sembako', phone: '+6281200000001', parentId: storeA }).returning();
+    await t.owner.db.insert(s.storeWaSettings).values(row(further!.id, ownerA));
+    expect((await t.worker.pool.query('select paket from wa_toko_untuk_kirim($1)', [further!.id])).rows[0].paket).toBe('juragan');
+    await t.owner.db.update(s.subscriptions).set({ plan: 'pemula', currentPeriodEndsAt: null }).where(eq(s.subscriptions.storeId, storeA));
+    expect((await t.worker.pool.query('select paket from wa_toko_untuk_kirim($1)', [further!.id])).rows[0].paket).toBe('pemula');
+    // Leave nothing behind for the tests that follow.
+    await t.owner.db.delete(s.storeWaSettings).where(eq(s.storeWaSettings.storeId, further!.id));
+    await t.owner.db.delete(s.stores).where(eq(s.stores.id, further!.id));
   });
 
   it('are refused to the API login', async () => {

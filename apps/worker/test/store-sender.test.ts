@@ -36,9 +36,11 @@ const senders = (stub: ReturnType<typeof own>, privateKeys: Record<number, strin
   createStoreSenders({ db: t.worker.db, privateKeys, wazap: { baseUrl: PLATFORM_URL, timeoutMs: 1000 }, buildSender: stub.buildSender, guardedFetch: GUARDED });
 const store = async (
   status: 'belum_diuji' | 'terhubung' | 'gagal' | 'none',
-  options: { version?: number; keyOf?: string; gateway?: Partial<typeof s.storeWaSettings.$inferInsert> } = {},
+  options: { version?: number; keyOf?: string; gateway?: Partial<typeof s.storeWaSettings.$inferInsert>; plan?: 'pemula' | 'pedagang' | 'juragan'; periodEndsAt?: Date } = {},
 ) => {
   const a = await createStoreWithData(t.owner.db, `wa-worker-${++n}`, market);
+  // A store's own session is a Juragan feature: unless a test says otherwise, the store is on Juragan.
+  await t.owner.db.update(s.subscriptions).set({ plan: options.plan ?? 'juragan', currentPeriodEndsAt: options.periodEndsAt ?? null }).where(eq(s.subscriptions.storeId, a.storeId));
   if (status !== 'none') {
     const version = options.version ?? 1;
     await t.owner.db.insert(s.storeWaSettings).values({
@@ -73,6 +75,29 @@ describe('a message that belongs to a store', () => {
     await handleNotification(message(a.storeId), platformSender, undefined, senders(stub, {}));
     expect(platformSender.sendText).toHaveBeenCalledTimes(1);
     expect(stub.built).toEqual([]);
+  });
+
+  it.each([
+    ['Pedagang', { plan: 'pedagang' as const }],
+    ['Pemula', { plan: 'pemula' as const }],
+    ['a Juragan plan that ran out long ago', { plan: 'juragan' as const, periodEndsAt: new Date('2020-01-01T00:00:00Z') }],
+  ])('goes through the platform\'s session when the store is on %s, though its own session is connected and stays stored', async (_label, options) => {
+    const a = await store('terhubung', options);
+    const platformSender = platform();
+    const stub = own();
+    // The key is not even opened: no private key is needed.
+    await handleNotification(message(a.storeId), platformSender, undefined, senders(stub, {}));
+    expect(platformSender.sendText).toHaveBeenCalledTimes(1);
+    expect(stub.built).toEqual([]);
+    expect(await statusOf(a.storeId)).toBe('terhubung');
+  });
+
+  it('uses the session again when the store comes back to Juragan, with nothing set up anew', async () => {
+    const a = await store('terhubung', { plan: 'pedagang' });
+    await t.owner.db.update(s.subscriptions).set({ plan: 'juragan' }).where(eq(s.subscriptions.storeId, a.storeId));
+    const stub = own();
+    await handleNotification(message(a.storeId), platform(), 'kunci-9', senders(stub));
+    expect(stub.sendText).toHaveBeenCalledTimes(1);
   });
 
   it('goes through the platform\'s session when it names no store (OTP, reminders, admin notices)', async () => {
@@ -144,6 +169,13 @@ describe('the test message', () => {
     expect(await handleWaTest({ storeId: a.storeId, to: a.owner.phone }, senders(stub))).toBe('terhubung');
     expect(stub.sendText).toHaveBeenCalledWith({ to: a.owner.phone, text: WA_TEST_TEXT });
     expect(await statusOf(a.storeId)).toBe('terhubung');
+  });
+
+  it('does nothing for a store whose plan no longer has its own session', async () => {
+    const a = await store('belum_diuji', { plan: 'pedagang' });
+    const stub = own();
+    expect(await handleWaTest({ storeId: a.storeId, to: a.owner.phone }, senders(stub))).toBe('tidak_ada');
+    expect(stub.sendText).not.toHaveBeenCalled();
   });
 
   it('marks the store failed when WAZAP refuses', async () => {

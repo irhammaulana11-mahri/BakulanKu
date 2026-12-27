@@ -6,7 +6,7 @@
  * the connection is made, and is checked once more here. Nothing of the key is kept or logged.
  */
 import { openSecret, SealError, type Database } from '@bakulanku/db';
-import { isSafeGatewayUrl, WA_DEFAULT_TIMEOUT_MS, waProviderDefaultUrl, waProviderUsesSession, type WaProviderId } from '@bakulanku/shared';
+import { canUse, isSafeGatewayUrl, WA_DEFAULT_TIMEOUT_MS, waProviderDefaultUrl, waProviderUsesSession, type WaProviderId } from '@bakulanku/shared';
 import { createGuardedFetch, createKeyedSender, isGatewayError, type WhatsAppSender } from '@bakulanku/wa';
 import { sql } from 'drizzle-orm';
 
@@ -21,6 +21,8 @@ export class StoreSenderConfigurationError extends Error {
 interface SessionRow {
   penyedia: WaProviderId; konfigurasi: { baseUrl?: string; timeoutMs?: number } | null; session_id: string | null;
   kunci_tersegel: Buffer; versi_kunci: number; status: string; diubah_pada: Date | string;
+  /** The plan of the store (its main stall's subscription), as `canUse` takes it. */
+  paket: 'pemula' | 'pedagang' | 'juragan'; uji_coba_sampai: Date | string | null; periode_berakhir: Date | string | null;
 }
 
 type WazapAddress = { baseUrl: string; timeoutMs: number };
@@ -35,6 +37,8 @@ export interface StoreSenderDeps {
   buildSender?: (options: StoreSenderOptions) => WhatsAppSender;
   /** The `fetch` for addresses that a store typed. Replaced in tests. */
   guardedFetch?: typeof fetch;
+  /** Replaced in tests. */
+  now?: () => Date;
 }
 
 export interface StoreSenderOptions {
@@ -72,6 +76,15 @@ export function createStoreSenders(deps: StoreSenderDeps) {
     async open(storeId: string, { connectedOnly = false }: { connectedOnly?: boolean } = {}): Promise<StoreSession | undefined> {
       const row = await read(storeId);
       if (!row) return undefined;
+      // The store's own session is a Juragan feature. Below that plan it stays stored but is not used: messages go through the
+      // platform's session, and its key is not even opened. It works again the moment the store is back on Juragan.
+      const now = (deps.now ?? (() => new Date()))();
+      const plan = {
+        plan: row.paket,
+        trialEndsAt: row.uji_coba_sampai ? new Date(row.uji_coba_sampai) : null,
+        periodEndsAt: row.periode_berakhir ? new Date(row.periode_berakhir) : null,
+      };
+      if (!canUse('multi_stall', plan, now)) return undefined;
       // A session that has not passed a test is not used for messages, so its key is not even opened.
       if (connectedOnly && row.status !== 'terhubung') return undefined;
       const config = row.konfigurasi ?? {};
