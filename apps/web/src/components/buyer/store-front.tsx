@@ -110,7 +110,7 @@ export function StoreFront({
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10">
+      <main className="mx-auto max-w-[90rem] px-4 py-8 sm:px-6 lg:px-10">
         <h1 className="sr-only">Halaman toko</h1>
         <StatusBlock kind="loading" title="Memuat halaman toko..." />
       </main>
@@ -152,7 +152,7 @@ export function StoreFront({
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <LandingHeader activePath="/cari" />
-      <main className={summary.lineCount > 0 ? 'mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pb-12' : 'mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-12 sm:px-6 lg:px-10'}>
+      <main className={summary.lineCount > 0 ? 'mx-auto w-full max-w-[90rem] flex-1 px-4 pt-5 pb-32 sm:px-6 lg:px-10 lg:pb-12' : 'mx-auto w-full max-w-[90rem] flex-1 px-4 pt-5 pb-12 sm:px-6 lg:px-10'}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/cari"

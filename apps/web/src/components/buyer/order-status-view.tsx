@@ -96,7 +96,7 @@ export function OrderStatusView({
 
   const body = (
     <>
-      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pb-12'}>
+      <Container className={embedded ? 'flex flex-col gap-5' : 'mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-5 px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pb-12'}>
       {!embedded && <OrderStatusNav />}
 
       <OrderStatusHeader order={order} isDelivery={isDelivery} Heading={Heading} busy={answering !== null} refreshing={refreshing} onRefresh={() => void fetchOrder(undefined, true)} />

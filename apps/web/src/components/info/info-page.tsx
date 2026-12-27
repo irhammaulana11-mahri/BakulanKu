@@ -16,7 +16,7 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
       <LandingHeader activePath={page.path} />
 
       {/* Phone and tablet: one column, contents first. From a laptop up: contents stay beside the text while reading. */}
-      <main className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 lg:px-10 lg:pt-12 lg:pb-20">
+      <main className="mx-auto max-w-[90rem] px-4 pt-6 pb-12 sm:px-6 lg:px-10 lg:pt-12 lg:pb-20">
         <div className="lg:grid lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-9 lg:col-start-4 lg:row-start-1">
             {INFO_PAGES_DRAFT && page.legalDraft !== false && (
