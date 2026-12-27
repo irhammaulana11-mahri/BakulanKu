@@ -9,8 +9,9 @@ import { api } from '@/lib/api';
 import { storePlan } from '@/lib/merchant/access';
 import { billErrorMessage } from '@/lib/pos/bill';
 import { addToSale, priceSale, type PricedLine, type SaleLine } from '@/lib/pos/sale';
+import { viewSaleCatalog } from '@/lib/pos/catalog-view';
 import { fetchCatalog } from '@/lib/products/fetch';
-import { filterProducts, type CategoryFilter, type Product } from '@/lib/products/list';
+import { type CategoryFilter, type Product } from '@/lib/products/list';
 import { useLoad } from '@/lib/use-load';
 import { useMerchantStore, useSay } from '../merchant-store';
 import { PageHeader } from '../page-header';
@@ -106,19 +107,9 @@ export function PosScreen() {
   else if (products.length === 0) {
     body = <StatusBlock kind="empty" title={say("Belum ada barang")} description={say("Tambahkan barang dulu di menu Produk, lalu kembali ke Kasir.")} />;
   } else {
-    const { categories } = catalog.data;
-    const used = categories.filter((c) => products.some((p) => p.categoryId === c.id));
-    const filters: { value: CategoryFilter; label: string }[] = [
-      { value: 'semua', label: 'Semua' },
-      ...used.map((c) => ({ value: c.id, label: c.name })),
-    ];
-    const shown = filterProducts(products, { q, categoryId }).filter((p) => p.isActive);
-    const totalItems = shown.length;
-    const perPage = pageSize === 'semua' ? Math.max(totalItems, 1) : pageSize;
-    const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
-    const currentPage = Math.min(page, totalPages);
-    const startIndex = (currentPage - 1) * perPage;
-    const visibleProducts = shown.slice(startIndex, startIndex + perPage);
+    const { filters, shown, totalItems, perPage, totalPages, currentPage, startIndex, visibleProducts } = viewSaleCatalog(
+      products, catalog.data.categories, { q, categoryId, pageSize, page },
+    );
 
     /** What each product row or card needs from the sale; the unit it sells in is the one chosen, or the base one. */
     const productProps = (product: Product) => ({
