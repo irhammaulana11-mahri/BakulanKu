@@ -10,6 +10,7 @@ import { StatusBlock } from '@/components/ui/status-block';
 import { api, errorMessage } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { useAdminRefresh } from './admin-shell';
+import { useBackupPolling } from './use-backup-polling';
 import { hasRunningBackup, hasRunningVerification, schedulerWarningMessage, staleWarningMessage, type BackupList, type BackupSettings } from './backup-format';
 import { BackupSettingsCard } from './backup-settings-card';
 import { ConfirmDialog } from './confirm-dialog';
@@ -17,8 +18,6 @@ import { useWide } from './use-wide';
 import { BackupHistory } from './backup-history';
 import { BackupInfoGrid } from './backup-info-grid';
 import { BackupSummaryCards } from './backup-summary-cards';
-
-const POLL_INTERVAL_MS = 3_000;
 
 /** Admin database backup status, schedule/retention settings, verification, and history list. */
 export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) => void }) {
@@ -86,56 +85,7 @@ export function BackupPanel({ onAccessLost }: { onAccessLost: (error: unknown) =
     }
   }, [activeBackup]);
 
-  useEffect(() => {
-    if (!shouldPoll) return;
-
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let controller: AbortController | null = null;
-
-    const poll = () => {
-      if (document.visibilityState !== 'visible') return;
-      controller?.abort();
-      controller = new AbortController();
-      api.request('getAdminBackups', { signal: controller.signal }).then(
-        (next) => {
-          setData(next);
-        },
-        (err: unknown) => {
-          if (controller?.signal.aborted) return;
-          if (isAccessLost(err)) onAccessLost(err);
-        },
-      );
-    };
-
-    const startTimer = () => {
-      if (timer !== null) return;
-      timer = setInterval(poll, POLL_INTERVAL_MS);
-    };
-
-    const stopTimer = () => {
-      if (timer !== null) {
-        clearInterval(timer);
-        timer = null;
-      }
-      controller?.abort();
-    };
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        poll();
-        startTimer();
-      } else {
-        stopTimer();
-      }
-    };
-
-    if (document.visibilityState === 'visible') startTimer();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      stopTimer();
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [shouldPoll, onAccessLost, setData]);
+  useBackupPolling({ enabled: shouldPoll, onAccessLost, setData });
 
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, totalPages);
