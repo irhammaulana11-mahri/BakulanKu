@@ -1272,3 +1272,10 @@ Semua PR di bawah sudah digabung ke `main` dan di-push setelah persetujuan PO, m
 - **Cetak struk diuji PO** (28 Des 2026): printer thermal Bluetooth dan peramban HP Android berfungsi. Ini menutup catatan "belum diuji" di bagian pemecahan `printer.ts`.
 - **Sudah dipasang di server** (PO, 28 Des 2026): teks petunjuk dan menu karyawan. Tanpa migrasi baru.
 - **Masih terbuka (sisi PO):** memeriksa apakah ada instalasi BakulanKu lain yang memakai akun Wazap yang sama; sebab dasar tabrakan kunci pengiriman yang lama belum terbukti (lihat bagian OTP tidak terkirim).
+
+### Akun Wazap dipakai bersama aplikasi lain (28 Des 2026, risiko terbuka)
+- Laporan PO: kunci API Wazap yang dipakai BakulanKu untuk mengirim pesan juga dipakai oleh dua aplikasi lain, bimbel dan distriva.
+- **Sebab tabrakan kunci belum terbukti.** Kunci pengiriman BakulanKu berawalan `bakulanku-notif-`; aplikasi lain hanya bisa bertabrakan bila memakai awalan yang sama persis. Dugaan yang paling mungkin tetap Redis BakulanKu yang pernah direset sehingga nomor job mulai dari awal lagi. Cara membuktikan: cari `idempotency-key` dan `bakulanku-notif` di kode kedua aplikasi itu. Perbaikan yang sudah ada (waktu pembuatan job ikut dalam kunci, lihat bagian OTP tidak terkirim) menutup tabrakan dari sebab apa pun.
+- **Risiko berbagi satu akun atau kunci:** satu nomor WhatsApp dan satu reputasi (kiriman massal atau laporan spam di satu aplikasi bisa membatasi nomor yang sama, termasuk OTP dan notifikasi pesanan BakulanKu); batas kecepatan dan kuota dipakai bersama; log pesan tiga produk terlihat dari satu kunci (bertentangan dengan semangat aturan 10, data pelanggan tidak boleh bocor antar sistem); kunci yang bocor di satu aplikasi membuka ketiganya.
+- **Saran:** sesi dan kunci Wazap terpisah untuk tiap aplikasi, idealnya nomor WhatsApp berbeda untuk BakulanKu. Bila belum bisa, minimal awalan kunci pengiriman yang berbeda di tiap aplikasi (BakulanKu sudah punya). Keputusan dan pelaksanaannya di sisi PO (akun Wazap dan server); tidak ada perubahan kode yang diperlukan di BakulanKu.
+
